@@ -8,7 +8,7 @@
 import { dropAccountTokens, revokeAccesses } from "./auth/tokens.js";
 import type { AuditAction, AuthAction, Database } from "@anygriddb/db";
 import { AppError } from "@anygriddb/core";
-import { sql as sqlTag } from "kysely";
+import { type ExpressionBuilder, sql as sqlTag } from "kysely";
 import { z } from "zod";
 import { recordAuthEvent } from "./auth/auth-events.js";
 import {
@@ -721,7 +721,18 @@ export async function withdrawInvitation(
 /* Access report                                                       */
 /* ------------------------------------------------------------------ */
 
-/** Every account, its bases and roles, and its last sign-in, as CSV. */
+/** A role as the access report writes it: and when it ends, if it does. */
+function untilText(name: string, endsAt: Date | null): string {
+  return endsAt ? `${name} until ${endsAt.toISOString()}` : name;
+}
+
+/**
+ * Every account, its roles on bases and in Administration, when each
+ * ends, and its last sign-in, as CSV: what an auditor reviews. A role
+ * whose end has passed is not counted, though the hourly purge has yet
+ * to remove it. New columns come last: a script that reads the first
+ * ones by their place reads them still.
+ */
 export async function accessReportCsv(db: Database): Promise<string> {
   const users = await db
     .selectFrom("users as u")
@@ -736,30 +747,65 @@ export async function accessReportCsv(db: Database): Promise<string> {
     ])
     .orderBy("u.createdAt", "asc")
     .execute();
-  const bindings = await db
-    .selectFrom("attributions as r")
-    .leftJoin("groupMembers as gm", "gm.groupId", "r.groupId")
-    .innerJoin("bases as b", "b.id", "r.scopeId")
-    .leftJoin("madeRoles as m", "m.id", "r.madeRoleId")
-    .select([
-      sqlTag<string | null>`coalesce(r.user_id, gm.user_id)`.as("userId"),
-      "b.name",
-      "r.role",
-      "m.name as madeName",
-    ])
-    .where("r.scope", "=", "base")
-    .where("b.deletedAt", "is", null)
-    .orderBy("b.name")
-    .execute();
+  const live = (eb: ExpressionBuilder<{ r: { endsAt: Date | null } }, "r">) =>
+    eb.or([
+      eb("r.endsAt", "is", null),
+      eb("r.endsAt", ">", sqlTag<Date>`now()`),
+    ]);
+  const [bindings, administration] = await Promise.all([
+    db
+      .selectFrom("attributions as r")
+      .leftJoin("groupMembers as gm", "gm.groupId", "r.groupId")
+      .innerJoin("bases as b", "b.id", "r.scopeId")
+      .leftJoin("madeRoles as m", "m.id", "r.madeRoleId")
+      .select([
+        sqlTag<string | null>`coalesce(r.user_id, gm.user_id)`.as("userId"),
+        "b.name",
+        "r.role",
+        "r.endsAt",
+        "m.name as madeName",
+      ])
+      .where("r.scope", "=", "base")
+      .where("b.deletedAt", "is", null)
+      .where(live)
+      .orderBy("b.name")
+      .execute(),
+    // The administrator's role is its column of its own, and never ends.
+    db
+      .selectFrom("attributions as r")
+      .select(["r.userId", "r.instanceRole", "r.endsAt"])
+      .where("r.scope", "=", "instance")
+      .where("r.instanceRole", "<>", "administrator")
+      .where(live)
+      .orderBy("r.instanceRole")
+      .execute(),
+  ]);
   const byUser = new Map<string, string[]>();
   for (const row of bindings) {
     if (!row.userId) continue;
     const list = byUser.get(row.userId) ?? [];
-    list.push(`${row.name}:${row.role ?? row.madeName ?? ""}`);
+    list.push(
+      untilText(`${row.name}:${row.role ?? row.madeName ?? ""}`, row.endsAt),
+    );
     byUser.set(row.userId, list);
   }
+  const partsOf = new Map<string, string[]>();
+  for (const row of administration) {
+    if (!row.userId || !row.instanceRole) continue;
+    const list = partsOf.get(row.userId) ?? [];
+    list.push(untilText(row.instanceRole, row.endsAt));
+    partsOf.set(row.userId, list);
+  }
   return csv([
-    ["email", "displayName", "admin", "disabled", "bases", "lastSignIn"],
+    [
+      "email",
+      "displayName",
+      "admin",
+      "disabled",
+      "bases",
+      "lastSignIn",
+      "administration",
+    ],
     ...users.map((user) => [
       user.email,
       user.displayName,
@@ -767,6 +813,7 @@ export async function accessReportCsv(db: Database): Promise<string> {
       String(user.disabledAt !== null),
       (byUser.get(user.id) ?? []).join(";"),
       user.lastSignIn ? new Date(user.lastSignIn).toISOString() : "",
+      (partsOf.get(user.id) ?? []).join(";"),
     ]),
   ]);
 }

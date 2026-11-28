@@ -228,6 +228,35 @@ describe("a role's end from Administration", () => {
     expect(changed).toContainEqual({ userId: ids.admin });
   });
 
+  it("says in the access report each role and when it ends, an ended one not", async () => {
+    const api = admin.call().admin;
+    const until = tomorrow();
+    await api.setBaseRoleEnd({ baseId, userId: ids.person, endsAt: until });
+    await api.setAuditor({ userId: ids.person, auditor: true });
+    await api.setInstanceRoleEnd({
+      userId: ids.person,
+      role: "auditor",
+      endsAt: until,
+    });
+    const gone = (await admin.call().catalog.createBase({ name: "Gone" })).id;
+    await api.setBaseRole({ userId: ids.person, baseId: gone, role: "viewer" });
+    await withAudit(db, { userId: ids.admin, source: "test" }, (tx) =>
+      tx
+        .updateTable("attributions")
+        .set({ endsAt: new Date(Date.now() - 1_000) })
+        .where("userId", "=", ids.person)
+        .where("scopeId", "=", gone)
+        .execute(),
+    );
+    const line = (await api.accessReport()).csv
+      .split("\r\n")
+      .find((row) => row.startsWith(account("person").email));
+    expect(line).toContain(`Ward:viewer until ${until}`);
+    expect(line).toContain(`auditor until ${until}`);
+    expect(line).not.toContain("Gone:");
+    await api.setAuditor({ userId: ids.person, auditor: false });
+  });
+
   it("gives a role again anew, with no end, before its end is purged", async () => {
     const api = admin.call().admin;
     await api.setSupport({ userId: ids.person, support: true });
