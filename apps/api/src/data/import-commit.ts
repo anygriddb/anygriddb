@@ -363,7 +363,7 @@ async function outsideRowRule(
   return new Set(rowIds.filter((id) => !inside.has(id)));
 }
 
-export type ImportError = {
+type ImportError = {
   /** Line in the source file, the header being line 1. */
   line: number;
   column: string;
