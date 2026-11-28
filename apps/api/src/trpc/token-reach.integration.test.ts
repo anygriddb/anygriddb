@@ -240,6 +240,55 @@ describe("what a token reaches", () => {
     ).toBeDefined();
   });
 
+  it("no token decides who reaches a base, whatever its scope (ADR 0151)", async () => {
+    // `other` holds a viewer's role on base A since the review's case.
+    for (const scope of [{}, { baseIds: [baseA] }]) {
+      const bearer = as(await token(scope));
+      const refused = [
+        bearer.catalog.members({ baseId: baseA }),
+        bearer.catalog.revoke({ baseId: baseA, userId: other }),
+        bearer.catalog.grant({
+          baseId: baseA,
+          email: `other-${suffix}@example.org`,
+          role: "editor",
+        }),
+        bearer.catalog.invite({
+          baseId: baseA,
+          email: `stranger-${suffix}@example.org`,
+          role: "viewer",
+        }),
+        bearer.catalog.setTableRole({
+          tableId: tableA,
+          userId: other,
+          role: "editor",
+        }),
+        bearer.catalog.setRoleEnd({
+          scope: "base",
+          scopeId: baseA,
+          userId: other,
+          endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        }),
+      ];
+      for (const call of refused) {
+        expect(await errorCode(call)).toBe("access_denied");
+      }
+    }
+    expect(
+      await db
+        .selectFrom("attributions")
+        .select("role")
+        .where("userId", "=", other)
+        .where("scopeId", "=", baseA)
+        .executeTakeFirst(),
+    ).toEqual({ role: "viewer" });
+    // The person's own session still does it.
+    const signedIn = browser();
+    signedIn.jar[SESSION_COOKIE] = (await createSession(db, ada)).token;
+    expect(await signedIn.call().catalog.members({ baseId: baseA })).toEqual(
+      expect.arrayContaining([expect.objectContaining({ userId: other })]),
+    );
+  });
+
   it("the account's session still answers its invitations", async () => {
     const invited = await invitation();
     const signedIn = browser();

@@ -18,7 +18,11 @@ import type { PublicApiDeps } from "../public-api/types.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { browserFactory, errorCode } from "./caller.test-helpers.js";
+import {
+  browserFactory,
+  errorCode,
+  signedInBrowser,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 /** What no reader under the rule may find in an answer. */
@@ -161,8 +165,11 @@ describe("a field hidden from its reader", () => {
         },
       })
     ).id;
-    await manager.catalog.splitBaseRole({ baseId, userId: member });
-    await manager.catalog.setTableAcl({
+    // Who reaches the base, and how, is set by the owner's own session
+    // (ADR 0151).
+    const person = (await signedInBrowser(browser, db, owner)).call();
+    await person.catalog.splitBaseRole({ baseId, userId: member });
+    await person.catalog.setTableAcl({
       tableId,
       userId: member,
       rowFilter: null,

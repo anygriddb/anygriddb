@@ -335,7 +335,9 @@ shipped roles give both **Export** (`data.export`) and **Reach by a token**
 (`api.access`); a made role gives them only when ticked, since a permission
 a version adds goes to no made role. What is made in someone's name acts by
 their roles when it runs: it pauses while they lack what it asks or are
-disabled, and is never deleted for it.
+disabled, and is never deleted for it. A token never decides who
+reaches a base, whatever its role (ADR 0151): giving, ending or taking
+away a role, an invitation, and the members' list ask a person.
 
 | Way out                                                               | Asks of its maker, when made and when used                              |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |

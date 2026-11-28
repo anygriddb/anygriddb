@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+A script that gave or took away roles on a base with an API token is
+refused: a person does it from the base's settings or Administration.
+
+### Changed
+
+- No API token decides who reaches a base any more, whatever its role and
+  scope: listing a base's members, giving or taking away a role, an
+  invitation, a role on a table, its rules or its end ask a person
+  (ADR 0151). A token reads and writes what its author's role reaches,
+  as before.
+
 ### Fixed
 
 - An API token no longer reads or answers an access review, whatever its

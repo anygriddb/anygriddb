@@ -25,6 +25,7 @@ import {
   enrollTotp,
   errorCode,
   plainBrowsers,
+  sessionCalls,
 } from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -43,13 +44,17 @@ describe("a person's attributes in a row rule", () => {
     closeSession: () => 0,
   };
   const admin = browserFactory({ db: () => db, env, hub })();
-  const page = plainBrowsers(() => db)();
+  const browsers = plainBrowsers(() => db);
+  const page = browsers();
   const ids = { admin: "", nina: "", nate: "", nils: "" };
   const tokens = { admin: "", nina: "", nate: "", nils: "" };
   let baseId = "";
   let tableId = "";
   let groupId = "";
 
+  // A person's own session: what only a person does (ADR 0151).
+  const sessionOf = sessionCalls(browsers, () => db);
+  const asPerson = (who: keyof typeof tokens) => sessionOf(ids[who]);
   const as = (who: keyof typeof tokens) =>
     page.call({ authorization: `Bearer ${tokens[who]}` });
   const names = async (who: keyof typeof tokens) =>
@@ -129,7 +134,9 @@ describe("a person's attributes in a row rule", () => {
     for (const name of ["nina", "nate", "nils"] as const) {
       await addLocalGroupMember(db, ids.admin, { groupId, userId: ids[name] });
     }
-    await as("admin").catalog.setTableRole({
+    await (
+      await asPerson("admin")
+    ).catalog.setTableRole({
       tableId,
       groupId,
       role: "viewer",
@@ -175,7 +182,9 @@ describe("a person's attributes in a row rule", () => {
   });
 
   it("keeps each member to their own ward's rows, and one without a ward to none", async () => {
-    await as("admin").catalog.setTableAcl({
+    await (
+      await asPerson("admin")
+    ).catalog.setTableAcl({
       tableId,
       groupId,
       rowFilter: byWard,
@@ -207,12 +216,16 @@ describe("a person's attributes in a row rule", () => {
     });
     expect(
       await errorCode(
-        as("admin").catalog.setTableAcl(rule({ attribute: "site" })),
+        (await asPerson("admin")).catalog.setTableAcl(
+          rule({ attribute: "site" }),
+        ),
       ),
     ).toBe("unknown_attribute");
     expect(
       await errorCode(
-        as("admin").catalog.setTableAcl(rule({ attribute: "ward" }, "is_not")),
+        (await asPerson("admin")).catalog.setTableAcl(
+          rule({ attribute: "ward" }, "is_not"),
+        ),
       ),
     ).toBe("invalid_filter");
     // A view's filter is no one's access: it takes none.

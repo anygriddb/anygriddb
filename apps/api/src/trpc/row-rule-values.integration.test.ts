@@ -16,7 +16,11 @@ import { listRecords } from "../public-api/operations.js";
 import type { Actor, PublicApiDeps } from "../public-api/types.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
+import {
+  errorCode,
+  plainBrowsers,
+  signedInBrowser,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -28,7 +32,8 @@ const NORTH: Condition = { column: "region", op: "is", value: "north" };
 describe("a row rule whose condition holds no value its field takes", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
-  const page = plainBrowsers(() => db)();
+  const browsers = plainBrowsers(() => db);
+  const page = browsers();
   let owner = "";
   let member = "";
   let ownerToken = "";
@@ -36,8 +41,11 @@ describe("a row rule whose condition holds no value its field takes", () => {
   let tableId = "";
 
   const as = (token: string) => page.call({ authorization: `Bearer ${token}` });
-  const setRule = (rowFilter: FilterGroup) =>
-    as(ownerToken).catalog.setTableAcl({
+  /** The owner's own session: rules are a person's to set (ADR 0151). */
+  const asOwner = async () =>
+    (await signedInBrowser(browsers, db, owner)).call();
+  const setRule = async (rowFilter: FilterGroup) =>
+    (await asOwner()).catalog.setTableAcl({
       tableId,
       userId: member,
       columns: [],
@@ -49,7 +57,9 @@ describe("a row rule whose condition holds no value its field takes", () => {
       .sort();
   const previewed = async () =>
     (
-      await as(ownerToken).catalog.viewAs({
+      await (
+        await asOwner()
+      ).catalog.viewAs({
         tableId,
         userId: member,
         limit: 10,

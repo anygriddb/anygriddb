@@ -6,6 +6,7 @@ import {
   type Permission,
   roleFor,
   roleGrants,
+  tokenMay,
 } from "@anygriddb/core";
 import { demand, demandAll, holds } from "../access/declaration.js";
 import { assertEnrolled, loadBindings, scopeBindings } from "../auth/access.js";
@@ -145,6 +146,17 @@ export async function guardTable(
 }
 
 /**
+ * Who reaches a base is a person's decision (ADR 0151): a token, whatever
+ * its role and scope, asks nothing a person alone does. Asked once the
+ * caller is known, before anything is looked up.
+ */
+function refuseToken(ctx: Context, permission: Permission): void {
+  if (ctx.tokenScope && !tokenMay(permission)) {
+    throw new AppError("access_denied");
+  }
+}
+
+/**
  * The same, for a caller already asked who they are. A procedure given the
  * id of something a table holds (a view, a webhook, a comment) asks
  * `authorize` first, finds the table, then comes here: someone who is not
@@ -156,6 +168,7 @@ export async function tableAccess(
   tableId: string,
   permission: Permission,
 ): Promise<TableAccess> {
+  refuseToken(ctx, permission);
   const table = await loadTable(ctx, tableId);
   const role = effectiveTableRole(actor.bindings, table.id, table.baseId);
   demand(role, permission);
@@ -223,6 +236,7 @@ export async function baseAccess(
   permission: Permission,
   reach: BaseReach = "base",
 ): Promise<Actor & { role: Grant }> {
+  refuseToken(ctx, permission);
   const base = await ctx.db
     .selectFrom("bases")
     .select("id")

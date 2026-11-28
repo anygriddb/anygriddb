@@ -12,14 +12,19 @@ import { insertBase, insertTable } from "../data/schema-ops.js";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
+import {
+  errorCode,
+  plainBrowsers,
+  sessionCalls,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
 describe("what several rules give together", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
-  const page = plainBrowsers(() => db)();
+  const browsers = plainBrowsers(() => db);
+  const page = browsers();
   const ids = { owner: "", nina: "" };
   const tokens = { owner: "", nina: "" };
   let tableId = "";
@@ -27,6 +32,9 @@ describe("what several rules give together", () => {
   let groupId = "";
   const rowIds = { alba: "", boris: "" };
 
+  // A person's own session: what only a person does (ADR 0151).
+  const sessionOf = sessionCalls(browsers, () => db);
+  const asPerson = (who: keyof typeof tokens) => sessionOf(ids[who]);
   const as = (who: keyof typeof tokens) =>
     page.call({ authorization: `Bearer ${tokens[who]}` });
   /** Each row the reader reads, with one field or nothing. */
@@ -42,20 +50,28 @@ describe("what several rules give together", () => {
   };
   /** The ward's role, and Nina's own on every row without a diagnosis. */
   const giveBoth = async (role: "viewer" | "editor", own: "hide" | "read") => {
-    await as("owner").catalog.setTableRole({ tableId, groupId, role });
-    await as("owner").catalog.setTableAcl({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({ tableId, groupId, role });
+    await (
+      await asPerson("owner")
+    ).catalog.setTableAcl({
       tableId,
       groupId,
       rowFilter: ward3,
       columns: [],
     });
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       userId: ids.nina,
       role,
     });
     const write = role === "editor" ? "write" : "read";
-    await as("owner").catalog.setTableAcl({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableAcl({
       tableId,
       userId: ids.nina,
       rowFilter: null,
@@ -185,7 +201,9 @@ describe("what several rules give together", () => {
       Boris: { diagnosis: "hidden" },
     });
     // So does a lookup from a table she reads whole.
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId: visitsId,
       userId: ids.nina,
       role: "viewer",
