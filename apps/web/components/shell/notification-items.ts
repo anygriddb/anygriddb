@@ -1,8 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { getLocalTimeZone } from "@anygriddb/ui";
 import {
   AlertTriangle,
   AtSign,
+  CalendarClock,
   CornerDownRight,
   Crown,
   DoorOpen,
@@ -15,9 +17,10 @@ import {
 } from "lucide-react";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { formatClock, intlLocale } from "../../lib/format";
+import { formatClock, formatDay, intlLocale } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
+import { lastDayOf } from "../settings/role-end";
 import { useRoleLabel } from "../settings/role-label";
 
 export type NotificationItem =
@@ -36,6 +39,7 @@ export const NOTIFICATION_ICONS = {
   admin_access: DoorOpen,
   acting_as: UserRound,
   role_given: Users,
+  role_ending: CalendarClock,
 } as const;
 
 /** What a notification says, in one sentence. */
@@ -43,6 +47,17 @@ export function useDescribeNotification() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const roleLabel = useRoleLabel();
+  /** A role of Administration by its name. */
+  const instanceRoleLabel = (role: string | undefined): string =>
+    role === "support"
+      ? t`Support`
+      : role === "auditor"
+        ? t`Auditor`
+        : role === "account_manager"
+          ? t`Account manager`
+          : role === "source_manager"
+            ? t`Source manager`
+            : (role ?? "—");
   return (item: NotificationItem) => {
     const actor = item.actorName ?? t`Someone`;
     const table = item.tableName ?? "—";
@@ -122,6 +137,31 @@ export function useDescribeNotification() {
         }
         return t`${actor}, an administrator, gave ${name} a role on ${base} (${role})`;
       }
+      case "role_ending": {
+        // A role that ends within the week (ADR 0148): told to whom it is
+        // given (`mine`), and to whoever may change it.
+        const zone = getLocalTimeZone();
+        const day = item.data?.endsAt
+          ? formatDay(lastDayOf(item.data.endsAt, zone).toDate(zone), locale)
+          : "—";
+        const name = item.data?.name ?? "—";
+        const mine = item.data?.mine === "true";
+        if (item.data?.scope === "instance") {
+          const role = instanceRoleLabel(item.data.role);
+          return mine
+            ? t`Your role ${role} lasts until ${day}`
+            : t`The role ${role} of ${name} lasts until ${day}`;
+        }
+        const base = item.data?.base ?? "—";
+        const where = item.data?.table ? `${base} › ${item.data.table}` : base;
+        const role = roleLabel(item.data?.role);
+        const group = item.data?.group;
+        if (mine) return t`Your role on ${where} (${role}) lasts until ${day}`;
+        if (group) {
+          return t`The role of the group ${group} on ${where} (${role}) lasts until ${day}`;
+        }
+        return t`The role of ${name} on ${where} (${role}) lasts until ${day}`;
+      }
     }
   };
 }
@@ -146,6 +186,26 @@ export function useOpenNotification() {
         to: "/admin/people/accounts",
         search: { status: "locked" },
       });
+      return;
+    }
+    if (item.kind === "role_ending") {
+      // The person whose role ends opens what it reaches; whoever may
+      // change it opens where it is changed.
+      const mine = item.data?.mine === "true";
+      if (item.data?.scope === "instance") {
+        if (mine) void navigate({ to: "/admin" });
+        else if (item.data.userId) {
+          void navigate({
+            to: "/admin/people/accounts/$userId",
+            params: { userId: item.data.userId },
+          });
+        }
+      } else if (item.data?.baseId) {
+        void navigate({
+          to: mine ? "/b/$baseId" : "/b/$baseId/settings",
+          params: { baseId: item.data.baseId },
+        });
+      }
       return;
     }
     if (

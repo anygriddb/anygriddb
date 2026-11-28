@@ -1815,6 +1815,10 @@ msgstr "Un rôle lit les lignes, et ne donne que les permissions de la liste"
 msgid "A role since deleted"
 msgstr "Un rôle supprimé depuis"
 
+#: components/settings/person-event-labels.ts
+msgid "A role that ends within a week"
+msgstr "Un rôle qui prend fin dans la semaine"
+
 #: lib/errors.ts
 msgid "A row cannot be placed next to itself"
 msgstr "Une ligne ne peut pas être placée à côté d’elle-même"
@@ -2221,6 +2225,7 @@ msgstr "Compte verrouillé"
 
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
+#: components/shell/notification-items.ts
 msgid "Account manager"
 msgstr "Gestionnaire des comptes"
 
@@ -3367,6 +3372,7 @@ msgstr "Attributs enregistrés"
 
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
+#: components/shell/notification-items.ts
 msgid "Auditor"
 msgstr "Auditeur"
 
@@ -13066,6 +13072,7 @@ msgstr "Code source"
 
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
+#: components/shell/notification-items.ts
 msgid "Source manager"
 msgstr "Gestionnaire des sources"
 
@@ -13392,6 +13399,7 @@ msgstr "Fournisseurs"
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 #: components/admin/admin-sections.ts
+#: components/shell/notification-items.ts
 msgid "Support"
 msgstr "Support"
 
@@ -14332,6 +14340,18 @@ msgstr "La requête a été arrêtée avant sa réponse. Réessayez."
 #: components/fields/formula-docs.ts
 msgid "The result of the first case equal to the value."
 msgstr "Le résultat du premier cas égal à la valeur."
+
+#: components/shell/notification-items.ts
+msgid "The role {role} of {name} lasts until {day}"
+msgstr "Le rôle {role} de {name} dure jusqu’au {day}"
+
+#: components/shell/notification-items.ts
+msgid "The role of {name} on {where} ({role}) lasts until {day}"
+msgstr "Le rôle de {name} sur {where} ({role}) dure jusqu’au {day}"
+
+#: components/shell/notification-items.ts
+msgid "The role of the group {group} on {where} ({role}) lasts until {day}"
+msgstr "Le rôle du groupe {group} sur {where} ({role}) dure jusqu’au {day}"
 
 #: components/table/automations-dialog.tsx
 msgid "The row can still be restored from the deleted rows; the history keeps the automation's name."
@@ -16833,6 +16853,14 @@ msgstr "Votre mot de passe est changé, et toutes les sessions du compte ont pri
 #: components/settings/second-factor.tsx
 msgid "Your password, to confirm a change of second factor"
 msgstr "Votre mot de passe, pour confirmer un changement de second facteur"
+
+#: components/shell/notification-items.ts
+msgid "Your role {role} lasts until {day}"
+msgstr "Votre rôle {role} dure jusqu’au {day}"
+
+#: components/shell/notification-items.ts
+msgid "Your role on {where} ({role}) lasts until {day}"
+msgstr "Votre rôle sur {where} ({role}) dure jusqu’au {day}"
 
 #: components/settings/base-settings.tsx
 msgid "Your role: {role}"

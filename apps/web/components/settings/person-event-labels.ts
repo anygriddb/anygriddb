@@ -20,6 +20,7 @@ export function usePersonEventLabels(): {
       row_changed: t`Sealed row changed outside`,
       role_given: t`Role given on a base you own`,
       owner_named: t`Someone made an owner`,
+      role_ending: t`A role that ends within a week`,
       account_locked: t`Another account locked (administrators)`,
       admin_access: t`Administrator opened a base you own`,
       acting_as: t`Administrator acting as you`,

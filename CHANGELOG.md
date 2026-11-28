@@ -19,6 +19,11 @@ first.
   hourly purge removes it; the sign-in trail says when an end is set,
   taken away, and when the role ended. An administrator's role does not
   end (ADR 0147).
+- A role that ends is told a week before: to the person whose role it
+  is, and to whoever may change it (a base's member managers, or the
+  administrators for a role of Administration), in the app and by mail
+  as each chose under "A role that ends within a week". Once for each
+  end: an end changed is told again (ADR 0148, migration 0163).
 
 ## 0.15.4 - 2026-11-28
 

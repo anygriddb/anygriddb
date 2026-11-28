@@ -69,6 +69,7 @@ import { purgeStagedUploads } from "../data/staged-uploads.js";
 import { purgeStagedAttachments } from "../data/staged-attachments.js";
 import { purgeLocks } from "../realtime/locks.js";
 import { endRoles } from "../data/role-ends.js";
+import { tellRoleEnds } from "../data/role-end-notices.js";
 import { sweepOrphanFiles } from "../files/sweep.js";
 import {
   accountWelcomePayloadSchema,
@@ -445,8 +446,10 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           log: { error: (object, message) => deps.log(object, message) },
         });
         // Roles whose end has come (ADR 0146): the database tells open
-        // pages to ask again.
+        // pages to ask again. Then those whose end comes within the week
+        // (ADR 0148), told once.
         await endRoles(deps.db);
+        await tellRoleEnds(await notifyDeps());
         await purgeNotifications(deps.db);
         await purgeRuns(deps.db);
         await purgeJobs({ db: deps.db, files: deps.files, log: deps.log });
