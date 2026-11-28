@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.15.5 - 2026-11-28
+
+Nothing to do before or after upgrading. Where mail is set up, people
+now get one more kind of mail: a week before a role of theirs ends (they
+may turn it off in their notification preferences).
+
 ### Added
 
 - A role's end is set from Administration too, where the role is given:
