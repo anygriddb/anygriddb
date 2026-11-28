@@ -5903,8 +5903,8 @@ msgid "every"
 msgstr "toutes les"
 
 #: components/admin/access-report.tsx
-msgid "Every account, its bases and roles, and its last sign-in, as a CSV file."
-msgstr "Chaque compte, ses bases et rôles, et sa dernière connexion, en fichier CSV."
+msgid "Every account, its roles on bases and in Administration, when each ends, and its last sign-in, as a CSV file."
+msgstr "Chaque compte, ses rôles sur les bases et dans l’Administration, la fin de chacun, et sa dernière connexion, dans un fichier CSV."
 
 #: components/admin/attributes-tab.tsx
 msgid "Every account's values go with it, and a rule that names it keeps no row from then on."
@@ -11645,7 +11645,7 @@ msgstr "Rôles créés dans l’administration"
 
 #: components/admin/account-instance-roles.tsx
 msgid "Roles of Administration"
-msgstr "Rôles d’Administration"
+msgstr "Rôles dans l’Administration"
 
 #: components/admin/group-page.tsx
 msgid "Roles on bases"

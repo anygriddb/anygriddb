@@ -15,6 +15,15 @@ first.
   row read, found by the index, where an offset walked every row before
   each page: a million rows of a generated table were read in 3.5
   seconds instead of 37. A view with sorts is read as before.
+- "Who has access", the CSV file of Administration › Security, says when
+  each role ends (`Ward:viewer until 2026-12-05T23:00:00.000Z`), and
+  names the roles of Administration besides the administrator's, with
+  their ends, in a last column of its own, `administration`.
+
+### Fixed
+
+- "Who has access" no longer counts a role whose end has passed, in the
+  hour before the purge removes it.
 
 ## 0.15.5 - 2026-11-28
 

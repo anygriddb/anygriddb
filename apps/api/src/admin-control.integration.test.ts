@@ -350,8 +350,9 @@ describe("instance controls", () => {
       .split("\r\n")
       .find((row) => row.startsWith(memberEmail));
     expect(line).toContain("'=HYPERLINK(1)");
-    // The last sign-in comes from the trail.
-    expect(line).toMatch(/,\d{4}-\d{2}-\d{2}T[^,]+$/);
+    // The last sign-in comes from the trail; the roles of Administration
+    // come after it, none here.
+    expect(line).toMatch(/,\d{4}-\d{2}-\d{2}T[^,]+,$/);
     expect(csvField('a "quote", here')).toBe('"a ""quote"", here"');
     expect(csvField("-1")).toBe("'-1");
   });

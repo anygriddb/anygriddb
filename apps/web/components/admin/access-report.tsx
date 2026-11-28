@@ -9,7 +9,8 @@ import { RuledSection } from "../shell/notebook-page";
 
 /**
  * Who has access (ROADMAP #49: beside the security policy): every account,
- * its bases and roles, and its last sign-in, as a CSV file.
+ * its roles on bases and in Administration, when each ends, and its last
+ * sign-in, as a CSV file.
  */
 export function AccessReport() {
   const { t } = useLingui();
@@ -17,7 +18,7 @@ export function AccessReport() {
   return (
     <RuledSection
       title={t`Who has access`}
-      description={t`Every account, its bases and roles, and its last sign-in, as a CSV file.`}
+      description={t`Every account, its roles on bases and in Administration, when each ends, and its last sign-in, as a CSV file.`}
     >
       <Button
         reads

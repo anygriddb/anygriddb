@@ -5903,8 +5903,8 @@ msgid "every"
 msgstr "every"
 
 #: components/admin/access-report.tsx
-msgid "Every account, its bases and roles, and its last sign-in, as a CSV file."
-msgstr "Every account, its bases and roles, and its last sign-in, as a CSV file."
+msgid "Every account, its roles on bases and in Administration, when each ends, and its last sign-in, as a CSV file."
+msgstr "Every account, its roles on bases and in Administration, when each ends, and its last sign-in, as a CSV file."
 
 #: components/admin/attributes-tab.tsx
 msgid "Every account's values go with it, and a rule that names it keeps no row from then on."
