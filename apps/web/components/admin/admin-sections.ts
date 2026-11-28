@@ -21,6 +21,7 @@ type AdminPath =
   | "/admin/people/groups"
   | "/admin/people/roles"
   | "/admin/people/attributes"
+  | "/admin/people/reviews"
   | "/admin/people/sessions"
   | "/admin/people/provisioning"
   | "/admin/security"
@@ -92,6 +93,7 @@ export function useAdminSections(): AdminSection[] {
         ? ([
             { to: "/admin/people/roles", label: t`Roles` },
             { to: "/admin/people/attributes", label: t`Attributes` },
+            { to: "/admin/people/reviews", label: t`Access reviews` },
           ] as const)
         : []),
       { to: "/admin/people/sessions", label: t`Sessions` },

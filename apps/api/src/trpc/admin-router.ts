@@ -16,6 +16,7 @@ import {
 } from "./admin-integrations-router.js";
 import { notifyRouter } from "./admin-notify-router.js";
 import { relaxationsRouter } from "./admin-relaxations-router.js";
+import { reviewsAdminRouter } from "./admin-reviews-router.js";
 import { sourcesRouter } from "./admin-sources-router.js";
 import { adminTrailProcedures } from "./admin-trails-router.js";
 import { oauthClientsRouter } from "./admin-oauth-router.js";
@@ -36,6 +37,7 @@ export const adminRouter = t.router({
   smtp: smtpRouter,
   notify: notifyRouter,
   relaxations: relaxationsRouter,
+  reviews: reviewsAdminRouter,
   oidc: oidcRouter,
   saml: samlRouter,
   siem: siemRouter,

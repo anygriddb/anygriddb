@@ -30,6 +30,7 @@ export type BellKind =
   | "role_given"
   | "owner_named"
   | "role_ending"
+  | "access_review"
   | "account_locked"
   | "admin_access"
   | "acting_as";

@@ -165,6 +165,7 @@ function useLimitNames(): Record<LimitId, string> {
     "import.errors_listed": t`Errors an import lists`,
     "import.options_added": t`Options an import adds to a field`,
     "conversion.options_added": t`Options a conversion adds to a field`,
+    "review.lines": t`Roles one access review lists`,
     "notice.recipients": t`Recipients of a notice to accounts`,
     "notice.subject_chars": t`A notice's subject`,
     "notice.body_chars": t`A notice's text`,

@@ -44,7 +44,10 @@ async function tableIds(db: Database, baseId: string): Promise<string[]> {
 }
 
 /** Who owns the base, by their own role or a group's. */
-async function ownerIds(db: Database, baseId: string): Promise<string[]> {
+export async function ownerIds(
+  db: Pick<Database, "selectFrom">,
+  baseId: string,
+): Promise<string[]> {
   const rows = await db
     .selectFrom("attributions as a")
     .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
@@ -163,7 +166,10 @@ export async function bindRole(
  * to one base's members wait for each other, so neither can leave it
  * without an owner while each thought the other one stayed.
  */
-async function lockedOwners(tx: AuditTx, baseId: string): Promise<string[]> {
+export async function lockedOwners(
+  tx: AuditTx,
+  baseId: string,
+): Promise<string[]> {
   await tx
     .selectFrom("bases")
     .select("id")

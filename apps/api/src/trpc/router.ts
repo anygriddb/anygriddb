@@ -6,6 +6,7 @@ import { automationsRouter } from "./automations-router.js";
 import { dashboardsRouter } from "./dashboards-router.js";
 import { jobsRouter } from "./jobs-router.js";
 import { notificationsRouter } from "./notifications-router.js";
+import { reviewsRouter } from "./reviews-router.js";
 import { shareRouter } from "./share-router.js";
 import { shortcutsRouter } from "./shortcuts-router.js";
 import { t } from "./init.js";
@@ -17,6 +18,7 @@ export const appRouter = t.router({
   rows: rowsRouter,
   share: shareRouter,
   notifications: notificationsRouter,
+  reviews: reviewsRouter,
   automations: automationsRouter,
   admin: adminRouter,
   jobs: jobsRouter,

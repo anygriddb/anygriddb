@@ -8,6 +8,24 @@ first.
 
 ## Unreleased
 
+### Added
+
+- Reviews of who has access, from Administration › People › Access
+  reviews (ADR 0150, migration 0165). An administrator starts one with
+  its last day, on every base or those chosen, with the roles of
+  Administration or without: its lines are the roles held then. Whoever
+  manages a base's members keeps or removes each role they could give
+  there, never their own nor a group's they are in, from the review's page, reached from the home
+  page and a notice ("Roles to review for an access review", in the app
+  and by mail unless one chose otherwise), told again three days before
+  the last day. An administrator answers any line, the roles of
+  Administration included. Removing takes the role away at once, on the
+  change trail with the review as its reason. A role changed or taken
+  away meanwhile asks no answer. Closed, a review takes no answer, keeps
+  where each role stood at its close, says which roles were not reviewed,
+  and is kept with who answered each line and when, exported as CSV by
+  whoever may export the trails.
+
 ## 0.15.6 - 2026-11-28
 
 Nothing to do before or after upgrading. A script that reads "Who has

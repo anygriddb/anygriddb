@@ -31,6 +31,7 @@ export const PERSON_EVENTS = [
   "role_given",
   "owner_named",
   "role_ending",
+  "access_review",
   "account_locked",
   "admin_access",
   "acting_as",
@@ -106,6 +107,9 @@ export const PERSON_EVENT_CATALOG: ReadonlyArray<PersonEventDefinition> = [
   // A role that ends within a week (ADR 0148): to whom it is given, and
   // to whoever may change it; theirs to choose how, as a role given is.
   { id: "role_ending", required: [], defaults: AT_ONCE, scoped: false },
+  // Roles to review (ADR 0150): to whoever has lines to answer, when the
+  // review starts and three days before its last day.
+  { id: "access_review", required: [], defaults: AT_ONCE, scoped: false },
   { id: "account_locked", required: [], defaults: AT_ONCE, scoped: false },
   emergency("admin_access", true),
   emergency("acting_as", false),

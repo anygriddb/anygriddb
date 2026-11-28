@@ -44,6 +44,7 @@ export const NO_PROOF: ReadonlySet<string> = new Set([
   "admin.exportAudit",
   "admin.exportAuthAudit",
   "admin.accessReport",
+  "admin.reviews.export",
   // Tries a connection and keeps nothing.
   "admin.oidc.test",
   "admin.saml.test",

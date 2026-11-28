@@ -744,6 +744,11 @@ msgstr "{count, plural, one {# API token revoked} other {# API tokens revoked}}"
 msgid "{count, plural, one {# link was not put back: the row on its other side is locked or signed.} other {# links were not put back: the rows on their other side are locked or signed.}}"
 msgstr "{count, plural, one {# link was not put back: the row on its other side is locked or signed.} other {# links were not put back: the rows on their other side are locked or signed.}}"
 
+#: components/shell/notification-items.ts
+#: components/shell/reviews-to-answer.tsx
+msgid "{count, plural, one {# role} other {# roles}}"
+msgstr "{count, plural, one {# role} other {# roles}}"
+
 #: components/admin/sources-tab.tsx
 msgid "{count, plural, one {# table added to {base}} other {# tables added to {base}}}"
 msgstr "{count, plural, one {# table added to {base}} other {# tables added to {base}}}"
@@ -855,6 +860,10 @@ msgstr "{inserted, plural, one {# row added, {updated} updated, {failed} rejecte
 msgid "{inviter} invites you to {base} as {role}"
 msgstr "{inviter} invites you to {base} as {role}"
 
+#: components/admin/reviews-tab.tsx
+msgid "{kept, plural, one {# kept} other {# kept}}"
+msgstr "{kept, plural, one {# kept} other {# kept}}"
+
 #: components/shell/jobs-menu.tsx
 msgid "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
 msgstr "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
@@ -875,6 +884,18 @@ msgstr "{label}: {color}"
 #: components/views/form-files.tsx
 msgid "{left, plural, one {# file was not added: a cell holds {MAX_CELL_FILES} at most} other {# files were not added: a cell holds {MAX_CELL_FILES} at most}}"
 msgstr "{left, plural, one {# file was not added: a cell holds {MAX_CELL_FILES} at most} other {# files were not added: a cell holds {MAX_CELL_FILES} at most}}"
+
+#: components/reviews/managed-review-page.tsx
+msgid "{left, plural, one {# role left to answer} other {# roles left to answer}}"
+msgstr "{left, plural, one {# role left to answer} other {# roles left to answer}}"
+
+#: components/admin/reviews-tab.tsx
+msgid "{lines, plural, one {of # role} other {of # roles}}"
+msgstr "{lines, plural, one {of # role} other {of # roles}}"
+
+#: components/admin/reviews-tab.tsx
+msgid "{lines, plural, one {Review started: # role to review} other {Review started: # roles to review}}"
+msgstr "{lines, plural, one {Review started: # role to review} other {Review started: # roles to review}}"
 
 #: components/admin/admin-overview.tsx
 msgid "{lockedCount, plural, one {locked account} other {locked accounts}}"
@@ -944,6 +965,10 @@ msgstr "{name} API"
 #: components/oauth/consent-page.tsx
 msgid "{name} asks to reach bases you choose, through the API and MCP. Your answer is sent to {host}."
 msgstr "{name} asks to reach bases you choose, through the API and MCP. Your answer is sent to {host}."
+
+#: components/shell/reviews-to-answer.tsx
+msgid "{name} asks you to review {roles} by {day}"
+msgstr "{name} asks you to review {roles} by {day}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} changed {fields} of “{row}” in {table}"
@@ -1089,6 +1114,10 @@ msgstr "{position} of {total}"
 msgid "{ready, plural, one {Add # person} other {Add # people}}"
 msgstr "{ready, plural, one {Add # person} other {Add # people}}"
 
+#: components/admin/reviews-tab.tsx
+msgid "{removed, plural, one {# removed} other {# removed}}"
+msgstr "{removed, plural, one {# removed} other {# removed}}"
+
 #: components/settings/second-factor.tsx
 msgid "{removingLabel} is your only second factor. Your backup codes stop working with it."
 msgstr "{removingLabel} is your only second factor. Your backup codes stop working with it."
@@ -1132,6 +1161,14 @@ msgstr "{size} MiB"
 #: lib/format-bytes.ts
 msgid "{size} TiB"
 msgstr "{size} TiB"
+
+#: components/admin/reviews-tab.tsx
+msgid "{toAnswer, plural, one {# role not reviewed} other {# roles not reviewed}}"
+msgstr "{toAnswer, plural, one {# role not reviewed} other {# roles not reviewed}}"
+
+#: components/admin/reviews-tab.tsx
+msgid "{toAnswer, plural, one {# role to answer} other {# roles to answer}}"
+msgstr "{toAnswer, plural, one {# role to answer} other {# roles to answer}}"
 
 #: components/admin/accounts-tab.tsx
 msgid "{total, plural, one {# account} other {# accounts}}"
@@ -1811,6 +1848,10 @@ msgstr "A restore point"
 msgid "A restore point of the base, kept on the instance"
 msgstr "A restore point of the base, kept on the instance"
 
+#: components/admin/reviews-tab.tsx
+msgid "A review lists every role held when it starts. Whoever manages each base's members keeps each role or removes it, by the review's last day; you answer the roles of Administration, and any other. Closed, it is kept with who answered what and when, to export."
+msgstr "A review lists every role held when it starts. Whoever manages each base's members keeps each role or removes it, by the review's last day; you answer the roles of Administration, and any other. Closed, it is kept with who answered what and when, to export."
+
 #: lib/errors.ts
 msgid "A role already has this name"
 msgstr "A role already has this name"
@@ -2171,6 +2212,13 @@ msgstr "Access denied"
 msgid "Access granted"
 msgstr "Access granted"
 
+#: components/admin/admin-sections.ts
+#: components/admin/review-page.tsx
+#: components/admin/reviews-tab.tsx
+#: components/shell/reviews-to-answer.tsx
+msgid "Access reviews"
+msgstr "Access reviews"
+
 #: components/admin/notifications-tab.tsx
 msgid "Access token"
 msgstr "Access token"
@@ -2237,6 +2285,7 @@ msgstr "Account locked"
 
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
+#: components/reviews/review-lines.tsx
 #: components/shell/notification-items.ts
 msgid "Account manager"
 msgstr "Account manager"
@@ -2672,6 +2721,7 @@ msgstr "Adds up the numbers and lists of numbers."
 
 #: components/admin/accesses-tab.tsx
 #: components/admin/admin-shell.tsx
+#: components/reviews/review-lines.tsx
 #: components/shell/command-palette.tsx
 #: components/shell/sidebar.tsx
 #: components/shell/user-menu.tsx
@@ -2796,6 +2846,7 @@ msgstr "Alerts"
 #: components/admin/sign-in-trail.tsx
 #: components/admin/support-tab.tsx
 #: components/admin/trails.tsx
+#: components/reviews/review-lines.tsx
 msgid "All"
 msgstr "All"
 
@@ -2903,6 +2954,14 @@ msgstr "Amount"
 #: components/fields/field-meta.tsx
 msgid "Amounts, quantities, percentages"
 msgstr "Amounts, quantities, percentages"
+
+#: components/reviews/managed-review-page.tsx
+msgid "An access review asks you to keep or remove each role on the bases whose members you manage, by {day}. Your own role is reviewed by someone else."
+msgstr "An access review asks you to keep or remove each role on the bases whose members you manage, by {day}. Your own role is reviewed by someone else."
+
+#: components/admin/trails.tsx
+msgid "An access review, as {format}"
+msgstr "An access review, as {format}"
 
 #: components/admin/limits-tab.tsx
 msgid "An account"
@@ -3041,6 +3100,14 @@ msgstr "An automation's wait"
 msgid "An email address, as a link"
 msgstr "An email address, as a link"
 
+#: components/reviews/review-lines.tsx
+msgid "an erased account"
+msgstr "an erased account"
+
+#: components/reviews/review-lines.tsx
+msgid "An erased account"
+msgstr "An erased account"
+
 #: components/fields/formula-docs.ts
 msgid "An error, shown in the cell with its message."
 msgstr "An error, shown in the cell with its message."
@@ -3118,6 +3185,10 @@ msgstr "Another row already holds this value, in a field of unique values"
 #: lib/known-text.ts
 msgid "Answer too large"
 msgstr "Answer too large"
+
+#: components/reviews/review-lines.tsx
+msgid "Answered"
+msgstr "Answered"
 
 #: components/admin/security-tab.tsx
 msgid "Any address"
@@ -3384,6 +3455,7 @@ msgstr "Attributes saved"
 
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
+#: components/reviews/review-lines.tsx
 #: components/shell/notification-items.ts
 msgid "Auditor"
 msgstr "Auditor"
@@ -3641,6 +3713,7 @@ msgstr "bases"
 #: components/admin/base-admin-page.tsx
 #: components/admin/health-tab.tsx
 #: components/admin/people-file-dialog.tsx
+#: components/admin/reviews-tab.tsx
 #: components/shell/command-palette.tsx
 #: components/shell/home-page.tsx
 #: components/shell/sidebar.tsx
@@ -3674,6 +3747,7 @@ msgstr "Bases are written \"Base name:role\", with a role among owner, editor, c
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/group-page.tsx
+#: components/admin/reviews-tab.tsx
 msgid "Bases of the instance"
 msgstr "Bases of the instance"
 
@@ -3820,6 +3894,7 @@ msgstr "Calls the push address of an Uptime Kuma monitor, with status up or down
 #: components/admin/limits-tab.tsx
 #: components/admin/notifications-tab.tsx
 #: components/admin/people-file-dialog.tsx
+#: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/sources-tab.tsx
 #: components/admin/step-up.tsx
@@ -3972,6 +4047,10 @@ msgstr "Changed {when} by you"
 msgid "Changed outside AnyGridDB since it was sealed"
 msgstr "Changed outside AnyGridDB since it was sealed"
 
+#: components/reviews/review-lines.tsx
+msgid "Changed since the review began"
+msgstr "Changed since the review began"
+
 #: components/admin/admin-sections.ts
 msgid "Changes"
 msgstr "Changes"
@@ -4118,6 +4197,10 @@ msgstr "Choose at least one person to notify."
 msgid "Choose at least one schedule, or the monitor will never be pinged by a job."
 msgstr "Choose at least one schedule, or the monitor will never be pinged by a job."
 
+#: components/admin/reviews-tab.tsx
+msgid "Choose the bases it covers, or every base."
+msgstr "Choose the bases it covers, or every base."
+
 #: components/fields/field-link-settings.tsx
 msgid "Choose the field it reads."
 msgstr "Choose the field it reads."
@@ -4133,6 +4216,10 @@ msgstr "Choose the last day the role gives."
 #: components/fields/field-link-settings.tsx
 msgid "Choose the link it reads through."
 msgstr "Choose the link it reads through."
+
+#: components/admin/reviews-tab.tsx
+msgid "Choose the review's last day."
+msgstr "Choose the review's last day."
 
 #: components/settings/notification-preferences.tsx
 msgid "Choose, for each kind of notice, where you want to hear it. Some security notices cannot leave email."
@@ -4249,9 +4336,25 @@ msgstr "Close it now"
 msgid "Close the navigation"
 msgstr "Close the navigation"
 
+#: components/admin/review-page.tsx
+msgid "Close the review"
+msgstr "Close the review"
+
+#: components/admin/review-page.tsx
+msgid "Close the review {name}?"
+msgstr "Close the review {name}?"
+
 #: components/admin/settings-tab.tsx
 msgid "Closed"
 msgstr "Closed"
+
+#: components/admin/reviews-tab.tsx
+msgid "Closed on {day}"
+msgstr "Closed on {day}"
+
+#: components/admin/review-page.tsx
+msgid "Closed on {day} by {by}. Nothing is answered after."
+msgstr "Closed on {day} by {by}. Nothing is answered after."
 
 #: components/admin/identity-tab.tsx
 msgid "Closes every mail the instance writes, in the language of the mail: who sends it, how to reach them. Mail an automation or a webhook sends keeps the text its author wrote."
@@ -5336,6 +5439,7 @@ msgstr "Disable accounts nobody uses"
 #: components/admin/account-actions.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/support-tab.tsx
+#: components/reviews/review-lines.tsx
 msgid "Disabled"
 msgstr "Disabled"
 
@@ -5926,6 +6030,10 @@ msgstr "Every account's values go with it, and a rule that names it keeps no row
 msgid "Every active account"
 msgstr "Every active account"
 
+#: components/admin/reviews-tab.tsx
+msgid "Every base"
+msgstr "Every base"
+
 #: components/admin/accesses-tab.tsx
 msgid "Every base of its author"
 msgstr "Every base of its author"
@@ -6116,6 +6224,10 @@ msgstr "Export ready"
 #: components/settings/base-settings.tsx
 msgid "Export schema only"
 msgstr "Export schema only"
+
+#: components/admin/review-page.tsx
+msgid "Export the review"
+msgstr "Export the review"
 
 #: components/table/view-toolbar.tsx
 msgid "Export view as CSV"
@@ -6446,6 +6558,7 @@ msgstr "Filter by this field"
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/group-page.tsx
+#: components/admin/reviews-tab.tsx
 msgid "Find a base"
 msgstr "Find a base"
 
@@ -6611,6 +6724,10 @@ msgstr "found the sealed values back"
 #: components/table/circuit-editor.tsx
 msgid "Four eyes"
 msgstr "Four eyes"
+
+#: components/admin/reviews-tab.tsx
+msgid "Fourth quarter"
+msgstr "Fourth quarter"
 
 #: components/grid/grid-header.tsx
 msgid "Freeze up to here"
@@ -7752,6 +7869,14 @@ msgstr "It goes to the trash for {days} days with its data, where its owners and
 msgid "It has not been read yet."
 msgstr "It has not been read yet."
 
+#: components/reviews/review-lines.tsx
+msgid "It is taken away at once, on the change trail under your name, with the review as its reason."
+msgstr "It is taken away at once, on the change trail under your name, with the review as its reason."
+
+#: components/admin/reviews-tab.tsx
+msgid "It lists the roles held now in what it covers. Whoever has roles to answer is told now, and again three days before its last day."
+msgstr "It lists the roles held now in what it covers. Whoever has roles to answer is told now, and again three days before its last day."
+
 #: lib/trash.tsx
 msgid "It stays in the trash for {days} days."
 msgstr "It stays in the trash for {days} days."
@@ -7905,6 +8030,10 @@ msgstr "Jump to the edge of the grid"
 msgid "Kanban"
 msgstr "Kanban"
 
+#: components/reviews/review-lines.tsx
+msgid "Keep"
+msgstr "Keep"
+
 #: components/admin/security-tab.tsx
 msgid "Keep changes for"
 msgstr "Keep changes for"
@@ -7920,6 +8049,14 @@ msgstr "Keep events for"
 #: components/admin/security-tab.tsx
 msgid "Keep restore points for"
 msgstr "Keep restore points for"
+
+#: components/reviews/review-lines.tsx
+msgid "Keep the role of {whose} on {where}"
+msgstr "Keep the role of {whose} on {where}"
+
+#: components/reviews/review-lines.tsx
+msgid "Kept by {by} on {day}"
+msgstr "Kept by {by} on {day}"
 
 #: components/settings/restore-points.tsx
 msgid "kept until {date}"
@@ -8000,6 +8137,7 @@ msgstr "Last batch sent {sent}, number {batch}."
 msgid "Last checked {date}"
 msgstr "Last checked {date}"
 
+#: components/admin/reviews-tab.tsx
 #: components/settings/role-end.tsx
 msgid "Last day"
 msgstr "Last day"
@@ -8185,6 +8323,10 @@ msgstr "Lines of the log Administration shows"
 #: components/table/import-dialog.tsx
 msgid "Lines replaced by a later line"
 msgstr "Lines replaced by a later line"
+
+#: components/reviews/review-lines.tsx
+msgid "Lines shown"
+msgstr "Lines shown"
 
 #: components/admin/account-actions.tsx
 #: components/admin/trails.tsx
@@ -8884,6 +9026,7 @@ msgstr "N days ago"
 #: components/admin/identity-tab.tsx
 #: components/admin/notifications-tab.tsx
 #: components/admin/oauth-clients-tab.tsx
+#: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/scim-tab.tsx
 #: components/admin/sources-tab.tsx
@@ -8920,6 +9063,10 @@ msgstr "Name or email"
 #: components/settings/profile-form.tsx
 msgid "Name saved"
 msgstr "Name saved"
+
+#: components/admin/reviews-tab.tsx
+msgid "Name the review."
+msgstr "Name the review."
 
 #: components/shell/new-table-dialog.tsx
 msgid "Name, Notes, and a Status list."
@@ -9069,6 +9216,7 @@ msgid "Newer release"
 msgstr "Newer release"
 
 #: components/admin/admin-list.tsx
+#: components/reviews/review-lines.tsx
 msgid "Next"
 msgstr "Next"
 
@@ -9206,6 +9354,7 @@ msgstr "No backup has succeeded yet: every one reported so far failed."
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/group-page.tsx
+#: components/admin/reviews-tab.tsx
 msgid "No base by that name"
 msgstr "No base by that name"
 
@@ -9427,6 +9576,15 @@ msgstr "No restore point yet."
 msgid "No results"
 msgstr "No results"
 
+#: components/admin/reviews-tab.tsx
+msgid "No review yet."
+msgstr "No review yet."
+
+#: components/admin/review-page.tsx
+#: components/reviews/managed-review-page.tsx
+msgid "No role here."
+msgstr "No role here."
+
 #: components/admin/roles-tab.tsx
 msgid "No role made here yet."
 msgstr "No role made here yet."
@@ -9614,6 +9772,10 @@ msgstr "Not locked"
 msgid "Not measured for this file store"
 msgstr "Not measured for this file store"
 
+#: components/reviews/review-lines.tsx
+msgid "Not reviewed"
+msgstr "Not reviewed"
+
 #: components/table/import-dialog.tsx
 msgid "Not said: refuse 1,234, and read 1.234 with a decimal point"
 msgstr "Not said: refuse 1,234, and read 1.234 with a decimal point"
@@ -9634,6 +9796,7 @@ msgstr "Not set"
 msgid "Not watched"
 msgstr "Not watched"
 
+#: components/reviews/review-lines.tsx
 #: components/settings/restore-points.tsx
 msgid "Note (optional)"
 msgstr "Note (optional)"
@@ -9669,6 +9832,14 @@ msgstr "Nothing earlier yet."
 msgid "Nothing here yet."
 msgstr "Nothing here yet."
 
+#: lib/errors.ts
+msgid "Nothing in what you chose holds a role to review"
+msgstr "Nothing in what you chose holds a role to review"
+
+#: components/admin/review-page.tsx
+msgid "Nothing is answered after. A role nobody answered stays as it is, and the review says it was not reviewed."
+msgstr "Nothing is answered after. A role nobody answered stays as it is, and the review says it was not reviewed."
+
 #: components/admin/relaxations-tab.tsx
 msgid "Nothing is relaxed: every requirement is strict."
 msgstr "Nothing is relaxed: every requirement is strict."
@@ -9676,6 +9847,11 @@ msgstr "Nothing is relaxed: every requirement is strict."
 #: components/shell/home-page.tsx
 msgid "Nothing is waiting for you."
 msgstr "Nothing is waiting for you."
+
+#: components/admin/review-page.tsx
+#: components/reviews/managed-review-page.tsx
+msgid "Nothing left to answer."
+msgstr "Nothing left to answer."
 
 #: components/admin/trails.tsx
 msgid "Nothing matches. Every write to a base, its fields, and its roles shows here, and every export, with who made it."
@@ -10035,6 +10211,14 @@ msgstr "Open this base to read it?"
 #: components/admin/settings-tab.tsx
 msgid "Open to anyone"
 msgstr "Open to anyone"
+
+#: components/admin/reviews-tab.tsx
+msgid "Open until {day}"
+msgstr "Open until {day}"
+
+#: components/admin/review-page.tsx
+msgid "Open until {day}. Started on {started} by {by}."
+msgstr "Open until {day}. Started on {started} by {by}."
 
 #: components/dashboards/view-widget.tsx
 msgid "Open view"
@@ -10531,6 +10715,7 @@ msgid "Preview: {name}"
 msgstr "Preview: {name}"
 
 #: components/admin/admin-list.tsx
+#: components/reviews/review-lines.tsx
 msgid "Previous"
 msgstr "Previous"
 
@@ -11052,6 +11237,7 @@ msgstr "Reload the page"
 #: components/admin/notifications-tab.tsx
 #: components/admin/settings-tab.tsx
 #: components/fields/cell-editor.tsx
+#: components/reviews/review-lines.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/notification-preferences.tsx
 #: components/table/automations-dialog.tsx
@@ -11060,6 +11246,7 @@ msgid "Remove"
 msgstr "Remove"
 
 #: components/admin/accounts-tab.tsx
+#: components/admin/reviews-tab.tsx
 msgid "Remove {base}"
 msgstr "Remove {base}"
 
@@ -11161,6 +11348,18 @@ msgstr "Remove the logo"
 msgid "Remove the passkey"
 msgstr "Remove the passkey"
 
+#: components/reviews/review-lines.tsx
+msgid "Remove the role"
+msgstr "Remove the role"
+
+#: components/reviews/review-lines.tsx
+msgid "Remove the role of {whose} on {where}"
+msgstr "Remove the role of {whose} on {where}"
+
+#: components/reviews/review-lines.tsx
+msgid "Remove the role of {whose} on {where}?"
+msgstr "Remove the role of {whose} on {where}?"
+
 #: components/admin/integrations-tab.tsx
 msgid "Remove the saved collector"
 msgstr "Remove the saved collector"
@@ -11200,6 +11399,10 @@ msgstr "removed"
 #: components/admin/base-admin-members.tsx
 msgid "Removed {name} from the base"
 msgstr "Removed {name} from the base"
+
+#: components/reviews/review-lines.tsx
+msgid "Removed by {by} on {day}"
+msgstr "Removed by {by} on {day}"
 
 #: components/admin/accounts-tab.tsx
 msgid "Removed by the identity provider"
@@ -11480,6 +11683,10 @@ msgstr "Return to strict"
 msgid "Return to strict?"
 msgstr "Return to strict?"
 
+#: components/shell/reviews-to-answer.tsx
+msgid "Review"
+msgstr "Review"
+
 #: components/admin/notifications-banner.tsx
 msgid "Review integrations"
 msgstr "Review integrations"
@@ -11666,6 +11873,22 @@ msgstr "Roles on bases"
 #: components/admin/group-page.tsx
 msgid "Roles on tables"
 msgstr "Roles on tables"
+
+#: components/admin/limits-tab.tsx
+msgid "Roles one access review lists"
+msgstr "Roles one access review lists"
+
+#: components/admin/review-page.tsx
+msgid "Roles reviewed"
+msgstr "Roles reviewed"
+
+#: components/reviews/managed-review-page.tsx
+msgid "Roles to review"
+msgstr "Roles to review"
+
+#: components/settings/person-event-labels.ts
+msgid "Roles to review for an access review"
+msgstr "Roles to review for an access review"
 
 #: components/fields/field-meta.tsx
 msgid "Rollup"
@@ -13084,6 +13307,7 @@ msgstr "Source code"
 
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
+#: components/reviews/review-lines.tsx
 #: components/shell/notification-items.ts
 msgid "Source manager"
 msgstr "Source manager"
@@ -13180,6 +13404,10 @@ msgstr "Star"
 msgid "Start"
 msgstr "Start"
 
+#: components/admin/reviews-tab.tsx
+msgid "Start a review"
+msgstr "Start a review"
+
 #: components/admin/notifications-tab.tsx
 msgid "Start address"
 msgstr "Start address"
@@ -13195,6 +13423,10 @@ msgstr "Start or end of the row ({mod}: of the grid)"
 #: components/admin/attributes-tab.tsx
 msgid "Start the name with a letter from A to Z."
 msgstr "Start the name with a letter from A to Z."
+
+#: components/admin/reviews-tab.tsx
+msgid "Start the review"
+msgstr "Start the review"
 
 #: components/shell/new-base-dialog.tsx
 msgid "Start with no table, or import a file."
@@ -13411,6 +13643,7 @@ msgstr "Suppliers"
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 #: components/admin/admin-sections.ts
+#: components/reviews/review-lines.tsx
 #: components/shell/notification-items.ts
 msgid "Support"
 msgstr "Support"
@@ -13598,6 +13831,10 @@ msgstr "Take a circuit's steps"
 msgid "Take the steps of a table's circuit that name this role, or the role of owners or editors it stands for. Validating needs no right to edit or lock."
 msgstr "Take the steps of a table's circuit that name this role, or the role of owners or editors it stands for. Validating needs no right to edit or lock."
 
+#: components/reviews/review-lines.tsx
+msgid "Taken away since the review began"
+msgstr "Taken away since the review began"
+
 #: components/table/view-toolbar.tsx
 msgid "Tall"
 msgstr "Tall"
@@ -13721,6 +13958,14 @@ msgstr "That match"
 msgid "That match (optional):"
 msgstr "That match (optional):"
 
+#: components/shell/notification-items.ts
+msgid "The access review {review} asks you to review {roles} by {day}"
+msgstr "The access review {review} asks you to review {roles} by {day}"
+
+#: components/shell/notification-items.ts
+msgid "The access review {review} ends on {day}: {roles} still to review"
+msgstr "The access review {review} ends on {day}: {roles} still to review"
+
 #: components/admin/account-actions.tsx
 msgid "The account forgets which identity of the provider it belongs to. The next sign-on with its address binds it again. For an account made again at the provider; otherwise someone else with that address there could take it."
 msgstr "The account forgets which identity of the provider it belongs to. The next sign-on with its address binds it again. For an account made again at the provider; otherwise someone else with that address there could take it."
@@ -13820,6 +14065,10 @@ msgstr "The base's alone ({role})"
 #: components/admin/trails.tsx
 msgid "The base's file, as {format}"
 msgstr "The base's file, as {format}"
+
+#: components/admin/reviews-tab.tsx
+msgid "The bases chosen"
+msgstr "The bases chosen"
 
 #: lib/clipboard.ts
 msgid "The browser refused to copy: select the text and copy it."
@@ -14051,6 +14300,10 @@ msgstr "The first rows as {name} reads them"
 #: components/views/form-view.tsx
 msgid "The form closes before it opens: its link takes no answer."
 msgstr "The form closes before it opens: its link takes no answer."
+
+#: components/reviews/review-lines.tsx
+msgid "The group {group}"
+msgstr "The group {group}"
 
 #: components/settings/table-rules-panel.tsx
 msgid "The group {name} also holds a role on the base, which gives this table whole: a rule cannot narrow it. Remove the group's role on the base to narrow it here."
@@ -14364,6 +14617,10 @@ msgstr "The role of {name} on {where} ({role}) lasts until {day}"
 #: components/shell/notification-items.ts
 msgid "The role of the group {group} on {where} ({role}) lasts until {day}"
 msgstr "The role of the group {group} on {where} ({role}) lasts until {day}"
+
+#: components/admin/reviews-tab.tsx
+msgid "The roles of Administration too: support, auditors, account and source managers"
+msgstr "The roles of Administration too: support, auditors, account and source managers"
 
 #: components/table/automations-dialog.tsx
 msgid "The row can still be restored from the deleted rows; the history keeps the automation's name."
@@ -14795,6 +15052,10 @@ msgstr "They stay for {days} days with their data, then are deleted permanently.
 #: components/admin/account-actions.tsx
 msgid "They will manage every account, the instance's settings, and who sees which base. Their next action asks for a second factor."
 msgstr "They will manage every account, the instance's settings, and who sees which base. Their next action asks for a second factor."
+
+#: components/reviews/managed-review-page.tsx
+msgid "This access review is closed: nothing is answered after."
+msgstr "This access review is closed: nothing is answered after."
 
 #: lib/errors.ts
 msgid "This account already exists"
@@ -15230,6 +15491,14 @@ msgid "This restore point no longer exists"
 msgstr "This restore point no longer exists"
 
 #: lib/errors.ts
+msgid "This review is closed: nothing is answered after"
+msgstr "This review is closed: nothing is answered after"
+
+#: lib/errors.ts
+msgid "This role changed or went since the review began: there is nothing to answer"
+msgstr "This role changed or went since the review began: there is nothing to answer"
+
+#: lib/errors.ts
 msgid "This role no longer exists"
 msgstr "This role no longer exists"
 
@@ -15498,6 +15767,10 @@ msgstr "TLS error"
 msgid "To"
 msgstr "To"
 
+#: components/reviews/review-lines.tsx
+msgid "To answer"
+msgstr "To answer"
+
 #: components/auth/confirm-signup-page.tsx
 msgid "To create the account of {email}, enter the password you chose when signing up."
 msgstr "To create the account of {email}, enter the password you chose when signing up."
@@ -15588,6 +15861,10 @@ msgstr "Too many jobs running: wait for one to finish"
 #: lib/errors.ts
 msgid "Too many recipients (500 at most per send)"
 msgstr "Too many recipients (500 at most per send)"
+
+#: lib/errors.ts
+msgid "Too many roles for one review: choose fewer bases"
+msgstr "Too many roles for one review: choose fewer bases"
 
 #: lib/errors.ts
 msgid "Too many rows (100,000 at most)"
@@ -16849,6 +17126,14 @@ msgstr "Your own account: from your settings"
 #: components/admin/alerts-section.tsx
 msgid "Your own choice, by email and in your notifications: the other administrators keep theirs, and every alert still shows here."
 msgstr "Your own choice, by email and in your notifications: the other administrators keep theirs, and every alert still shows here."
+
+#: lib/errors.ts
+msgid "Your own role is reviewed by someone else"
+msgstr "Your own role is reviewed by someone else"
+
+#: components/reviews/review-lines.tsx
+msgid "Your own role: someone else reviews it"
+msgstr "Your own role: someone else reviews it"
 
 #: components/settings/second-factor.tsx
 msgid "Your passkeys"

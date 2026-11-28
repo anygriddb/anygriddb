@@ -81,6 +81,7 @@ export function ChangesTrail({
         view: t`A view's rows, as ${{ format }}`,
         base: t`The base's file, as ${{ format }}`,
         access_report: t`Who has access, as ${{ format }}`,
+        access_review: t`An access review, as ${{ format }}`,
         change_trail: t`The change trail, as ${{ format }}`,
         sign_in_trail: t`The sign-in trail, as ${{ format }}`,
         restore_point: t`A restore point of the base, kept on the instance`,

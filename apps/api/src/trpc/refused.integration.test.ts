@@ -35,6 +35,7 @@ import {
   watchDemands,
 } from "../access/declaration.js";
 import { declareRoutes } from "../access/routes.js";
+import { startReview } from "../data/access-reviews.js";
 import { authorizeGrid } from "../auth/access.js";
 import { keyRing } from "../auth/key-ring.js";
 import { runQueuedAutomation } from "../automations.js";
@@ -324,6 +325,21 @@ describe("every way in refuses whom its declared permission is missing", () => {
       });
     }
     every = await madeRole("Every permission", [...PERMISSIONS]);
+    // A review of the world's base (ADR 0150), and its owner's line.
+    const review = await startReview(db, ownerId, {
+      name: "Walk",
+      dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+      baseIds: [base.id],
+      administration: false,
+    });
+    world.lineId = (
+      await db
+        .selectFrom("accessReviewLines")
+        .select("id")
+        .where("reviewId", "=", review.id)
+        .where("userId", "=", ownerId)
+        .executeTakeFirstOrThrow()
+    ).id;
     // Every part of Administration but those that give one permission.
     for (const permission of INSTANCE_PERMISSIONS) {
       const [page, id] = await person(`lacking-${permission}`);

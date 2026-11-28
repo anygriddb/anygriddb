@@ -21,6 +21,7 @@ export function usePersonEventLabels(): {
       role_given: t`Role given on a base you own`,
       owner_named: t`Someone made an owner`,
       role_ending: t`A role that ends within a week`,
+      access_review: t`Roles to review for an access review`,
       account_locked: t`Another account locked (administrators)`,
       admin_access: t`Administrator opened a base you own`,
       acting_as: t`Administrator acting as you`,

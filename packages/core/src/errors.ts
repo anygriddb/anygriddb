@@ -126,6 +126,17 @@ export const ERRORS = {
   end_in_past: [BAD, "The end is past"],
   /** No role of their own here, to end. */
   role_not_given: [404, "No role given here"],
+  // A review of who has access (ADR 0150).
+  /** Nothing in what the review covers holds a role. */
+  review_empty: [BAD, "Nothing to review"],
+  /** More roles than one review copies (`review.lines`). */
+  review_too_large: [BAD, "Too many roles for one review"],
+  /** Closed: nothing is answered after. */
+  review_closed: [409, "The review is closed"],
+  /** Nobody answers for their own role. */
+  review_own_role: [403, "Nobody reviews their own role"],
+  /** The role changed or went since the review began: no answer. */
+  review_line_changed: [409, "The role changed since the review began"],
   /**
    * A rule narrows only the role it comes with (ADR 0131): it needs a
    * role given on its table, and none on the base that gives it whole.

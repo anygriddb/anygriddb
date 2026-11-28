@@ -14,6 +14,7 @@ const EXPORT_KINDS = [
   "base",
   "restore_point",
   "access_report",
+  "access_review",
   "change_trail",
   "sign_in_trail",
 ] as const;

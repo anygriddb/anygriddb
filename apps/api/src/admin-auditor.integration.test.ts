@@ -164,7 +164,9 @@ describe("the auditor", () => {
     const changes = PROCEDURES.filter(
       ({ type, declaration }) => !auditorOpen(type, declaration),
     );
-    // The rule leaves the auditor three mutations, and takes one read away.
+    // The rule leaves the auditor four mutations, the exports of the
+    // trails, of who has access and of an access review (ADR 0150), and
+    // takes one read away.
     expect(
       PROCEDURES.filter(
         ({ type, declaration }) =>
@@ -176,6 +178,7 @@ describe("the auditor", () => {
       "admin.accessReport",
       "admin.exportAudit",
       "admin.exportAuthAudit",
+      "admin.reviews.export",
     ]);
     expect(
       changes.filter(({ type }) => type === "query").map(({ path }) => path),
