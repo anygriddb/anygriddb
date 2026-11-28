@@ -2,6 +2,7 @@ import { INSTANCE_DEFAULTS } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import { EN, FR } from "./mail.test-helpers.js";
 import {
+  roleEndingMail,
   adminAccessMailBody,
   adminAccessMailSubject,
   emailOtpMailBody,
@@ -272,5 +273,58 @@ describe("an administrator's way into a base (ADR 0074)", () => {
     const body = adminAccessMailBody(EN, notice, link);
     expect(body).toContain("gave themselves the role of owner");
     expect(body).toContain("Its only owner left.");
+  });
+});
+
+describe("a notice before a role ends (ADR 0148)", () => {
+  const endsAt = new Date("2026-12-05T23:00:00Z");
+
+  it("tells the person whose role it is, and how to keep it", () => {
+    const mail = roleEndingMail(EN, {
+      scope: "table",
+      to: "holder",
+      endsAt,
+      link: "https://grid.example.org/b/1",
+      role: "viewer",
+      base: "Ward",
+      table: "Patients",
+    });
+    expect(mail.subject).toBe(
+      `${EN.name}: your role on "Ward › Patients" ends soon`,
+    );
+    expect(mail.text).toContain("(viewer) gives nothing from 5 December 2026");
+    expect(mail.text).toContain("ask whoever manages the base's members");
+  });
+
+  it("names a group to whoever may change its role, in French as written", () => {
+    const mail = roleEndingMail(FR, {
+      scope: "base",
+      to: "manager",
+      endsAt,
+      link: "https://grid.example.org/b/1/settings",
+      role: "editor",
+      base: "Ward",
+      group: "Nuit",
+    });
+    expect(mail.subject).toBe(
+      `${FR.name}\u00a0: le rôle donné au groupe Nuit sur «\u00a0Ward\u00a0» prend bientôt fin`,
+    );
+    expect(mail.text).toContain("à partir du 5 décembre 2026");
+    expect(mail.text).toContain("là où il est donné\u00a0:\nhttps://");
+  });
+
+  it("names a role of Administration, never an administrator's", () => {
+    const mail = roleEndingMail(EN, {
+      scope: "instance",
+      to: "manager",
+      endsAt,
+      link: "https://grid.example.org/admin/people/accounts/1",
+      role: "auditor",
+      person: "Audrey",
+    });
+    expect(mail.subject).toBe(
+      `${EN.name}: the auditor role of Audrey ends soon`,
+    );
+    expect(mail.text).not.toContain("administrator role");
   });
 });

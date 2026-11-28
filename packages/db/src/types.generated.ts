@@ -141,6 +141,7 @@ export type NotificationKind =
   | "mention"
   | "owner_named"
   | "reply"
+  | "role_ending"
   | "role_given"
   | "row_changed"
   | "webhook_disabled";
@@ -988,6 +989,12 @@ export interface RestorePoints {
   size: Int8;
 }
 
+export interface RoleEndNotices {
+  attributionId: string;
+  endsAt: Timestamp;
+  toldAt: Generated<Timestamp>;
+}
+
 export interface RowSignatures {
   displayName: string;
   fingerprint: string | null;
@@ -1313,6 +1320,7 @@ export interface DB {
   relaxations: Relaxations;
   releaseStatus: ReleaseStatus;
   restorePoints: RestorePoints;
+  roleEndNotices: RoleEndNotices;
   rowSignatures: RowSignatures;
   sessions: Sessions;
   signupRequests: SignupRequests;

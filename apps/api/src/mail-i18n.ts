@@ -1,5 +1,6 @@
 import {
   PRODUCT_NAME,
+  type InstanceCaller,
   type Role,
   WEBHOOK_FAILURE_LIMIT,
   type AlertKind,
@@ -398,6 +399,118 @@ export function securityMailBody(
     case "inactive_disabled":
       return `Your ${voice.name} account was not used for ${String(notice.days)} days: it is disabled, and its API tokens stop working. Its data stays.\n\nTo get it back, ask an administrator to enable it again.`;
   }
+}
+
+/**
+ * A notice before a role ends (ADR 0148): to whom the role is given, or to
+ * whoever may change it, with the instant it gives nothing from. A role
+ * on a base or a table is named by its key or a made role's name; a role
+ * of Administration that ends is never an administrator's.
+ */
+export type RoleEndingNotice = {
+  endsAt: Date;
+  to: "holder" | "manager";
+  link: string;
+} & (
+  | {
+      scope: "instance";
+      role: Exclude<InstanceCaller, "administrator">;
+      person: string;
+    }
+  | {
+      scope: "base" | "table";
+      role: string;
+      base: string;
+      table?: string;
+      /** Whose it is, for whoever may change it: a person or a group. */
+      person?: string;
+      group?: string;
+    }
+);
+
+const ADMINISTRATION_ROLES: Record<
+  MailLocale,
+  Record<Exclude<InstanceCaller, "administrator">, string>
+> = {
+  en: {
+    support: "support role",
+    auditor: "auditor role",
+    account_manager: "account manager role",
+    source_manager: "source manager role",
+  },
+  fr: {
+    support: "rôle de support",
+    auditor: "rôle d’auditeur",
+    account_manager: "rôle de gestionnaire des comptes",
+    source_manager: "rôle de gestionnaire des sources",
+  },
+};
+
+export function roleEndingMail(
+  voice: MailVoice,
+  notice: RoleEndingNotice,
+): { subject: string; text: string } {
+  const fr = voice.locale === "fr";
+  const from = moment(voice.locale, notice.endsAt);
+  const said = (subject: string, body: string) => ({
+    subject: `${voice.name}${fr ? "\u00a0: " : ": "}${subject}`,
+    text: body,
+  });
+  if (notice.scope === "instance") {
+    const role = ADMINISTRATION_ROLES[voice.locale][notice.role];
+    if (notice.to === "holder") {
+      return fr
+        ? said(
+            `votre ${role} prend bientôt fin`,
+            `Votre ${role} sur ${voice.name} ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à un administrateur.\n\n${notice.link}`,
+          )
+        : said(
+            `your ${role} ends soon`,
+            `Your ${role} on ${voice.name} gives nothing from ${from}.\n\nTo keep it, ask an administrator.\n\n${notice.link}`,
+          );
+    }
+    return fr
+      ? said(
+          `le ${role} donné à ${notice.person} prend bientôt fin`,
+          `Le ${role} donné à ${notice.person} ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, sur sa page\u00a0:\n${notice.link}`,
+        )
+      : said(
+          `the ${role} of ${notice.person} ends soon`,
+          `The ${role} of ${notice.person} gives nothing from ${from}.\n\nTo keep it, give it another end, or none, on their page:\n${notice.link}`,
+        );
+  }
+  const where = tableQuoted(
+    voice.locale,
+    notice.table ? `${notice.base} › ${notice.table}` : notice.base,
+  );
+  const role = roleName(voice.locale, notice.role);
+  if (notice.to === "holder") {
+    return fr
+      ? said(
+          `votre rôle sur ${where} prend bientôt fin`,
+          `Votre rôle sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à qui gère les membres de la base.\n\n${notice.link}`,
+        )
+      : said(
+          `your role on ${where} ends soon`,
+          `Your role on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, ask whoever manages the base's members.\n\n${notice.link}`,
+        );
+  }
+  const whose = fr
+    ? notice.group
+      ? `au groupe ${notice.group}`
+      : `à ${notice.person ?? "—"}`
+    : notice.group
+      ? `the group ${notice.group}`
+      : (notice.person ?? "—");
+  return fr
+    ? said(
+        `le rôle donné ${whose} sur ${where} prend bientôt fin`,
+        `Le rôle donné ${whose} sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, là où il est donné\u00a0:\n${notice.link}`,
+      )
+    : said(
+        `the role of ${whose} on ${where} ends soon`,
+        `The role of ${whose} on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, give it another end, or none, where it is given:\n${notice.link}`,
+      );
 }
 
 /** An open alert as a mail names it (ROADMAP #25). */
