@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.15.4 - 2026-11-28
+
+Nothing to do before or after upgrading.
+
 ### Changed
 
 - A field someone sees on some rows only reads "Hidden" on the others,
