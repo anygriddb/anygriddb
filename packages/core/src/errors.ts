@@ -120,6 +120,8 @@ export const ERRORS = {
   role_beyond_reach: [403, "Role beyond the giver's own"],
   /** A base keeps an owner (ADR 0146). */
   owner_never_ends: [BAD, "An owner's role does not end"],
+  /** The instance keeps its administrators: theirs does not end. */
+  administrator_never_ends: [BAD, "An administrator's role does not end"],
   /** A role's end is a day to come. */
   end_in_past: [BAD, "The end is past"],
   /** No role of their own here, to end. */

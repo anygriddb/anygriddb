@@ -2,7 +2,12 @@
  * Who sees which base: roles given from Administration, invitations,
  * what leaves the instance, and an administrator's own way in.
  */
-import { AppError, givenRoleSchema, trimEndRun } from "@anygriddb/core";
+import {
+  AppError,
+  baseRoleEndInputSchema,
+  givenRoleSchema,
+  trimEndRun,
+} from "@anygriddb/core";
 import { z } from "zod";
 import {
   listPendingInvitations,
@@ -22,7 +27,8 @@ import { listAllTrashedBases, restoreBase, trashBase } from "../data/trash.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { sendMail, smtpReady, smtpRefusal } from "../mail.js";
 import { invitationMailBody, invitationMailSubject } from "../mail-i18n.js";
-import { assertGrantable, listBaseChoices } from "../admin.js";
+import { assertGrantable, assertLiveBase, listBaseChoices } from "../admin.js";
+import { setRoleEnd } from "../data/role-ends.js";
 import { readMailVoice } from "../settings.js";
 import { publishCatalog } from "../realtime/channels.js";
 import {
@@ -148,6 +154,41 @@ export const adminBaseProcedures = {
         ctx.req.log.info(
           { actor: admin.id, target: input.userId, base: input.baseId },
           "base role removed by administrator",
+        );
+        return { ok: true as const };
+      }),
+    ),
+  /**
+   * When a person's or a group's role on a base ends, or no end (ADR
+   * 0147): from their account's or their group's page, or the base's, as
+   * an administrator gives any base's roles. An owner's does not end.
+   */
+  setBaseRoleEnd: asking({ asks: ["access.grant"] })
+    .input(baseRoleEndInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const admin = await requireInstance(ctx);
+        if ("userId" in input) await assertGrantable(ctx.db, input);
+        else await assertLiveBase(ctx.db, input.baseId);
+        await setRoleEnd(ctx.db, admin.id, {
+          scope: "base",
+          scopeId: input.baseId,
+          subject:
+            "userId" in input
+              ? { userId: input.userId }
+              : { groupId: input.groupId },
+          endsAt: input.endsAt ? new Date(input.endsAt) : null,
+        });
+        ctx.req.log.info(
+          {
+            actor: admin.id,
+            ...("userId" in input
+              ? { target: input.userId }
+              : { group: input.groupId }),
+            base: input.baseId,
+            ends: input.endsAt !== null,
+          },
+          "base role end set by administrator",
         );
         return { ok: true as const };
       }),

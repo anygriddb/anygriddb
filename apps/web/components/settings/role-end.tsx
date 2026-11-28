@@ -24,6 +24,47 @@ export type RoleEndTarget = {
   scopeId: string;
 } & ({ userId: string } | { groupId: string });
 
+/** Sets a role's end where the role is given, in the base's settings. */
+export function endWhereGiven(target: RoleEndTarget) {
+  return (endsAt: string | null) =>
+    trpc.catalog.setRoleEnd.mutate({ ...target, endsAt });
+}
+
+/**
+ * Whose role it is, as its list names it: a person's or a group's (the
+ * base's settings), a role on a base (an account's or a group's page in
+ * Administration), a role of Administration by its name.
+ */
+export type RoleEndOf =
+  { holder: string } | { base: string } | { role: string };
+
+/** What the control and its dialog are called, for one role. */
+function useRoleEndWords(of: RoleEndOf) {
+  const { t } = useLingui();
+  if ("holder" in of) {
+    const name = of.holder;
+    return {
+      until: (day: string) => t`Until ${{ day }} for the role of ${{ name }}`,
+      none: t`No end for the role of ${{ name }}`,
+      title: t`When does the role of ${{ name }} end?`,
+    };
+  }
+  if ("base" in of) {
+    const base = of.base;
+    return {
+      until: (day: string) => t`Until ${{ day }} for the role on ${{ base }}`,
+      none: t`No end for the role on ${{ base }}`,
+      title: t`When does the role on ${{ base }} end?`,
+    };
+  }
+  const role = of.role;
+  return {
+    until: (day: string) => t`Until ${{ day }} for the role ${{ role }}`,
+    none: t`No end for the role ${{ role }}`,
+    title: t`When does the role ${{ role }} end?`,
+  };
+}
+
 /**
  * The last day a role gives: the day before the instant it stops giving
  * anything, in the reader's zone.
@@ -40,17 +81,19 @@ export function endAfter(lastDay: CalendarDate, zone: string): string {
 }
 
 /**
- * When a role ends (ADR 0146): "No end", or the last day it gives, set by
- * whoever could give it. An owner's role does not end: no control for it.
+ * When a role ends (ADR 0146, 0147): "No end", or the last day it gives,
+ * set by whoever could give it. An owner's role does not end, nor an
+ * administrator's: no control for either.
  */
 export function RoleEnd(props: {
-  target: RoleEndTarget;
+  /** Sends the instant the role stops giving, or null for no end. */
+  save: (endsAt: string | null) => Promise<unknown>;
   endsAt: string | null;
-  /** Whose role it is, a person or a group, as the list names them. */
-  name: string;
+  of: RoleEndOf;
   onChanged: () => Promise<unknown>;
 }) {
   const { t, i18n } = useLingui();
+  const words = useRoleEndWords(props.of);
   const when = useWhen();
   const zone = getLocalTimeZone();
   const [open, setOpen] = useState(false);
@@ -62,10 +105,7 @@ export function RoleEnd(props: {
 
   async function save(lastDay: CalendarDate | null) {
     const done = await run(async () => {
-      await trpc.catalog.setRoleEnd.mutate({
-        ...props.target,
-        endsAt: lastDay ? endAfter(lastDay, zone) : null,
-      });
+      await props.save(lastDay ? endAfter(lastDay, zone) : null);
       await props.onChanged();
     });
     if (done) setOpen(false);
@@ -78,11 +118,7 @@ export function RoleEnd(props: {
         variant="ghost"
         className="w-32 justify-start font-normal text-muted-foreground"
         // Its name starts with what it shows, and says whose role it is.
-        aria-label={
-          shown
-            ? t`Until ${{ day: shown }} for the role of ${{ name: props.name }}`
-            : t`No end for the role of ${{ name: props.name }}`
-        }
+        aria-label={shown ? words.until(shown) : words.none}
         onClick={() => {
           setDay(last);
           needs.clear();
@@ -93,7 +129,7 @@ export function RoleEnd(props: {
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          title={t`When does the role of ${{ name: props.name }} end?`}
+          title={words.title}
           description={t`It gives nothing from the day after the last one, and goes within the hour.`}
         >
           <div className="flex flex-col gap-1">
@@ -139,5 +175,20 @@ export function RoleEnd(props: {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * When a role ends, as text, where it is changed elsewhere (a group's
+ * role on a person's page) or by someone else: nothing when it does not.
+ */
+export function RoleEndText({ endsAt }: { endsAt: string | null }) {
+  const { t } = useLingui();
+  const when = useWhen();
+  if (!endsAt) return null;
+  const zone = getLocalTimeZone();
+  const day = when.day(lastDayOf(endsAt, zone).toDate(zone));
+  return (
+    <span className="text-xs text-muted-foreground">{t`Until ${{ day }}`}</span>
   );
 }

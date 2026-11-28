@@ -112,6 +112,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_permissions: msg`A role reads rows, and gives only the permissions listed`,
   role_beyond_reach: msg`You can give only a role that gives no more than yours`,
   owner_never_ends: msg`An owner's role does not end: a base keeps an owner`,
+  administrator_never_ends: msg`An administrator's role does not end: the instance keeps its administrators`,
   end_in_past: msg`Choose a day to come`,
   role_not_given: msg`They hold no role of their own here`,
   rule_binds_no_manager: msg`Whoever manages this table sets its rules: no rule narrows them`,

@@ -29,7 +29,7 @@ import { GroupRoles } from "./group-roles";
 import { BaseLinks } from "./base-links";
 import { RoleOptions, useRoleChoiceLabel } from "./role-options";
 import { RestorePoints } from "./restore-points";
-import { RoleEnd } from "./role-end";
+import { endWhereGiven, RoleEnd } from "./role-end";
 import { useRoleLabel } from "./role-label";
 import { TableRulesPanel } from "./table-rules-panel";
 import { WebhooksPanel } from "./webhooks-panel";
@@ -245,13 +245,13 @@ export function BaseSettings({ baseId }: { baseId: string }) {
                   member.given !== null &&
                   member.given !== "owner" ? (
                     <RoleEnd
-                      target={{
+                      save={endWhereGiven({
                         scope: "base",
                         scopeId: baseId,
                         userId: member.userId,
-                      }}
+                      })}
                       endsAt={member.endsAt}
-                      name={member.displayName}
+                      of={{ holder: member.displayName }}
                       onChanged={() =>
                         queryClient.invalidateQueries({
                           queryKey: api.catalog.members.queryKey({ baseId }),
@@ -676,13 +676,13 @@ function TableAccess({
             </Select>
             {person.tableGiven !== null && person.tableGiven !== "owner" ? (
               <RoleEnd
-                target={{
+                save={endWhereGiven({
                   scope: "table",
                   scopeId: tableId,
                   userId: person.userId,
-                }}
+                })}
                 endsAt={person.tableEndsAt}
-                name={person.displayName}
+                of={{ holder: person.displayName }}
                 onChanged={refreshAccess}
               />
             ) : (
@@ -711,13 +711,13 @@ function TableAccess({
             </Select>
             {group.tableGiven !== "owner" ? (
               <RoleEnd
-                target={{
+                save={endWhereGiven({
                   scope: "table",
                   scopeId: tableId,
                   groupId: group.groupId,
-                }}
+                })}
                 endsAt={group.tableEndsAt}
-                name={group.displayName}
+                of={{ holder: group.displayName }}
                 onChanged={refreshAccess}
               />
             ) : (

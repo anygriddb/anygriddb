@@ -503,6 +503,8 @@ export {
   givenRoleSchema,
   roleEndInputSchema,
   type RoleEndInput,
+  baseRoleEndInputSchema,
+  instanceRoleEndInputSchema,
   madeRoleInputSchema,
   type ColumnDefinition,
   type ExportFormat,

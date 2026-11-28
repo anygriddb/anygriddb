@@ -9,7 +9,7 @@ import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { givenValue } from "./role-label";
 import { RoleOptions } from "./role-options";
-import { RoleEnd } from "./role-end";
+import { endWhereGiven, RoleEnd } from "./role-end";
 
 /**
  * The roles a base gives to groups (local or from an identity provider):
@@ -85,13 +85,13 @@ export function GroupRoles(props: { baseId: string }) {
             </Select>
             {givenValue(item.role) !== "owner" ? (
               <RoleEnd
-                target={{
+                save={endWhereGiven({
                   scope: "base",
                   scopeId: props.baseId,
                   groupId: item.groupId,
-                }}
+                })}
                 endsAt={item.endsAt}
-                name={item.displayName}
+                of={{ holder: item.displayName }}
                 onChanged={refresh}
               />
             ) : (

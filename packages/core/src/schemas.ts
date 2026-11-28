@@ -17,7 +17,7 @@ import {
   rowSortSchema,
 } from "./query/read";
 import { MAX_BATCH_ROWS } from "./query/write";
-import { type Grant, PERMISSIONS, ROLES } from "./rbac";
+import { type Grant, INSTANCE_CALLERS, PERMISSIONS, ROLES } from "./rbac";
 import {
   MAX_VIEW_GROUPS,
   MAX_VIEW_SORTS,
@@ -540,16 +540,36 @@ export const givenRoleSchema = z.union([z.enum(ROLES), z.uuid()]);
  * When a role given on a base or a table ends (ADR 0146): the instant it
  * stops giving anything, or null for no end. A person's or a group's.
  */
+const endsAtSchema = z.iso.datetime({ offset: true }).nullable();
 const roleEndShape = {
   scope: z.enum(["base", "table"]),
   scopeId: z.uuid(),
-  endsAt: z.iso.datetime({ offset: true }).nullable(),
+  endsAt: endsAtSchema,
 };
 export const roleEndInputSchema = z.union([
   z.object({ ...roleEndShape, userId: z.uuid() }).strict(),
   z.object({ ...roleEndShape, groupId: z.uuid() }).strict(),
 ]);
 export type RoleEndInput = z.infer<typeof roleEndInputSchema>;
+
+/**
+ * When a person's or a group's role on a base ends, set from
+ * Administration (ADR 0147), where any base's roles are given.
+ */
+const baseRoleEndShape = { baseId: z.uuid(), endsAt: endsAtSchema };
+export const baseRoleEndInputSchema = z.union([
+  z.object({ ...baseRoleEndShape, userId: z.uuid() }).strict(),
+  z.object({ ...baseRoleEndShape, groupId: z.uuid() }).strict(),
+]);
+
+/** When someone's role of Administration ends (ADR 0147). */
+export const instanceRoleEndInputSchema = z
+  .object({
+    userId: z.uuid(),
+    role: z.enum(INSTANCE_CALLERS),
+    endsAt: endsAtSchema,
+  })
+  .strict();
 
 /** A role an administrator makes: its name and the permissions it gives. */
 export const madeRoleInputSchema = z.object({

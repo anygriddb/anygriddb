@@ -8,6 +8,18 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A role's end is set from Administration too, where the role is given:
+  an account's bases, a base's members and a group's roles on bases;
+  a group's role on a table shows its end there.
+- Support, an auditor, an account manager and a source manager may be
+  given their role until a day: on the account's page, under "Roles of
+  Administration". From the next day the role gives nothing, and the
+  hourly purge removes it; the sign-in trail says when an end is set,
+  taken away, and when the role ended. An administrator's role does not
+  end (ADR 0147).
+
 ## 0.15.4 - 2026-11-28
 
 Nothing to do before or after upgrading.

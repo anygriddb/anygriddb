@@ -21,6 +21,7 @@ import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 
 import { givenValue, useRoleLabel } from "../settings/role-label";
+import { RoleEnd, RoleEndText } from "../settings/role-end";
 import { RoleOptions } from "../settings/role-options";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
@@ -388,6 +389,22 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                     >
                       <RoleOptions />
                     </Select>
+                    {givenValue(row.role) !== "owner" ? (
+                      <RoleEnd
+                        save={(endsAt) =>
+                          trpc.admin.setBaseRoleEnd.mutate({
+                            baseId: row.baseId,
+                            groupId,
+                            endsAt,
+                          })
+                        }
+                        endsAt={row.endsAt}
+                        of={{ base: row.baseName }}
+                        onChanged={refresh}
+                      />
+                    ) : (
+                      <span className="w-32" aria-hidden />
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
@@ -510,10 +527,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                 >
                   {row.baseName} › {row.tableName}
                 </Link>
-                <span className="text-muted-foreground">
+                <span className="flex flex-col items-end text-muted-foreground">
                   {row.ruled
                     ? t`${{ role: roleLabel(row.role) }}, narrowed by its rules`
                     : roleLabel(row.role)}
+                  <RoleEndText endsAt={row.endsAt} />
                 </span>
               </li>
             ))}

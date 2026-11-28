@@ -487,12 +487,14 @@ describe("accounts in Administration", () => {
           name: `Direct ${suffix}`,
           role: "editor",
           viaGroup: null,
+          endsAt: null,
         },
         {
           id: viaGroup.id,
           name: `Grouped ${suffix}`,
           role: "viewer",
           viaGroup: `Team ${suffix}`,
+          endsAt: null,
         },
       ]);
       expect(page.sessions.length).toBeGreaterThan(0);
