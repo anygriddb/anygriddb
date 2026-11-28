@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.15.7 - 2026-11-28
+
+Nothing to do before or after upgrading. Those who manage a base's
+members may get one more kind of notice, "Roles to review for an access
+review", in the app and by mail unless they chose otherwise.
+
 ### Added
 
 - Reviews of who has access, from Administration › People › Access
