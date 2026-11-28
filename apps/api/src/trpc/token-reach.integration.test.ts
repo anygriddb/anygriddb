@@ -12,6 +12,8 @@ import { createApiToken } from "../auth/tokens.js";
 import { loadEngine } from "../data/engine.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { createInvitation } from "../data/sharing.js";
+import { startReview } from "../data/access-reviews.js";
+import { setMemberRole } from "../data/members.js";
 import { createView } from "../data/views.js";
 import type { Env } from "../env.js";
 import { jobReadableBy } from "../jobs.js";
@@ -195,6 +197,47 @@ describe("what a token reaches", () => {
       ).toBe("access_denied");
       expect(await memberOf(invited.baseId)).toBe(false);
     }
+  });
+
+  it("no token reads or answers an access review, whatever its scope", async () => {
+    await setMemberRole(db, ada, {
+      baseId: baseA,
+      userId: other,
+      role: "viewer",
+    });
+    const review = await startReview(db, ada, {
+      name: "Tokens",
+      dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+      baseIds: [baseA],
+      administration: false,
+    });
+    const line = await db
+      .selectFrom("accessReviewLines")
+      .select("id")
+      .where("reviewId", "=", review.id)
+      .where("userId", "=", other)
+      .executeTakeFirstOrThrow();
+    for (const scope of [{}, { baseIds: [baseA] }]) {
+      const bearer = as(await token(scope));
+      expect(await errorCode(bearer.reviews.mine())).toBe("access_denied");
+      expect(await errorCode(bearer.reviews.get({ reviewId: review.id }))).toBe(
+        "access_denied",
+      );
+      expect(
+        await errorCode(
+          bearer.reviews.answer({ lineId: line.id, answer: "remove" }),
+        ),
+      ).toBe("access_denied");
+    }
+    // The role the token tried to remove is there still.
+    expect(
+      await db
+        .selectFrom("attributions")
+        .select("id")
+        .where("userId", "=", other)
+        .where("scopeId", "=", baseA)
+        .executeTakeFirst(),
+    ).toBeDefined();
   });
 
   it("the account's session still answers its invitations", async () => {

@@ -23,6 +23,7 @@ import {
   handle,
   tableAccess,
 } from "./guard.js";
+import type { Context } from "./context.js";
 import { asking, t } from "./init.js";
 
 /** Whose access a page reads: the person acted as, or the caller. */
@@ -30,11 +31,22 @@ function holderOf(actor: Actor): string {
   return actor.user.actingAs?.id ?? actor.user.id;
 }
 
+/**
+ * A review is answered by a person (ADR 0150): no API token reads one or
+ * answers it, whatever its scope, as none answers an invitation.
+ */
+async function reviewer(ctx: Context): Promise<Actor> {
+  const actor = await authorize(ctx);
+  // Known once the caller is: `authorize` reads the token.
+  if (ctx.tokenScope) throw new AppError("access_denied");
+  return actor;
+}
+
 export const reviewsRouter = t.router({
   /** The open reviews with lines this person is to answer, and how many. */
   mine: asking({ filters: ["members.manage"] }).query(({ ctx }) =>
     handle(ctx, async () => {
-      const actor = await authorize(ctx);
+      const actor = await reviewer(ctx);
       return {
         reviews: await reviewsToAnswer(ctx.db, {
           id: holderOf(actor),
@@ -48,7 +60,7 @@ export const reviewsRouter = t.router({
     .input(reviewLinesInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        const actor = await authorize(ctx);
+        const actor = await reviewer(ctx);
         return readManagedReview(
           ctx.db,
           { id: holderOf(actor), bindings: actor.bindings },
@@ -64,7 +76,7 @@ export const reviewsRouter = t.router({
     .input(answerReviewLineInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const actor = await authorize(ctx);
+        const actor = await reviewer(ctx);
         // Whoever acts as someone reads with their rights, and answers
         // nothing in their name: the review asks the person.
         if (actor.user.actingAs) throw new AppError("acting_as");
