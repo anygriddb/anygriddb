@@ -8,8 +8,11 @@ first.
 
 ## Unreleased
 
-A script that gave or took away roles on a base with an API token is
-refused: a person does it from the base's settings or Administration.
+## 0.16.0 - 2026-11-29
+
+**A script that gave or took away roles on a base with an API token is
+refused: a person does it from the base's settings or Administration.**
+Nothing else to do before or after upgrading.
 
 ### Changed
 
