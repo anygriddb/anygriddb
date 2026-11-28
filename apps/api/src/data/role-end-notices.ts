@@ -18,19 +18,17 @@ import { readMailVoice } from "../settings.js";
 import { holdersOf } from "./attributions.js";
 import { liveBase, liveTable } from "./live.js";
 
-/** How many days before its end a role is told. */
-export const ROLE_END_NOTICE_DAYS = 7;
+/** How long before its end a role is told: a week (ADR 0148). */
+const NOTICE_LEAD_MS = 7 * 86_400_000;
 
 /** The most roles one pass tells of: the next hour takes the rest. */
 const TOLD_PER_PASS = 200;
-
-const DAY_MS = 86_400_000;
 
 /** A role whose end comes within the week, with what names it. */
 type Ending = Awaited<ReturnType<typeof endingSoon>>[number];
 
 async function endingSoon(db: Database, now: Date) {
-  const horizon = new Date(now.getTime() + ROLE_END_NOTICE_DAYS * DAY_MS);
+  const horizon = new Date(now.getTime() + NOTICE_LEAD_MS);
   return db
     .selectFrom("attributions as a")
     .leftJoin("roleEndNotices as n", "n.attributionId", "a.id")
