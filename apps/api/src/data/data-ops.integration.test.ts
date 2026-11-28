@@ -396,4 +396,50 @@ describe("a table copied with its rows", () => {
     expect(pages).toBe(2);
     expect(read).toEqual(codes);
   });
+
+  it("reads a table whole in the order people gave its rows, a page after the last", async () => {
+    const baseId = (await insertBase(db, owner, { name: "Shelves" })).id;
+    const { id } = await insertTable(db, owner, {
+      baseId,
+      name: "Books",
+      columns: [{ label: "Code", fieldType: "text" }],
+    });
+    const engine = await engineOf(id);
+    const physical = (await tableRow(id)).physicalName;
+    await insertRows(
+      db,
+      engine,
+      {
+        userId: owner,
+        tableId: id,
+        physicalName: physical,
+        baseId,
+        reason: null,
+        source: "test",
+      },
+      Array.from({ length: 2_500 }, (_, index) => ({
+        code: `B-${String(index + 1)}`,
+      })),
+    );
+    // Rows moved to the top: half to one place, which their numbers order,
+    // half to places of more digits than a float holds, which a page must
+    // start after exactly, or it reads a row again.
+    await withAudit(db, { userId: owner, tableId: id, source: "test" }, (tx) =>
+      sql`update ${sql.table(physical)} set ag_position = case when ag_seq % 2 = 0 then -5 else -1 + ag_seq * 0.000000000000000001 + 0.000000000000000000001 end where code > 'B-2'`.execute(
+        tx,
+      ),
+    );
+    const order = await sql<{ code: string }>`select code from ${sql.table(
+      physical,
+    )} order by ag_position, ag_seq`.execute(db);
+    const read: string[] = [];
+    let pages = 0;
+    await readAll(db, engine, ["code"], (page) => {
+      pages += 1;
+      expect(page.some((row) => "ag_place" in row)).toBe(false);
+      read.push(...page.map((row) => String(row.code)));
+    });
+    expect(pages).toBe(3);
+    expect(read).toEqual(order.rows.map((row) => row.code));
+  });
 });

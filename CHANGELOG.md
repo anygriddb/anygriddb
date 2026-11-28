@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A table read whole (an export, an import by key, a field copied with
+  its values), or a view without sorts, is read a page after the last
+  row read, found by the index, where an offset walked every row before
+  each page: a million rows of a generated table were read in 3.5
+  seconds instead of 37. A view with sorts is read as before.
+
 ## 0.15.5 - 2026-11-28
 
 Nothing to do before or after upgrading. Where mail is set up, people

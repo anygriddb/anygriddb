@@ -104,13 +104,21 @@ export type ReadSpec = {
   limit: number;
   offset?: number;
   /**
-   * A client's rows after the one this id names, in its key's order (its
-   * content's, for a table without a key): a table read whole a page at a
-   * time misses none of the rows it keeps, whatever rows go meanwhile,
-   * where an offset would skip one. Not with sorts or groups, which order
-   * rows otherwise.
+   * The rows after one, in the order a read without sorts gives: a
+   * client's after the one this id names, in its key's order (its
+   * content's, for a table without a key); AnyGridDB's after the place
+   * and number `rowAfter` writes. A table read whole a page at a time
+   * misses none of the rows it keeps, whatever rows go meanwhile, where an
+   * offset would skip one, and each page is found by the index, where an
+   * offset walks every row before it. Not with sorts or groups, which
+   * order rows otherwise, nor on a client's copy.
    */
   after?: string;
+  /**
+   * Each of AnyGridDB's rows says its place, `ag_place`, which `rowAfter`
+   * reads to start the next page: for a whole read, never in an answer.
+   */
+  place?: boolean;
   timeZone?: string;
   me?: string;
   /**
@@ -283,7 +291,18 @@ function assertBounds(spec: ReadSpec): void {
   }
 }
 
-/** Where a page that starts after a client's row starts (`ReadSpec.after`). */
+/**
+ * Where AnyGridDB's rows are read from after one, for `ReadSpec.after`:
+ * its place, then its number, which order a read without sorts.
+ */
+export function rowAfter(row: Record<string, unknown>): string {
+  return `${String(row.ag_place)}:${String(row.ag_seq)}`;
+}
+
+/** A place and a number as `rowAfter` writes them, or none. */
+const ROW_AFTER = /^(-?\d+(?:\.\d+)?):(\d+)$/;
+
+/** Where a page that starts after a row starts (`ReadSpec.after`). */
 function afterClause(
   table: EngineTable,
   spec: ReadSpec,
@@ -293,8 +312,7 @@ function afterClause(
   // A client's copy is read in AnyGridDB's database, not in the client's
   // dialect its key is compared in.
   if (
-    !table.external ||
-    table.external.synced ||
+    table.external?.synced ||
     (spec.sort?.length ?? 0) > 0 ||
     (spec.groupBy?.length ?? 0) > 0 ||
     spec.newestFirst
@@ -302,6 +320,13 @@ function afterClause(
     throw new AppError("invalid_offset");
   }
   const at = (index: number) => `q."ag_order_${String(index)}"`;
+  if (!table.external) {
+    const [, place, seq] = ROW_AFTER.exec(after) ?? [];
+    if (place === undefined || seq === undefined) {
+      throw new AppError("invalid_offset");
+    }
+    return `(${at(0)}, q."ag_seq") > (${params.bind(place)}::numeric, ${params.bind(seq)}::bigint)`;
+  }
   return table.external.key.length > 0
     ? keyAfter(table, after, params, at)
     : `${at(0)} > ${params.bind(after)}`;
@@ -954,12 +979,19 @@ function floatsEntry(
 function projection(
   prepared: Prepared,
   fields: readonly string[] | undefined,
+  place = false,
 ): string {
   const names = fields ?? [...prepared.columns.keys()];
   const d = prepared.d;
   const entries: Array<readonly [string, string]> = [
     ["id", `q."id"`],
     ["ag_status", `q."ag_status"`],
+    // An exact decimal, as text (a JSON number would round a long one):
+    // `rowAfter` hands it back as it came. AnyGridDB's tables are
+    // PostgreSQL's.
+    ...(place
+      ? [["ag_place", d.json(`q."ag_order_0"::text`, "text")] as const]
+      : []),
   ];
   for (const field of SYSTEM_FIELDS) {
     const kind: JsonKind =
@@ -1014,7 +1046,7 @@ export function buildReadRows(
   );
   const rows = `${prepared.derived}${prepared.where}${order}${page}`;
   return withoutUnreadValues({
-    text: `select ${projection(prepared, spec.fields)} from ${
+    text: `select ${projection(prepared, spec.fields, spec.place === true && !catalog.table.external)} from ${
       prepared.d.name === "postgres" ? pageFirst(rows, order) : rows
     }`,
     values: prepared.params.values,

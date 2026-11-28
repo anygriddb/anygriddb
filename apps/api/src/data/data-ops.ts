@@ -26,6 +26,7 @@ import {
   templateOn,
   madeNames,
   type ReadSpec,
+  rowAfter,
   ROLLUP_FNS,
   type RollupFn,
   ceilingOf,
@@ -278,7 +279,10 @@ type ReadAllSpec = Omit<ReadSpec, "limit" | "offset" | "fields" | "after">;
  * pages counted by an offset alone would skip a row for each one deleted
  * before it. Rows kept in AnyGridDB's database (its tables, a client's
  * copy) are read in one snapshot; a client's live rows, in their key's
- * order, page after page by their key. A table past `max` rows
+ * order, page after page by their key. Without sorts, each page starts
+ * after the last row of the one before, by its key or its place, and is
+ * found by the index: an offset walks every row before it, and a
+ * table's last pages took longest. A table past `max` rows
  * (`MAX_COPY_ROWS`) is refused with `over`, never cut there: a file or a
  * copy short of its last rows would read as whole.
  */
@@ -313,20 +317,27 @@ async function readPages(
 ): Promise<void> {
   const external = engine.table.external;
   const byKey =
-    external !== undefined &&
-    !external.synced &&
-    (base.sort?.length ?? 0) === 0 &&
-    !base.newestFirst;
+    !external?.synced && (base.sort?.length ?? 0) === 0 && !base.newestFirst;
   let after: string | undefined;
   for (let offset = 0; offset < max; offset += PAGE) {
     const limit = Math.min(PAGE, max - offset);
-    const spec: ReadSpec = { ...base, limit, fields, groupBy: undefined };
+    const spec: ReadSpec = {
+      ...base,
+      limit,
+      fields,
+      groupBy: undefined,
+      place: byKey && !external,
+    };
     if (!byKey) spec.offset = offset;
     else if (after !== undefined) spec.after = after;
     const page = await readPage(db, engine, spec, { total: false });
+    // Where the next page starts, then the rows as any read gives them.
+    const last = page.rows.at(-1);
+    const next = !last ? "" : external ? last.id : rowAfter(last);
+    if (spec.place) for (const row of page.rows) delete row.ag_place;
     await onPage(page.rows);
     if (page.rows.length < limit) return;
-    after = String(page.rows[page.rows.length - 1]?.id);
+    after = next;
   }
   const next: ReadSpec = { ...base, limit: 1, fields: [], groupBy: undefined };
   if (!byKey) next.offset = max;

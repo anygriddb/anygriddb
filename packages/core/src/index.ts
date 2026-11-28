@@ -765,6 +765,7 @@ export {
   buildCountRows,
   buildGroupCounts,
   buildReadRows,
+  rowAfter,
   checkFilter,
   MAX_COMPUTED_TEXT,
   readsComputedText,
