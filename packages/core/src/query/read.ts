@@ -357,6 +357,9 @@ function fieldScope(
   return rule ? rulePredicate(ctx, access, table, alias, rule) : null;
 }
 
+/** A condition no row meets, on every engine: SQL Server has no `false`. */
+const NO_ROW_SQL = "(1 = 0)";
+
 /** A rule of the table's owner as a predicate on `alias`, read on real values. */
 function rulePredicate(
   ctx: ExprContext,
@@ -384,7 +387,7 @@ function rulePredicate(
       const projected = projectColumn(privileged, column);
       if (projected.error) {
         // Same as a rule that no longer compiles: keep no row.
-        return "false";
+        return NO_ROW_SQL;
       }
       columns.set(name, projected);
     }
@@ -402,7 +405,7 @@ function rulePredicate(
       rule,
     );
     if (!where) {
-      return "false";
+      return NO_ROW_SQL;
     }
     const select = [
       aliased(idSql(table, "r"), "id"),
@@ -417,9 +420,9 @@ function rulePredicate(
   try {
     compile(new SqlParams(), () => "null::text");
   } catch {
-    return "false";
+    return NO_ROW_SQL;
   }
-  return compile(ctx.params, () => ctx.tz) ?? "false";
+  return compile(ctx.params, () => ctx.tz) ?? NO_ROW_SQL;
 }
 
 function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
@@ -511,6 +514,8 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
   // Which rows hide each field the reader sees on others: the page says
   // so, rather than drawing what reads empty as empty (ADR 0144).
   [...columns.values()].forEach((projected, index) => {
+    // A field hidden on every row is not drawn at all.
+    if (catalog.access?.hidden(table.id, projected.column.name)) return;
     const shown = ctx.shown?.(table, projected.column, "r");
     if (!shown) return;
     select.push(

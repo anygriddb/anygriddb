@@ -230,7 +230,7 @@ describe("row access", () => {
       limit: 10,
       timeZone: "Europe/Paris",
     });
-    expect(sql.text).toContain(`from "t_orders" r where false) q`);
+    expect(sql.text).toContain(`from "t_orders" r where (1 = 0)) q`);
     expect(sql.values).not.toContain("x");
     expectBound(sql);
   });
@@ -252,7 +252,7 @@ describe("row access", () => {
         rowFilter: (tableId) => (tableId === ORDERS_ID ? kept : undefined),
       });
       const sql = buildReadRows(catalog, { limit: 10 });
-      expect(sql.text).toContain(`from "t_orders" r where false) q`);
+      expect(sql.text).toContain(`from "t_orders" r where (1 = 0)) q`);
       expect(sql.values).not.toContain("Open");
       expectBound(sql);
     }
@@ -282,7 +282,7 @@ describe("row access", () => {
       },
     };
     const sql = buildReadRows(catalog, { limit: 10 });
-    expect(sql.text).toContain(`from "t_orders" r where false) q`);
+    expect(sql.text).toContain(`from "t_orders" r where (1 = 0)) q`);
     expect(sql.values).not.toContain("x");
     expectBound(sql);
   });
