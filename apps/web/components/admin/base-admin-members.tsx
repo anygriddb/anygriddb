@@ -10,6 +10,7 @@ import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { Grant } from "../../lib/types";
 import { useRoleLabel } from "../settings/role-label";
+import { RoleEnd, RoleEndText } from "../settings/role-end";
 import { RoleOptions } from "../settings/role-options";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useGiveBaseRole } from "./give-base-role";
@@ -33,6 +34,8 @@ type Member = {
   direct: boolean;
   /** Roles on some of its tables, none on the base (ADR 0131). */
   tablesOnly: boolean;
+  /** When their own role on the base ends (ADR 0146), or null. */
+  endsAt: string | null;
   groups: string[];
 };
 
@@ -163,6 +166,27 @@ export function BaseAdminMembers({
                   ) : (
                     roleLabel(member.role)
                   )}
+                  {member.direct &&
+                  canChange &&
+                  member.given !== null &&
+                  member.given !== "owner" ? (
+                    <RoleEnd
+                      save={(endsAt) =>
+                        trpc.admin.setBaseRoleEnd.mutate({
+                          baseId,
+                          userId: member.userId,
+                          endsAt,
+                        })
+                      }
+                      endsAt={member.endsAt}
+                      of={{ holder: member.displayName }}
+                      onChanged={refresh}
+                    />
+                  ) : member.direct ? (
+                    <span className="block">
+                      <RoleEndText endsAt={member.endsAt} />
+                    </span>
+                  ) : null}
                   {member.groups.length > 0 ? (
                     <span className="block text-muted-foreground">
                       {t`Through ${{ groups: member.groups.join(", ") }}`}

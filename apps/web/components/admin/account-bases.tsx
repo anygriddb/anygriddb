@@ -8,6 +8,7 @@ import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { Given } from "../../lib/types";
 import { givenValue, useRoleLabel } from "../settings/role-label";
+import { RoleEnd, RoleEndText } from "../settings/role-end";
 import { RoleOptions } from "../settings/role-options";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useGiveBaseRole } from "./give-base-role";
@@ -21,6 +22,8 @@ type Membership = {
   role: Given | null;
   /** The group that gives the role; null for the person's own. */
   viaGroup: string | null;
+  /** When the role ends (ADR 0146), or null. */
+  endsAt: string | null;
 };
 
 /**
@@ -125,8 +128,9 @@ export function AccountBases({
                     <span className="truncate">{base.name}</span>
                   </button>
                   {base.viaGroup !== null ? (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="flex flex-col items-end text-xs text-muted-foreground">
                       {t`${{ role: roleLabel(base.role) }}, through the group ${{ group: base.viaGroup }}`}
+                      <RoleEndText endsAt={base.endsAt} />
                     </span>
                   ) : canChange ? (
                     <span className="flex items-center gap-1">
@@ -144,6 +148,22 @@ export function AccountBases({
                       >
                         <RoleOptions />
                       </Select>
+                      {givenValue(base.role) !== "owner" ? (
+                        <RoleEnd
+                          save={(endsAt) =>
+                            trpc.admin.setBaseRoleEnd.mutate({
+                              baseId: base.id,
+                              userId,
+                              endsAt,
+                            })
+                          }
+                          endsAt={base.endsAt}
+                          of={{ base: base.name }}
+                          onChanged={refresh}
+                        />
+                      ) : (
+                        <span className="w-32" aria-hidden />
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -154,8 +174,9 @@ export function AccountBases({
                       </Button>
                     </span>
                   ) : (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="flex flex-col items-end text-xs text-muted-foreground">
                       {roleLabel(base.role)}
+                      <RoleEndText endsAt={base.endsAt} />
                     </span>
                   )}
                 </div>

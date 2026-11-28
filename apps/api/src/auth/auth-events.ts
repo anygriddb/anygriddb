@@ -51,6 +51,11 @@ export type AuthDetail =
   | "account_manager_revoked"
   | "source_manager_granted"
   | "source_manager_revoked"
+  /**
+   * A role of Administration given until a day, with no end again, or
+   * removed by its end (ADR 0147).
+   */
+  | `${"support" | "auditor" | "account_manager" | "source_manager"}_${"until" | "no_end" | "ended"}`
   | "admin_revoke_session"
   | "admin_revoke_user"
   | "admin_revoke_all"

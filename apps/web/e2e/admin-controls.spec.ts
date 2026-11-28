@@ -674,7 +674,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await adding.getByRole("option", { name: baseName }).click();
     await adding.getByRole("button", { name: "Done" }).click();
     await adding
-      .getByLabel(`Role on ${baseName}`)
+      .getByLabel(`Role on ${baseName}`, { exact: true })
       .selectOption({ label: "Editor" });
     expect(await accessibilityViolations(page)).toEqual([]);
     await adding.getByRole("button", { name: "Add", exact: true }).click();
@@ -798,7 +798,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await openAdmin(page, "People", "Accounts");
     await findAccount(page, newcomerEmail);
     await page.getByRole("link", { name: `Newcomer ${stamp}` }).click();
-    const roleOn = page.getByLabel(`Role on ${baseName}`);
+    const roleOn = page.getByLabel(`Role on ${baseName}`, { exact: true });
     await expect(roleOn).toHaveValue("editor");
     await roleOn.selectOption("viewer");
     await expect(page.getByText("Role changed")).toBeVisible();
@@ -817,13 +817,36 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.getByLabel("Find a base").fill(baseName);
     await page.getByRole("option", { name: baseName }).click();
-    await page.getByLabel(`Role on ${baseName}`).selectOption("commenter");
+    await page
+      .getByLabel(`Role on ${baseName}`, { exact: true })
+      .selectOption("commenter");
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.getByRole("button", { name: "Give the role" }).click();
     await expect(page.getByText(`Role given on ${baseName}`)).toBeVisible();
-    await expect(page.getByLabel(`Role on ${baseName}`)).toHaveValue(
-      "commenter",
+    await expect(
+      page.getByLabel(`Role on ${baseName}`, { exact: true }),
+    ).toHaveValue("commenter");
+    // Its end, set here as where it is given (ADR 0147).
+    await page
+      .getByRole("button", { name: `No end for the role on ${baseName}` })
+      .click();
+    const baseRoleEnd = page.getByRole("dialog", {
+      name: `When does the role on ${baseName} end?`,
+    });
+    await baseRoleEnd.getByRole("spinbutton").first().focus();
+    await page.keyboard.type("31122030");
+    const baseRoleEndSaved = page.waitForResponse((response) =>
+      response.url().includes("admin.setBaseRoleEnd"),
     );
+    await baseRoleEnd
+      .getByRole("button", { name: "Save", exact: true })
+      .click();
+    expect((await baseRoleEndSaved).ok()).toBe(true);
+    await expect(
+      page.getByRole("button", {
+        name: `Until 31/12/2030 for the role on ${baseName}`,
+      }),
+    ).toBeVisible();
 
     // Groups made in Administration (ROADMAP #27): a group, its member,
     // and a role on the administrator's base, which has a name of its own
@@ -909,7 +932,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       page
         .getByRole("listitem")
         .filter({ hasText: `Renamed ${stamp}` })
-        .getByLabel("Role on Samples")
+        .getByLabel("Role on Samples", { exact: true })
         .locator("option:checked"),
     ).toHaveText("A group's alone (Viewer)");
     const ruling = page.getByRole("region", { name: "Permissions on Samples" });
@@ -1110,6 +1133,29 @@ test("an auditor reads every page of Administration and changes nothing", async 
       .click();
     await proveItIsYou(page);
     await expect(page.getByText("Saved")).toBeVisible();
+    // Given for a while (ADR 0147): its end on the account's page, then
+    // on the sign-in trail.
+    await page.getByRole("link", { name: `Auditor ${stamp}` }).click();
+    await page
+      .getByRole("button", { name: "No end for the role Auditor" })
+      .click();
+    const auditorEnd = page.getByRole("dialog", {
+      name: "When does the role Auditor end?",
+    });
+    await auditorEnd.getByRole("spinbutton").first().focus();
+    await page.keyboard.type("31122030");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    const auditorEndSaved = page.waitForResponse((response) =>
+      response.url().includes("admin.setInstanceRoleEnd"),
+    );
+    await auditorEnd.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await auditorEndSaved).ok()).toBe(true);
+    await expect(
+      page.getByRole("button", {
+        name: "Until 31/12/2030 for the role Auditor",
+      }),
+    ).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
 
     // Every section is theirs to read, and the page says what they are.
     await auditor.goto("/admin");
@@ -1188,6 +1234,11 @@ test("an auditor reads every page of Administration and changes nothing", async 
       auditor
         .getByRole("row", { name: new RegExp(`Auditor ${stamp}`) })
         .filter({ hasText: "Given the auditor role" }),
+    ).toContainText("Audit Admin");
+    await expect(
+      auditor
+        .getByRole("row", { name: new RegExp(`Auditor ${stamp}`) })
+        .filter({ hasText: "Auditor role given until a day" }),
     ).toContainText("Audit Admin");
 
     // Asked past the page, the server answers the same: no.

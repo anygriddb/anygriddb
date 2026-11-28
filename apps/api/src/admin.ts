@@ -573,7 +573,7 @@ export async function getAccountDetail(db: Database, userId: string) {
     .where("u.id", "=", userId)
     .executeTakeFirst();
   if (!account) throw new AppError("unknown_account");
-  const [policy, factors, identities, sessions, tokens, bases, signIns] =
+  const [policy, factors, identities, sessions, tokens, bases, signIns, ends] =
     await Promise.all([
       readSettings(db),
       factorMethods(db, userId),
@@ -601,6 +601,7 @@ export async function getAccountDetail(db: Database, userId: string) {
           "base.id",
           "base.name",
           "b.role",
+          "b.endsAt",
           "g.displayName as viaGroup",
           ...MADE_COLUMNS,
         ])
@@ -618,6 +619,12 @@ export async function getAccountDetail(db: Database, userId: string) {
           ]),
         )
         .where("b.scope", "=", "base")
+        .where((eb) =>
+          eb.or([
+            eb("b.endsAt", "is", null),
+            eb("b.endsAt", ">", sqlTag<Date>`now()`),
+          ]),
+        )
         .where(liveBase("base"))
         .orderBy("base.name", "asc")
         .orderBy("g.displayName", "asc")
@@ -628,6 +635,14 @@ export async function getAccountDetail(db: Database, userId: string) {
         .where("userId", "=", userId)
         .orderBy("occurredAt", "desc")
         .limit(20)
+        .execute(),
+      // When each of its roles of Administration ends, those that do.
+      db
+        .selectFrom("attributions")
+        .select(["instanceRole", "endsAt"])
+        .where("userId", "=", userId)
+        .where("scope", "=", "instance")
+        .where("endsAt", ">", new Date())
         .execute(),
     ]);
   const lock = lockState(account.lockedAt, policy, account.isAdmin);
@@ -645,6 +660,14 @@ export async function getAccountDetail(db: Database, userId: string) {
     isSupport: account.isSupport,
     isAuditor: account.isAuditor,
     instanceRoles: knownInstanceRoles(account.instanceRoles),
+    /** The last instant each role of Administration gives, if it ends. */
+    roleEnds: Object.fromEntries(
+      ends.flatMap((row) =>
+        row.instanceRole && row.endsAt
+          ? [[row.instanceRole, row.endsAt.toISOString()]]
+          : [],
+      ),
+    ) as Partial<Record<InstanceCaller, string>>,
     origin,
     hasPassword: account.hasPassword,
     provisioned: account.scimUserName !== null,
@@ -670,6 +693,7 @@ export async function getAccountDetail(db: Database, userId: string) {
       name: row.name,
       role: givenOf(row),
       viaGroup: row.viaGroup,
+      endsAt: row.endsAt?.toISOString() ?? null,
     })),
     signIns: signIns.map((row) => ({
       id: row.id,
@@ -698,14 +722,22 @@ export async function assertGrantable(
     .where("id", "=", input.userId)
     .executeTakeFirst();
   if (!account) throw new AppError("unknown_account");
+  await assertLiveBase(db, input.baseId);
+  return account;
+}
+
+/** Refuses a base that is not there, or is in the trash. */
+export async function assertLiveBase(
+  db: Database,
+  baseId: string,
+): Promise<void> {
   const base = await db
     .selectFrom("bases")
     .select("id")
-    .where("id", "=", input.baseId)
+    .where("id", "=", baseId)
     .where(liveBase())
     .executeTakeFirst();
   if (!base) throw new AppError("not_found");
-  return account;
 }
 
 /**
@@ -857,6 +889,9 @@ async function changeInstanceRole(
       .where("userId", "=", input.userId)
       .where("scope", "=", "instance")
       .where("instanceRole", "=", input.role)
+      .where((eb) =>
+        eb.or([eb("endsAt", "is", null), eb("endsAt", ">", new Date())]),
+      )
       .executeTakeFirst();
     if (Boolean(holds) === input.held) return;
     await first?.(tx);

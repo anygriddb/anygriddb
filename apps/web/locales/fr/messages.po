@@ -2219,9 +2219,22 @@ msgstr "Événements de compte"
 msgid "Account locked"
 msgstr "Compte verrouillé"
 
+#: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 msgid "Account manager"
 msgstr "Gestionnaire des comptes"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Account manager role ended"
+msgstr "Rôle de gestionnaire des comptes terminé"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Account manager role given until a day"
+msgstr "Rôle de gestionnaire des comptes donné jusqu’à un jour"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Account manager role given with no end"
+msgstr "Rôle de gestionnaire des comptes donné sans fin"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Account manager role taken away"
@@ -2668,6 +2681,7 @@ msgstr "L’Administration montre de quoi une base est faite, jamais ses lignes.
 msgid "Administration token"
 msgstr "Jeton d’administration"
 
+#: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/auth-labels.ts
@@ -2925,6 +2939,10 @@ msgstr "Un administrateur a désactivé les liens publics sur cette instance. Le
 #: components/admin/admin-overview.tsx
 msgid "An administrator's password alone opens every account and setting of the instance."
 msgstr "Le seul mot de passe d’un administrateur ouvre tous les comptes et tous les réglages de l’instance."
+
+#: lib/errors.ts
+msgid "An administrator's role does not end: the instance keeps its administrators"
+msgstr "Le rôle d’un administrateur ne prend pas fin : l’instance garde ses administrateurs"
 
 #: lib/errors.ts
 msgid "An administrator's second factor is an authenticator app or a passkey, not a code by email"
@@ -3347,9 +3365,22 @@ msgstr "Attributs d’une personne"
 msgid "Attributes saved"
 msgstr "Attributs enregistrés"
 
+#: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 msgid "Auditor"
 msgstr "Auditeur"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Auditor role ended"
+msgstr "Rôle d’auditeur terminé"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Auditor role given until a day"
+msgstr "Rôle d’auditeur donné jusqu’à un jour"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Auditor role given with no end"
+msgstr "Rôle d’auditeur donné sans fin"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Auditor role taken away"
@@ -9235,8 +9266,16 @@ msgid "No end"
 msgstr "Sans fin"
 
 #: components/settings/role-end.tsx
+msgid "No end for the role {role}"
+msgstr "Sans fin pour le rôle {role}"
+
+#: components/settings/role-end.tsx
 msgid "No end for the role of {name}"
 msgstr "Sans fin pour le rôle de {name}"
+
+#: components/settings/role-end.tsx
+msgid "No end for the role on {base}"
+msgstr "Sans fin pour le rôle sur {base}"
 
 #: components/admin/notifications-tab.tsx
 msgid "No event"
@@ -11598,6 +11637,10 @@ msgstr "Rôles créés ici"
 msgid "Roles made in Administration"
 msgstr "Rôles créés dans l’administration"
 
+#: components/admin/account-instance-roles.tsx
+msgid "Roles of Administration"
+msgstr "Rôles d’Administration"
+
 #: components/admin/group-page.tsx
 msgid "Roles on bases"
 msgstr "Rôles sur les bases"
@@ -13021,9 +13064,22 @@ msgstr "Source"
 msgid "Source code"
 msgstr "Code source"
 
+#: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 msgid "Source manager"
 msgstr "Gestionnaire des sources"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Source manager role ended"
+msgstr "Rôle de gestionnaire des sources terminé"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Source manager role given until a day"
+msgstr "Rôle de gestionnaire des sources donné jusqu’à un jour"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Source manager role given with no end"
+msgstr "Rôle de gestionnaire des sources donné sans fin"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Source manager role taken away"
@@ -13333,10 +13389,23 @@ msgstr "Dimanche"
 msgid "Suppliers"
 msgstr "Fournisseurs"
 
+#: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 #: components/admin/admin-sections.ts
 msgid "Support"
 msgstr "Support"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Support role ended"
+msgstr "Rôle de support terminé"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Support role given until a day"
+msgstr "Rôle de support donné jusqu’à un jour"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Support role given with no end"
+msgstr "Rôle de support donné sans fin"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Support role taken away"
@@ -15871,8 +15940,16 @@ msgid "Until {day}"
 msgstr "Jusqu’au {day}"
 
 #: components/settings/role-end.tsx
+msgid "Until {day} for the role {role}"
+msgstr "Jusqu’au {day} pour le rôle {role}"
+
+#: components/settings/role-end.tsx
 msgid "Until {day} for the role of {name}"
 msgstr "Jusqu’au {day} pour le rôle de {name}"
+
+#: components/settings/role-end.tsx
+msgid "Until {day} for the role on {base}"
+msgstr "Jusqu’au {day} pour le rôle sur {base}"
 
 #: components/admin/security-tab.tsx
 msgid "Until an administrator unlocks it"
@@ -16348,8 +16425,16 @@ msgid "when changed: {fields}"
 msgstr "si modifié : {fields}"
 
 #: components/settings/role-end.tsx
+msgid "When does the role {role} end?"
+msgstr "Quand prend fin le rôle {role} ?"
+
+#: components/settings/role-end.tsx
 msgid "When does the role of {name} end?"
 msgstr "Quand prend fin le rôle de {name} ?"
+
+#: components/settings/role-end.tsx
+msgid "When does the role on {base} end?"
+msgstr "Quand prend fin le rôle sur {base} ?"
 
 #: components/admin/security-tab.tsx
 msgid "When single sign-on only is on, other people use the identity provider. Administrators keep a password so the instance is not locked out if the provider fails."

@@ -16,6 +16,9 @@ import type { AuditTx } from "../data/audit-context.js";
 
 const KNOWN = new Set<string>(INSTANCE_ROLES);
 
+/** A role of Administration that gives something now: none past its end. */
+const LIVE = sql`(ia.ends_at is null or ia.ends_at > now())`;
+
 /** The roles a row says, those this version knows. */
 export function knownInstanceRoles(
   raw: readonly string[] | null | undefined,
@@ -28,7 +31,7 @@ export function knownInstanceRoles(
  * as an expression of a select or a condition.
  */
 function holdsInstance(userRef: string, role: InstanceCaller) {
-  return sql<boolean>`exists (select 1 from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance' and ia.instance_role = ${role})`;
+  return sql<boolean>`exists (select 1 from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance' and ia.instance_role = ${role} and ${LIVE})`;
 }
 
 /** An administrator, by the account `userRef` names. */
@@ -53,17 +56,17 @@ export function isAuditorOf(userRef: string) {
 export function instanceRolesOf(userRef: string) {
   return sql<
     string[]
-  >`coalesce((select array_agg(ia.instance_role order by ia.instance_role) from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance' and ia.instance_role in ('account_manager', 'source_manager')), '{}')`;
+  >`coalesce((select array_agg(ia.instance_role order by ia.instance_role) from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance' and ia.instance_role in ('account_manager', 'source_manager') and ${LIVE}), '{}')`;
 }
 
 /** Whether the account `userRef` names holds any role of Administration. */
 export function holdsAnyInstanceRole(userRef: string) {
-  return sql<boolean>`exists (select 1 from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance')`;
+  return sql<boolean>`exists (select 1 from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance' and ${LIVE})`;
 }
 
 /** Whether it holds one of the roles given beside the three first. */
 export function holdsInstanceRole(userRef: string) {
-  return sql<boolean>`exists (select 1 from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance' and ia.instance_role in ('account_manager', 'source_manager'))`;
+  return sql<boolean>`exists (select 1 from attributions ia where ia.user_id = ${sql.ref(userRef)} and ia.scope = 'instance' and ia.instance_role in ('account_manager', 'source_manager') and ${LIVE})`;
 }
 
 /** Each account's roles of Administration, as `InstanceFlags` read. */
@@ -78,7 +81,8 @@ function instanceColumns(userRef: string) {
 
 /**
  * Gives a role of Administration or takes it away, in the caller's
- * audited transaction: the change trail names who did it.
+ * audited transaction: the change trail names who did it. Given again
+ * once ended, and not yet removed, it is given anew, with no end.
  */
 export async function setInstanceAttribution(
   tx: AuditTx,
@@ -103,7 +107,8 @@ export async function setInstanceAttribution(
         conflict
           .columns(["userId", "instanceRole"])
           .where("instanceRole", "is not", null)
-          .doNothing(),
+          .doUpdateSet({ endsAt: null, givenBy: input.givenBy ?? null })
+          .where("attributions.endsAt", "<=", sql<Date>`now()`),
       )
       .execute();
     return;

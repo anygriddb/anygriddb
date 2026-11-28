@@ -7,7 +7,7 @@
  */
 import { AppError, type Given, labelSchema } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { sql } from "kysely";
+import { type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
 import { type AuditTx, withAudit } from "../data/audit-context.js";
 import { ERASED_USER_ID } from "../data/erasure.js";
@@ -192,12 +192,14 @@ export async function getGroup(db: Database, groupId: string) {
         "b.id as baseId",
         "b.name as baseName",
         "r.role",
+        "r.endsAt",
         "made.id as madeId",
         "made.name as madeName",
         "made.permissions as madePermissions",
       ])
       .where("r.groupId", "=", groupId)
       .where("r.scope", "=", "base")
+      .where(liveRole)
       .where(liveBase("b"))
       .orderBy(sql`lower(b.name)`)
       .execute(),
@@ -214,12 +216,14 @@ export async function getGroup(db: Database, groupId: string) {
         "r.role",
         "r.rowFilter",
         "r.fieldAccess",
+        "r.endsAt",
         "made.id as madeId",
         "made.name as madeName",
         "made.permissions as madePermissions",
       ])
       .where("r.groupId", "=", groupId)
       .where("r.scope", "=", "table")
+      .where(liveRole)
       .where(liveBase("b"))
       .where(liveTable("t"))
       .orderBy(sql`lower(b.name)`)
@@ -233,6 +237,7 @@ export async function getGroup(db: Database, groupId: string) {
       baseId: row.baseId,
       baseName: row.baseName,
       role: givenOf(row),
+      endsAt: row.endsAt?.toISOString() ?? null,
     })),
     tables: tables.map((row) => ({
       baseId: row.baseId,
@@ -241,8 +246,17 @@ export async function getGroup(db: Database, groupId: string) {
       tableName: row.tableName,
       role: givenOf(row),
       ruled: row.rowFilter !== null || row.fieldAccess !== null,
+      endsAt: row.endsAt?.toISOString() ?? null,
     })),
   };
+}
+
+/** A group's role that gives something now, read as `r`. */
+function liveRole(eb: ExpressionBuilder<{ r: { endsAt: Date | null } }, "r">) {
+  return eb.or([
+    eb("r.endsAt", "is", null),
+    eb("r.endsAt", ">", sql<Date>`now()`),
+  ]);
 }
 
 /** The groups a base gives a role to, with their member counts. */

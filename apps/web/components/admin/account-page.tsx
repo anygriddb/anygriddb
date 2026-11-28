@@ -30,6 +30,7 @@ import {
 } from "./account-actions";
 import { AccountBases } from "./account-bases";
 import { AccountExport } from "./account-export";
+import { AccountInstanceRoles } from "./account-instance-roles";
 import { useAuthLabels } from "./auth-labels";
 import { RightsAt } from "./rights-at";
 
@@ -204,6 +205,18 @@ export function AccountAdminPage({ userId }: { userId: string }) {
         </Fact>
         <Fact label={t`Created`}>{date(account.createdAt)}</Fact>
       </Facts>
+
+      <AccountInstanceRoles
+        userId={account.id}
+        held={[
+          ...(account.isAdmin ? (["administrator"] as const) : []),
+          ...(account.isSupport ? (["support"] as const) : []),
+          ...(account.isAuditor ? (["auditor"] as const) : []),
+          ...account.instanceRoles,
+        ]}
+        ends={account.roleEnds}
+        canChange={session.data?.isAdmin === true}
+      />
 
       <AccountBases
         userId={account.id}

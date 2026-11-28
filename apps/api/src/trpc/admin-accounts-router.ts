@@ -6,6 +6,7 @@ import { holds } from "../access/declaration.js";
 import {
   AppError,
   INSTANCE_ROLES,
+  instanceRoleEndInputSchema,
   PEOPLE_FILE_MAX_BYTES,
 } from "@anygriddb/core";
 import { z } from "zod";
@@ -33,6 +34,7 @@ import {
   previewPeople,
 } from "../accounts-bulk.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
+import { setInstanceRoleEnd } from "../data/role-ends.js";
 import { startActing, stopActing } from "../data/acting-as.js";
 import { unlockAccount } from "../auth/lockout.js";
 import { welcomeAccount } from "../auth/account-welcome.js";
@@ -447,6 +449,32 @@ export const adminAccountProcedures = {
             granted: input.granted,
           },
           "instance role changed",
+        );
+        return { ok: true as const };
+      }),
+    ),
+  /**
+   * When someone's role of Administration ends, or no end (ADR 0147): an
+   * auditor for a week. An administrator's role does not end.
+   */
+  setInstanceRoleEnd: asking({ asks: ["access.grant"] })
+    .input(instanceRoleEndInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const admin = await requireInstance(ctx);
+        await setInstanceRoleEnd(ctx.db, admin.id, {
+          userId: input.userId,
+          role: input.role,
+          endsAt: input.endsAt ? new Date(input.endsAt) : null,
+        });
+        ctx.req.log.info(
+          {
+            actor: admin.id,
+            target: input.userId,
+            role: input.role,
+            ends: input.endsAt !== null,
+          },
+          "instance role end set",
         );
         return { ok: true as const };
       }),
