@@ -29,6 +29,7 @@
       "external_writes.old_value": "unknown",
       "instance_alerts.detail": "Generated<Record<string, string | number | null>>",
       "instance_settings.value": "unknown",
+      "jobs.checkpoint": "Record<string, unknown> | null",
       "jobs.input": "unknown",
       "jobs.result": "Record<string, unknown> | null",
       "notifications.data": "Record<string, string> | null",

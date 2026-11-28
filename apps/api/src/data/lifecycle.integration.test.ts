@@ -13,7 +13,7 @@ import {
 import type { Database, JobRow } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authorTable } from "../job-runners.js";
-import { runJob } from "../jobs.js";
+import { JobStoppedAfter, runJob } from "../jobs.js";
 import { mkdtemp, readFile, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -125,6 +125,30 @@ describe("jobs, trash, and authors", () => {
         message: { type: "job", jobId: job.id, status: "running", total: 2 },
       });
       expect(published.at(-1)?.message).toMatchObject({ status: "done" });
+    });
+
+    it("keeps what a job kept when the instance stops it", async () => {
+      const job = await runningJob();
+      const stopping = new AbortController();
+      stopping.abort();
+      const finished = await runJob(
+        { db, bus: recordingBus().bus, log: vi.fn() },
+        job,
+        async ({ progress }) => {
+          try {
+            await progress(1, 2);
+          } catch (error) {
+            throw new JobStoppedAfter(error, { inserted: 500 });
+          }
+          return {};
+        },
+        stopping.signal,
+      );
+      expect(finished).toMatchObject({
+        status: "failed",
+        errorCode: "interrupted",
+        result: { inserted: 500 },
+      });
     });
 
     it("stops at the next report once the author cancelled", async () => {

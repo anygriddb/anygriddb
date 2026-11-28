@@ -796,6 +796,14 @@ msgstr "{engine} calcule {fn} de façon approchée : le résultat est juste à 
 msgid "{engine} keeps at most 38 digits in a number: this calculation may be rounded. This is a limit of {engine}."
 msgstr "{engine} garde au plus 38 chiffres par nombre : ce calcul peut être arrondi. C’est une limite de {engine}."
 
+#: components/shell/jobs-menu.tsx
+msgid "{error} {said}"
+msgstr "{error} {said}"
+
+#: components/shell/jobs-menu.tsx
+msgid "{error} {said} Trying again writes no row twice."
+msgstr "{error} {said} Un nouvel essai n’écrit aucune ligne deux fois."
+
 #: components/admin/trails.tsx
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# événement d’avant le {before} supprimé : le journal est conservé un temps} other {# événements d’avant le {before} supprimés : le journal est conservé un temps}}"
@@ -846,6 +854,10 @@ msgstr "{inserted, plural, one {# ligne ajoutée, {updated} mises à jour, {fail
 #: components/shell/pending-invitations.tsx
 msgid "{inviter} invites you to {base} as {role}"
 msgstr "{inviter} vous invite sur {base} en tant que {role}"
+
+#: components/shell/jobs-menu.tsx
+msgid "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
+msgstr "{kept, plural, one {# ligne a été gardée avant l’arrêt.} other {# lignes ont été gardées avant l’arrêt.}}"
 
 #: components/table/import-dialog.tsx
 msgid "{kept, plural, one {The # row already written is kept.} other {The # rows already written are kept.}}"

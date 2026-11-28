@@ -759,6 +759,7 @@ export interface Jobs {
   attempts: Generated<number>;
   baseId: string | null;
   cancelRequested: Generated<boolean>;
+  checkpoint: Record<string, unknown> | null;
   createdAt: Generated<Timestamp>;
   error: string | null;
   errorCode: string | null;

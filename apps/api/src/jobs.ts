@@ -401,15 +401,17 @@ export async function runJob(
       progressDone: total ?? done,
     });
   } catch (error) {
-    if (error instanceof JobCancelled) {
+    // What a job kept before it stopped, cancelled or interrupted too.
+    const stopped = error instanceof JobStoppedAfter ? error : undefined;
+    const cause = stopped ? stopped.failure : error;
+    if (cause instanceof JobCancelled) {
       finished = await finishJob(deps.db, job.id, {
         status: isCancelled() ? "cancelled" : "failed",
         error: isCancelled() ? null : INTERRUPTED,
+        result: stopped?.result ?? null,
         progressDone: done,
       });
     } else {
-      const stopped = error instanceof JobStoppedAfter ? error : undefined;
-      const cause = stopped ? stopped.failure : error;
       const failure = jobError(cause);
       if (failure.code === "internal_error") deps.log(cause, "job failed");
       finished = await finishJob(deps.db, job.id, {
@@ -722,8 +724,8 @@ export async function jobFileReadableBy(
  * its file, a restore point keeps its file only once its line is written,
  * a copy or a restore removes the table or base it had begun when it fails
  * or is stopped, and a conversion leaves its field as it was until its
- * last step. An import is not one of them: the rows it wrote before
- * failing would be written twice.
+ * last step. An import is apart: it is taken up again only where it says
+ * so (`jobCanRetry`).
  */
 const RETRYABLE_KINDS: ReadonlySet<JobKind> = new Set([
   "export",
@@ -745,9 +747,19 @@ export function jobMakesBase(job: Pick<JobRow, "kind">): boolean {
   return BASE_MAKING_KINDS.has(job.kind);
 }
 
-/** Whether its author may put this job back on the queue. */
-export function jobCanRetry(job: Pick<JobRow, "kind" | "status">): boolean {
-  return job.status === "failed" && RETRYABLE_KINDS.has(job.kind);
+/**
+ * Whether its author may put this job back on the queue. An import may,
+ * once its runner noted that it can be taken up again (ADR 0149): one by
+ * key from its start, one that only adds rows to AnyGridDB's table after
+ * the lines it had kept. One into a client's table that only adds rows,
+ * or one from before, may have written rows it cannot tell.
+ */
+export function jobCanRetry(
+  job: Pick<JobRow, "kind" | "status"> & Partial<Pick<JobRow, "checkpoint">>,
+): boolean {
+  if (job.status !== "failed") return false;
+  if (job.kind === "import") return job.checkpoint?.resumable === true;
+  return RETRYABLE_KINDS.has(job.kind);
 }
 
 /**

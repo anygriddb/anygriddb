@@ -36,6 +36,8 @@ import {
 import { loadInstanceFlags } from "./auth/instance-roles.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
+import { z } from "zod";
+import type { AuditTx } from "./data/audit-context.js";
 import type { Bus } from "./realtime/bus.js";
 import { cleanFilename } from "./attachments.js";
 import { findLiveTable } from "./services/rows.js";
@@ -57,8 +59,10 @@ import {
   copyStagedImport,
   dropStagedImport,
   IMPORT_BATCH,
+  type ImportCheckpoint,
   type ImportSource,
   importIntoTable,
+  importKeyed,
   loadStagedImport,
 } from "./data/import-commit.js";
 import { liveBase } from "./data/live.js";
@@ -86,12 +90,7 @@ import {
 } from "./data/trash.js";
 import { recordExport } from "./data/export-audit.js";
 import { EXPORT_MIME, exportTable } from "./data-transfer.js";
-import {
-  JobCancelled,
-  type JobRow,
-  type JobRunner,
-  JobStoppedAfter,
-} from "./jobs.js";
+import { type JobRow, type JobRunner, JobStoppedAfter } from "./jobs.js";
 import { publishCatalog } from "./realtime/channels.js";
 import { type FileStore, readFile as readStoredFile } from "./files/index.js";
 import { localFolder } from "./files/local-folder.js";
@@ -213,6 +212,36 @@ function catalogChanged(deps: RunnerDeps, baseId: string): Promise<void> {
   );
 }
 
+/** A line of an import's report, as the checkpoint keeps it. */
+const importErrorSchema = z.object({
+  line: z.int(),
+  column: z.string(),
+  value: z.string(),
+  message: z.enum(["Invalid value", "Row locked", "Refused"]),
+  code: z.string().optional(),
+  detail: z.string().optional(),
+});
+
+/**
+ * Where an import stands (ADR 0149): whether it can be taken up again,
+ * the columns it made, and the lines done of one that only adds rows to
+ * AnyGridDB's table.
+ */
+const importCheckpointSchema = z.object({
+  resumable: z.boolean(),
+  created: z.array(z.string()).optional(),
+  lines: z
+    .object({
+      line: z.int().min(0),
+      inserted: z.int().min(0),
+      failed: z.int().min(0),
+      emptyFormulas: z.int().min(0),
+      errors: z.array(importErrorSchema),
+    })
+    .optional(),
+});
+type ImportJobCheckpoint = z.infer<typeof importCheckpointSchema>;
+
 const runImport =
   (deps: RunnerDeps): JobRunner =>
   async ({ job, progress }) => {
@@ -223,6 +252,28 @@ const runImport =
       input.tableId,
       "data.import",
     );
+    // Taken up again where it stood, as its last attempt noted (ADR 0149).
+    const saved =
+      job.checkpoint === null
+        ? undefined
+        : importCheckpointSchema.safeParse(job.checkpoint);
+    if (saved && !saved.success) throw new AppError("job_not_retryable");
+    // By key, it is taken up from its start: each line finds its row,
+    // until a line with no key adds one. One that only adds rows says, in
+    // each batch, the lines it kept, but only in AnyGridDB's own database.
+    const keyed = importKeyed(input.mapping, input.upsertSource);
+    const byLine = !keyed && table.storage !== "external";
+    const resumable = (saved?.data.resumable ?? true) && (byLine || keyed);
+    let checkpoint: ImportJobCheckpoint = { ...saved?.data, resumable };
+    const note = async (next: ImportJobCheckpoint, tx: AuditTx | Database) => {
+      checkpoint = next;
+      await tx
+        .updateTable("jobs")
+        .set({ checkpoint })
+        .where("id", "=", job.id)
+        .execute();
+    };
+    await note(checkpoint, deps.db);
     const staged = await loadStagedImport(deps.db, input.importId, userId);
     // Field and row rules may have changed since the job was queued.
     const { engine } = await readerEngine(deps.db, table.id, {
@@ -236,7 +287,11 @@ const runImport =
     const people = await listCollaborators(deps.db, table.baseId);
     const folder = await localFolder("import");
     let read = 0;
-    let written = { inserted: 0, updated: 0 };
+    // Taken up after its lines, it already kept these.
+    let written = {
+      inserted: byLine ? (checkpoint.lines?.inserted ?? 0) : 0,
+      updated: 0,
+    };
     try {
       // The file is read from local disk as rows are written (ADR 0064).
       const path = join(folder.path, "upload");
@@ -260,7 +315,26 @@ const runImport =
           "schema.manage",
         ),
         reason: input.reason,
-        created: input.created,
+        created: checkpoint.created ?? input.created,
+        // Not taken up while its columns are being made: one made and not
+        // yet noted would be made again.
+        onColumns: (names, done) =>
+          note(
+            {
+              ...checkpoint,
+              created: [...names],
+              resumable: done && resumable,
+            },
+            deps.db,
+          ),
+        onUnkeyed: () => note({ ...checkpoint, resumable: false }, deps.db),
+        ...(byLine && checkpoint.lines ? { resume: checkpoint.lines } : {}),
+        ...(byLine
+          ? {
+              checkpoint: (tx: AuditTx, lines: ImportCheckpoint) =>
+                note({ ...checkpoint, lines }, tx),
+            }
+          : {}),
         ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),
         ...(input.dayOrder ? { dayOrder: input.dayOrder } : {}),
         ...(input.timeZone ? { timeZone: input.timeZone } : {}),
@@ -287,13 +361,9 @@ const runImport =
       }
       return { result: { ...result } };
     } catch (error) {
-      // Each batch commits alone: a failure says what is already in.
-      if (
-        error instanceof JobCancelled ||
-        written.inserted + written.updated === 0
-      ) {
-        throw error;
-      }
+      // Each batch commits alone: a failure, an interruption or a cancel
+      // says what is already in.
+      if (written.inserted + written.updated === 0) throw error;
       throw new JobStoppedAfter(error, { ...written });
     } finally {
       await folder.remove();
