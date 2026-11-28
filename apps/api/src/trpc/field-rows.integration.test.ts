@@ -15,20 +15,32 @@ import { insertBase, insertTable } from "../data/schema-ops.js";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
+import {
+  errorCode,
+  plainBrowsers,
+  signedInBrowser,
+  type TestBrowser,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
 describe("a field shown on some of a rule's rows", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
-  const page = plainBrowsers(() => db)();
+  const browsers = plainBrowsers(() => db);
+  const page = browsers();
   const ids = { owner: "", nina: "", nate: "" };
   const tokens = { owner: "", nina: "", nate: "" };
   let tableId = "";
   let groupId = "";
   const rowIds: Record<string, string> = {};
 
+  /** A person's own session: what only a person does (ADR 0151). */
+  const signedIn: Partial<Record<keyof typeof tokens, TestBrowser>> = {};
+  const asPerson = async (who: keyof typeof tokens) => {
+    signedIn[who] ??= await signedInBrowser(browsers, db, ids[who]);
+    return signedIn[who].call();
+  };
   const as = (who: keyof typeof tokens) =>
     page.call({ authorization: `Bearer ${tokens[who]}` });
   const seen = async (who: keyof typeof tokens) =>
@@ -124,16 +136,20 @@ describe("a field shown on some of a rule's rows", () => {
   });
 
   it("shows every row, and the field only where its condition holds for the reader", async () => {
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       groupId,
       role: "viewer",
     });
-    await as("owner").catalog.setTableAcl(rule("read"));
+    await (await asPerson("owner")).catalog.setTableAcl(rule("read"));
     expect(await seen("nina")).toEqual({ Alba: "flu", Boris: null });
     expect(await seen("nate")).toEqual({ Alba: null, Boris: "cold" });
     // The rule lists the field's rows as it was given them.
-    const { rules } = await as("owner").catalog.tableAcl({ tableId });
+    const { rules } = await (
+      await asPerson("owner")
+    ).catalog.tableAcl({ tableId });
     expect(rules[0]?.columns).toContainEqual({
       column: "diagnosis",
       access: "read",
@@ -148,12 +164,14 @@ describe("a field shown on some of a rule's rows", () => {
   });
 
   it("writes the field only where its condition holds", async () => {
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       groupId,
       role: "editor",
     });
-    await as("owner").catalog.setTableAcl(rule("write"));
+    await (await asPerson("owner")).catalog.setTableAcl(rule("write"));
     const update = (row: string, diagnosis: string) =>
       errorCode(
         as("nina").rows.updateMany({
@@ -169,7 +187,7 @@ describe("a field shown on some of a rule's rows", () => {
   it("refuses a field's rows that do not hold, or that hide a field already hidden", async () => {
     expect(
       await errorCode(
-        as("owner").catalog.setTableAcl(
+        (await asPerson("owner")).catalog.setTableAcl(
           rule("read", {
             conjunction: "and",
             conditions: [
@@ -181,7 +199,7 @@ describe("a field shown on some of a rule's rows", () => {
     ).toBe("unknown_attribute");
     expect(
       await errorCode(
-        as("owner").catalog.setTableAcl(
+        (await asPerson("owner")).catalog.setTableAcl(
           rule("read", {
             conjunction: "and",
             conditions: [{ column: "ward", op: "is", value: "" }],
@@ -191,7 +209,7 @@ describe("a field shown on some of a rule's rows", () => {
     ).toBe("invalid_filter");
     expect(
       await errorCode(
-        as("owner").catalog.setTableAcl({
+        (await asPerson("owner")).catalog.setTableAcl({
           ...rule("read"),
           columns: [{ column: "diagnosis", access: "hide", rows: myWard }],
         }),

@@ -18,6 +18,7 @@ import {
   roleRank,
   tableRules,
   tokenGiven,
+  tokenMay,
   type Binding,
   type Role,
 } from "./rbac";
@@ -668,5 +669,21 @@ describe("the three shipped roles beyond the rank", () => {
       ),
     });
     expect(roleFor(on("owner", "validator"), "base", "b")).toBe("owner");
+  });
+});
+
+describe("what a token may do (ADR 0151)", () => {
+  it("acts on rows and tables with what its role gives", () => {
+    for (const permission of [
+      "rows.read",
+      "rows.write",
+      "data.export",
+    ] as const) {
+      expect(tokenMay(permission)).toBe(true);
+    }
+  });
+
+  it("never decides who reaches a base", () => {
+    expect(tokenMay("members.manage")).toBe(false);
   });
 });

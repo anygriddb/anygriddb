@@ -388,6 +388,8 @@ export {
   madePermissions,
   mayGive,
   tokenGiven,
+  tokenMay,
+  PERSON_ONLY,
   roleFor,
   roleGrants,
   roleGrantsAll,

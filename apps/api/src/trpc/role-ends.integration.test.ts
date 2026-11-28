@@ -21,7 +21,12 @@ import { snapshotOf } from "../data/snapshot.test-helpers.js";
 import { DiskStore } from "../files/index.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
+import {
+  errorCode,
+  plainBrowsers,
+  signedInBrowser,
+  type TestBrowser,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 const DAY = 86_400_000;
@@ -30,23 +35,30 @@ describe("a role given until a date", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let files: DiskStore;
-  const page = plainBrowsers(() => db)();
+  const browsers = plainBrowsers(() => db);
+  const page = browsers();
   const ids = { owner: "", nina: "", lola: "" };
   const tokens = { owner: "", nina: "", lola: "" };
   let baseId = "";
   let tableId = "";
 
+  /** A person's own session: what only a person does (ADR 0151). */
+  const signedIn: Partial<Record<keyof typeof tokens, TestBrowser>> = {};
+  const asPerson = async (who: keyof typeof tokens) => {
+    signedIn[who] ??= await signedInBrowser(browsers, db, ids[who]);
+    return signedIn[who].call();
+  };
   const as = (who: keyof typeof tokens) =>
     page.call({ authorization: `Bearer ${tokens[who]}` });
-  const end = (who: keyof typeof ids, endsAt: string | null) =>
-    as("owner").catalog.setRoleEnd({
+  const end = async (who: keyof typeof ids, endsAt: string | null) =>
+    (await asPerson("owner")).catalog.setRoleEnd({
       scope: "base",
       scopeId: baseId,
       userId: ids[who],
       endsAt,
     });
   const memberEnd = async (who: keyof typeof ids) =>
-    (await as("owner").catalog.members({ baseId })).find(
+    (await (await asPerson("owner")).catalog.members({ baseId })).find(
       (member) => member.userId === ids[who],
     )?.endsAt ?? null;
   const reads = (who: keyof typeof tokens) =>
@@ -121,7 +133,7 @@ describe("a role given until a date", () => {
     });
     expect(
       await errorCode(
-        as("lola").catalog.setRoleEnd({
+        (await asPerson("lola")).catalog.setRoleEnd({
           scope: "base",
           scopeId: baseId,
           userId: ids.nina,
@@ -134,19 +146,25 @@ describe("a role given until a date", () => {
   it("keeps the end when the role changes, and drops it for an owner", async () => {
     const tomorrow = new Date(Date.now() + DAY).toISOString();
     await end("nina", tomorrow);
-    await as("owner").catalog.grant({
+    await (
+      await asPerson("owner")
+    ).catalog.grant({
       baseId,
       email: `nina-${suffix}@example.org`,
       role: "viewer",
     });
     expect(await memberEnd("nina")).toBe(tomorrow);
-    await as("owner").catalog.grant({
+    await (
+      await asPerson("owner")
+    ).catalog.grant({
       baseId,
       email: `nina-${suffix}@example.org`,
       role: "owner",
     });
     expect(await memberEnd("nina")).toBeNull();
-    await as("owner").catalog.grant({
+    await (
+      await asPerson("owner")
+    ).catalog.grant({
       baseId,
       email: `nina-${suffix}@example.org`,
       role: "viewer",

@@ -18,20 +18,32 @@ import {
 } from "../scim/groups.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
+import {
+  errorCode,
+  plainBrowsers,
+  signedInBrowser,
+  type TestBrowser,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
 describe("a group's role and rules on a table", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
-  const page = plainBrowsers(() => db)();
+  const browsers = plainBrowsers(() => db);
+  const page = browsers();
   const ids = { owner: "", nina: "", nate: "", lola: "" };
   const tokens = { owner: "", nina: "", nate: "", lola: "" };
   let baseId = "";
   let tableId = "";
   let groupId = "";
 
+  /** A person's own session: what only a person does (ADR 0151). */
+  const signedIn: Partial<Record<keyof typeof tokens, TestBrowser>> = {};
+  const asPerson = async (who: keyof typeof tokens) => {
+    signedIn[who] ??= await signedInBrowser(browsers, db, ids[who]);
+    return signedIn[who].call();
+  };
   const as = (who: keyof typeof tokens) =>
     page.call({ authorization: `Bearer ${tokens[who]}` });
   const read = async (who: keyof typeof tokens) => {
@@ -91,7 +103,9 @@ describe("a group's role and rules on a table", () => {
     }
     // Its members reach the table, and a person field may name them.
     expect(await errorCode(read("nina"))).not.toBe("ok");
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       groupId,
       role: "viewer",
@@ -115,7 +129,9 @@ describe("a group's role and rules on a table", () => {
       names: ["Alba", "Boris", "Cora"],
       salary: true,
     });
-    const reach = await as("owner").catalog.tableAccess({ tableId });
+    const reach = await (
+      await asPerson("owner")
+    ).catalog.tableAccess({ tableId });
     expect(reach.groups).toEqual([
       {
         groupId,
@@ -136,7 +152,9 @@ describe("a group's role and rules on a table", () => {
   });
 
   it("narrows each member by the group's rule, 'me' being who reads", async () => {
-    await as("owner").catalog.setTableAcl({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableAcl({
       tableId,
       groupId,
       rowFilter: mine,
@@ -154,7 +172,9 @@ describe("a group's role and rules on a table", () => {
       names: ["Boris", "Cora"],
       salary: false,
     });
-    const { rules } = await as("owner").catalog.tableAcl({ tableId });
+    const { rules } = await (
+      await asPerson("owner")
+    ).catalog.tableAcl({ tableId });
     expect(rules).toEqual([
       {
         groupId,
@@ -169,7 +189,9 @@ describe("a group's role and rules on a table", () => {
       expect.objectContaining({ tableId, role: "viewer", ruled: true }),
     ]);
     // A member's view of the table, as the manager previews it.
-    const seen = await as("owner").catalog.viewAs({
+    const seen = await (
+      await asPerson("owner")
+    ).catalog.viewAs({
       tableId,
       userId: ids.nina,
       limit: 10,
@@ -178,7 +200,9 @@ describe("a group's role and rules on a table", () => {
   });
 
   it("adds what else reaches a member: their own role on the table, unruled", async () => {
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       userId: ids.nate,
       role: "viewer",
@@ -191,7 +215,9 @@ describe("a group's role and rules on a table", () => {
       names: ["Alba", "Cora"],
       salary: false,
     });
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       userId: ids.nate,
       role: null,
@@ -202,17 +228,25 @@ describe("a group's role and rules on a table", () => {
   it("refuses a rule that would narrow nothing, and one about both or nobody", async () => {
     const rule = { tableId, groupId, rowFilter: mine, columns: [] };
     // A group that holds the base reads the table whole.
-    await as("owner").catalog.setGroupRole({ baseId, groupId, role: "viewer" });
-    expect(await errorCode(as("owner").catalog.setTableAcl(rule))).toBe(
-      "rule_needs_table_role",
-    );
-    await as("owner").catalog.setGroupRole({ baseId, groupId, role: null });
+    await (
+      await asPerson("owner")
+    ).catalog.setGroupRole({ baseId, groupId, role: "viewer" });
+    expect(
+      await errorCode((await asPerson("owner")).catalog.setTableAcl(rule)),
+    ).toBe("rule_needs_table_role");
+    await (
+      await asPerson("owner")
+    ).catalog.setGroupRole({ baseId, groupId, role: null });
     // A group that manages the table sets the rules, and none binds it.
-    await as("owner").catalog.setTableRole({ tableId, groupId, role: "owner" });
-    expect(await errorCode(as("owner").catalog.setTableAcl(rule))).toBe(
-      "rule_binds_no_manager",
-    );
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({ tableId, groupId, role: "owner" });
+    expect(
+      await errorCode((await asPerson("owner")).catalog.setTableAcl(rule)),
+    ).toBe("rule_binds_no_manager");
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       groupId,
       role: "viewer",
@@ -227,13 +261,16 @@ describe("a group's role and rules on a table", () => {
     for (const target of [other, "00000000-0000-4000-8000-0000000000ff"]) {
       expect(
         await errorCode(
-          as("owner").catalog.setTableAcl({ ...rule, groupId: target }),
+          (await asPerson("owner")).catalog.setTableAcl({
+            ...rule,
+            groupId: target,
+          }),
         ),
       ).toBe("rule_needs_table_role");
     }
     expect(
       await errorCode(
-        as("owner").catalog.setTableRole({
+        (await asPerson("owner")).catalog.setTableRole({
           tableId,
           groupId: "00000000-0000-4000-8000-0000000000ff",
           role: "viewer",
@@ -245,13 +282,15 @@ describe("a group's role and rules on a table", () => {
       { tableId, rowFilter: null, columns: [] },
     ]) {
       expect(
-        await errorCode(as("owner").catalog.setTableAcl(input as never)),
+        await errorCode(
+          (await asPerson("owner")).catalog.setTableAcl(input as never),
+        ),
       ).toBe("BAD_REQUEST");
     }
     // Only one who manages the table's members sets its rules.
-    expect(await errorCode(as("nina").catalog.setTableAcl(rule))).not.toBe(
-      "ok",
-    );
+    expect(
+      await errorCode((await asPerson("nina")).catalog.setTableAcl(rule)),
+    ).not.toBe("ok");
     // The rule held through all of it.
     expect((await read("nina")).names).toEqual(["Alba", "Cora"]);
   });
@@ -276,27 +315,38 @@ describe("a group's role and rules on a table", () => {
     });
     const rule = { tableId, groupId, rowFilter: mine, columns: [] };
     const nurses = { tableId, groupId };
-    expect(await errorCode(as("lola").catalog.clearTableAcl(nurses))).toBe(
-      "role_beyond_reach",
-    );
+    expect(
+      await errorCode((await asPerson("lola")).catalog.clearTableAcl(nurses)),
+    ).toBe("role_beyond_reach");
     expect(
       await errorCode(
-        as("lola").catalog.setTableAcl({ ...rule, rowFilter: null }),
+        (await asPerson("lola")).catalog.setTableAcl({
+          ...rule,
+          rowFilter: null,
+        }),
       ),
     ).toBe("role_beyond_reach");
     expect(
       await errorCode(
-        as("lola").catalog.setTableRole({ tableId, groupId, role: null }),
+        (await asPerson("lola")).catalog.setTableRole({
+          tableId,
+          groupId,
+          role: null,
+        }),
       ),
     ).toBe("role_beyond_reach");
     expect((await read("nina")).names).toEqual(["Alba", "Cora"]);
     // A person's own role on the table, the same.
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       userId: ids.nate,
       role: "editor",
     });
-    await as("owner").catalog.setTableAcl({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableAcl({
       tableId,
       userId: ids.nate,
       rowFilter: mine,
@@ -304,43 +354,56 @@ describe("a group's role and rules on a table", () => {
     });
     expect(
       await errorCode(
-        as("lola").catalog.clearTableAcl({ tableId, userId: ids.nate }),
+        (await asPerson("lola")).catalog.clearTableAcl({
+          tableId,
+          userId: ids.nate,
+        }),
       ),
     ).toBe("role_beyond_reach");
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       userId: ids.nate,
       role: null,
     });
     // A role she could give, she rules: the nurses as readers.
-    await as("owner").catalog.setTableRole({
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       groupId,
       role: "reader",
     });
-    await as("owner").catalog.setTableAcl(rule);
-    expect(await errorCode(as("lola").catalog.clearTableAcl(nurses))).toBe(
-      "ok",
-    );
-    expect(await errorCode(as("lola").catalog.setTableAcl(rule))).toBe("ok");
-    await as("owner").catalog.setTableRole({
+    await (await asPerson("owner")).catalog.setTableAcl(rule);
+    expect(
+      await errorCode((await asPerson("lola")).catalog.clearTableAcl(nurses)),
+    ).toBe("ok");
+    expect(
+      await errorCode((await asPerson("lola")).catalog.setTableAcl(rule)),
+    ).toBe("ok");
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({
       tableId,
       groupId,
       role: "viewer",
     });
-    await as("owner").catalog.setTableAcl(rule);
+    await (await asPerson("owner")).catalog.setTableAcl(rule);
   });
 
   it("gives every row back when the rule is cleared, and nothing when the role goes", async () => {
-    await as("owner").catalog.clearTableAcl({ tableId, groupId });
+    await (await asPerson("owner")).catalog.clearTableAcl({ tableId, groupId });
     expect(await read("nina")).toEqual({
       names: ["Alba", "Boris", "Cora"],
       salary: true,
     });
-    await as("owner").catalog.setTableRole({ tableId, groupId, role: null });
+    await (
+      await asPerson("owner")
+    ).catalog.setTableRole({ tableId, groupId, role: null });
     expect(await errorCode(read("nina"))).not.toBe("ok");
-    expect((await as("owner").catalog.tableAccess({ tableId })).groups).toEqual(
-      [],
-    );
+    expect(
+      (await (await asPerson("owner")).catalog.tableAccess({ tableId })).groups,
+    ).toEqual([]);
   });
 });

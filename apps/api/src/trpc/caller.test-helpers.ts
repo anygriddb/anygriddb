@@ -11,6 +11,7 @@ import { vi } from "vitest";
 import { hashPassword } from "../auth/argon2.js";
 import { keyRing } from "../auth/key-ring.js";
 import { mintInstallToken } from "../auth/installation-token.js";
+import { createSession, SESSION_COOKIE } from "../auth/session.js";
 import { decodeBase32, totpCode } from "../auth/totp-code.js";
 import { setMemberRole } from "../data/members.js";
 import type { Env } from "../env.js";
@@ -192,4 +193,18 @@ export function emailOtpFromMail(text: string): string {
   const match = /^(\d{6})$/m.exec(text.replace(/\r/g, ""));
   if (!match?.[1]) throw new Error("no code in the mail");
   return match[1];
+}
+
+/**
+ * A person's own session in a test browser, as the screens hold one: what
+ * no token may do, deciding who reaches a base (ADR 0151), is asked so.
+ */
+export async function signedInBrowser(
+  browsers: ReturnType<typeof browserFactory>,
+  db: Database,
+  userId: string,
+): Promise<TestBrowser> {
+  const browser = browsers();
+  browser.jar[SESSION_COOKIE] = (await createSession(db, userId)).token;
+  return browser;
 }
