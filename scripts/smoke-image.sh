@@ -139,7 +139,7 @@ if ! grep -Fq "00-slow-first-start.sh" <<<"$said"; then
   echo "The new cluster did not take its time: this start proved nothing about waiting for it." >&2
   exit 1
 fi
-if loud="$(grep -E '^initdb: warning|(WARNING|ERROR|FATAL|PANIC):' <<<"$said")"; then
+if loud="$("$root/scripts/first-start-log.sh" <<<"$said")"; then
   echo "PostgreSQL's log of a first start holds a warning or an error:" >&2
   echo "$loud" >&2
   exit 1
