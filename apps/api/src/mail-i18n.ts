@@ -513,6 +513,68 @@ export function roleEndingMail(
       );
 }
 
+/**
+ * Roles to review (ADR 0150): to whoever has lines of a review to answer,
+ * when it starts and three days before its last day. Those who manage a
+ * base's members answer on the review's page, administrators in
+ * Administration. `dueAt` is the instant after its last day.
+ */
+export type AccessReviewNotice = {
+  review: string;
+  dueAt: Date;
+  count: number;
+  link: string;
+  when: "started" | "reminder";
+  to: "manager" | "administrator";
+};
+
+export function accessReviewMail(
+  voice: MailVoice,
+  notice: AccessReviewNotice,
+): { subject: string; text: string } {
+  const fr = voice.locale === "fr";
+  const before = moment(voice.locale, notice.dueAt);
+  const review = tableQuoted(voice.locale, notice.review);
+  const said = (subject: string, body: string) => ({
+    subject: `${voice.name}${fr ? "\u00a0: " : ": "}${subject}`,
+    text: `${body}\n\n${notice.link}`,
+  });
+  const roles = fr
+    ? notice.count === 1
+      ? "1 rôle"
+      : `${String(notice.count)} rôles`
+    : notice.count === 1
+      ? "1 role"
+      : `${String(notice.count)} roles`;
+  const where = fr
+    ? notice.to === "manager"
+      ? "dans les bases dont vous gérez les membres"
+      : "dans l’Administration"
+    : notice.to === "manager"
+      ? "in the bases whose members you manage"
+      : "in Administration";
+  if (notice.when === "reminder") {
+    return fr
+      ? said(
+          `la revue des accès ${review} se termine bientôt`,
+          `La revue des accès ${review} se termine le ${before}\u00a0: ${roles} ${notice.count === 1 ? "reste" : "restent"} à revoir ${where}. Gardez chacun ou retirez-le.`,
+        )
+      : said(
+          `the access review ${review} ends soon`,
+          `The access review ${review} ends on ${before}: ${roles} ${notice.count === 1 ? "is" : "are"} still to review ${where}. Keep each one or remove it.`,
+        );
+  }
+  return fr
+    ? said(
+        `${roles} à revoir pour la revue des accès ${review}`,
+        `La revue des accès ${review} vous demande de revoir ${roles} ${where}, avant le ${before}\u00a0: gardez chacun ou retirez-le.`,
+      )
+    : said(
+        `${roles} to review for the access review ${review}`,
+        `The access review ${review} asks you to review ${roles} ${where}, before ${before}: keep each one or remove it.`,
+      );
+}
+
 /** An open alert as a mail names it (ROADMAP #25). */
 type MailedAlert = {
   kind: AlertKind;

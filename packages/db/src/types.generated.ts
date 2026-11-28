@@ -133,6 +133,7 @@ export type JsonPrimitive = boolean | number | string | null;
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type NotificationKind =
+  | "access_review"
   | "account_locked"
   | "acting_as"
   | "admin_access"
@@ -185,6 +186,44 @@ export type ViewType =
 export type WebauthnCeremony = "authenticate" | "register";
 
 export type WebhookKind = "http" | "smtp";
+
+export interface AccessReviewLines {
+  answer: string | null;
+  answeredAt: Timestamp | null;
+  answeredBy: string | null;
+  attributionId: string;
+  baseId: string | null;
+  baseName: string | null;
+  endsAt: Timestamp | null;
+  groupId: string | null;
+  groupName: string | null;
+  id: Generated<string>;
+  instanceRole: string | null;
+  madeRoleId: string | null;
+  madeRoleName: string | null;
+  note: string | null;
+  nowAtClose: string | null;
+  place: number;
+  reviewId: string;
+  role: string | null;
+  scope: string;
+  tableId: string | null;
+  tableName: string | null;
+  userId: string | null;
+}
+
+export interface AccessReviews {
+  administration: boolean;
+  baseIds: string[] | null;
+  closedAt: Timestamp | null;
+  closedBy: string | null;
+  dueAt: Timestamp;
+  id: Generated<string>;
+  name: string;
+  remindedAt: Timestamp | null;
+  startedAt: Generated<Timestamp>;
+  startedBy: string | null;
+}
 
 export interface AccountAttributes {
   key: string;
@@ -1252,6 +1291,8 @@ export interface Webhooks {
 }
 
 export interface DB {
+  accessReviewLines: AccessReviewLines;
+  accessReviews: AccessReviews;
   accountAttributes: AccountAttributes;
   alertOptouts: AlertOptouts;
   attachments: Attachments;

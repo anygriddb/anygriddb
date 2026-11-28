@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EN, FR } from "./mail.test-helpers.js";
 import {
   roleEndingMail,
+  accessReviewMail,
   adminAccessMailBody,
   adminAccessMailSubject,
   emailOtpMailBody,
@@ -326,5 +327,42 @@ describe("a notice before a role ends (ADR 0148)", () => {
       `${EN.name}: the auditor role of Audrey ends soon`,
     );
     expect(mail.text).not.toContain("administrator role");
+  });
+});
+
+describe("roles to review (ADR 0150)", () => {
+  const dueAt = new Date("2026-12-16T00:00:00Z");
+
+  it("asks a base's manager to review their roles, with the way there", () => {
+    const mail = accessReviewMail(EN, {
+      review: "Q4",
+      dueAt,
+      count: 12,
+      link: "https://grid.example.org/reviews/1",
+      when: "started",
+      to: "manager",
+    });
+    expect(mail.subject).toBe(
+      `${EN.name}: 12 roles to review for the access review "Q4"`,
+    );
+    expect(mail.text).toContain("in the bases whose members you manage");
+    expect(mail.text).toContain("before 16 December 2026");
+    expect(mail.text.endsWith("https://grid.example.org/reviews/1")).toBe(true);
+  });
+
+  it("tells again what is left, one role as one, in French as written", () => {
+    const mail = accessReviewMail(FR, {
+      review: "T4",
+      dueAt,
+      count: 1,
+      link: "https://grid.example.org/admin/people/reviews/1",
+      when: "reminder",
+      to: "administrator",
+    });
+    expect(mail.subject).toBe(
+      `${FR.name}\u00a0: la revue des accès «\u00a0T4\u00a0» se termine bientôt`,
+    );
+    expect(mail.text).toContain("1 rôle reste à revoir dans l’Administration");
+    expect(mail.text).not.toContain("restent");
   });
 });

@@ -19,6 +19,7 @@ import {
   useOpenNotification,
 } from "./notification-items";
 import { PendingInvitations } from "./pending-invitations";
+import { ReviewsToAnswer } from "./reviews-to-answer";
 import { TrashedBases } from "./trashed-bases";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -250,6 +251,7 @@ export function HomePage() {
           </Link>
         ) : null}
         <PendingInvitations />
+        <ReviewsToAnswer />
         {bases.length > 0 ? <ForYou /> : null}
         {recent.length > 0 ? <PickUp recent={recent} /> : null}
         {bases.length === 0 ? (

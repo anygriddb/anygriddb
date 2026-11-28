@@ -141,6 +141,7 @@ export const FAMILY_OF = {
   "import.errors_listed": "files",
   "import.options_added": "files",
   "conversion.options_added": "content",
+  "review.lines": "access",
   "notice.recipients": "outside",
   "notice.subject_chars": "outside",
   "notice.body_chars": "outside",

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   AtSign,
   CalendarClock,
+  ClipboardCheck,
   CornerDownRight,
   Crown,
   DoorOpen,
@@ -40,6 +41,7 @@ export const NOTIFICATION_ICONS = {
   acting_as: UserRound,
   role_given: Users,
   role_ending: CalendarClock,
+  access_review: ClipboardCheck,
 } as const;
 
 /** What a notification says, in one sentence. */
@@ -162,6 +164,20 @@ export function useDescribeNotification() {
         }
         return t`The role of ${name} on ${where} (${role}) lasts until ${day}`;
       }
+      case "access_review": {
+        // Roles to review (ADR 0150): when it starts, and three days
+        // before its last day.
+        const zone = getLocalTimeZone();
+        const day = item.data?.dueAt
+          ? formatDay(lastDayOf(item.data.dueAt, zone).toDate(zone), locale)
+          : "—";
+        const review = item.data?.review ?? "—";
+        const count = Number(item.data?.count ?? "0");
+        const roles = plural(count, { one: "# role", other: "# roles" });
+        return item.data?.when === "reminder"
+          ? t`The access review ${review} ends on ${day}: ${roles} still to review`
+          : t`The access review ${review} asks you to review ${roles} by ${day}`;
+      }
     }
   };
 }
@@ -186,6 +202,22 @@ export function useOpenNotification() {
         to: "/admin/people/accounts",
         search: { status: "locked" },
       });
+      return;
+    }
+    if (item.kind === "access_review" && item.data?.reviewId) {
+      // Whoever manages a base's members answers on the review's page; an
+      // administrator, in Administration.
+      void navigate(
+        item.data.to === "administrator"
+          ? {
+              to: "/admin/people/reviews/$reviewId",
+              params: { reviewId: item.data.reviewId },
+            }
+          : {
+              to: "/reviews/$reviewId",
+              params: { reviewId: item.data.reviewId },
+            },
+      );
       return;
     }
     if (item.kind === "role_ending") {

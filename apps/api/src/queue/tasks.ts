@@ -70,6 +70,7 @@ import { purgeStagedAttachments } from "../data/staged-attachments.js";
 import { purgeLocks } from "../realtime/locks.js";
 import { endRoles } from "../data/role-ends.js";
 import { tellRoleEnds } from "../data/role-end-notices.js";
+import { remindReviews } from "../data/access-review-notices.js";
 import { sweepOrphanFiles } from "../files/sweep.js";
 import {
   accountWelcomePayloadSchema,
@@ -450,6 +451,9 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         // (ADR 0148), told once.
         await endRoles(deps.db);
         await tellRoleEnds(await notifyDeps());
+        // Reviews of who has access whose last day comes within three
+        // days (ADR 0150), told again once.
+        await remindReviews(await notifyDeps());
         await purgeNotifications(deps.db);
         await purgeRuns(deps.db);
         await purgeJobs({ db: deps.db, files: deps.files, log: deps.log });

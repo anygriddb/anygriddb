@@ -571,6 +571,45 @@ export const instanceRoleEndInputSchema = z
   })
   .strict();
 
+/**
+ * A review of who has access (ADR 0150): its name, the instant after its
+ * last day, and what it covers: every base (`baseIds` null) or those
+ * named, with the roles of Administration or without.
+ */
+export const startReviewInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    dueAt: z.iso.datetime({ offset: true }),
+    baseIds: z.array(z.uuid()).min(1).max(500).nullable(),
+    administration: z.boolean(),
+  })
+  .strict();
+export type StartReviewInput = z.infer<typeof startReviewInputSchema>;
+
+export const reviewIdInputSchema = z.object({ reviewId: z.uuid() }).strict();
+
+/** Which of a review's lines to read: those still to answer, or all. */
+export const reviewLinesInputSchema = z
+  .object({
+    reviewId: z.uuid(),
+    show: z.enum(["to_answer", "answered", "all"]).default("to_answer"),
+    /** The place of the last line read: the page after it. */
+    after: z.number().int().min(0).optional(),
+    limit: z.number().int().min(1).max(200).default(100),
+  })
+  .strict();
+export type ReviewLinesInput = z.infer<typeof reviewLinesInputSchema>;
+
+/** One line kept or removed, with a note if one is wished. */
+export const answerReviewLineInputSchema = z
+  .object({
+    lineId: z.uuid(),
+    answer: z.enum(["keep", "remove"]),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type AnswerReviewLineInput = z.infer<typeof answerReviewLineInputSchema>;
+
 /** A role an administrator makes: its name and the permissions it gives. */
 export const madeRoleInputSchema = z.object({
   name: z.string().trim().min(1).max(60),

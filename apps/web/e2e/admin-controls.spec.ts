@@ -1942,3 +1942,126 @@ test("an administrator makes a role, and whoever holds it does what it gives", a
   await theirs.close();
   expect(blocked).toEqual([]);
 });
+
+test("an administrator starts an access review, and a base's owner removes a role from it", async ({
+  page,
+  browser,
+}) => {
+  const blocked = watchPolicy(page);
+  const stamp = uniqueStamp();
+  const owner = `Reviewer ${stamp}`;
+  const { email: ownerEmail } = await signUpWithTable(page, owner);
+  await makeAdministrator(ownerEmail);
+  const tablePath = new URL(page.url()).pathname;
+  const base = /\/b\/[^/]+/.exec(page.url())?.[0] ?? "";
+  const baseName = `Ward ${stamp}`;
+  const renamed = await page.request.post("/trpc/catalog.updateBase", {
+    data: { baseId: base.slice(3), name: baseName },
+  });
+  expect(renamed.ok(), await renamed.text()).toBe(true);
+  const theirs = await browser.newContext(from("198.51.100.38"));
+  const member = await theirs.newPage();
+  const memberEmail = `e2e-reviewed-${stamp}@example.com`;
+  const memberName = `Nina ${stamp}`;
+  await signUp(member, {
+    email: memberEmail,
+    name: memberName,
+    password: "correct-horse-battery",
+  });
+  await page.goto(`${base}/settings`);
+  await page.getByLabel("Invite by email").fill(memberEmail);
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByText(/^Invitation (emailed|created)$/)).toBeVisible();
+  await member.goto("/");
+  await member
+    .getByRole("region", { name: "Invitations" })
+    .getByRole("button", { name: "Accept" })
+    .click();
+  await expect(member.getByText(`You joined ${baseName}`)).toBeVisible();
+
+  // A review of this base alone, its roles of Administration aside.
+  await page.goto("/admin");
+  await openAdmin(page, "People", "Access reviews");
+  await page.getByRole("button", { name: "Start a review" }).click();
+  const starting = page.getByRole("dialog", { name: "Start a review" });
+  await starting.getByLabel("Name", { exact: true }).fill(`Q4 ${stamp}`);
+  await starting.getByRole("spinbutton").first().focus();
+  await page.keyboard.type("31122030");
+  await starting.getByLabel("The bases chosen").check();
+  await starting.getByLabel("Find a base").fill(baseName);
+  await starting.getByRole("option", { name: baseName }).click();
+  await starting
+    .getByLabel("The roles of Administration too", { exact: false })
+    .uncheck();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await starting.getByRole("button", { name: "Start the review" }).click();
+  await proveItIsYou(page);
+  // The owner and the member: two roles, the review's page opened.
+  await expect(
+    page.getByText("Review started: 2 roles to review"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: `Q4 ${stamp}` }),
+  ).toBeVisible();
+  await expect(page.getByText(memberEmail)).toBeVisible();
+  // Their own role, the base's owner's, is someone else's to answer.
+  await expect(
+    page.getByText("Your own role: someone else reviews it"),
+  ).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+
+  // Whoever manages the base answers from the home page's way in, never
+  // for their own role.
+  await page.goto("/");
+  const reviews = page.getByRole("region", { name: "Access reviews" });
+  await expect(
+    reviews.getByText(`Q4 ${stamp} asks you to review 1 role by`),
+  ).toBeVisible();
+  await reviews.getByRole("link", { name: "Review" }).click();
+  await expect(
+    page.getByRole("heading", { name: `Q4 ${stamp}` }),
+  ).toBeVisible();
+  await expect(page.getByText(memberEmail)).toBeVisible();
+  await expect(page.getByText(ownerEmail)).toHaveCount(0);
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await page
+    .getByRole("button", {
+      name: `Remove the role of ${memberName} on ${baseName}`,
+    })
+    .click();
+  const removing = page.getByRole("dialog", {
+    name: `Remove the role of ${memberName} on ${baseName}?`,
+  });
+  await removing.getByLabel("Note (optional)").fill("Left the ward");
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await removing.getByRole("button", { name: "Remove the role" }).click();
+  await expect(page.getByText("Nothing left to answer.")).toBeVisible();
+  await page.getByRole("button", { name: "Answered", exact: true }).click();
+  await expect(page.getByText(`Removed by ${owner} on`)).toBeVisible();
+  await expect(page.getByText("Left the ward")).toBeVisible();
+
+  // The role is gone at once.
+  await member.goto(tablePath);
+  await expect(
+    member.getByText("This base does not exist or is not shared with you."),
+  ).toBeVisible();
+
+  // The review is kept, closed, and taken out as CSV.
+  await page.goto("/admin/people/reviews");
+  await page.getByRole("link", { name: `Q4 ${stamp}` }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export the review" }).click();
+  const csv = await readFile((await (await download).path()) ?? "", "utf8");
+  expect(csv).toContain(`${memberEmail},${memberName},,editor,,gone,remove`);
+  expect(csv).toContain("Left the ward");
+  await page.getByRole("button", { name: "Close the review" }).click();
+  await page
+    .getByRole("dialog", { name: `Close the review Q4 ${stamp}?` })
+    .getByRole("button", { name: "Close the review" })
+    .click();
+  await expect(page.getByText(/^Closed on .* by /)).toBeVisible();
+  await expect(page.getByText(/^1 role not reviewed · /)).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await theirs.close();
+  expect(blocked).toEqual([]);
+});

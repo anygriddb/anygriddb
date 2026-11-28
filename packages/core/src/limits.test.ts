@@ -117,6 +117,7 @@ describe("the catalogue of limits", () => {
       "import.errors_listed": 200,
       "import.options_added": 200,
       "conversion.options_added": 200,
+      "review.lines": 100_000,
       "notice.recipients": 500,
       "notice.subject_chars": 200,
       "notice.body_chars": 5000,

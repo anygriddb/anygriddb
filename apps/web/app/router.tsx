@@ -94,6 +94,19 @@ const AttributesTab = page(() =>
     (module) => module.AttributesTab,
   ),
 );
+const ReviewsTab = page(() =>
+  import("../components/admin/reviews-tab").then((module) => module.ReviewsTab),
+);
+const ReviewAdminPage = page(() =>
+  import("../components/admin/review-page").then(
+    (module) => module.ReviewAdminPage,
+  ),
+);
+const ManagedReviewPage = page(() =>
+  import("../components/reviews/managed-review-page").then(
+    (module) => module.ManagedReviewPage,
+  ),
+);
 const GroupAdminPage = page(() =>
   import("../components/admin/group-page").then(
     (module) => module.GroupAdminPage,
@@ -446,6 +459,15 @@ const adminGroupRoute = createRoute({
   },
 });
 
+const adminReviewRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "people/reviews/$reviewId",
+  component: function Review() {
+    const { reviewId } = adminReviewRoute.useParams();
+    return <ReviewAdminPage reviewId={reviewId} />;
+  },
+});
+
 const adminBaseRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "bases/$baseId",
@@ -554,6 +576,8 @@ const adminRoutes = [
   adminPage("people/roles", RolesTab),
   adminPage("people/attributes", AttributesTab),
   adminGroupRoute,
+  adminPage("people/reviews", ReviewsTab),
+  adminReviewRoute,
   adminPage("people/sessions", SessionsTab),
   adminPage("people/provisioning", ScimTab),
   adminPage("security", SecurityPage),
@@ -586,6 +610,16 @@ const accountRoute = createRoute({
         <AccountSettings />
       </div>
     );
+  },
+});
+
+/** An access review as whoever manages a base's members answers it. */
+const reviewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/reviews/$reviewId",
+  component: function Review() {
+    const { reviewId } = reviewRoute.useParams();
+    return <ManagedReviewPage reviewId={reviewId} />;
   },
 });
 
@@ -755,6 +789,7 @@ const routeTree = rootRoute.addChildren([
     homeRoute,
     adminRoute.addChildren(adminRoutes),
     accountRoute,
+    reviewRoute,
     oauthConsentRoute,
     welcomeRoute,
     baseRoute,

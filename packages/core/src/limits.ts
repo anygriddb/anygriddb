@@ -437,6 +437,8 @@ export const LIMITS = {
   "people.file_rows": fixed("rows", 200, "file"),
   "people.file_bytes": fixed("bytes", 256_000, "file"),
   "people.file_bases": fixed("bases", 20, "file"),
+  // A review of who has access (ADR 0150): the roles one review copies.
+  "review.lines": fixed("items", 100_000, "request"),
   "notice.recipients": fixed("accounts", 500, "request"),
   "notice.subject_chars": fixed("characters", 200, "request"),
   "notice.body_chars": fixed("characters", 5000, "request"),
