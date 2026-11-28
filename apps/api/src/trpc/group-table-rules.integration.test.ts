@@ -21,8 +21,7 @@ import { createTestDatabase } from "../test-database.js";
 import {
   errorCode,
   plainBrowsers,
-  signedInBrowser,
-  type TestBrowser,
+  sessionCalls,
 } from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -38,12 +37,9 @@ describe("a group's role and rules on a table", () => {
   let tableId = "";
   let groupId = "";
 
-  /** A person's own session: what only a person does (ADR 0151). */
-  const signedIn: Partial<Record<keyof typeof tokens, TestBrowser>> = {};
-  const asPerson = async (who: keyof typeof tokens) => {
-    signedIn[who] ??= await signedInBrowser(browsers, db, ids[who]);
-    return signedIn[who].call();
-  };
+  // A person's own session: what only a person does (ADR 0151).
+  const sessionOf = sessionCalls(browsers, () => db);
+  const asPerson = (who: keyof typeof tokens) => sessionOf(ids[who]);
   const as = (who: keyof typeof tokens) =>
     page.call({ authorization: `Bearer ${tokens[who]}` });
   const read = async (who: keyof typeof tokens) => {

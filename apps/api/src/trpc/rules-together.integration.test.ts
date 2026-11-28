@@ -15,8 +15,7 @@ import { createTestDatabase } from "../test-database.js";
 import {
   errorCode,
   plainBrowsers,
-  signedInBrowser,
-  type TestBrowser,
+  sessionCalls,
 } from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -33,12 +32,9 @@ describe("what several rules give together", () => {
   let groupId = "";
   const rowIds = { alba: "", boris: "" };
 
-  /** A person's own session: what only a person does (ADR 0151). */
-  const signedIn: Partial<Record<keyof typeof tokens, TestBrowser>> = {};
-  const asPerson = async (who: keyof typeof tokens) => {
-    signedIn[who] ??= await signedInBrowser(browsers, db, ids[who]);
-    return signedIn[who].call();
-  };
+  // A person's own session: what only a person does (ADR 0151).
+  const sessionOf = sessionCalls(browsers, () => db);
+  const asPerson = (who: keyof typeof tokens) => sessionOf(ids[who]);
   const as = (who: keyof typeof tokens) =>
     page.call({ authorization: `Bearer ${tokens[who]}` });
   /** Each row the reader reads, with one field or nothing. */

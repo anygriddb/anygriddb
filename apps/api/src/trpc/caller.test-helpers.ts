@@ -208,3 +208,20 @@ export async function signedInBrowser(
   browser.jar[SESSION_COOKIE] = (await createSession(db, userId)).token;
   return browser;
 }
+
+/**
+ * Calls as each person's own session, opened once for each: what no
+ * token may do (ADR 0151) is asked so, by their id.
+ */
+export function sessionCalls(
+  browsers: ReturnType<typeof browserFactory>,
+  db: () => Database,
+) {
+  const opened = new Map<string, TestBrowser>();
+  return async (userId: string) => {
+    const known = opened.get(userId);
+    const browser = known ?? (await signedInBrowser(browsers, db(), userId));
+    opened.set(userId, browser);
+    return browser.call();
+  };
+}
