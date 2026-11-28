@@ -9,6 +9,7 @@ import {
   describeColumns,
   MAX_COMPUTED_TEXT,
   readsComputedText,
+  rowAfter,
 } from "./read";
 import {
   catalogFor,
@@ -55,6 +56,40 @@ describe("buildReadRows", () => {
     expect(sql.values).toContain("Open");
     expect(sql.values.slice(-2)).toEqual([50, 100]);
     expect(sql.text).not.toMatch(/'Open'/);
+  });
+
+  it("reads AnyGridDB's rows after one, by its place then its number", () => {
+    const sql = buildReadRows(catalogFor(), {
+      limit: 1000,
+      fields: ["status"],
+      place: true,
+      after: rowAfter({ ag_place: "12.5", ag_seq: 40 }),
+    });
+    expect(sql.text).toContain(`to_jsonb(q."ag_order_0"::text) as "ag_place"`);
+    expect(sql.text).toMatch(
+      /where \(q\."ag_order_0", q\."ag_seq"\) > \(\$\d+::numeric, \$\d+::bigint\)/,
+    );
+    expect(sql.values).toEqual(expect.arrayContaining(["12.5", "40"]));
+    // A read answers without the place unless a whole read asks for it.
+    expect(
+      buildReadRows(catalogFor(), { limit: 10, fields: ["status"] }).text,
+    ).not.toContain(`"ag_place"`);
+  });
+
+  it("refuses to read after a row in another order, or after nothing it wrote", () => {
+    for (const spec of [
+      {
+        after: "12:40",
+        sort: [{ column: "total", direction: "asc" as const }],
+      },
+      { after: "12:40", newestFirst: true },
+      { after: "12; drop table t" },
+      { after: "" },
+    ]) {
+      expect(() => buildReadRows(catalogFor(), { limit: 10, ...spec })).toThrow(
+        expect.objectContaining({ code: "invalid_offset" }),
+      );
+    }
   });
 
   it("puts the rows a sort leaves together last made first, when asked", () => {
