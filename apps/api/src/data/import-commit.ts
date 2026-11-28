@@ -375,6 +375,25 @@ export type ImportError = {
 };
 
 /**
+ * Whether an import finds rows by a key: its key's source is one of the
+ * mapping's, to a field or to a field it makes. Otherwise it only adds
+ * rows, whatever `upsertSource` says.
+ */
+export function importKeyed(
+  mapping: ImportCommitInput["mapping"],
+  upsertSource: number | undefined,
+): boolean {
+  return (
+    upsertSource !== undefined &&
+    mapping.some(
+      (entry) =>
+        entry.source === upsertSource &&
+        (entry.column !== undefined || entry.create !== undefined),
+    )
+  );
+}
+
+/**
  * Where an import that only adds rows stands in its file (ADR 0149): the
  * lines done, written in the transaction that wrote the last of them,
  * and what it counted and reported of them.
@@ -442,8 +461,17 @@ export async function importIntoTable(
     timeZone?: string;
     /** Columns already created with the table, in mapping order. */
     created?: readonly string[];
-    /** Called once it made columns, with every column it made, in order. */
-    onCreated?: (names: readonly string[]) => Promise<void>;
+    /**
+     * Called before it makes columns (none yet, `done` false), after each
+     * with every column made so far, and once they are all made (`done`):
+     * a second attempt makes none of them again.
+     */
+    onColumns?: (names: readonly string[], done: boolean) => Promise<void>;
+    /**
+     * Called before an import by key adds a row no key finds again (its
+     * key cell is empty): it can no longer be taken up from its start.
+     */
+    onUnkeyed?: () => Promise<void>;
     /**
      * An import that only adds rows to AnyGridDB's table, taken up after
      * the lines it had done (ADR 0149).
@@ -555,6 +583,7 @@ export async function importIntoTable(
   await findOptions(source, finders);
 
   const createdNames = [...(input.created ?? [])];
+  if (toCreate.length > 0) await input.onColumns?.(createdNames, false);
   for (const entry of toCreate) {
     const [definition] = newTableColumns(
       [entry],
@@ -564,8 +593,9 @@ export async function importIntoTable(
     const column = await addColumn(db, input.userId, table.id, definition);
     createdNames.push(column.name);
     targets.set(entry.source, column.name);
+    await input.onColumns?.(createdNames, false);
   }
-  if (toCreate.length > 0) await input.onCreated?.(createdNames);
+  if (toCreate.length > 0) await input.onColumns?.(createdNames, true);
   let changed = toCreate.length > 0;
   for (const [index, finder] of finders) {
     const name = targets.get(index);
@@ -594,8 +624,8 @@ export async function importIntoTable(
   const reason = resolveChangeReason(own, [...targets.values()], input.reason);
   const required = own.filter((column) => column.required);
 
-  const errors: ImportError[] = [...(input.resume?.errors ?? [])];
-  let failed = input.resume?.failed ?? 0;
+  const errors: ImportError[] = [];
+  let failed = 0;
   /** Lines of the current batch that were refused. */
   const refusedLines = new Set<number>();
   const note = (error: ImportError) => {
@@ -608,7 +638,7 @@ export async function importIntoTable(
   const keyLines = new Map<string, number>();
   const replacedLines: ReplacedLine[] = [];
   let replaced = 0;
-  let emptyFormulas = input.resume?.emptyFormulas ?? 0;
+  let emptyFormulas = 0;
   /** A key written by `line`, over the `earlier` lines of its batch. */
   const settleKey = (key: string, line: number, earlier: readonly number[]) => {
     if (refusedLines.has(line)) return;
@@ -719,6 +749,12 @@ export async function importIntoTable(
   // line, what it kept: one by key is taken up from its start.
   const byLine = keyName === undefined && !external;
   const resume = byLine ? input.resume : undefined;
+  if (resume) {
+    errors.push(...resume.errors);
+    failed = resume.failed;
+    emptyFormulas = resume.emptyFormulas;
+  }
+  let unkeyed = false;
   let inserted = resume?.inserted ?? 0;
   let updated = 0;
   let read = 0;
@@ -919,6 +955,12 @@ export async function importIntoTable(
       });
     }
 
+    // A line with no key adds a row that a second attempt from the start
+    // would add again: said before it is written.
+    if (keyName && !unkeyed && inserts.some((item) => item.key === undefined)) {
+      unkeyed = true;
+      await input.onUnkeyed?.();
+    }
     let ids: Array<string | undefined>;
     if (external) {
       const written = await importIntoClientTable(db, {

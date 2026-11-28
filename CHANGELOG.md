@@ -13,7 +13,8 @@ first.
 - An import that stopped, on a restart or a failure, is tried again from
   the tasks menu, and writes no row twice: one that only adds rows goes
   on after the lines it kept, one by key from its start. The tasks menu
-  says how many rows it kept. One that only adds rows to a client's table
+  says how many rows it kept, a restart included. One that only adds
+  rows to a client's table, or one by key that added a row with no key,
   is not tried again, as before (ADR 0149, migration 0164).
 
 ### Changed

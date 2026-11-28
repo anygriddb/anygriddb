@@ -18,8 +18,10 @@ which lines of the file were in, and to import the rest by hand.
 ## Decision
 
 1. **An import notes where it stands** in its task (`jobs.checkpoint`):
-   whether it can be taken up again, and the fields it made, so that a
-   second attempt makes none again.
+   whether it can be taken up again, and the fields it made, each as
+   soon as it is made, so that a second attempt makes none again. While
+   it makes them it cannot be taken up: one made and not yet noted would
+   be made twice.
 2. **One that only adds rows to AnyGridDB's table notes the lines it
    kept** in the transaction that writes them: the last line done, the
    rows added, and what it refused and reported of those lines. A batch
@@ -29,8 +31,12 @@ which lines of the file were in, and to import the rest by hand.
 3. **Tried again, it goes on after the lines it kept**, and its report
    counts each line once. **One by key is taken up from its start**:
    each line finds the row an earlier attempt wrote, and changes it
-   rather than adding it again.
-4. **Not taken up**: an import that only adds rows to a client's table,
+   rather than adding it again; but not once a line with no key added a
+   row, which nothing would find again: it says so before writing it.
+   Whether an import is by key is decided once, from its mapping.
+4. **What it kept is said** when it stops, a restart of the instance
+   or its author's cancel included, and the tasks menu says it.
+5. **Not taken up**: an import that only adds rows to a client's table,
    whose writes are the client's database's and not in AnyGridDB's
    transaction, and one begun before this version, which noted nothing.
    They stay as before: their author imports the rest.

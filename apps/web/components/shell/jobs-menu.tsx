@@ -184,9 +184,10 @@ export function JobsMenu() {
         one: "# row was kept before it stopped.",
         other: "# rows were kept before it stopped.",
       });
+      const error = jobError(job);
       return job.retryable
-        ? t`${jobError(job)} ${said} Trying again writes no row twice.`
-        : `${jobError(job)} ${said}`;
+        ? t`${error} ${said} Trying again writes no row twice.`
+        : t`${error} ${said}`;
     }
     if (job.status === "running") {
       const percent = jobPercent(job);

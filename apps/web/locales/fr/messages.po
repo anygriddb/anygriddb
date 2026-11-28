@@ -622,11 +622,6 @@ msgstr "{0, plural, one {Révoquer aussi son jeton d’API : un jeton n’est j
 msgid "{0, plural, one {With a comma for decimals, # value such as 1.234 reads two ways and will be refused: write it 1234 or 1,234.} other {With a comma for decimals, # values such as 1.234 read two ways and will be refused: write them 1234 or 1,234.}}"
 msgstr "{0, plural, one {Avec la virgule décimale, # valeur comme 1.234 se lit de deux façons et sera refusée : écrivez-la 1234 ou 1,234.} other {Avec la virgule décimale, # valeurs comme 1.234 se lisent de deux façons et seront refusées : écrivez-les 1234 ou 1,234.}}"
 
-#. placeholder {0}: jobError(job)
-#: components/shell/jobs-menu.tsx
-msgid "{0} {said} Trying again writes no row twice."
-msgstr "{0} {said} Un nouvel essai n’écrit aucune ligne deux fois."
-
 #. placeholder {0}: row.events.length
 #: components/admin/notifications-tab.tsx
 msgid "{0} events"
@@ -800,6 +795,14 @@ msgstr "{engine} calcule {fn} de façon approchée : le résultat est juste à 
 #: lib/limits.ts
 msgid "{engine} keeps at most 38 digits in a number: this calculation may be rounded. This is a limit of {engine}."
 msgstr "{engine} garde au plus 38 chiffres par nombre : ce calcul peut être arrondi. C’est une limite de {engine}."
+
+#: components/shell/jobs-menu.tsx
+msgid "{error} {said}"
+msgstr "{error} {said}"
+
+#: components/shell/jobs-menu.tsx
+msgid "{error} {said} Trying again writes no row twice."
+msgstr "{error} {said} Un nouvel essai n’écrit aucune ligne deux fois."
 
 #: components/admin/trails.tsx
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"

@@ -401,15 +401,17 @@ export async function runJob(
       progressDone: total ?? done,
     });
   } catch (error) {
-    if (error instanceof JobCancelled) {
+    // What a job kept before it stopped, cancelled or interrupted too.
+    const stopped = error instanceof JobStoppedAfter ? error : undefined;
+    const cause = stopped ? stopped.failure : error;
+    if (cause instanceof JobCancelled) {
       finished = await finishJob(deps.db, job.id, {
         status: isCancelled() ? "cancelled" : "failed",
         error: isCancelled() ? null : INTERRUPTED,
+        result: stopped?.result ?? null,
         progressDone: done,
       });
     } else {
-      const stopped = error instanceof JobStoppedAfter ? error : undefined;
-      const cause = stopped ? stopped.failure : error;
       const failure = jobError(cause);
       if (failure.code === "internal_error") deps.log(cause, "job failed");
       finished = await finishJob(deps.db, job.id, {

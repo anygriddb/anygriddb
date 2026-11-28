@@ -62,6 +62,7 @@ import {
   type ImportCheckpoint,
   type ImportSource,
   importIntoTable,
+  importKeyed,
   loadStagedImport,
 } from "./data/import-commit.js";
 import { liveBase } from "./data/live.js";
@@ -89,12 +90,7 @@ import {
 } from "./data/trash.js";
 import { recordExport } from "./data/export-audit.js";
 import { EXPORT_MIME, exportTable } from "./data-transfer.js";
-import {
-  JobCancelled,
-  type JobRow,
-  type JobRunner,
-  JobStoppedAfter,
-} from "./jobs.js";
+import { type JobRow, type JobRunner, JobStoppedAfter } from "./jobs.js";
 import { publishCatalog } from "./realtime/channels.js";
 import { type FileStore, readFile as readStoredFile } from "./files/index.js";
 import { localFolder } from "./files/local-folder.js";
@@ -262,15 +258,13 @@ const runImport =
         ? undefined
         : importCheckpointSchema.safeParse(job.checkpoint);
     if (saved && !saved.success) throw new AppError("job_not_retryable");
-    // By key, it is taken up from its start: each line finds its row. One
-    // that only adds rows says, in each batch, the lines it kept, but only
-    // in AnyGridDB's own database.
-    const byLine =
-      input.upsertSource === undefined && table.storage !== "external";
-    let checkpoint: ImportJobCheckpoint = {
-      ...saved?.data,
-      resumable: byLine || input.upsertSource !== undefined,
-    };
+    // By key, it is taken up from its start: each line finds its row,
+    // until a line with no key adds one. One that only adds rows says, in
+    // each batch, the lines it kept, but only in AnyGridDB's own database.
+    const keyed = importKeyed(input.mapping, input.upsertSource);
+    const byLine = !keyed && table.storage !== "external";
+    const resumable = (saved?.data.resumable ?? true) && (byLine || keyed);
+    let checkpoint: ImportJobCheckpoint = { ...saved?.data, resumable };
     const note = async (next: ImportJobCheckpoint, tx: AuditTx | Database) => {
       checkpoint = next;
       await tx
@@ -293,7 +287,11 @@ const runImport =
     const people = await listCollaborators(deps.db, table.baseId);
     const folder = await localFolder("import");
     let read = 0;
-    let written = { inserted: 0, updated: 0 };
+    // Taken up after its lines, it already kept these.
+    let written = {
+      inserted: byLine ? (checkpoint.lines?.inserted ?? 0) : 0,
+      updated: 0,
+    };
     try {
       // The file is read from local disk as rows are written (ADR 0064).
       const path = join(folder.path, "upload");
@@ -318,8 +316,18 @@ const runImport =
         ),
         reason: input.reason,
         created: checkpoint.created ?? input.created,
-        onCreated: (names) =>
-          note({ ...checkpoint, created: [...names] }, deps.db),
+        // Not taken up while its columns are being made: one made and not
+        // yet noted would be made again.
+        onColumns: (names, done) =>
+          note(
+            {
+              ...checkpoint,
+              created: [...names],
+              resumable: done && resumable,
+            },
+            deps.db,
+          ),
+        onUnkeyed: () => note({ ...checkpoint, resumable: false }, deps.db),
         ...(byLine && checkpoint.lines ? { resume: checkpoint.lines } : {}),
         ...(byLine
           ? {
@@ -353,13 +361,9 @@ const runImport =
       }
       return { result: { ...result } };
     } catch (error) {
-      // Each batch commits alone: a failure says what is already in.
-      if (
-        error instanceof JobCancelled ||
-        written.inserted + written.updated === 0
-      ) {
-        throw error;
-      }
+      // Each batch commits alone: a failure, an interruption or a cancel
+      // says what is already in.
+      if (written.inserted + written.updated === 0) throw error;
       throw new JobStoppedAfter(error, { ...written });
     } finally {
       await folder.remove();
