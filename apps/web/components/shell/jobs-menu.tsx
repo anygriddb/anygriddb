@@ -172,7 +172,22 @@ export function JobsMenu() {
   function summary(job: Job): string {
     if (job.status === "queued") return t`Queued`;
     if (job.status === "cancelled") return t`Cancelled`;
-    if (job.status === "failed") return jobError(job);
+    if (job.status === "failed") {
+      // An import that stopped says what it kept, and whether trying
+      // again takes it up without writing a row twice (ADR 0149).
+      const kept =
+        job.kind === "import"
+          ? resultNumber(job, "inserted") + resultNumber(job, "updated")
+          : 0;
+      if (kept === 0) return jobError(job);
+      const said = plural(kept, {
+        one: "# row was kept before it stopped.",
+        other: "# rows were kept before it stopped.",
+      });
+      return job.retryable
+        ? t`${jobError(job)} ${said} Trying again writes no row twice.`
+        : `${jobError(job)} ${said}`;
+    }
     if (job.status === "running") {
       const percent = jobPercent(job);
       return percent === null ? t`In progress` : t`In progress (${percent}%)`;

@@ -36,6 +36,8 @@ import {
 import { loadInstanceFlags } from "./auth/instance-roles.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
+import { z } from "zod";
+import type { AuditTx } from "./data/audit-context.js";
 import type { Bus } from "./realtime/bus.js";
 import { cleanFilename } from "./attachments.js";
 import { findLiveTable } from "./services/rows.js";
@@ -57,6 +59,7 @@ import {
   copyStagedImport,
   dropStagedImport,
   IMPORT_BATCH,
+  type ImportCheckpoint,
   type ImportSource,
   importIntoTable,
   loadStagedImport,
@@ -213,6 +216,36 @@ function catalogChanged(deps: RunnerDeps, baseId: string): Promise<void> {
   );
 }
 
+/** A line of an import's report, as the checkpoint keeps it. */
+const importErrorSchema = z.object({
+  line: z.int(),
+  column: z.string(),
+  value: z.string(),
+  message: z.enum(["Invalid value", "Row locked", "Refused"]),
+  code: z.string().optional(),
+  detail: z.string().optional(),
+});
+
+/**
+ * Where an import stands (ADR 0149): whether it can be taken up again,
+ * the columns it made, and the lines done of one that only adds rows to
+ * AnyGridDB's table.
+ */
+const importCheckpointSchema = z.object({
+  resumable: z.boolean(),
+  created: z.array(z.string()).optional(),
+  lines: z
+    .object({
+      line: z.int().min(0),
+      inserted: z.int().min(0),
+      failed: z.int().min(0),
+      emptyFormulas: z.int().min(0),
+      errors: z.array(importErrorSchema),
+    })
+    .optional(),
+});
+type ImportJobCheckpoint = z.infer<typeof importCheckpointSchema>;
+
 const runImport =
   (deps: RunnerDeps): JobRunner =>
   async ({ job, progress }) => {
@@ -223,6 +256,30 @@ const runImport =
       input.tableId,
       "data.import",
     );
+    // Taken up again where it stood, as its last attempt noted (ADR 0149).
+    const saved =
+      job.checkpoint === null
+        ? undefined
+        : importCheckpointSchema.safeParse(job.checkpoint);
+    if (saved && !saved.success) throw new AppError("job_not_retryable");
+    // By key, it is taken up from its start: each line finds its row. One
+    // that only adds rows says, in each batch, the lines it kept, but only
+    // in AnyGridDB's own database.
+    const byLine =
+      input.upsertSource === undefined && table.storage !== "external";
+    let checkpoint: ImportJobCheckpoint = {
+      ...saved?.data,
+      resumable: byLine || input.upsertSource !== undefined,
+    };
+    const note = async (next: ImportJobCheckpoint, tx: AuditTx | Database) => {
+      checkpoint = next;
+      await tx
+        .updateTable("jobs")
+        .set({ checkpoint })
+        .where("id", "=", job.id)
+        .execute();
+    };
+    await note(checkpoint, deps.db);
     const staged = await loadStagedImport(deps.db, input.importId, userId);
     // Field and row rules may have changed since the job was queued.
     const { engine } = await readerEngine(deps.db, table.id, {
@@ -260,7 +317,16 @@ const runImport =
           "schema.manage",
         ),
         reason: input.reason,
-        created: input.created,
+        created: checkpoint.created ?? input.created,
+        onCreated: (names) =>
+          note({ ...checkpoint, created: [...names] }, deps.db),
+        ...(byLine && checkpoint.lines ? { resume: checkpoint.lines } : {}),
+        ...(byLine
+          ? {
+              checkpoint: (tx: AuditTx, lines: ImportCheckpoint) =>
+                note({ ...checkpoint, lines }, tx),
+            }
+          : {}),
         ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),
         ...(input.dayOrder ? { dayOrder: input.dayOrder } : {}),
         ...(input.timeZone ? { timeZone: input.timeZone } : {}),

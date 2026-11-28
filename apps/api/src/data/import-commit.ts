@@ -26,6 +26,7 @@ import { z } from "zod";
 import type { SheetRow, SheetShape } from "../import-file.js";
 import { MAX_COPY_ROWS, readAll } from "./data-ops.js";
 import { loadEngine, type TableRow } from "./engine.js";
+import type { AuditTx } from "./audit-context.js";
 import { readPage, writeColumns, type WriteContext } from "./rows.js";
 import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
 import { addColumn, updateColumn } from "./schema-ops.js";
@@ -362,7 +363,7 @@ async function outsideRowRule(
   return new Set(rowIds.filter((id) => !inside.has(id)));
 }
 
-type ImportError = {
+export type ImportError = {
   /** Line in the source file, the header being line 1. */
   line: number;
   column: string;
@@ -371,6 +372,19 @@ type ImportError = {
   /** What a client's database refused (ADR 0028), as an error code. */
   code?: string;
   detail?: string;
+};
+
+/**
+ * Where an import that only adds rows stands in its file (ADR 0149): the
+ * lines done, written in the transaction that wrote the last of them,
+ * and what it counted and reported of them.
+ */
+export type ImportCheckpoint = {
+  line: number;
+  inserted: number;
+  failed: number;
+  emptyFormulas: number;
+  errors: ImportError[];
 };
 
 /** A line whose key a later line of the file wrote again. */
@@ -428,6 +442,18 @@ export async function importIntoTable(
     timeZone?: string;
     /** Columns already created with the table, in mapping order. */
     created?: readonly string[];
+    /** Called once it made columns, with every column it made, in order. */
+    onCreated?: (names: readonly string[]) => Promise<void>;
+    /**
+     * An import that only adds rows to AnyGridDB's table, taken up after
+     * the lines it had done (ADR 0149).
+     */
+    resume?: ImportCheckpoint;
+    /**
+     * Notes where such an import stands, in the transaction of each write:
+     * what it says is exactly what was kept.
+     */
+    checkpoint?: (tx: AuditTx, state: ImportCheckpoint) => Promise<void>;
     /** Called after each batch with the lines read so far. */
     onProgress?: (done: number, total: number) => Promise<void>;
     /** Called once rows are committed, with how many so far. */
@@ -539,6 +565,7 @@ export async function importIntoTable(
     createdNames.push(column.name);
     targets.set(entry.source, column.name);
   }
+  if (toCreate.length > 0) await input.onCreated?.(createdNames);
   let changed = toCreate.length > 0;
   for (const [index, finder] of finders) {
     const name = targets.get(index);
@@ -567,8 +594,8 @@ export async function importIntoTable(
   const reason = resolveChangeReason(own, [...targets.values()], input.reason);
   const required = own.filter((column) => column.required);
 
-  const errors: ImportError[] = [];
-  let failed = 0;
+  const errors: ImportError[] = [...(input.resume?.errors ?? [])];
+  let failed = input.resume?.failed ?? 0;
   /** Lines of the current batch that were refused. */
   const refusedLines = new Set<number>();
   const note = (error: ImportError) => {
@@ -581,7 +608,7 @@ export async function importIntoTable(
   const keyLines = new Map<string, number>();
   const replacedLines: ReplacedLine[] = [];
   let replaced = 0;
-  let emptyFormulas = 0;
+  let emptyFormulas = input.resume?.emptyFormulas ?? 0;
   /** A key written by `line`, over the `earlier` lines of its batch. */
   const settleKey = (key: string, line: number, earlier: readonly number[]) => {
     if (refusedLines.has(line)) return;
@@ -688,17 +715,41 @@ export async function importIntoTable(
     },
   });
 
-  let inserted = 0;
+  // Only an import that adds rows to AnyGridDB's table says, line by
+  // line, what it kept: one by key is taken up from its start.
+  const byLine = keyName === undefined && !external;
+  const resume = byLine ? input.resume : undefined;
+  let inserted = resume?.inserted ?? 0;
   let updated = 0;
   let read = 0;
   await input.onProgress?.(0, source.total);
-  for await (const batch of source.batches()) {
-    read += batch.length;
+  for await (const lines of source.batches()) {
+    read += lines.length;
+    const batch = resume
+      ? lines.filter((row) => row.line > resume.line)
+      : lines;
     refusedLines.clear();
+    const failedBefore = failed;
+    const emptyBefore = emptyFormulas;
+    const empties: Array<readonly [number, number]> = [];
+    /** Where the import stands once the lines up to `line` are done. */
+    const stateAt = (line: number, written: number): ImportCheckpoint => ({
+      line,
+      inserted: written,
+      failed:
+        failedBefore +
+        [...refusedLines].filter((refused) => refused <= line).length,
+      emptyFormulas: empties.reduce(
+        (sum, [at, count]) => (at <= line ? sum + count : sum),
+        emptyBefore,
+      ),
+      errors: errors.filter((error) => error.line <= line),
+    });
     const valid: Array<{ line: number; values: Record<string, CellValue> }> =
       [];
     for (const row of batch) {
       emptyFormulas += row.emptyFormulas ?? 0;
+      empties.push([row.line, row.emptyFormulas ?? 0]);
       const values: Record<string, CellValue> = {};
       let ok = true;
       for (const [index, name] of targets) {
@@ -901,13 +952,25 @@ export async function importIntoTable(
       updated += written.updated;
       ids = written.ids;
     } else {
+      const lastLine = batch.at(-1)?.line ?? 0;
       ids = await writeWithinRule(
         inserts,
         async (part) => {
+          // The whole batch's write, or its last row's, ends the batch;
+          // a row written alone before it ends at its own line.
+          const end = part.at(-1);
+          const line = !end || end === inserts.at(-1) ? lastLine : end.line;
+          const kept = inserted + part.length;
+          const noted = input.checkpoint;
           const written = await insertNativeBatch(
             db,
             writer,
-            batchContext(inserted + updated + part.length),
+            {
+              ...batchContext(inserted + updated + part.length),
+              ...(byLine && noted
+                ? { also: (tx: AuditTx) => noted(tx, stateAt(line, kept)) }
+                : {}),
+            },
             part.map((item) => item.values),
           );
           inserted += written.length;

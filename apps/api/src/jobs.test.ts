@@ -21,6 +21,7 @@ const job: JobRow = {
   tokenId: null,
   input: {},
   result: null,
+  checkpoint: null,
   error: null,
   errorCode: null,
   errorDetail: null,
@@ -66,7 +67,7 @@ describe("job helpers", () => {
     ).toBe(false);
   });
 
-  it("offers a retry for a failed export or copy, never for an import", () => {
+  it("offers a retry for a failed export or copy, and an import that says it can", () => {
     for (const kind of [
       "export",
       "export_snapshot",
@@ -75,7 +76,8 @@ describe("job helpers", () => {
     ] as const) {
       expect(jobCanRetry({ kind, status: "failed" })).toBe(true);
     }
-    // An import may have written rows before it failed.
+    // An import may have written rows before it failed: it is taken up
+    // again only once its runner noted that it can be (ADR 0149).
     for (const kind of [
       "import",
       "import_snapshot",
@@ -84,6 +86,14 @@ describe("job helpers", () => {
     ] as const) {
       expect(jobCanRetry({ kind, status: "failed" })).toBe(false);
     }
+    const noted = { kind: "import" as const, status: "failed" as const };
+    expect(jobCanRetry({ ...noted, checkpoint: { resumable: true } })).toBe(
+      true,
+    );
+    expect(jobCanRetry({ ...noted, checkpoint: { resumable: false } })).toBe(
+      false,
+    );
+    expect(jobCanRetry({ ...noted, checkpoint: null })).toBe(false);
     for (const status of ["queued", "running", "done", "cancelled"] as const) {
       expect(jobCanRetry({ kind: "export", status })).toBe(false);
     }

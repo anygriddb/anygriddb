@@ -119,6 +119,12 @@ export type WriteContext = {
    * table's own in the transaction that writes the row.
    */
   claim?: { shareId: string; keys: readonly string[] };
+  /**
+   * What the transaction that writes these rows writes too, once they are
+   * written: where an import stands in its file (ADR 0149), so that it
+   * says exactly what was kept.
+   */
+  also?: (tx: AuditTx) => Promise<void>;
 };
 
 export function writeColumns(engine: EngineCatalog): WriteColumn[] {
@@ -1225,6 +1231,7 @@ export async function insertRows(
         rows.flatMap((row) => Object.keys(row)),
       );
     }
+    await context.also?.(tx);
     return ids;
   });
 }
@@ -1299,6 +1306,7 @@ export async function updateRows(
       statements.map((item) => item.rowId),
       updates.flatMap((update) => Object.keys(update.values)),
     );
+    await context.also?.(tx);
   });
   return statements.map((item) => item.rowId);
 }

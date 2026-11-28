@@ -622,6 +622,11 @@ msgstr "{0, plural, one {Revoke their API token too: a token is never handed ove
 msgid "{0, plural, one {With a comma for decimals, # value such as 1.234 reads two ways and will be refused: write it 1234 or 1,234.} other {With a comma for decimals, # values such as 1.234 read two ways and will be refused: write them 1234 or 1,234.}}"
 msgstr "{0, plural, one {With a comma for decimals, # value such as 1.234 reads two ways and will be refused: write it 1234 or 1,234.} other {With a comma for decimals, # values such as 1.234 read two ways and will be refused: write them 1234 or 1,234.}}"
 
+#. placeholder {0}: jobError(job)
+#: components/shell/jobs-menu.tsx
+msgid "{0} {said} Trying again writes no row twice."
+msgstr "{0} {said} Trying again writes no row twice."
+
 #. placeholder {0}: row.events.length
 #: components/admin/notifications-tab.tsx
 msgid "{0} events"
@@ -846,6 +851,10 @@ msgstr "{inserted, plural, one {# row added, {updated} updated, {failed} rejecte
 #: components/shell/pending-invitations.tsx
 msgid "{inviter} invites you to {base} as {role}"
 msgstr "{inviter} invites you to {base} as {role}"
+
+#: components/shell/jobs-menu.tsx
+msgid "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
+msgstr "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
 
 #: components/table/import-dialog.tsx
 msgid "{kept, plural, one {The # row already written is kept.} other {The # rows already written are kept.}}"
