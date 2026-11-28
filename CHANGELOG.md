@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+## 0.15.6 - 2026-11-28
+
+Nothing to do before or after upgrading. A script that reads "Who has
+access" by its columns' names finds a new one, `administration`, last.
+
 ### Added
 
 - An import that stopped, on a restart or a failure, is tried again from
