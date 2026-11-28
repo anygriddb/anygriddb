@@ -34,8 +34,8 @@ said to remove was removed by hand, later, or not at all.
    of Administration, an administrator. An administrator may answer every
    line, from Administration, with its proof (ADR 0073). Nobody answers
    for their own role, nor for the role of a group they are in, and
-   nobody answers while acting as someone else (ADR 0091): the review asks
-   the person.
+   nobody answers while acting as someone else (ADR 0091), nor through an
+   API token: the review asks the person.
 4. **An answer keeps the role or removes it**, with a note if one is
    wished. Removing takes the role away at once, as its own page would:
    on the change trail under the reviewer's name, the review as its

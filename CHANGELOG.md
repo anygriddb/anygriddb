@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- An API token no longer reads or answers an access review, whatever its
+  scope: a review is answered by a person, as an invitation is.
+
 ## 0.15.7 - 2026-11-28
 
 Nothing to do before or after upgrading. Those who manage a base's
