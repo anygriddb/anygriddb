@@ -736,7 +736,7 @@ msgstr "{base}, appartenant à {owners}"
 msgid "{base}: {role}"
 msgstr "{base} : {role}"
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-range-edits.ts
 msgid "{cells, plural, one {# cell copied} other {# cells copied}}"
 msgstr "{cells, plural, one {# cellule copiée} other {# cellules copiées}}"
 
@@ -4846,11 +4846,11 @@ msgstr "Impossible de copier."
 msgid "Could not load the account data."
 msgstr "Impossible de charger les données du compte."
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-range-edits.ts
 msgid "Could not load the rows to fill"
 msgstr "Impossible de charger les lignes à remplir"
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-range-edits.ts
 msgid "Could not load the rows to paste into"
 msgstr "Impossible de charger les lignes où coller"
 
