@@ -347,8 +347,10 @@ export async function createApp(deps: {
     },
   );
 
-  // A webhook automation's address: its token is its secret. A JSON body
-  // of 64 KiB at most; any other answer is the same 404.
+  // A webhook automation's address: its token is its secret. A body of
+  // 64 KiB at most, read as the app reads any (JSON, a form, text), whose
+  // fields a run takes as `{{body_<field>}}`; any other answer is the same
+  // 404, whatever the body.
   app.post<{ Params: { token: string } }>(
     "/hooks/automations/:token",
     {
