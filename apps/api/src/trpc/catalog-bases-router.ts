@@ -693,6 +693,8 @@ export const catalogBaseProcedures = {
           actor,
           point.baseId,
           "base.manage",
+          "base",
+          "unknown_restore_point",
         );
         // Its rows come back in a new base its author owns: an export.
         assertGrants(role, "data.export");
@@ -728,6 +730,8 @@ export const catalogBaseProcedures = {
           actor,
           point.baseId,
           "base.manage",
+          "base",
+          "unknown_restore_point",
         );
         await deleteRestorePoint(
           ctx.db,

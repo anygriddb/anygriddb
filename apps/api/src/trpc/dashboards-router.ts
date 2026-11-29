@@ -49,7 +49,14 @@ async function dashboardAccess(
   actor: Actor,
   dashboard: { id: string; baseId: string },
 ): Promise<void> {
-  await baseAccess(ctx, actor, dashboard.baseId, "rows.read", "tables");
+  await baseAccess(
+    ctx,
+    actor,
+    dashboard.baseId,
+    "rows.read",
+    "tables",
+    "unknown_dashboard",
+  );
   if (roleFor(actor.bindings, "base", dashboard.baseId)) return;
   const shown = await dashboardsReadable(
     ctx.db,
@@ -128,6 +135,8 @@ export const dashboardsRouter = t.router({
           actor,
           dashboard.baseId,
           "dashboards.manage",
+          "base",
+          "unknown_dashboard",
         );
         return updateDashboard(ctx.db, user.id, input);
       }),
@@ -143,6 +152,8 @@ export const dashboardsRouter = t.router({
           actor,
           dashboard.baseId,
           "dashboards.manage",
+          "base",
+          "unknown_dashboard",
         );
         await deleteDashboard(ctx.db, user.id, input.dashboardId);
         return { ok: true as const };
@@ -159,6 +170,8 @@ export const dashboardsRouter = t.router({
           actor,
           dashboard.baseId,
           "dashboards.manage",
+          "base",
+          "unknown_dashboard",
         );
         return upsertWidget(ctx.db, user.id, dashboard.baseId, input);
       }),
@@ -174,6 +187,8 @@ export const dashboardsRouter = t.router({
           actor,
           dashboard.baseId,
           "dashboards.manage",
+          "base",
+          "unknown_dashboard",
         );
         await deleteWidget(ctx.db, user.id, input.dashboardId, input.widgetId);
         return { ok: true as const };
@@ -190,6 +205,8 @@ export const dashboardsRouter = t.router({
           actor,
           dashboard.baseId,
           "dashboards.manage",
+          "base",
+          "unknown_dashboard",
         );
         await layoutWidgets(ctx.db, user.id, input.dashboardId, input.widgets);
         return { ok: true as const };

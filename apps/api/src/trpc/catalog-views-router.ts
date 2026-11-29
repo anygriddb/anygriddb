@@ -110,6 +110,7 @@ export const catalogViewProcedures = {
           actor,
           view.tableId,
           "rows.read",
+          "unknown_view",
         );
         if (
           !canEditView(view, user.id, role) ||
@@ -146,6 +147,7 @@ export const catalogViewProcedures = {
           actor,
           view.tableId,
           "rows.read",
+          "unknown_view",
         );
         const personal = !roleGrants(role, "views.manage");
         if (view.ownerId && view.ownerId !== user.id) {
@@ -193,6 +195,7 @@ export const catalogViewProcedures = {
           actor,
           view.tableId,
           "rows.read",
+          "unknown_view",
         );
         if (!canEditView(view, user.id, role)) {
           throw new AppError("access_denied");

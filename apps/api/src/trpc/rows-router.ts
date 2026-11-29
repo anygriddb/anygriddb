@@ -898,6 +898,7 @@ export const rowsRouter = t.router({
           await authorize(ctx),
           await commentTableId(ctx.db, input.commentId),
           "rows.comment",
+          "no_row",
         );
         const before = await ctx.db
           .selectFrom("comments")
@@ -941,6 +942,7 @@ export const rowsRouter = t.router({
           actor,
           place.tableId,
           "rows.comment",
+          "no_row",
         );
         const { engine } = await engineFor(ctx, access);
         await assertRowsInScope(ctx.db, engine, [place.rowId], "rows.comment");
@@ -961,6 +963,7 @@ export const rowsRouter = t.router({
           await authorize(ctx),
           await commentTableId(ctx.db, input.commentId),
           "rows.comment",
+          "no_row",
         );
         await deleteComment(
           ctx.db,

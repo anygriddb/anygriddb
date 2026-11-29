@@ -24,6 +24,12 @@ first.
   database role no longer deletes from the sign-in trail. A restore
   point made, deleted, or ended at its date is on the change trail,
   under who made or deleted it.
+- An account with no role on a base or a table can no longer tell an id
+  of something it holds from an id that names nothing: a view, a
+  dashboard, a folder, a webhook and its deliveries, an automation, a
+  comment, a public link or a restore point is answered as not found in
+  both cases, as bases and tables already were. Someone with a role
+  there, who lacks only the right asked, is still told "Access denied".
 
 ## 0.16.2 - 2026-11-29
 

@@ -66,6 +66,20 @@ function withAddress(
   };
 }
 
+/**
+ * An automation, for whoever may manage its table's automations; to
+ * anyone with no role there, as an id that names nothing.
+ */
+async function automationAccess(ctx: Context, automationId: string) {
+  return tableAccess(
+    ctx,
+    await authorize(ctx),
+    await automationTableId(ctx.db, automationId),
+    "automations.manage",
+    "no_row",
+  );
+}
+
 export const automationsRouter = t.router({
   list: asking({ asks: ["automations.manage"] })
     .input(z.object({ tableId: z.uuid() }))
@@ -116,14 +130,7 @@ export const automationsRouter = t.router({
     .input(updateAutomationInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const actor = await authorize(ctx);
-        const tableId = await automationTableId(ctx.db, input.automationId);
-        const { user, table } = await tableAccess(
-          ctx,
-          actor,
-          tableId,
-          "automations.manage",
-        );
+        const { user, table } = await automationAccess(ctx, input.automationId);
         await assertAutomation(ctx.db, table, input);
         if (input.trigger.type === "form_submitted") {
           await assertFormView(ctx, table.id, input.trigger.viewId);
@@ -143,7 +150,7 @@ export const automationsRouter = t.router({
             {
               ...input,
               id: input.automationId,
-              tableId,
+              tableId: table.id,
               createdBy: user.id,
             },
             ctx.env.AUTH_ENCRYPTION_KEY,
@@ -156,12 +163,7 @@ export const automationsRouter = t.router({
     .input(z.object({ automationId: z.uuid() }))
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user } = await tableAccess(
-          ctx,
-          await authorize(ctx),
-          await automationTableId(ctx.db, input.automationId),
-          "automations.manage",
-        );
+        const { user } = await automationAccess(ctx, input.automationId);
         const token = await renewAutomationWebhook(
           ctx.db,
           user.id,
@@ -176,12 +178,7 @@ export const automationsRouter = t.router({
     .input(z.object({ automationId: z.uuid(), enabled: z.boolean() }))
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user } = await tableAccess(
-          ctx,
-          await authorize(ctx),
-          await automationTableId(ctx.db, input.automationId),
-          "automations.manage",
-        );
+        const { user } = await automationAccess(ctx, input.automationId);
         await setAutomationEnabled(
           ctx.db,
           user.id,
@@ -195,12 +192,7 @@ export const automationsRouter = t.router({
     .input(z.object({ automationId: z.uuid() }))
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user } = await tableAccess(
-          ctx,
-          await authorize(ctx),
-          await automationTableId(ctx.db, input.automationId),
-          "automations.manage",
-        );
+        const { user } = await automationAccess(ctx, input.automationId);
         await deleteAutomation(ctx.db, user.id, input.automationId);
         return { ok: true as const };
       }),
@@ -214,12 +206,7 @@ export const automationsRouter = t.router({
     )
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        await tableAccess(
-          ctx,
-          await authorize(ctx),
-          await automationTableId(ctx.db, input.automationId),
-          "automations.manage",
-        );
+        await automationAccess(ctx, input.automationId);
         return {
           runs: await listRuns(ctx.db, input.automationId, input.limit),
         };
@@ -230,12 +217,7 @@ export const automationsRouter = t.router({
     .input(z.object({ automationId: z.uuid(), rowId: z.uuid().optional() }))
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user } = await tableAccess(
-          ctx,
-          await authorize(ctx),
-          await automationTableId(ctx.db, input.automationId),
-          "automations.manage",
-        );
+        const { user } = await automationAccess(ctx, input.automationId);
         const automation = await ctx.db
           .selectFrom("automations")
           .selectAll()
