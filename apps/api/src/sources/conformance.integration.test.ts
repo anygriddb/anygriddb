@@ -34,6 +34,7 @@ import {
 } from "@anygriddb/core";
 import { keyRing } from "../auth/key-ring.js";
 import { chartSeries, histogramSeries, lastValue } from "../data/dashboards.js";
+import { type PivotConfig, type PivotTable, readPivot } from "../data/pivot.js";
 import { importIntoTable, rowsSource } from "../data/import-commit.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -4589,20 +4590,36 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
+  /** The client's table `cases` on a source, exposed in a base of its own. */
+  const exposedCases = async (
+    sourceId: string,
+    schema: string,
+    name: string,
+  ): Promise<string> => {
+    const base = await insertBase(db, actorId, { name });
+    const {
+      tableIds: [casesId = ""],
+    } = await exposeTables({ db, key, settings }, actorId, {
+      sourceId,
+      baseId: base.id,
+      tables: [{ schema, name: "cases" }],
+    });
+    return casesId;
+  };
+  /** That table as the read engine knows it, and each column's field. */
+  const casesCatalog = async (casesId: string) => {
+    const { engine: catalog } = await loadEngine(db, casesId, () => true);
+    return {
+      catalog,
+      field: (physical: string) => columnOf(catalog, physical),
+    };
+  };
+
   it("computes a chart's groups and series where the rows live", async () => {
-    const deps = { db, key, settings };
     const traces = new Map<Engine, unknown[]>();
     for (const [engine, { sourceId, schema }] of declared) {
-      const base = await insertBase(db, actorId, { name: `Charts ${engine}` });
-      const {
-        tableIds: [casesId = ""],
-      } = await exposeTables(deps, actorId, {
-        sourceId,
-        baseId: base.id,
-        tables: [{ schema, name: "cases" }],
-      });
-      const { engine: catalog } = await loadEngine(db, casesId, () => true);
-      const field = (physical: string) => columnOf(catalog, physical);
+      const casesId = await exposedCases(sourceId, schema, `Charts ${engine}`);
+      const { catalog, field } = await casesCatalog(casesId);
       const chart = async (
         groups: string[],
         column: string,
@@ -4746,18 +4763,91 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
-  it("reads a figure's last value where the rows live, the row made last among those that tie", async () => {
-    const deps = { db, key, settings };
+  it("computes a pivot table's cells and totals where the rows live", async () => {
     const traces = new Map<Engine, unknown[]>();
     for (const [engine, { sourceId, schema }] of declared) {
-      const base = await insertBase(db, actorId, { name: `Last ${engine}` });
-      const {
-        tableIds: [casesId = ""],
-      } = await exposeTables(deps, actorId, {
-        sourceId,
-        baseId: base.id,
-        tables: [{ schema, name: "cases" }],
-      });
+      const casesId = await exposedCases(sourceId, schema, `Pivots ${engine}`);
+      const { catalog, field } = await casesCatalog(casesId);
+      // Figures compared as numbers, as the footer's: each engine writes
+      // an exact one its own way (`7.25`, `7.250000`).
+      const figure = (value: unknown) =>
+        value === null ? null : Number(value);
+      const pivot = async (config: PivotConfig, timeZone = "UTC") => {
+        const table = await readPivot(
+          db,
+          catalog,
+          { timeZone, limit: 1 },
+          config,
+        );
+        return {
+          ...table,
+          cells: table.cells.map((line) => line.map(figure)),
+          rowTotals: table.rowTotals.map(figure),
+          columnTotals: table.columnTotals.map(figure),
+          total: figure(table.total),
+        };
+      };
+      traces.set(engine, [
+        // Lines by checkbox, columns by the year of a date, a sum in each.
+        await pivot({
+          rowsBy: field("b"),
+          columnsBy: field("d"),
+          columnsPeriod: "year",
+          column: field("n"),
+          fn: "sum",
+        }),
+        // Lines by a text, columns by an instant's quarter where the
+        // reader is, rows counted.
+        await pivot(
+          {
+            rowsBy: field("t"),
+            columnsBy: field("ts"),
+            columnsPeriod: "quarter",
+            fn: "count_all",
+          },
+          "Asia/Tokyo",
+        ),
+        // A mean: each total over its rows, not over its cells. Of n,
+        // whose mean is exact: SQL Server keeps six decimals of one.
+        await pivot({
+          rowsBy: field("b"),
+          columnsBy: field("t"),
+          column: field("n"),
+          fn: "avg",
+        }),
+        // Lines alone, by the month of a date.
+        await pivot({
+          rowsBy: field("d"),
+          rowsPeriod: "month",
+          column: field("i"),
+          fn: "max",
+        }),
+      ]);
+    }
+    const reference = traces.get("postgres") as PivotTable[] | undefined;
+    // Every row counted, and the sum of n: the engine's, over every row.
+    expect(reference?.[1]?.total).toBe(3);
+    expect(reference?.[0]?.total).toBe(1000007.35);
+    expect(reference?.[2]?.total).toBe(500003.675);
+    // The dates are 2026-02-28 and 2024-02-29, and one row has none: its
+    // column is last, whichever end the engine sorts nothing to.
+    expect(reference?.[0]?.columns).toEqual(["2024-01-01", "2026-01-01", null]);
+    expect(reference?.[0]?.rows.at(-1)).toBeNull();
+    expect(reference?.[3]?.rows).toEqual(["2024-02-01", "2026-02-01", null]);
+    for (const table of reference ?? []) {
+      expect(table.omitted).toEqual({ rows: 0, columns: 0, more: false });
+    }
+    for (const engine of ["mysql", "mariadb", "sqlserver", "oracle"] as const) {
+      expect(asRead(engine, traces.get(engine)), engine).toEqual(
+        asRead(engine, reference),
+      );
+    }
+  }, 300_000);
+
+  it("reads a figure's last value where the rows live, the row made last among those that tie", async () => {
+    const traces = new Map<Engine, unknown[]>();
+    for (const [engine, { sourceId, schema }] of declared) {
+      const casesId = await exposedCases(sourceId, schema, `Last ${engine}`);
       // The same on every row: ordered by it, the three rows tie, and the
       // last is the one that comes last by its key.
       const same = await addColumn(db, actorId, casesId, {
@@ -4765,8 +4855,7 @@ describe("conformance of formulas across engines", () => {
         fieldType: "formula",
         formulaSource: "{id} * 0",
       });
-      const { engine: catalog } = await loadEngine(db, casesId, () => true);
-      const field = (physical: string) => columnOf(catalog, physical);
+      const { catalog, field } = await casesCatalog(casesId);
       const last = (
         column: string,
         orderBy: string,

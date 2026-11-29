@@ -115,7 +115,7 @@ msgstr "(date1, date2, [\"unit\"])"
 msgid "(date1, date2)"
 msgstr "(date1, date2)"
 
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
 #: components/views/row-cards.tsx
 msgid "(empty)"
@@ -447,6 +447,16 @@ msgstr "{0, plural, one {# member} other {# members}}"
 #: components/dashboards/chart-view.tsx
 msgid "{0, plural, one {# more category is not shown.} other {# more categories are not shown.}}"
 msgstr "{0, plural, one {# more category is not shown.} other {# more categories are not shown.}}"
+
+#. placeholder {0}: data.omitted.columns
+#: components/dashboards/pivot-view.tsx
+msgid "{0, plural, one {# more column is not shown.} other {# more columns are not shown.}}"
+msgstr "{0, plural, one {# more column is not shown.} other {# more columns are not shown.}}"
+
+#. placeholder {0}: data.omitted.rows
+#: components/dashboards/pivot-view.tsx
+msgid "{0, plural, one {# more line is not shown.} other {# more lines are not shown.}}"
+msgstr "{0, plural, one {# more line is not shown.} other {# more lines are not shown.}}"
 
 #. placeholder {0}: props.data.omitted.series
 #: components/dashboards/chart-view.tsx
@@ -4465,6 +4475,14 @@ msgstr "Columns"
 msgid "Columns by"
 msgstr "Columns by"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Columns by (optional)"
+msgstr "Columns by (optional)"
+
+#: components/admin/limits-tab.tsx
+msgid "Columns of a pivot table"
+msgstr "Columns of a pivot table"
+
 #: components/views/timeline-view.tsx
 msgid "Comes after"
 msgstr "Comes after"
@@ -5087,6 +5105,14 @@ msgid "Dates grouped by"
 msgstr "Dates grouped by"
 
 #: components/dashboards/dashboard-board.tsx
+msgid "Dates of the columns grouped by"
+msgstr "Dates of the columns grouped by"
+
+#: components/dashboards/dashboard-board.tsx
+msgid "Dates of the lines grouped by"
+msgstr "Dates of the lines grouped by"
+
+#: components/dashboards/dashboard-board.tsx
 #: components/table/automations-dialog.tsx
 msgid "Day"
 msgstr "Day"
@@ -5639,6 +5665,10 @@ msgstr "Each row is a real row of your database. Each change is signed, dated, a
 #: components/shell/new-base-dialog.tsx
 msgid "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
 msgstr "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
+
+#: components/dashboards/dashboard-board.tsx
+msgid "Each total is computed over its rows, not added up from the cells."
+msgstr "Each total is computed over its rows, not added up from the cells."
 
 #: components/dashboards/dashboard-board.tsx
 #: components/history/earlier.tsx
@@ -8312,6 +8342,10 @@ msgstr "Line"
 msgid "Lines a script logs"
 msgstr "Lines a script logs"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Lines by"
+msgstr "Lines by"
+
 #: components/admin/limits-tab.tsx
 msgid "Lines of each list in an account's data"
 msgstr "Lines of each list in an account's data"
@@ -9255,7 +9289,7 @@ msgstr "next year"
 #: components/admin/accounts-tab.tsx
 #: components/admin/integrations-tab.tsx
 #: components/admin/security-tab.tsx
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 #: components/fields/cell-value.tsx
 #: components/views/form-view.tsx
 msgid "No"
@@ -9604,6 +9638,10 @@ msgstr "No row is visible to this member."
 #: components/table/empty-table-hint.tsx
 msgid "No row matches this view's filters or search."
 msgstr "No row matches this view's filters or search."
+
+#: components/dashboards/pivot-view.tsx
+msgid "No row to count."
+msgstr "No row to count."
 
 #: components/views/timeline-view.tsx
 msgid "No rows in this period."
@@ -10119,6 +10157,10 @@ msgstr "Only formulas, lookups, rollups, and buttons can be added on this table.
 #: components/admin/sources-tab.tsx
 msgid "Only the first {count} tables are listed: search by schema or name to reach the others."
 msgstr "Only the first {count} tables are listed: search by schema or name to reach the others."
+
+#: components/dashboards/pivot-view.tsx
+msgid "Only the first lines and columns are read: there may be more."
+msgstr "Only the first lines and columns are read: there may be more."
 
 #: components/fields/field-link-settings.tsx
 msgid "Only the linked rows that match"
@@ -10658,6 +10700,10 @@ msgstr "Pink"
 msgid "Pinned"
 msgstr "Pinned"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Pivot table"
+msgstr "Pivot table"
+
 #: components/fields/field-meta.tsx
 #: components/views/map-view.tsx
 msgid "Place"
@@ -10896,7 +10942,7 @@ msgstr "Put this back"
 msgid "Put this value back"
 msgstr "Put this value back"
 
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
 
@@ -14846,6 +14892,10 @@ msgstr "The time between now and the date, in days by default."
 msgid "The time between the date and now, as FROMNOW gives."
 msgstr "The time between the date and now, as FROMNOW gives."
 
+#: components/dashboards/pivot-view.tsx
+msgid "The totals count them."
+msgstr "The totals count them."
+
 #: components/admin/rights-at.tsx
 msgid "The trail was purged before that date."
 msgstr "The trail was purged before that date."
@@ -15881,6 +15931,10 @@ msgstr "Tools: list_bases, list_tables, get_openapi, list_records, get_record, c
 #: components/admin/notifications-tab.tsx
 msgid "Topic"
 msgstr "Topic"
+
+#: components/dashboards/pivot-view.tsx
+msgid "Total"
+msgstr "Total"
 
 #: components/grid/grid-footer.tsx
 msgid "Total estimated by the client's database: click to count exactly"
@@ -16977,7 +17031,7 @@ msgstr "Yellow"
 
 #: components/admin/accounts-tab.tsx
 #: components/admin/integrations-tab.tsx
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 #: components/fields/cell-value.tsx
 #: components/settings/api-docs.tsx
 #: components/views/form-view.tsx

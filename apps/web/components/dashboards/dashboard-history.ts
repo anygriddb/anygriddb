@@ -3,7 +3,7 @@ import type { UndoEntry } from "../../lib/undo-stack";
 /** What a widget shows and where it sits, without the id the server gives it. */
 export type WidgetBody = {
   title: string;
-  kind: "metric" | "chart" | "view_embed";
+  kind: "metric" | "chart" | "pivot" | "view_embed";
   x: number;
   y: number;
   w: number;

@@ -272,6 +272,7 @@ export const LIMITS = {
   "request.input_depth": fixed("levels", 128, "request"),
   "read.offset": fixed("rows", 10_000_000, "request"),
   "chart.histogram_bins": fixed("items", 40, "view", "code", "display"),
+  "pivot.columns": fixed("items", 50, "view", "code", "display"),
   "display.table_activity": fixed("items", 8, "view", "code", "display"),
   // What a cell, a formula, a filter and a view hold.
   "formula.lookup_hops": fixed("levels", 15, "request"),

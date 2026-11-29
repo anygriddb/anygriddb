@@ -1,0 +1,38 @@
+import { useLingui } from "@lingui/react/macro";
+import { useMemo } from "react";
+import { intlLocale } from "../../lib/format";
+import { groupsDates, spanLabel, type DateSpan } from "./span-label";
+
+/**
+ * A group's key as its reader reads it, in their language: a checkbox's
+ * yes or no, a date written out, the first day of a period named as the
+ * period, and the group of rows that hold nothing (`null`) named so.
+ */
+export function useKeyLabel(): (
+  key: string | null,
+  fieldType: string | null,
+  span?: DateSpan | null,
+) => string {
+  const { t, i18n } = useLingui();
+  return useMemo(() => {
+    const dates = new Intl.DateTimeFormat(intlLocale(i18n.locale), {
+      dateStyle: "medium",
+    });
+    return (key, fieldType, span) => {
+      if (key === null) return t`(empty)`;
+      if (fieldType === "boolean") {
+        return key === "true" ? t`Yes` : key === "false" ? t`No` : key;
+      }
+      if (groupsDates(fieldType) && /^\d{4}-\d{2}-\d{2}/.test(key)) {
+        if (span) {
+          return spanLabel(key, span, i18n.locale, (place, year) => {
+            const quarter = String(place);
+            return t`Q${quarter} ${year}`;
+          });
+        }
+        return dates.format(new Date(`${key.slice(0, 10)}T12:00:00Z`));
+      }
+      return key;
+    };
+  }, [i18n.locale, t]);
+}

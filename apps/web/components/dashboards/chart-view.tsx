@@ -21,7 +21,8 @@ import { sortRows } from "../../lib/sort-rows";
 import { SortHeader, useColumnSort } from "../sort-header";
 import { axisFormat } from "./axis-format";
 import { measureAddsUp } from "./widget-view";
-import { groupsDates, spanLabel, type DateSpan } from "./span-label";
+import type { DateSpan } from "./span-label";
+import { useKeyLabel } from "./key-label";
 import { binLabels } from "./histogram-bins";
 import {
   useEffect,
@@ -146,29 +147,14 @@ export function ChartView(props: {
   // The same values as a table, in the chart's place: never squeezed.
   const [asTable, setAsTable] = useState(false);
   const pie = props.data.chartType === "pie";
-  // A group's key as the reader reads it: a checkbox's yes or no, a date in
-  // their language, an empty group named so.
-  const keyLabel = useMemo(() => {
-    const dates = new Intl.DateTimeFormat(intlLocale(i18n.locale), {
-      dateStyle: "medium",
-    });
-    return (key: string, fieldType: string | null, span?: DateSpan | null) => {
-      if (key === "(vide)") return t`(empty)`;
-      if (fieldType === "boolean") {
-        return key === "true" ? t`Yes` : key === "false" ? t`No` : key;
-      }
-      if (groupsDates(fieldType) && /^\d{4}-\d{2}-\d{2}/.test(key)) {
-        if (span) {
-          return spanLabel(key, span, i18n.locale, (place, year) => {
-            const quarter = String(place);
-            return t`Q${quarter} ${year}`;
-          });
-        }
-        return dates.format(new Date(`${key.slice(0, 10)}T12:00:00Z`));
-      }
-      return key;
-    };
-  }, [i18n.locale, t]);
+  // A group's key as the reader reads it; the server names the group of
+  // rows that hold nothing "(vide)".
+  const labelOf = useKeyLabel();
+  const keyLabel = useMemo(
+    () => (key: string, fieldType: string | null, span?: DateSpan | null) =>
+      labelOf(key === "(vide)" ? null : key, fieldType, span),
+    [labelOf],
+  );
   const data = useMemo(() => {
     const named: ChartData = {
       ...props.data,

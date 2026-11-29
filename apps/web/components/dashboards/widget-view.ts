@@ -107,11 +107,12 @@ export function orderingFields<Field extends { kind: FilterKind }>(
 }
 
 /**
- * The measure a widget's list shows: a chart has no last value, so a
- * figure turned into a chart counts rows, as its list then shows.
+ * The measure a widget's list shows: only a figure has a last value, so
+ * a figure turned into a chart or a pivot table counts rows, as its list
+ * then shows.
  */
 export function measureShown(kind: string, fn: string): string {
-  return kind === "chart" && fn === "last" ? "count_all" : fn;
+  return kind !== "metric" && fn === "last" ? "count_all" : fn;
 }
 
 /**
@@ -156,6 +157,28 @@ export function measuredColumn<Column extends { name: string }>(
   return tables
     ?.find((table) => table.id === config.tableId)
     ?.columns.find((column) => column.name === config.column);
+}
+
+/**
+ * The name of the field a widget's setting names (`rowsBy`, `columnsBy`),
+ * as its reader's catalog holds it: none when the field is gone or
+ * hidden from them.
+ */
+export function settingLabel(
+  tables:
+    | ReadonlyArray<{
+        id: string;
+        columns: ReadonlyArray<{ name: string; label: string }>;
+      }>
+    | undefined,
+  config: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const name = config[key];
+  if (typeof name !== "string") return undefined;
+  return tables
+    ?.find((table) => table.id === config.tableId)
+    ?.columns.find((column) => column.name === name)?.label;
 }
 
 /** Measures that add up: their series can stand one on another. */

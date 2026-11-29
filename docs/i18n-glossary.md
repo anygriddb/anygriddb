@@ -26,6 +26,7 @@ French translations live in `apps/web/locales/fr/messages.po`.
 | Second factor     | Second factor                                            | Not “two-factor authentication”, “2FA”, or “MFA”                                                                                 |
 | Sign-up           | Create an account                                        | “Sign-up” is the noun (sign-up domains); the action is “create an account”, not “sign up” or “register”                          |
 | Card              | Card                                                     | A row drawn as a card in the kanban and the gallery (“Add a card”, “Card fields”); a row everywhere else                         |
+| Pivot table       | Pivot table                                              | A dashboard widget; its lines are a field's values, not rows (French: tableau croisé, lignes, colonnes)                          |
 | Person field      | Collaborator                                             | The field that holds people of the base; not “user field”                                                                        |
 | Invite / grant    | Invite, Add                                              | Prefer the verb people look for                                                                                                  |
 | Client database   | Add a source                                             | Not “Declare a source”                                                                                                           |

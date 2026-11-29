@@ -1,0 +1,272 @@
+import { describe, expect, it } from "vitest";
+import { pivotTable, type PivotRead } from "./pivot.js";
+
+const columns = [
+  {
+    name: "stage",
+    fieldType: "single_select",
+    config: { options: [{ name: "Lead" }, { name: "Won" }, { name: "Lost" }] },
+  },
+  { name: "region", fieldType: "text", config: {} },
+  { name: "year", fieldType: "number", config: {} },
+] as unknown as Parameters<typeof pivotTable>[0];
+
+const LIMITS = { cells: 2000, groups: 2000, columns: 50 };
+
+/** What the engine gives for lines by region and columns by stage. */
+function read(partial: Partial<PivotRead>): PivotRead {
+  return {
+    rowTotals: [],
+    columnTotals: [],
+    cells: [],
+    byColumn: false,
+    total: null,
+    ...partial,
+  };
+}
+
+describe("a pivot table", () => {
+  it("lays the cells out by line and column, with the engine's totals", () => {
+    const table = pivotTable(
+      columns,
+      { rowsBy: "region", columnsBy: "stage" },
+      read({
+        rowTotals: [
+          // As PostgreSQL orders them: what holds nothing last.
+          { key: "North", value: "7.50" },
+          { key: "South", value: 2 },
+          { key: null, value: 1 },
+        ],
+        columnTotals: [
+          { key: "Lost", value: 1 },
+          { key: "Won", value: 4 },
+          { key: "Lead", value: 3 },
+        ],
+        cells: [
+          { row: "North", column: "Lead", value: "2.50" },
+          { row: "North", column: "Won", value: 5 },
+          { row: "South", column: "Lost", value: 2 },
+          { row: null, column: "Lead", value: 1 },
+        ],
+        // The engine's total, not the sum of the cells shown.
+        total: 9,
+      }),
+      LIMITS,
+    );
+    expect(table).toEqual({
+      rows: ["North", "South", null],
+      // A select's columns in the order of its options.
+      columns: ["Lead", "Won", "Lost"],
+      cells: [
+        ["2.50", 5, null],
+        [null, null, 2],
+        [1, null, null],
+      ],
+      rowTotals: ["7.50", 2, 1],
+      columnTotals: [3, 4, 1],
+      total: 9,
+      omitted: { rows: 0, columns: 0, more: false },
+    });
+  });
+
+  it("puts what holds nothing last, wherever the engine puts it", () => {
+    const table = pivotTable(
+      columns,
+      { rowsBy: "year" },
+      read({
+        // As MySQL orders them: nothing first, then the numbers.
+        rowTotals: [
+          { key: null, value: 4 },
+          { key: 2025, value: 1 },
+          { key: 2026, value: 3 },
+        ],
+        total: 8,
+      }),
+      LIMITS,
+    );
+    expect(table.rows).toEqual(["2025", "2026", null]);
+    expect(table.rowTotals).toEqual([1, 3, 4]);
+    // Lines alone: no column, each line's total is its figure.
+    expect(table.columns).toEqual([]);
+    expect(table.cells).toEqual([[], [], []]);
+    // An empty text and a cell never filled are one line.
+    expect(
+      pivotTable(
+        columns,
+        { rowsBy: "region" },
+        read({ rowTotals: [{ key: "", value: 1 }] }),
+        LIMITS,
+      ).rows,
+    ).toEqual([null]);
+  });
+
+  it("orders its keys alike on every engine, whatever their collation", () => {
+    const keys = (rowTotals: PivotRead["rowTotals"], rowsBy = "region") =>
+      pivotTable(columns, { rowsBy }, read({ rowTotals }), LIMITS).rows;
+    // As two engines' collations give them: the same lines either way.
+    const texts = ["o", "é", "Line 10", "Line 9"];
+    expect(keys(texts.map((key) => ({ key, value: 1 })))).toEqual(
+      keys([...texts].reverse().map((key) => ({ key, value: 1 }))),
+    );
+    expect(keys(texts.map((key) => ({ key, value: 1 })))).toEqual([
+      "é",
+      "Line 9",
+      "Line 10",
+      "o",
+    ]);
+    // Numbers as numbers, an exact one given as text among them.
+    expect(
+      keys(
+        [3, "-2.5", 0, "10.75"].map((key) => ({ key, value: 1 })),
+        "year",
+      ),
+    ).toEqual(["-2.5", "0", "3", "10.75"]);
+    // A checkbox's no, then its yes.
+    expect(
+      keys(
+        [true, false].map((key) => ({ key, value: 1 })),
+        "year",
+      ),
+    ).toEqual(["false", "true"]);
+  });
+
+  it("shows only the lines read whole when the cells fill the read", () => {
+    const rowTotals = ["A", "B", "C", "D"].map((key) => ({ key, value: 3 }));
+    const columnTotals = ["Lead", "Won", "Lost"].map((key) => ({
+      key,
+      value: 4,
+    }));
+    // Six cells at most: A and B whole, C read in part, D not at all.
+    const cells = ["A", "B", "C"].flatMap((row) =>
+      ["Lead", "Lost", "Won"].map((column) => ({ row, column, value: 1 })),
+    );
+    const table = pivotTable(
+      columns,
+      { rowsBy: "region", columnsBy: "stage" },
+      read({ rowTotals, columnTotals, cells: cells.slice(0, 7), total: 12 }),
+      { ...LIMITS, cells: 7 },
+    );
+    expect(table.rows).toEqual(["A", "B"]);
+    expect(table.rowTotals).toEqual([3, 3]);
+    expect(table.omitted).toEqual({ rows: 2, columns: 0, more: false });
+    // The columns' totals still count every line.
+    expect(table.columnTotals).toEqual([4, 4, 4]);
+    expect(table.total).toBe(12);
+    // Under the limit, every line is whole.
+    expect(
+      pivotTable(
+        columns,
+        { rowsBy: "region", columnsBy: "stage" },
+        read({ rowTotals, columnTotals, cells: cells.slice(0, 7) }),
+        LIMITS,
+      ).rows,
+    ).toEqual(["A", "B", "C", "D"]);
+  });
+
+  it("keeps the first columns and says how many lines may be past the read", () => {
+    const table = pivotTable(
+      columns,
+      { rowsBy: "region", columnsBy: "year" },
+      read({
+        rowTotals: [
+          { key: "North", value: 3 },
+          { key: "South", value: 1 },
+        ],
+        columnTotals: [2024, 2025, 2026].map((key) => ({ key, value: 1 })),
+        cells: [
+          { row: "North", column: 2024, value: 1 },
+          { row: "North", column: 2026, value: 2 },
+          { row: "South", column: 2025, value: 1 },
+        ],
+      }),
+      { cells: 2000, groups: 2, columns: 2 },
+    );
+    expect(table.columns).toEqual(["2024", "2025"]);
+    expect(table.cells).toEqual([
+      [1, null],
+      [null, 1],
+    ]);
+    // North's total counts the column left out.
+    expect(table.rowTotals).toEqual([3, 1]);
+    expect(table.omitted).toEqual({ rows: 0, columns: 1, more: true });
+  });
+
+  it("reads the cells column by column past the columns it shows, and shows every line", () => {
+    // Columns by a near-unique title: the read is spent column after
+    // column, and the lines are all there, whole for the columns read.
+    const rowTotals = [false, true].map((key) => ({ key, value: 3 }));
+    const titles = ["a", "b", "c", "d"];
+    const cells = titles.flatMap((column) =>
+      [false, true].map((row) => ({ row, column, value: 1 })),
+    );
+    const table = pivotTable(
+      columns,
+      { rowsBy: "year", columnsBy: "region" },
+      read({
+        rowTotals,
+        columnTotals: titles.map((key) => ({ key, value: 2 })),
+        // Five cells read of eight: a and b whole, c in part.
+        cells: cells.slice(0, 5),
+        byColumn: true,
+        total: 6,
+      }),
+      { cells: 5, groups: 2000, columns: 3 },
+    );
+    expect(table.rows).toEqual(["false", "true"]);
+    expect(table.columns).toEqual(["a", "b"]);
+    expect(table.cells).toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
+    expect(table.omitted).toEqual({ rows: 0, columns: 2, more: false });
+  });
+
+  it("finds a group spelled otherwise by another statement, and only then", () => {
+    // A collation that ignores case and trailing spaces gave "North" to
+    // the totals and "north " to the cells: one group.
+    const table = pivotTable(
+      columns,
+      { rowsBy: "region", columnsBy: "stage" },
+      read({
+        rowTotals: [{ key: "North", value: 2 }],
+        columnTotals: [{ key: "Won", value: 2 }],
+        cells: [{ row: "north ", column: "WON", value: 2 }],
+      }),
+      LIMITS,
+    );
+    expect(table.cells).toEqual([[2]]);
+    // An engine that keeps them apart gives each exactly: no mix-up.
+    const apart = pivotTable(
+      columns,
+      { rowsBy: "region", columnsBy: "stage" },
+      read({
+        rowTotals: [
+          { key: "North", value: 1 },
+          { key: "north", value: 2 },
+        ],
+        columnTotals: [{ key: "Won", value: 3 }],
+        cells: [
+          { row: "North", column: "Won", value: 1 },
+          { row: "north", column: "Won", value: 2 },
+        ],
+      }),
+      LIMITS,
+    );
+    expect(apart.rows).toEqual(["north", "North"]);
+    expect(apart.cells).toEqual([[2], [1]]);
+    // A full read whose last line the totals do not hold shows none as
+    // whole rather than one that might not be.
+    expect(
+      pivotTable(
+        columns,
+        { rowsBy: "region", columnsBy: "stage" },
+        read({
+          rowTotals: [{ key: "North", value: 1 }],
+          columnTotals: [{ key: "Won", value: 1 }],
+          cells: [{ row: "Elsewhere", column: "Won", value: 1 }],
+        }),
+        { ...LIMITS, cells: 1 },
+      ).omitted.rows,
+    ).toBe(1);
+  });
+});

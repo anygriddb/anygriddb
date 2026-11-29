@@ -8,7 +8,6 @@ import {
   buildAggregates,
   buildGroupAggregates,
   buildHistogram,
-  cellText,
   type ChartOrder,
   type ChartPeriod,
   type ChartType,
@@ -22,7 +21,6 @@ import {
   normalizeViewConfig,
   pruneViewConfig,
   type ReadSpec,
-  selectOptionNames,
   type UpsertWidgetInput,
   WIDGET_ROW_MAX,
   WIDGET_SIZES,
@@ -42,6 +40,8 @@ import {
 } from "./rows.js";
 import { applyControlPlaneReadSpec } from "../sources/control-plane-read-filter.js";
 import { loadView } from "./views.js";
+import { type GroupedColumn, keyOrder, keyText } from "./group-keys.js";
+import { type PivotTable, readPivot } from "./pivot.js";
 export async function listDashboards(db: Database, baseId: string) {
   return db
     .selectFrom("dashboards")
@@ -383,6 +383,41 @@ export async function layoutWidgets(
   });
 }
 
+/**
+ * The rows a chart or a pivot table reads: its view's, as its reader may
+ * read them; `null` when a filter on fields kept in AnyGridDB keeps no row
+ * of a client's table. That filter resolves to row ids first, as in the
+ * grid (ADR 0046).
+ */
+async function widgetScope(
+  db: Database,
+  engine: EngineCatalog,
+  input: {
+    tableId: string;
+    viewId: string | undefined;
+    userId: string;
+    timeZone: string;
+  },
+): Promise<ReadSpec | null> {
+  const spec = await viewFilterSpec(
+    db,
+    input.tableId,
+    input.viewId,
+    input.userId,
+    input.timeZone,
+  );
+  const viewed: ReadSpec = {
+    filter: spec.filter,
+    search: spec.search,
+    timeZone: input.timeZone,
+    me: spec.me,
+    limit: 1,
+  };
+  return engine.table.external
+    ? applyControlPlaneReadSpec(db, engine, viewed)
+    : viewed;
+}
+
 async function viewFilterSpec(
   db: Database,
   tableId: string,
@@ -479,6 +514,17 @@ export async function widgetData(
        */
       period: Exclude<ChartPeriod, "day"> | null;
     } & ReturnType<typeof chartSeries>)
+  | ({
+      kind: "pivot";
+      fn: AggregateFn;
+      /** The grouped fields' types: their keys read in the reader's language. */
+      keyTypes: { row: string | null; column: string | null };
+      /** What a line or a column of dates covers past a day. */
+      periods: {
+        row: Exclude<ChartPeriod, "day"> | null;
+        column: Exclude<ChartPeriod, "day"> | null;
+      };
+    } & PivotTable)
   | { kind: "view_embed"; tableId: string; viewId: string }
 > {
   const parsed = dashboardWidgetConfigSchema.parse({
@@ -535,32 +581,40 @@ export async function widgetData(
     return { kind: "metric", value, fn, column: shownColumn };
   }
 
-  const config = parsed.config;
-  const spec = await viewFilterSpec(
-    deps.db,
-    config.tableId,
-    config.viewId,
-    input.userId,
+  const scoped = await widgetScope(deps.db, engine, {
+    tableId: parsed.config.tableId,
+    viewId: parsed.config.viewId,
+    userId: input.userId,
     timeZone,
-  );
-  // A view's filter on fields kept in AnyGridDB resolves to row ids first,
-  // as in the grid (ADR 0046).
-  const viewed: ReadSpec = {
-    filter: spec.filter,
-    search: spec.search,
-    timeZone,
-    me: spec.me,
-    limit: 1,
-  };
-  const scoped = engine.table.external
-    ? await applyControlPlaneReadSpec(deps.db, engine, viewed)
-    : viewed;
+  });
   // The client formats keys in the reader's language: a checkbox, a date.
   const typeOf = (name: string | undefined) =>
     hiddenField(name)
       ? null
       : (engine.table.columns.find((column) => column.name === name)
           ?.fieldType ?? null);
+
+  if (parsed.kind === "pivot") {
+    const pivot = parsed.config;
+    const past = (period: ChartPeriod | undefined) =>
+      period === undefined || period === "day" ? null : period;
+    return {
+      kind: "pivot",
+      fn: pivot.fn,
+      keyTypes: {
+        row: typeOf(pivot.rowsBy),
+        column: pivot.columnsBy === undefined ? null : typeOf(pivot.columnsBy),
+      },
+      periods: {
+        row: past(pivot.rowsPeriod),
+        column:
+          pivot.columnsBy === undefined ? null : past(pivot.columnsPeriod),
+      },
+      ...(await readPivot(deps.db, engine, scoped, pivot)),
+    };
+  }
+
+  const config = parsed.config;
 
   if (config.chartType === "histogram") {
     const column = config.column;
@@ -712,35 +766,6 @@ const ADDITIVE = new Set<AggregateFn>([
   "unchecked",
 ]);
 
-type ChartColumn = {
-  name: string;
-  fieldType: string;
-  config: Parameters<typeof selectOptionNames>[0];
-};
-
-/** A group's key as text: empty groups read "(vide)". */
-function keyText(value: unknown): string {
-  return value === null || value === undefined || value === ""
-    ? "(vide)"
-    : cellText(value);
-}
-
-/** Keys in the field's own order: a select's options, else naturally. */
-function keyOrder(columns: readonly ChartColumn[], name: string | undefined) {
-  const column = columns.find((item) => item.name === name);
-  const options =
-    column?.fieldType === "single_select"
-      ? selectOptionNames(column.config)
-      : [];
-  const rank = (key: string) => {
-    const at = options.indexOf(key);
-    return at === -1 ? options.length : at;
-  };
-  return (left: string, right: string) =>
-    rank(left) - rank(right) ||
-    left.localeCompare(right, undefined, { numeric: true });
-}
-
 /**
  * The chart's categories and series from one aggregate per group: values
  * as numbers (only drawing turns an exact decimal into one), a missing
@@ -748,7 +773,7 @@ function keyOrder(columns: readonly ChartColumn[], name: string | undefined) {
  * the aggregate adds up, and are left out otherwise.
  */
 export function chartSeries(
-  columns: readonly ChartColumn[],
+  columns: readonly GroupedColumn[],
   config: {
     groupBy: string;
     seriesBy?: string | undefined;

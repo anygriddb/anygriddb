@@ -26,6 +26,7 @@ import {
   ArrowLeft,
   ArrowUp,
   BarChart3,
+  Grid3x3,
   Hash,
   History,
   LayoutDashboard,
@@ -66,7 +67,9 @@ import {
   measuredColumn,
   measureShown,
   orderingFields,
+  settingLabel,
 } from "./widget-view";
+import { PivotView } from "./pivot-view";
 import { groupsDates } from "./span-label";
 import { DashboardHistory, type WidgetBody } from "./dashboard-history";
 import { useWidgetDrag, useWidgetDrop } from "./widget-drag";
@@ -88,7 +91,7 @@ const ChartView = lazy(() =>
   import("./chart-view").then((module) => ({ default: module.ChartView })),
 );
 
-const WIDGET_KINDS = ["metric", "chart", "view_embed"] as const;
+const WIDGET_KINDS = ["metric", "chart", "pivot", "view_embed"] as const;
 type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 const CHART_STYLES = [
@@ -124,10 +127,11 @@ function isWidgetKind(value: string): value is WidgetKind {
   return WIDGET_KINDS.some((kind) => kind === value);
 }
 
-/** Icon that matches the widget's kind (metric, chart, or embedded view). */
+/** Icon that matches the widget's kind: a figure, a chart, a pivot, a view. */
 function WidgetKindIcon({ kind }: { kind: string }) {
   const className = "h-3.5 w-3.5 shrink-0 text-muted-foreground";
   if (kind === "metric") return <Hash className={className} aria-hidden />;
+  if (kind === "pivot") return <Grid3x3 className={className} aria-hidden />;
   if (kind === "view_embed")
     return <Table2 className={className} aria-hidden />;
   return <BarChart3 className={className} aria-hidden />;
@@ -658,10 +662,8 @@ function WidgetCard(props: {
   const { locale } = useLocale();
   const catalog = useCatalog();
   // A sum or a mean is written as its field is: euros stay euros.
-  const measured = measuredColumn(
-    catalog.data?.find((item) => item.id === props.baseId)?.tables,
-    props.widget.config,
-  );
+  const tables = catalog.data?.find((item) => item.id === props.baseId)?.tables;
+  const measured = measuredColumn(tables, props.widget.config);
   const data = useQuery(
     api.dashboards.widgetData.queryOptions({
       dashboardId: props.dashboardId,
@@ -801,6 +803,18 @@ function WidgetCard(props: {
                 numberFormat={numberFormatOf(measured)}
               />
             </Suspense>
+          ) : shown?.kind === "pivot" ? (
+            <PivotView
+              data={shown}
+              title={name}
+              measured={measured}
+              rowsLabel={
+                settingLabel(tables, props.widget.config, "rowsBy") ?? "—"
+              }
+              columnsLabel={
+                settingLabel(tables, props.widget.config, "columnsBy") ?? "—"
+              }
+            />
           ) : shown?.kind === "view_embed" ? (
             <ViewWidget
               baseId={props.baseId}
@@ -889,13 +903,19 @@ function WidgetForm(props: {
       ? String(storedBins)
       : String(DEFAULT_HISTOGRAM_BINS),
   );
-  const [groupBy, setGroupBy] = useState(configString(config, "groupBy"));
+  // A chart's groups and series are a pivot table's lines and columns:
+  // a widget turned from one into the other keeps them.
+  const [groupBy, setGroupBy] = useState(
+    configString(config, "groupBy") || configString(config, "rowsBy"),
+  );
   const [viewId, setViewId] = useState(configString(config, "viewId"));
   const storedStyle = configString(config, "chartType");
   const [chartType, setChartType] = useState<ChartStyle>(
     isChartStyle(storedStyle) ? storedStyle : "bar",
   );
-  const [seriesBy, setSeriesBy] = useState(configString(config, "seriesBy"));
+  const [seriesBy, setSeriesBy] = useState(
+    configString(config, "seriesBy") || configString(config, "columnsBy"),
+  );
   const [fn, setFn] = useState(configString(config, "fn") || "count_all");
   const [orderBy, setOrderBy] = useState(configString(config, "orderBy"));
   const [byValue, setByValue] = useState(config.order === "value");
@@ -903,7 +923,14 @@ function WidgetForm(props: {
     typeof config.limit === "number" ? String(config.limit) : "",
   );
   const [sideBySide, setSideBySide] = useState(config.sideBySide === true);
-  const [period, setPeriod] = useState(configString(config, "period") || "day");
+  const [period, setPeriod] = useState(
+    configString(config, "period") ||
+      configString(config, "rowsPeriod") ||
+      "day",
+  );
+  const [columnsPeriod, setColumnsPeriod] = useState(
+    configString(config, "columnsPeriod") || "day",
+  );
   // The measure its list shows, the fields it can read, and the one
   // their list shows.
   const measure = measureShown(kind, fn);
@@ -934,6 +961,9 @@ function WidgetForm(props: {
   // Dates are grouped by day, or by more: a week, a month, a quarter, a year.
   const dated = groupsDates(
     columns.find((item) => item.name === grouped)?.fieldType,
+  );
+  const seriesDated = groupsDates(
+    columns.find((item) => item.name === series)?.fieldType,
   );
   const most = String(MAX_CHART_CATEGORIES);
   // Shares are each of the whole, largest first: nothing to choose there.
@@ -989,7 +1019,20 @@ function WidgetForm(props: {
                   ...(stackable && sideBySide ? { sideBySide: true } : {}),
                   ...(viewId ? { viewId } : {}),
                 }
-            : { tableId, viewId: embedded };
+            : kind === "pivot"
+              ? {
+                  tableId,
+                  rowsBy: grouped,
+                  ...(dated && period !== "day" ? { rowsPeriod: period } : {}),
+                  ...(series ? { columnsBy: series } : {}),
+                  ...(series && seriesDated && columnsPeriod !== "day"
+                    ? { columnsPeriod }
+                    : {}),
+                  fn: measure,
+                  ...(measure === "count_all" ? {} : { column: measured }),
+                  ...(viewId ? { viewId } : {}),
+                }
+              : { tableId, viewId: embedded };
       await props.onSubmit({ title: title.trim(), kind, config: draftConfig });
     } catch (cause) {
       refusal.say(cause);
@@ -1107,6 +1150,7 @@ function WidgetForm(props: {
         >
           <option value="metric">{t`Metric`}</option>
           <option value="chart">{t`Chart`}</option>
+          <option value="pivot">{t`Pivot table`}</option>
           <option value="view_embed">{t`Embedded view`}</option>
         </Select>
       </div>
@@ -1238,20 +1282,12 @@ function WidgetForm(props: {
                 </Select>
               </div>
               {dated ? (
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="chart-period">{t`Dates grouped by`}</Label>
-                  <Select
-                    id="chart-period"
-                    value={period}
-                    onChange={(event) => setPeriod(event.target.value)}
-                  >
-                    <option value="day">{t`Day`}</option>
-                    <option value="week">{t`Week`}</option>
-                    <option value="month">{t`Month`}</option>
-                    <option value="quarter">{t`Quarter`}</option>
-                    <option value="year">{t`Year`}</option>
-                  </Select>
-                </div>
+                <PeriodSelect
+                  id="chart-period"
+                  label={t`Dates grouped by`}
+                  value={period}
+                  onChange={setPeriod}
+                />
               ) : null}
               <div className="flex flex-col gap-1">
                 <Label htmlFor="chart-series">{t`Series (optional)`}</Label>
@@ -1325,6 +1361,63 @@ function WidgetForm(props: {
           )}
         </>
       ) : null}
+      {kind === "pivot" ? (
+        <>
+          {measureFields}
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pivot-rows">{t`Lines by`}</Label>
+            <Select
+              id="pivot-rows"
+              value={grouped}
+              onChange={(event) => setGroupBy(event.target.value)}
+            >
+              {groupFields.map((item) => (
+                <option key={item.name} value={item.name}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {dated ? (
+            <PeriodSelect
+              id="pivot-rows-period"
+              label={t`Dates of the lines grouped by`}
+              value={period}
+              onChange={setPeriod}
+            />
+          ) : null}
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pivot-columns">{t`Columns by (optional)`}</Label>
+            <Select
+              id="pivot-columns"
+              value={series}
+              aria-describedby="pivot-columns-hint"
+              onChange={(event) => setSeriesBy(event.target.value)}
+            >
+              <option value="">{t`None`}</option>
+              {seriesFields.map((item) => (
+                <option key={item.name} value={item.name}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+            <p
+              id="pivot-columns-hint"
+              className="text-xs text-muted-foreground"
+            >
+              {t`Each total is computed over its rows, not added up from the cells.`}
+            </p>
+          </div>
+          {series && seriesDated ? (
+            <PeriodSelect
+              id="pivot-columns-period"
+              label={t`Dates of the columns grouped by`}
+              value={columnsPeriod}
+              onChange={setColumnsPeriod}
+            />
+          ) : null}
+        </>
+      ) : null}
       <Refusal text={refusal.text} className="sm:col-span-2" />
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button
@@ -1337,7 +1430,7 @@ function WidgetForm(props: {
               : kind !== "view_embed" &&
                 (nothingToMeasure ||
                   (byLast && ordering.length === 0) ||
-                  (kind === "chart" && !chartGroups)))
+                  ((kind === "chart" || kind === "pivot") && !chartGroups)))
           }
         >
           {busy ? <Spinner /> : null}
@@ -1345,5 +1438,31 @@ function WidgetForm(props: {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** What a group of dates covers: a day, a week, a month, a quarter, a year. */
+function PeriodSelect(props: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={props.id}>{props.label}</Label>
+      <Select
+        id={props.id}
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value)}
+      >
+        <option value="day">{t`Day`}</option>
+        <option value="week">{t`Week`}</option>
+        <option value="month">{t`Month`}</option>
+        <option value="quarter">{t`Quarter`}</option>
+        <option value="year">{t`Year`}</option>
+      </Select>
+    </div>
   );
 }

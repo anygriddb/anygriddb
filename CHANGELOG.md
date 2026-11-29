@@ -8,6 +8,23 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A pivot table on a dashboard (ADR 0152, migration 0166): a line for
+  each value of one field and a column for each value of another, dates
+  grouped by a day, a week, a month, a quarter or a year, an aggregate
+  in each cell, and the totals of each line, each column and the whole
+  table, computed over the rows themselves and never added up from the
+  cells. Its column headers put its lines in order. It shows at most 50
+  columns and the lines whose cells one read holds, and says how many it
+  left out.
+
+### Fixed
+
+- On a client's MySQL or MariaDB table, a chart of more than 2,000 groups
+  (a category with each of its series) kept any of them: it keeps the
+  first by their keys, as on the other engines.
+
 ## 0.16.0 - 2026-11-29
 
 **A script that gave or took away roles on a base with an API token is

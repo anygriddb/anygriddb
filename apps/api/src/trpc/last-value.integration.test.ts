@@ -4,42 +4,13 @@
  * field, the one made last among those that share it; rows without the
  * one or the other passed over; a view's filter and a reader's rules kept.
  */
-import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { keyRing } from "../auth/key-ring.js";
 import { narrowOn } from "../data/rules.test-helpers.js";
-import { withAudit } from "../data/audit-context.js";
-import { bindRole } from "../data/members.js";
-import type { Env } from "../env.js";
-import { createTestDatabase } from "../test-database.js";
-import {
-  browserFactory,
-  enrollTotp,
-  errorCode,
-  signUpProved,
-} from "./caller.test-helpers.js";
-
-const suffix = randomBytes(6).toString("hex");
-const PASSWORD = "correct horse battery staple";
+import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
+import { errorCode, type TestBrowser } from "./caller.test-helpers.js";
 
 describe("the last value on a dashboard", () => {
-  let db: Database;
-  let close: (() => Promise<void>) | undefined;
-  const env = {
-    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
-    PUBLIC_URL: "https://grid.example.org",
-  } as unknown as Env;
-  const hub = {
-    closeUser: () => 0,
-    closeAllBut: () => 0,
-    closeSession: () => 0,
-  };
-  const browser = browserFactory({ db: () => db, env, hub });
-  const owner = browser();
-  const viewer = browser();
-  let ownerId = "";
-  let viewerId = "";
+  let world: BaseWorld;
   let tableId = "";
   let emptyTableId = "";
   let dashboardId = "";
@@ -47,51 +18,27 @@ describe("the last value on a dashboard", () => {
   /** A figure made of `config`, and what a reader of it is given. */
   const figure = async (
     config: Record<string, unknown>,
-    reader = owner,
+    reader?: TestBrowser,
   ): Promise<Record<string, unknown>> => {
-    const widget = await owner.call().dashboards.upsertWidget({
+    const widget = await world.owner.call().dashboards.upsertWidget({
       dashboardId,
       title: "Balance",
       kind: "metric",
       config: { tableId, ...config },
     });
-    return reader
+    return (reader ?? world.owner)
       .call()
       .dashboards.widgetData({ dashboardId, widgetId: widget.id });
   };
-  const last = (config: Record<string, unknown> = {}, reader = owner) =>
+  const last = (config: Record<string, unknown> = {}, reader?: TestBrowser) =>
     figure(
       { column: "balance", fn: "last", orderBy: "day", ...config },
       reader,
     );
 
   beforeAll(async () => {
-    const created = await createTestDatabase("last_value");
-    db = created.db;
-    close = created.close;
-    await owner.signUpFirst({
-      email: `owner-${suffix}@example.org`,
-      displayName: "Olive Owner",
-      password: PASSWORD,
-    });
-    await enrollTotp(owner);
-    ownerId = (
-      await db
-        .selectFrom("users")
-        .select("id")
-        .where("email", "=", `owner-${suffix}@example.org`)
-        .executeTakeFirstOrThrow()
-    ).id;
-    viewerId = await signUpProved(viewer, db, {
-      email: `viewer-${suffix}@example.org`,
-      displayName: "Vera Viewer",
-      password: PASSWORD,
-    });
-    const baseId = (await owner.call().catalog.createBase({ name: "Books" }))
-      .id;
-    await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
-      bindRole(tx, viewerId, "viewer", baseId),
-    );
+    world = await baseWorld("last_value", "Books");
+    const { owner, baseId } = world;
     const newTable = async (name: string) =>
       (
         await owner.call().catalog.createTable({
@@ -128,7 +75,7 @@ describe("the last value on a dashboard", () => {
   }, 120_000);
 
   afterAll(async () => {
-    await close?.();
+    await world.close();
   });
 
   it("reads the field in the last row by the other field, the one made last of a day", async () => {
@@ -141,7 +88,7 @@ describe("the last value on a dashboard", () => {
     });
     // Each field has its own last value: the row of the fourth has a
     // label and no balance. Whoever may read the table reads the figure.
-    expect(await last({ column: "label" }, viewer)).toMatchObject({
+    expect(await last({ column: "label" }, world.viewer)).toMatchObject({
       value: "Pending",
     });
     // The field that orders may be the one read: its greatest value.
@@ -149,7 +96,7 @@ describe("the last value on a dashboard", () => {
   });
 
   it("keeps to the rows of the view it is given", async () => {
-    const view = await owner.call().catalog.createView({
+    const view = await world.owner.call().catalog.createView({
       tableId,
       name: "Account a",
       viewType: "grid",
@@ -172,35 +119,35 @@ describe("the last value on a dashboard", () => {
 
   it("reads as its reader may: their rows, and nothing of a field hidden from them", async () => {
     // Vera reads account a only.
-    await narrowOn(db, ownerId, {
+    await narrowOn(world.db, world.ownerId, {
       tableId,
-      userId: viewerId,
+      userId: world.viewerId,
       rowFilter: {
         conjunction: "and",
         conditions: [{ column: "account", op: "is", value: "a" }],
       },
       columns: [],
     });
-    expect(await last({}, viewer)).toMatchObject({ value: "250.5" });
+    expect(await last({}, world.viewer)).toMatchObject({ value: "250.5" });
     expect(await last()).toMatchObject({ value: "199.99" });
     // A field hidden from her reads as empty: so does the figure, as a
     // sum of it does.
-    await narrowOn(db, ownerId, {
+    await narrowOn(world.db, world.ownerId, {
       tableId,
-      userId: viewerId,
+      userId: world.viewerId,
       rowFilter: null,
       columns: [{ column: "balance", access: "hide" }],
     });
-    expect(await last({}, viewer)).toMatchObject({ value: null });
+    expect(await last({}, world.viewer)).toMatchObject({ value: null });
     // Nor does a field hidden from her put her rows in order: which row
     // holds its greatest value would say something of it.
-    await narrowOn(db, ownerId, {
+    await narrowOn(world.db, world.ownerId, {
       tableId,
-      userId: viewerId,
+      userId: world.viewerId,
       rowFilter: null,
       columns: [{ column: "day", access: "hide" }],
     });
-    expect(await last({}, viewer)).toMatchObject({ value: null });
+    expect(await last({}, world.viewer)).toMatchObject({ value: null });
     expect(await last()).toMatchObject({ value: "199.99" });
   });
 

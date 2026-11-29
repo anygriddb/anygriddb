@@ -4,39 +4,16 @@
  * its widgets. Each against a real database: what it changes, what it
  * refuses, and who may ask.
  */
-import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { keyRing } from "../auth/key-ring.js";
-import { withAudit } from "../data/audit-context.js";
-import { bindRole } from "../data/members.js";
-import type { Env } from "../env.js";
-import { createTestDatabase } from "../test-database.js";
-import {
-  browserFactory,
-  enrollTotp,
-  errorCode,
-  signUpProved,
-} from "./caller.test-helpers.js";
-
-const suffix = randomBytes(6).toString("hex");
-const PASSWORD = "correct horse battery staple";
+import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
+import { errorCode, type TestBrowser } from "./caller.test-helpers.js";
 
 describe("orders and places the API takes", () => {
+  let world: BaseWorld;
   let db: Database;
-  let close: (() => Promise<void>) | undefined;
-  const env = {
-    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
-    PUBLIC_URL: "https://grid.example.org",
-  } as unknown as Env;
-  const hub = {
-    closeUser: () => 0,
-    closeAllBut: () => 0,
-    closeSession: () => 0,
-  };
-  const browser = browserFactory({ db: () => db, env, hub });
-  const owner = browser();
-  const viewer = browser();
+  let owner: TestBrowser;
+  let viewer: TestBrowser;
   let baseId = "";
   let tableId = "";
   let otherTableId = "";
@@ -64,31 +41,8 @@ describe("orders and places the API takes", () => {
     ).map((view) => view.name);
 
   beforeAll(async () => {
-    const created = await createTestDatabase("arranging");
-    db = created.db;
-    close = created.close;
-    await owner.signUpFirst({
-      email: `owner-${suffix}@example.org`,
-      displayName: "Olive Owner",
-      password: PASSWORD,
-    });
-    await enrollTotp(owner);
-    const ownerId = (
-      await db
-        .selectFrom("users")
-        .select("id")
-        .where("email", "=", `owner-${suffix}@example.org`)
-        .executeTakeFirstOrThrow()
-    ).id;
-    const viewerId = await signUpProved(viewer, db, {
-      email: `viewer-${suffix}@example.org`,
-      displayName: "Vera Viewer",
-      password: PASSWORD,
-    });
-    baseId = (await owner.call().catalog.createBase({ name: "Lab" })).id;
-    await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
-      bindRole(tx, viewerId, "viewer", baseId),
-    );
+    world = await baseWorld("arranging", "Lab");
+    ({ db, owner, viewer, baseId } = world);
     const newTable = async (name: string) =>
       (
         await owner.call().catalog.createTable({
@@ -105,7 +59,7 @@ describe("orders and places the API takes", () => {
   }, 120_000);
 
   afterAll(async () => {
-    await close?.();
+    await world.close();
   });
 
   it("puts a table's fields in the order given, all of them or none", async () => {
