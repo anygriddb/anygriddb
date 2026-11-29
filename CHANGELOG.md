@@ -29,6 +29,12 @@ first.
 
 ### Security
 
+- A second factor added to an account is on the sign-in trail ("Second
+  factor added", with its kind, sent to the collectors too), and its
+  person is told by mail, whatever their preferences (ADR 0157): an
+  authenticator app joined or replaced, a passkey registered, a code by
+  email turned on. A code by email turned off by its account is on the
+  trail too, as a passkey removed is.
 - What leaves a trail says so on it (ADR 0154). The sign-in trail's
   daily purge now writes how many events it took, under the
   administrator who chose how long the trail is kept ("Sign-in trail

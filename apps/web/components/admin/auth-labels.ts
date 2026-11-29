@@ -13,6 +13,7 @@ export function useAuthLabels() {
     logout: t`Signed out`,
     session_revoked: t`Session ended`,
     factors_cleared: t`Second factors removed`,
+    factor_added: t`Second factor added`,
     token_created: t`API token created`,
     install_token_issued: t`Install token asked for`,
     install_token_used: t`Install token used`,

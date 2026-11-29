@@ -25,6 +25,7 @@ const SIEM_ACTIONS = new Set<AuthAction>([
   "account_disabled",
   "session_revoked",
   "factors_cleared",
+  "factor_added",
   "token_created",
   "install_token_issued",
   "install_token_used",

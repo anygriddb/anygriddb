@@ -88,7 +88,7 @@ Administrators can also keep invitations to the organization's domains, keep bas
 
 ### The sign-in trail
 
-Sign-ins, refused sign-ins, sign-outs, and what an administrator does to an account (ended sessions, removed second factors, revoked tokens, unlocks, reset links, a corrected name or address) go to the `auth_events` trail, with the acting administrator and the client address but never an email, a password, or a token: a corrected address is recorded as a change, without the old or the new one (an identity provider keeps the name and address of the accounts it provisions). Each setting an administrator changes goes there too, by name.
+Sign-ins, refused sign-ins, sign-outs, a second factor added or removed (ADR 0157), and what an administrator does to an account (ended sessions, removed second factors, revoked tokens, unlocks, reset links, a corrected name or address) go to the `auth_events` trail, with the acting administrator and the client address but never an email, a password, or a token: a corrected address is recorded as a change, without the old or the new one (an identity provider keeps the name and address of the accounts it provisions). Each setting an administrator changes goes there too, by name.
 
 It is append-only, kept six months to a year as the instance says, and cleared of an erased account's ids and addresses (ADRs 0042, 0043). Its purge is the database owner's, never less than the retention set, and writes on the trail how many events went, under the administrator who chose the retention (ADR 0154). Administration > Audit log > Sign-ins shows it. Row and catalog changes stay in the separate `audit_events` trail.
 

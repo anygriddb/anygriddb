@@ -37,6 +37,7 @@ export const PERSON_EVENTS = [
   "acting_as",
   "password_changed",
   "factors_removed",
+  "factor_added",
   "sso_linked",
   "locked",
   "inactive_soon",
@@ -65,7 +66,8 @@ export type PersonEventDefinition = {
 /**
  * Catalogue. Required channels, and why they stay on:
  *
- * - `locked`, `password_changed`, `factors_removed`, `sso_linked`,
+ * - `locked`, `password_changed`, `factors_removed`, `factor_added`,
+ *   `sso_linked`,
  *   `inactive_soon`, `inactive_disabled`: the only warning that someone
  *   else is changing the account, or that it will be disabled. Turning
  *   them off would hide a compromise.
@@ -115,6 +117,7 @@ export const PERSON_EVENT_CATALOG: ReadonlyArray<PersonEventDefinition> = [
   emergency("acting_as", false),
   safety("password_changed"),
   safety("factors_removed"),
+  safety("factor_added"),
   safety("sso_linked"),
   safety("locked"),
   safety("inactive_soon"),

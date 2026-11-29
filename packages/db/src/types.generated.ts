@@ -30,6 +30,7 @@ export type AuthAction =
   | "account_updated"
   | "acting_as_ended"
   | "acting_as_started"
+  | "factor_added"
   | "factors_cleared"
   | "install_token_issued"
   | "install_token_used"

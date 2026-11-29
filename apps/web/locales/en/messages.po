@@ -2000,6 +2000,10 @@ msgstr "A script's process starting"
 msgid "A script's time"
 msgstr "A script's time"
 
+#: components/settings/person-event-labels.ts
+msgid "A second factor added to your account"
+msgstr "A second factor added to your account"
+
 #: components/shell/welcome-page.tsx
 msgid "A second factor is asked at each sign-in after your password: an authenticator app, or a passkey."
 msgstr "A second factor is asked at each sign-in after your password: an authenticator app, or a passkey."
@@ -12527,6 +12531,10 @@ msgstr "Second approval"
 #: components/settings/account-settings.tsx
 msgid "Second factor"
 msgstr "Second factor"
+
+#: components/admin/auth-labels.ts
+msgid "Second factor added"
+msgstr "Second factor added"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Second factor after single sign-on"
