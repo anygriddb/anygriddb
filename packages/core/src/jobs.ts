@@ -17,6 +17,7 @@ import {
   restorePointJobInputSchema,
 } from "./restore-points";
 import { trashPurgeJobInputSchema } from "./trash";
+import { pageSettingsSchema } from "./view-config";
 import { importWorkbookJobInputSchema } from "./workbook";
 
 /**
@@ -86,6 +87,11 @@ export const exportJobInputSchema = z
     format: z.enum(EXPORT_FORMATS).default("csv"),
     search: z.string().trim().min(1).max(200).optional(),
     timeZone: z.string().max(64).optional(),
+    /**
+     * What the page holds of the view's settings, as a print takes them
+     * (`withPageSettings`): the file holds what the page shows.
+     */
+    settings: pageSettingsSchema.optional(),
   })
   .strict();
 

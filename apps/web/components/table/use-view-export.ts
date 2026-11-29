@@ -1,3 +1,4 @@
+import type { PageSettings } from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -6,17 +7,21 @@ import { downloadJobFile, useTrackJob } from "../../lib/jobs";
 import { trpc, useTRPC } from "../../lib/trpc";
 
 /**
- * Downloads a view's rows as a file. Where the instance builds files in
- * jobs, a large view does not hold the page: the job is followed, then its
- * file downloads. Elsewhere the API answers with the file itself.
+ * Downloads a view's rows as a file, as the page shows them: its fields,
+ * and its own filter and order when it holds them, as a print does. Where
+ * the instance builds files in jobs, a large view does not hold the page:
+ * the job is followed, then its file downloads. Elsewhere the API answers
+ * with the file itself.
  */
 export function useViewExport(input: {
   tableId: string;
   tableName: string;
   viewId: string | undefined;
   search: string;
+  /** What the page holds of the view's settings (`withPageSettings`). */
+  settings: PageSettings;
 }) {
-  const { tableId, tableName, viewId, search } = input;
+  const { tableId, tableName, viewId, search, settings } = input;
   const { t } = useLingui();
   const errorText = useErrorText();
   const api = useTRPC();
@@ -33,6 +38,7 @@ export function useViewExport(input: {
         format,
         search: search || undefined,
         timeZone,
+        settings,
       };
       let jobId: string;
       try {
@@ -52,6 +58,7 @@ export function useViewExport(input: {
     if (viewId) query.set("viewId", viewId);
     if (search) query.set("search", search);
     query.set("timeZone", timeZone);
+    query.set("settings", JSON.stringify(settings));
     // The API answers with an attachment, so the page stays where it is.
     const link = document.createElement("a");
     link.href = `/api/export/${tableId}?${query.toString()}`;

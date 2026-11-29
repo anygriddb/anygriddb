@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A view's file holds what the page shows, as a print does (ADR 0156):
+  the fields the page shows, and its own filter, order and groups when
+  it holds them, a reader's own settings on a view they may not change
+  included. Before, the file held the view as stored.
+
 ### Fixed
 
 - Two managers making a restore point at once could leave a base with

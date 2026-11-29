@@ -1,4 +1,4 @@
-import { isCopySourceEngine } from "@anygriddb/core";
+import { isCopySourceEngine, type PageSettings } from "@anygriddb/core";
 import { Button, Spinner } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -293,44 +293,46 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const [circuitOpen, setCircuitOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const fields = useFieldChanges({ tableId, refreshRows: rows.refresh });
-  const exportView = useViewExport({
-    tableId,
-    tableName: table?.name ?? "",
-    viewId: activeView?.id,
-    search,
-  });
-  // A print holds what the page shows: the fields and figures it holds,
-  // and the rows it chooses when it holds its own filter or order, as its
-  // reads say them (`rowsQuery`).
+  // A print and a file hold what the page shows: the fields and figures
+  // it holds, and the rows it chooses when it holds its own filter or
+  // order, as its reads say them (`rowsQuery`).
   const { local } = settings;
   const ownRows =
     local.filter !== undefined ||
     local.sort !== undefined ||
     local.groupBy !== undefined ||
     local.filtersDisabled !== undefined;
+  const shown: PageSettings = {
+    layout: {
+      fieldOrder: config.fieldOrder,
+      hiddenFields: config.hiddenFields,
+      // Only a grid has a footer to total its rows.
+      aggregations: isGrid ? config.aggregations : undefined,
+    },
+    ...(ownRows
+      ? {
+          rows: {
+            filter: config.filter,
+            filtersDisabled: config.filtersDisabled,
+            sort: config.sort,
+            groupBy: isGrid ? config.groupBy : undefined,
+          },
+        }
+      : {}),
+  };
+  const exportView = useViewExport({
+    tableId,
+    tableName: table?.name ?? "",
+    viewId: activeView?.id,
+    search,
+    settings: shown,
+  });
   const viewPrint = useViewPrint({
     tableId,
     viewId: activeView?.id,
     viewName: activeView?.name,
     search,
-    settings: {
-      layout: {
-        fieldOrder: config.fieldOrder,
-        hiddenFields: config.hiddenFields,
-        // Only a grid has a footer to total its rows.
-        aggregations: isGrid ? config.aggregations : undefined,
-      },
-      ...(ownRows
-        ? {
-            rows: {
-              filter: config.filter,
-              filtersDisabled: config.filtersDisabled,
-              sort: config.sort,
-              groupBy: isGrid ? config.groupBy : undefined,
-            },
-          }
-        : {}),
-    },
+    settings: shown,
   });
 
   function onHeaderAction(action: string, column: CatalogColumn) {

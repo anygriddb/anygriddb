@@ -116,6 +116,55 @@ describe("an export under a search", () => {
     expect(text).not.toContain("Beta note");
   });
 
+  it("holds what the page holds of its own, as a print does: its filter, order and fields", async () => {
+    const orders = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Orders",
+        columns: [
+          { name: "title", label: "Title", fieldType: "text" },
+          { name: "team", label: "Team", fieldType: "text" },
+        ],
+      })
+    ).id;
+    await write(orders, [
+      { title: "Ann", team: "North" },
+      { title: "Bo", team: "South" },
+      { title: "Cy", team: "North" },
+    ]);
+    const path = join(folder, `${randomBytes(4).toString("hex")}.csv`);
+    const { rows } = await exportTable(
+      { db },
+      { userId: owner, bindings: await loadBindings(db, owner) },
+      await table(orders),
+      {
+        format: "csv",
+        settings: {
+          rows: {
+            filter: {
+              conjunction: "and",
+              conditions: [{ column: "team", op: "is", value: "North" }],
+            },
+            sort: [{ column: "title", direction: "desc" }],
+          },
+          layout: {
+            fieldOrder: ["title", "team"],
+            hiddenFields: ["team", "notes", "status"],
+          },
+        },
+      },
+      { path, maxRows: 100 },
+    );
+    expect(rows).toBe(2);
+    const lines = (await readFile(path, "utf8"))
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .split(/\r?\n/);
+    // The team the page hides is not in the file, and its rows come in
+    // the page's own order.
+    expect(lines).toEqual(["Title", "Cy", "Ann"]);
+  });
+
   it("makes a file of no row when nothing is found", async () => {
     expect((await exported(clients, "nowhere")).rows).toBe(0);
   });
