@@ -177,6 +177,7 @@ export const FAMILY_OF = {
   "read.offset": "reads",
   "formula.computed_chars": "content",
   "chart.histogram_bins": "reads",
+  "pivot.columns": "reads",
   "logo.bytes": "files",
   "cell.json_chars": "content",
   "cell.json_depth": "content",

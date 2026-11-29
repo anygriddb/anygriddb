@@ -3,6 +3,7 @@ import {
   createDashboardInputSchema,
   dashboardWidgetConfigSchema,
   upsertWidgetInputSchema,
+  widgetConfigForReader,
   widgetConfigOn,
   widgetSettings,
 } from "./dashboards";
@@ -123,6 +124,55 @@ describe("dashboard schemas", () => {
         },
       }).success,
     ).toBe(false);
+  });
+
+  it("takes a pivot table's lines, its columns, and what its cells measure", () => {
+    const pivot = (config: Record<string, unknown>) =>
+      dashboardWidgetConfigSchema.safeParse({
+        kind: "pivot",
+        config: { tableId: id, rowsBy: "region", ...config },
+      }).success;
+    // Lines alone, rows counted; then columns by month, a sum in each.
+    expect(pivot({})).toBe(true);
+    expect(
+      pivot({
+        rowsPeriod: "quarter",
+        columnsBy: "day",
+        columnsPeriod: "month",
+        column: "amount",
+        fn: "sum",
+      }),
+    ).toBe(true);
+    // No lines; columns by the field of the lines; a period of no columns.
+    expect(
+      dashboardWidgetConfigSchema.safeParse({
+        kind: "pivot",
+        config: { tableId: id },
+      }).success,
+    ).toBe(false);
+    expect(pivot({ columnsBy: "region" })).toBe(false);
+    expect(pivot({ columnsPeriod: "month" })).toBe(false);
+    // A measure that reads no field, the median, a chart's settings.
+    expect(pivot({ fn: "sum" })).toBe(false);
+    expect(pivot({ column: "amount", fn: "median" })).toBe(false);
+    expect(pivot({ chartType: "bar" })).toBe(false);
+    expect(pivot({ rowsPeriod: "decade" })).toBe(false);
+  });
+
+  it("leaves out of a widget's settings the fields hidden from its reader", () => {
+    const config = {
+      tableId: id,
+      rowsBy: "salary",
+      columnsBy: "team",
+      column: "salary",
+      fn: "sum",
+    };
+    expect(widgetConfigForReader(config, (name) => name === "salary")).toEqual({
+      tableId: id,
+      columnsBy: "team",
+      fn: "sum",
+    });
+    expect(widgetConfigForReader(config, () => false)).toEqual(config);
   });
 
   it("refuses an upsert whose config does not match its kind", () => {

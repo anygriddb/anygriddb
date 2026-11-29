@@ -34,6 +34,7 @@ import {
 } from "@anygriddb/core";
 import { keyRing } from "../auth/key-ring.js";
 import { chartSeries, histogramSeries, lastValue } from "../data/dashboards.js";
+import { type PivotConfig, type PivotTable, readPivot } from "../data/pivot.js";
 import { importIntoTable, rowsSource } from "../data/import-commit.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -4739,6 +4740,96 @@ describe("conformance of formulas across engines", () => {
     expect(dated(12)).toEqual(["(vide)", "2024-10-01", "2026-01-01"]);
     expect(dated(13)).toEqual(["(vide)", "2025-01-01", "2026-01-01"]);
     expect(dated(14)).toEqual(["(vide)", "2025-01-01", "2026-01-01"]);
+    for (const engine of ["mysql", "mariadb", "sqlserver", "oracle"] as const) {
+      expect(asRead(engine, traces.get(engine)), engine).toEqual(
+        asRead(engine, reference),
+      );
+    }
+  }, 300_000);
+
+  it("computes a pivot table's cells and totals where the rows live", async () => {
+    const deps = { db, key, settings };
+    const traces = new Map<Engine, unknown[]>();
+    for (const [engine, { sourceId, schema }] of declared) {
+      const base = await insertBase(db, actorId, { name: `Pivots ${engine}` });
+      const {
+        tableIds: [casesId = ""],
+      } = await exposeTables(deps, actorId, {
+        sourceId,
+        baseId: base.id,
+        tables: [{ schema, name: "cases" }],
+      });
+      const { engine: catalog } = await loadEngine(db, casesId, () => true);
+      const field = (physical: string) => columnOf(catalog, physical);
+      // Figures compared as numbers, as the footer's: each engine writes
+      // an exact one its own way (`7.25`, `7.250000`).
+      const figure = (value: unknown) =>
+        value === null ? null : Number(value);
+      const pivot = async (config: PivotConfig, timeZone = "UTC") => {
+        const table = await readPivot(
+          db,
+          catalog,
+          { timeZone, limit: 1 },
+          config,
+        );
+        return {
+          ...table,
+          cells: table.cells.map((line) => line.map(figure)),
+          rowTotals: table.rowTotals.map(figure),
+          columnTotals: table.columnTotals.map(figure),
+          total: figure(table.total),
+        };
+      };
+      traces.set(engine, [
+        // Lines by checkbox, columns by the year of a date, a sum in each.
+        await pivot({
+          rowsBy: field("b"),
+          columnsBy: field("d"),
+          columnsPeriod: "year",
+          column: field("n"),
+          fn: "sum",
+        }),
+        // Lines by a text, columns by an instant's quarter where the
+        // reader is, rows counted.
+        await pivot(
+          {
+            rowsBy: field("t"),
+            columnsBy: field("ts"),
+            columnsPeriod: "quarter",
+            fn: "count_all",
+          },
+          "Asia/Tokyo",
+        ),
+        // A mean: each total over its rows, not over its cells. Of n,
+        // whose mean is exact: SQL Server keeps six decimals of one.
+        await pivot({
+          rowsBy: field("b"),
+          columnsBy: field("t"),
+          column: field("n"),
+          fn: "avg",
+        }),
+        // Lines alone, by the month of a date.
+        await pivot({
+          rowsBy: field("d"),
+          rowsPeriod: "month",
+          column: field("i"),
+          fn: "max",
+        }),
+      ]);
+    }
+    const reference = traces.get("postgres") as PivotTable[] | undefined;
+    // Every row counted, and the sum of n: the engine's, over every row.
+    expect(reference?.[1]?.total).toBe(3);
+    expect(reference?.[0]?.total).toBe(1000007.35);
+    expect(reference?.[2]?.total).toBe(500003.675);
+    // The dates are 2026-02-28 and 2024-02-29, and one row has none: its
+    // column is last, whichever end the engine sorts nothing to.
+    expect(reference?.[0]?.columns).toEqual(["2024-01-01", "2026-01-01", null]);
+    expect(reference?.[0]?.rows.at(-1)).toBeNull();
+    expect(reference?.[3]?.rows).toEqual(["2024-02-01", "2026-02-01", null]);
+    for (const table of reference ?? []) {
+      expect(table.omitted).toEqual({ rows: 0, columns: 0, more: false });
+    }
     for (const engine of ["mysql", "mariadb", "sqlserver", "oracle"] as const) {
       expect(asRead(engine, traces.get(engine)), engine).toEqual(
         asRead(engine, reference),

@@ -11,6 +11,7 @@ import {
   measureAddsUp,
   measuredColumn,
   measureShown,
+  settingLabel,
   orderingFields,
   rowsLeftOut,
 } from "./widget-view";
@@ -162,6 +163,7 @@ describe("the last value of a field", () => {
   it("is a figure's measure only: a chart counts rows in its place", () => {
     expect(measureShown("metric", "last")).toBe("last");
     expect(measureShown("chart", "last")).toBe("count_all");
+    expect(measureShown("pivot", "last")).toBe("count_all");
     expect(measureShown("chart", "sum")).toBe("sum");
   });
 
@@ -265,5 +267,23 @@ describe("categoriesAsked", () => {
     expect(categoriesAsked("", 40)).toBeNull();
     expect(categoriesAsked("   ", 40)).toBeNull();
     expect(categoriesAsked("many", 40)).toBeNull();
+  });
+
+  it("names the field a setting names, by the reader's catalog", () => {
+    const tables = [
+      {
+        id: "t1",
+        columns: [
+          { name: "region", label: "Region" },
+          { name: "day", label: "Day" },
+        ],
+      },
+    ];
+    const config = { tableId: "t1", rowsBy: "region", columnsBy: "salary" };
+    expect(settingLabel(tables, config, "rowsBy")).toBe("Region");
+    // A field hidden from the reader, or a setting that names none.
+    expect(settingLabel(tables, config, "columnsBy")).toBeUndefined();
+    expect(settingLabel(tables, config, "seriesBy")).toBeUndefined();
+    expect(settingLabel(undefined, config, "rowsBy")).toBeUndefined();
   });
 });

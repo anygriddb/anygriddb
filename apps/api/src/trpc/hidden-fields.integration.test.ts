@@ -202,6 +202,18 @@ describe("a field hidden from its reader", () => {
         fn: "sum",
       },
     });
+    await manager.dashboards.upsertWidget({
+      dashboardId,
+      kind: "pivot",
+      title: "Payroll by team",
+      config: {
+        tableId,
+        rowsBy: FIELD,
+        columnsBy: "team",
+        column: FIELD,
+        fn: "sum",
+      },
+    });
   }, 120_000);
 
   afterAll(async () => {
@@ -311,6 +323,19 @@ describe("a field hidden from its reader", () => {
       widgetId: chart?.id ?? "",
     });
     expect(JSON.stringify(drawn)).not.toContain(FIELD);
+    // A pivot table by the hidden field: its name is not in the widget,
+    // nor in what it reads, and its type is not said.
+    const pivot = seen.widgets.find((widget) => widget.kind === "pivot");
+    expect(JSON.stringify(pivot)).not.toContain(FIELD);
+    const crossed = await as(memberToken).dashboards.widgetData({
+      dashboardId,
+      widgetId: pivot?.id ?? "",
+    });
+    expect(JSON.stringify(crossed)).not.toContain(FIELD);
+    expect(crossed).toMatchObject({
+      kind: "pivot",
+      keyTypes: { row: null, column: "text" },
+    });
   });
 
   it("takes the formula out of a field that reads the hidden one", async () => {

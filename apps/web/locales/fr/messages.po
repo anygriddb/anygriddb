@@ -115,7 +115,7 @@ msgstr "(date1, date2, [\"unité\"])"
 msgid "(date1, date2)"
 msgstr "(date1, date2)"
 
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
 #: components/views/row-cards.tsx
 msgid "(empty)"
@@ -447,6 +447,16 @@ msgstr "{0, plural, one {# membre} other {# membres}}"
 #: components/dashboards/chart-view.tsx
 msgid "{0, plural, one {# more category is not shown.} other {# more categories are not shown.}}"
 msgstr "{0, plural, one {# catégorie de plus n’est pas affichée.} other {# catégories de plus ne sont pas affichées.}}"
+
+#. placeholder {0}: data.omitted.columns
+#: components/dashboards/pivot-view.tsx
+msgid "{0, plural, one {# more column is not shown.} other {# more columns are not shown.}}"
+msgstr "{0, plural, one {# colonne de plus n’est pas affichée.} other {# colonnes de plus ne sont pas affichées.}}"
+
+#. placeholder {0}: data.omitted.rows
+#: components/dashboards/pivot-view.tsx
+msgid "{0, plural, one {# more line is not shown.} other {# more lines are not shown.}}"
+msgstr "{0, plural, one {# ligne de plus n’est pas affichée.} other {# lignes de plus ne sont pas affichées.}}"
 
 #. placeholder {0}: props.data.omitted.series
 #: components/dashboards/chart-view.tsx
@@ -4465,6 +4475,14 @@ msgstr "Colonnes"
 msgid "Columns by"
 msgstr "Colonnes selon"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Columns by (optional)"
+msgstr "Colonnes par (optionnel)"
+
+#: components/admin/limits-tab.tsx
+msgid "Columns of a pivot table"
+msgstr "Colonnes d’un tableau croisé"
+
 #: components/views/timeline-view.tsx
 msgid "Comes after"
 msgstr "Vient après"
@@ -5087,6 +5105,14 @@ msgid "Dates grouped by"
 msgstr "Dates regroupées par"
 
 #: components/dashboards/dashboard-board.tsx
+msgid "Dates of the columns grouped by"
+msgstr "Dates des colonnes regroupées par"
+
+#: components/dashboards/dashboard-board.tsx
+msgid "Dates of the lines grouped by"
+msgstr "Dates des lignes regroupées par"
+
+#: components/dashboards/dashboard-board.tsx
 #: components/table/automations-dialog.tsx
 msgid "Day"
 msgstr "Jour"
@@ -5639,6 +5665,10 @@ msgstr "Chaque ligne est une vraie ligne de votre base de données. Chaque modif
 #: components/shell/new-base-dialog.tsx
 msgid "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
 msgstr "Chaque feuille gardée devient une table, et sa première ligne non vide nomme ses champs. Vous pouvez changer le nom ci-dessus."
+
+#: components/dashboards/dashboard-board.tsx
+msgid "Each total is computed over its rows, not added up from the cells."
+msgstr "Chaque total est calculé sur les lignes elles-mêmes, et non en additionnant les cellules."
 
 #: components/dashboards/dashboard-board.tsx
 #: components/history/earlier.tsx
@@ -8312,6 +8342,10 @@ msgstr "Courbe"
 msgid "Lines a script logs"
 msgstr "Lignes qu’un script journalise"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Lines by"
+msgstr "Lignes par"
+
 #: components/admin/limits-tab.tsx
 msgid "Lines of each list in an account's data"
 msgstr "Lignes de chaque liste des données d’un compte"
@@ -9255,7 +9289,7 @@ msgstr "l’année prochaine"
 #: components/admin/accounts-tab.tsx
 #: components/admin/integrations-tab.tsx
 #: components/admin/security-tab.tsx
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 #: components/fields/cell-value.tsx
 #: components/views/form-view.tsx
 msgid "No"
@@ -9604,6 +9638,10 @@ msgstr "Aucune ligne n’est visible pour ce membre."
 #: components/table/empty-table-hint.tsx
 msgid "No row matches this view's filters or search."
 msgstr "Aucune ligne ne correspond aux filtres ou à la recherche de cette vue."
+
+#: components/dashboards/pivot-view.tsx
+msgid "No row to count."
+msgstr "Aucune ligne à compter."
 
 #: components/views/timeline-view.tsx
 msgid "No rows in this period."
@@ -10119,6 +10157,10 @@ msgstr "Seules les formules, recherches, agrégats et boutons peuvent être ajou
 #: components/admin/sources-tab.tsx
 msgid "Only the first {count} tables are listed: search by schema or name to reach the others."
 msgstr "Seules les {count} premières tables sont listées : cherchez par schéma ou par nom pour atteindre les autres."
+
+#: components/dashboards/pivot-view.tsx
+msgid "Only the first lines and columns are read: there may be more."
+msgstr "Seules les premières lignes et colonnes sont lues : il peut y en avoir d’autres."
 
 #: components/fields/field-link-settings.tsx
 msgid "Only the linked rows that match"
@@ -10658,6 +10700,10 @@ msgstr "Rose"
 msgid "Pinned"
 msgstr "Épinglés"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Pivot table"
+msgstr "Tableau croisé"
+
 #: components/fields/field-meta.tsx
 #: components/views/map-view.tsx
 msgid "Place"
@@ -10896,7 +10942,7 @@ msgstr "Remettre ceci"
 msgid "Put this value back"
 msgstr "Remettre cette valeur"
 
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 msgid "Q{quarter} {year}"
 msgstr "T{quarter} {year}"
 
@@ -14846,6 +14892,10 @@ msgstr "Le temps entre maintenant et la date, en jours par défaut."
 msgid "The time between the date and now, as FROMNOW gives."
 msgstr "Le temps entre la date et maintenant, comme FROMNOW."
 
+#: components/dashboards/pivot-view.tsx
+msgid "The totals count them."
+msgstr "Les totaux les comptent."
+
 #: components/admin/rights-at.tsx
 msgid "The trail was purged before that date."
 msgstr "La piste a été purgée avant cette date."
@@ -15881,6 +15931,10 @@ msgstr "Outils : list_bases, list_tables, get_openapi, list_records, get_record
 #: components/admin/notifications-tab.tsx
 msgid "Topic"
 msgstr "Sujet"
+
+#: components/dashboards/pivot-view.tsx
+msgid "Total"
+msgstr "Total"
 
 #: components/grid/grid-footer.tsx
 msgid "Total estimated by the client's database: click to count exactly"
@@ -16977,7 +17031,7 @@ msgstr "Jaune"
 
 #: components/admin/accounts-tab.tsx
 #: components/admin/integrations-tab.tsx
-#: components/dashboards/chart-view.tsx
+#: components/dashboards/key-label.ts
 #: components/fields/cell-value.tsx
 #: components/settings/api-docs.tsx
 #: components/views/form-view.tsx

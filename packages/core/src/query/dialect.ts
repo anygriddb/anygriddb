@@ -889,6 +889,15 @@ export const POSTGRES: SqlDialect = {
 };
 
 /** MySQL's and MariaDB's text of a number: `12.50` reads `12.5`, `3.0` reads `3`. */
+/**
+ * The order of a group's key on MySQL and MariaDB: its bytes. MySQL sorts
+ * no JSON array, and a collation can call two texts equal that GROUP BY
+ * keeps apart.
+ */
+function mysqlKeyOrder(sql: string): string {
+  return `cast(cast(${sql} as char) as binary)`;
+}
+
 function mysqlNumberText(sql: string): string {
   const text = `cast(${sql} as char)`;
   return `(case when locate('.', ${text}) > 0 and locate('e', lower(${text})) = 0 then trim(trailing '.' from trim(trailing '0' from ${text})) else ${text} end)`;
@@ -1277,9 +1286,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     row: (entries) =>
       `json_object(${entries.map(([name, sql]) => `'${name}', ${sql}`).join(", ")}) as "ag_row"`,
     groupKey: (sql, kind) => `json_array(${mysqlJson(sql, kind)})`,
-    // MySQL orders no JSON array, and a collation can call two texts
-    // equal that GROUP BY keeps apart: the key's bytes order it.
-    groupKeyOrder: (sql) => `cast(cast(${sql} as char) as binary)`,
+    groupKeyOrder: mysqlKeyOrder,
     emptyLinks: () => "'[]'",
     // GROUP_CONCAT keeps the order it is given, which JSON_ARRAYAGG does
     // not. The list is JSON text; `json` reads it back as JSON.
@@ -1373,7 +1380,9 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         ),
         `'a0', ${mysqlJson(`r."a0"`, kind)}`,
       ];
-      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) r order by ${names.join(", ")} limit ${String(Math.trunc(limit))}`;
+      // Ordered by the keys' bytes: by the keys themselves, the groups past
+      // the limit would be any (a chart's, a pivot table's lines).
+      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) r order by ${names.map(mysqlKeyOrder).join(", ")} limit ${String(Math.trunc(limit))}`;
     },
     histogramBucket: (value, lo, width, bins) =>
       `least(${String(bins - 1)}, greatest(0, floor(((${value}) - ${lo}) / ${width})))`,

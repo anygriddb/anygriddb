@@ -966,6 +966,27 @@ describe("buildGroupAggregates", () => {
     expect(keyOf("status", "month")).toBe(keyOf("status"));
   });
 
+  it("orders the groups by their keys on every engine, MySQL's by their bytes", () => {
+    const input = {
+      keys: 2,
+      source: "select 1",
+      value: "count(*)",
+      kind: "number" as const,
+      limit: 2000,
+      bind: () => "?",
+    };
+    // MySQL sorts no JSON array: ordered by the keys themselves, the
+    // groups past the limit would be any.
+    for (const dialect of [MYSQL, MARIADB]) {
+      expect(dialect.groupAggregates(input), dialect.name).toMatch(
+        /order by cast\(cast\("k0" as char\) as binary\), cast\(cast\("k1" as char\) as binary\) limit 2000$/,
+      );
+    }
+    expect(POSTGRES.groupAggregates(input)).toContain(
+      `order by "k0", "k1" limit`,
+    );
+  });
+
   it("finds a quarter's first day on every engine", () => {
     expect(POSTGRES.startOf("d", "quarter")).toBe(
       `date_trunc('quarter', d)::date`,

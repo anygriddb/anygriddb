@@ -153,6 +153,7 @@ describe("the catalogue of limits", () => {
       "read.offset": 10_000_000,
       "formula.computed_chars": 100_000,
       "chart.histogram_bins": 40,
+      "pivot.columns": 50,
       "logo.bytes": 262_144,
       "cell.json_chars": 20_000,
       "cell.json_depth": 100,

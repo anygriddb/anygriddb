@@ -925,6 +925,7 @@ export {
   widgetSettings,
   DEFAULT_HISTOGRAM_BINS,
   MAX_CHART_CATEGORIES,
+  MAX_PIVOT_COLUMNS,
   type ChartOrder,
   type ChartPeriod,
   type ChartType,

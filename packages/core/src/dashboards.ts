@@ -7,6 +7,7 @@ import { descriptionSchema } from "./schemas";
 export const DASHBOARD_WIDGET_KINDS = [
   "metric",
   "chart",
+  "pivot",
   "view_embed",
 ] as const;
 /**
@@ -40,6 +41,8 @@ export type ChartOrder = (typeof CHART_ORDERS)[number];
  */
 const CHART_PERIODS = ["day", "week", "month", "quarter", "year"] as const;
 export type ChartPeriod = (typeof CHART_PERIODS)[number];
+/** The columns a pivot table shows, at most: the rest are counted. */
+export const MAX_PIVOT_COLUMNS = ceilingOf("pivot.columns");
 
 /**
  * What a figure measures: an aggregate of its field over the rows, or the
@@ -63,6 +66,7 @@ export const WIDGET_SIZES: Record<
 > = {
   metric: { w: 3, h: 2 },
   chart: { w: 6, h: 4 },
+  pivot: { w: 8, h: 5 },
   view_embed: { w: 6, h: 4 },
 };
 
@@ -166,6 +170,49 @@ const chartConfigSchema = z
     if (config.fn !== "count_all") refuse("fn", "A histogram counts rows");
   });
 
+/**
+ * A pivot table: the rows of a table grouped by a field down its side
+ * and, when it has one, by another across its top; in each cell an
+ * aggregate of the rows of both groups, and the totals of each line, of
+ * each column, and of every row, each computed by the source over the
+ * rows themselves (ADR 0152).
+ */
+const pivotConfigSchema = z
+  .object({
+    tableId: z.uuid(),
+    viewId: z.uuid().optional(),
+    /** The field whose values name the table's lines. */
+    rowsBy: columnNameSchema,
+    /** What a line covers when its values are dates: a day unless said. */
+    rowsPeriod: z.enum(CHART_PERIODS).optional(),
+    /** A second field, whose values name the columns. */
+    columnsBy: columnNameSchema.optional(),
+    /** What a column covers when its values are dates. */
+    columnsPeriod: z.enum(CHART_PERIODS).optional(),
+    /** The field a measure reads; without one, rows are counted. */
+    column: columnNameSchema.optional(),
+    // The median needs each group's rows again: not per group.
+    fn: z
+      .enum(AGGREGATE_FNS)
+      .refine((fn) => fn !== "median")
+      .default("count_all"),
+  })
+  .strict()
+  .superRefine((config, context) => {
+    const refuse = (path: string, message: string) =>
+      context.addIssue({ code: "custom", message, path: [path] });
+    if (config.columnsBy === config.rowsBy) {
+      refuse("columnsBy", "The columns are grouped by another field");
+    }
+    if (config.columnsBy === undefined && config.columnsPeriod !== undefined) {
+      refuse("columnsPeriod", "There are no columns to group");
+    }
+    // Counting rows reads no field; any other measure reads one.
+    if (config.fn !== "count_all" && config.column === undefined) {
+      refuse("column", "This measure reads a field");
+    }
+  });
+
 const viewEmbedConfigSchema = z
   .object({
     tableId: z.uuid(),
@@ -176,6 +223,7 @@ const viewEmbedConfigSchema = z
 export const dashboardWidgetConfigSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("metric"), config: metricConfigSchema }).strict(),
   z.object({ kind: z.literal("chart"), config: chartConfigSchema }).strict(),
+  z.object({ kind: z.literal("pivot"), config: pivotConfigSchema }).strict(),
   z
     .object({ kind: z.literal("view_embed"), config: viewEmbedConfigSchema })
     .strict(),
@@ -263,7 +311,14 @@ export const upsertWidgetInputSchema = z
   });
 
 /** The settings of a widget that name a field of its table. */
-const WIDGET_FIELD_KEYS = ["column", "groupBy", "seriesBy", "orderBy"] as const;
+const WIDGET_FIELD_KEYS = [
+  "column",
+  "groupBy",
+  "seriesBy",
+  "orderBy",
+  "rowsBy",
+  "columnsBy",
+] as const;
 
 /** A widget's settings for a reader, without the fields hidden from them. */
 export function widgetConfigForReader(

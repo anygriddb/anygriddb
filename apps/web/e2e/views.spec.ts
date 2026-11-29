@@ -728,6 +728,58 @@ test.describe("a dashboard", () => {
     // time it takes to appear, nothing of it was left without a place.
     await page.waitForTimeout(600);
     expect(misdrawn).toEqual([]);
+    // A pivot table: a line for each status, a column for each month of
+    // its due dates, a sum of euros in each cell, and the totals.
+    await page.getByRole("button", { name: "Add a widget" }).click();
+    const crossed = page.getByRole("dialog", { name: "Add a widget" });
+    await crossed
+      .getByLabel("Title", { exact: true })
+      .fill("Billed by status and month");
+    await crossed.getByLabel("Type").selectOption({ label: "Pivot table" });
+    await crossed
+      .getByLabel("Measure", { exact: true })
+      .selectOption({ label: "Sum" });
+    await crossed
+      .getByLabel("Measured field")
+      .selectOption({ label: "Amount" });
+    await crossed
+      .getByLabel("Lines by", { exact: true })
+      .selectOption({ label: "Status" });
+    await crossed
+      .getByLabel("Columns by (optional)")
+      .selectOption({ label: "Due" });
+    await crossed
+      .getByLabel("Dates of the columns grouped by")
+      .selectOption({ label: "Month" });
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await crossed.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(crossed).toBeHidden();
+    const pivot = page.getByRole("table", {
+      name: "Billed by status and month",
+    });
+    // The lines in their field's order, then the totals' line.
+    await expect(pivot.getByRole("rowheader")).toHaveText([
+      "To do",
+      "Done",
+      "Total",
+    ]);
+    await expect(
+      pivot.getByRole("row", { name: /^Done/ }).getByRole("cell"),
+    ).toHaveText(["—", "€1,200.50", "€1,200.50"]);
+    await expect(
+      pivot.getByRole("row", { name: /^Total/ }).getByRole("cell"),
+    ).toHaveText(["€34.20", "€1,200.50", "€1,234.70"]);
+    // Its lines put in order by their total, the largest first; the
+    // totals' line stays last.
+    const byTotal = pivot.getByRole("button", { name: "Total" });
+    await byTotal.click();
+    await byTotal.click();
+    await expect(pivot.getByRole("rowheader")).toHaveText([
+      "Done",
+      "To do",
+      "Total",
+    ]);
+    expect(await accessibilityViolations(page)).toEqual([]);
     // A dashboard follows its tables. A row is added elsewhere: the sum,
     // the last value, the chart, and the view's rows are read again,
     // and nobody reloads the page.
@@ -743,6 +795,10 @@ test.describe("a dashboard", () => {
       widget("Due by month").getByRole("table").getByRole("rowheader"),
     ).toHaveText(["Jan 2026", "Mar 2026", "Apr 2026"]);
     await expect(widget("Every sample").getByText("3 rows")).toBeVisible();
+    // The pivot table too: April has its column, and the totals count it.
+    await expect(
+      pivot.getByRole("row", { name: /^Total/ }).getByRole("cell"),
+    ).toHaveText(["€34.20", "€1,200.50", "€100.00", "€1,334.70"]);
     // On a phone the widgets stand one under another, each as wide as
     // the page: twelve columns have no room there.
     await page.setViewportSize({ width: 390, height: 844 });
