@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.17.0 - 2026-11-29
+
+Nothing to do before or after upgrading. A script of yours that read the
+code of a refusal, about something its account holds no role on, now
+reads "not found" there (see Changed).
+
 ### Changed
 
 - A view's file holds what the page shows, as a print does (ADR 0156):
