@@ -13,6 +13,7 @@ import {
   type PersonEvent,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { recordAuthEvent } from "../auth/auth-events.js";
 
 const CHANNELS = new Set<PersonChannel>([
   "in_app",
@@ -197,25 +198,37 @@ export async function removeChannelEverywhere(
   }
 }
 
-/** Administrator defaults for one event. */
+/**
+ * Administrator defaults for one event, on the sign-in trail as every
+ * setting an administrator changes is.
+ */
 export async function saveDefault(
   db: Database,
   event: PersonEvent,
   channels: readonly PersonChannel[],
-  updatedBy: string,
+  admin: { id: string; ip: string | null },
 ): Promise<PersonChannel[]> {
   const kept = withRequiredChannels(event, channels);
-  await db
-    .insertInto("notificationDefaults")
-    .values({ event, channels: kept, updatedBy })
-    .onConflict((conflict) =>
-      conflict.column("event").doUpdateSet({
-        channels: kept,
-        updatedAt: new Date(),
-        updatedBy,
-      }),
-    )
-    .execute();
+  await db.transaction().execute(async (tx) => {
+    await tx
+      .insertInto("notificationDefaults")
+      .values({ event, channels: kept, updatedBy: admin.id })
+      .onConflict((conflict) =>
+        conflict.column("event").doUpdateSet({
+          channels: kept,
+          updatedAt: new Date(),
+          updatedBy: admin.id,
+        }),
+      )
+      .execute();
+    await recordAuthEvent(tx, {
+      action: "settings_changed",
+      actorId: admin.id,
+      method: "admin",
+      detail: "notification_defaults",
+      ip: admin.ip,
+    });
+  });
   return kept;
 }
 
