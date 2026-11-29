@@ -234,8 +234,8 @@ refactor(sources)!: stop reading SQLite files
 BREAKING CHANGE: a SQLite source is deleted before the upgrade.
 ```
 
-Husky's `commit-msg` runs commitlint, then
-`scripts/validate-conventional-commit.sh`; CI's `Commits / commits` checks
+Husky's `commit-msg` runs `scripts/validate-conventional-commit.sh`, the
+same check as CI's: CI's `Commits / commits` checks
 every commit of a PR again, and the PR's title, which becomes the commit's
 header when the PR is squashed onto `main`. Dependabot opens the dependency
 PRs (npm, GitHub Actions, Docker) and writes its own messages.

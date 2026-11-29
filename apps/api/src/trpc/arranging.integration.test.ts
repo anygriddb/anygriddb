@@ -1,8 +1,7 @@
 /**
- * Four gestures the API takes and no screen offers yet: the order of a
- * table's fields and of its views, a dashboard's name, and the place of
- * its widgets. Each against a real database: what it changes, what it
- * refuses, and who may ask.
+ * Three gestures the API takes: the order of a table's views, a
+ * dashboard's name, and the place of its widgets. Each against a real
+ * database: what it changes, what it refuses, and who may ask.
  */
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -17,17 +16,6 @@ describe("orders and places the API takes", () => {
   let baseId = "";
   let tableId = "";
   let otherTableId = "";
-
-  const fieldNames = async () =>
-    (
-      await db
-        .selectFrom("dataColumns")
-        .select("name")
-        .where("tableId", "=", tableId)
-        .where("deletedAt", "is", null)
-        .orderBy("position", "asc")
-        .execute()
-    ).map((column) => column.name);
 
   const viewNames = async () =>
     (
@@ -60,38 +48,6 @@ describe("orders and places the API takes", () => {
 
   afterAll(async () => {
     await world.close();
-  });
-
-  it("puts a table's fields in the order given, all of them or none", async () => {
-    const before = await fieldNames();
-    const reversed = [...before].reverse();
-    await owner.call().catalog.reorderColumns({ tableId, order: reversed });
-    expect(await fieldNames()).toEqual(reversed);
-
-    // A field left out, or one the table does not have: nothing moves.
-    expect(
-      await errorCode(
-        owner
-          .call()
-          .catalog.reorderColumns({ tableId, order: reversed.slice(1) }),
-      ),
-    ).toBe("invalid_order");
-    expect(
-      await errorCode(
-        owner.call().catalog.reorderColumns({
-          tableId,
-          order: [...reversed.slice(1), "elsewhere"],
-        }),
-      ),
-    ).toBe("invalid_order");
-    expect(await fieldNames()).toEqual(reversed);
-
-    expect(
-      await errorCode(
-        viewer.call().catalog.reorderColumns({ tableId, order: before }),
-      ),
-    ).toBe("access_denied");
-    expect(await fieldNames()).toEqual(reversed);
   });
 
   it("puts a table's views in the order given, and takes no view of another table", async () => {

@@ -11,7 +11,6 @@ import {
   deleteColumnInputSchema,
   duplicateColumnInputSchema,
   previewConversionInputSchema,
-  reorderColumnsInputSchema,
   setPrimaryColumnInputSchema,
   updateColumnInputSchema,
 } from "@anygriddb/core";
@@ -23,7 +22,6 @@ import {
   addColumn,
   planLongConversion,
   previewConversion,
-  reorderColumns,
   setPrimaryColumn,
   updateColumn,
 } from "../data/schema-ops.js";
@@ -159,20 +157,6 @@ export const catalogFieldProcedures = {
           "schema.manage",
         );
         await trashColumn(ctx.db, user.id, table, input.name);
-        await publishCatalog(ctx.bus, table.baseId, logPublish(ctx));
-        return { ok: true as const };
-      }),
-    ),
-  reorderColumns: asking({ asks: ["schema.manage"] })
-    .input(reorderColumnsInputSchema)
-    .mutation(({ ctx, input }) =>
-      handle(ctx, async () => {
-        const { user, table } = await guardTable(
-          ctx,
-          input.tableId,
-          "schema.manage",
-        );
-        await reorderColumns(ctx.db, user.id, table.id, input.order);
         await publishCatalog(ctx.bus, table.baseId, logPublish(ctx));
         return { ok: true as const };
       }),

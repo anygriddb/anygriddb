@@ -474,7 +474,6 @@ export {
   listViewsInputSchema,
   listWebhooksInputSchema,
   previewConversionInputSchema,
-  reorderColumnsInputSchema,
   reorderTablesInputSchema,
   reorderViewsInputSchema,
   resolveChangeReason,

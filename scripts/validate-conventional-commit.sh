@@ -32,7 +32,7 @@ esac
 if [ "$skip_subject" -eq 0 ]; then
 
 # <type>[optional scope][optional !]: <description>
-# Types follow @commitlint/config-conventional (Angular convention).
+# Types follow the Angular convention.
 # Description must be non-empty and must not end with a period.
 if ! printf '%s\n' "$subject" | grep -Eq \
   '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9][a-zA-Z0-9._/-]*\))?(!)?: [^[:space:]].*$'
@@ -63,15 +63,14 @@ EOF
   exit 1
 fi
 
-# Prefer imperative, no trailing period on the subject (Angular / commitlint).
+# Prefer imperative, no trailing period on the subject (Angular convention).
 if printf '%s\n' "$subject" | grep -Eq '\.$'; then
   echo "error: subject must not end with a period" >&2
   echo "got: $subject" >&2
   exit 1
 fi
 
-# Same limit as commitlint header-max-length in commitlint.config.cjs.
-# CI runs this script without installing commitlint.
+# The same script runs in the commit hook and in CI.
 if [ "${#subject}" -gt 100 ]; then
   echo "error: header must be at most 100 characters" >&2
   echo "got (${#subject}): $subject" >&2
