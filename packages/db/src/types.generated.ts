@@ -1062,6 +1062,13 @@ export interface Sessions {
   userId: string;
 }
 
+export interface SignInFailures {
+  addressDigest: Buffer;
+  failed: number;
+  lockedAt: Timestamp | null;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface SignupRequests {
   createdAt: Generated<Timestamp>;
   displayName: string;
@@ -1367,6 +1374,7 @@ export interface DB {
   roleEndNotices: RoleEndNotices;
   rowSignatures: RowSignatures;
   sessions: Sessions;
+  signInFailures: SignInFailures;
   signupRequests: SignupRequests;
   sourceLoadMinute: SourceLoadMinute;
   sources: Sources;

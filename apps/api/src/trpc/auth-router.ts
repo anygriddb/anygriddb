@@ -717,7 +717,15 @@ export const authRouter = t.router({
       // An address with no account locks as an account does, so that the
       // lock tells nothing of whether it has one. The trail keeps what
       // happened: a sign-in that failed on an address nobody has.
-      if (!user && unknownAddressLocked(input.email, settings)) {
+      if (
+        !user &&
+        (await unknownAddressLocked(
+          ctx.db,
+          ctx.env.AUTH_ENCRYPTION_KEY,
+          input.email,
+          settings,
+        ))
+      ) {
         await signInFailed(ctx, "password", null, "invalid_credentials");
         throw new AppError("account_locked");
       }
@@ -729,7 +737,14 @@ export const authRouter = t.router({
           "invalid_credentials",
         );
         if (user) await failedAttempt(ctx, user.id);
-        else countUnknownAddressFailure(input.email, settings);
+        else {
+          await countUnknownAddressFailure(
+            ctx.db,
+            ctx.env.AUTH_ENCRYPTION_KEY,
+            input.email,
+            settings,
+          );
+        }
         // An administrator's mistyped password answers as anyone's does here:
         // another answer would tell which addresses administer the instance.
         throw new AppError(
