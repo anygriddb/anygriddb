@@ -13,7 +13,7 @@ import { setUserAdmin } from "../admin.js";
 import { clearFactors } from "../admin-control.js";
 import type { Env } from "../env.js";
 import { clearSmtpCache } from "../integrations/smtp.js";
-import { fakeSmtp, mailText } from "../mail.test-helpers.js";
+import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -79,9 +79,11 @@ describe("a code by email as a second factor", () => {
     });
     return { page, id, email: address(name) };
   };
-  /** The code of the next mail the address receives. */
+  /** Whether a mail holds a code, as a notice sent beside one does not. */
+  const holdsCode = mailHolding(/^\d{6}\r?$/m);
+  /** The next code mailed to `to`, past the notices sent beside it. */
   const mailed = async (to: string) =>
-    emailOtpFromMail(mailText(await smtp.next(to)));
+    emailOtpFromMail(mailText(await smtp.next(to, 5_000, holdsCode)));
   /** Lets the next code leave: the minute between two sends, gone by. */
   const aMinuteLater = (userId: string) =>
     db
@@ -129,6 +131,51 @@ describe("a code by email as a second factor", () => {
   beforeEach(() => {
     smtp.received.length = 0;
     mailOn();
+  });
+
+  describe("a second factor added or removed by its account", () => {
+    const trail = (userId: string) =>
+      db
+        .selectFrom("authEvents")
+        .select(["action", "method", "actorId", "detail"])
+        .where("userId", "=", userId)
+        .where("action", "in", ["factor_added", "factors_cleared"])
+        .orderBy("occurredAt")
+        .orderBy("id")
+        .execute();
+
+    it("is on the sign-in trail, and the person is told by mail it was added", async () => {
+      const person = await enrolled("added");
+      expect(await trail(person.id)).toEqual([
+        {
+          action: "factor_added",
+          method: "email",
+          actorId: person.id,
+          detail: "self_service",
+        },
+      ]);
+      const notice = await smtp.next(person.email, 5_000, (mail) =>
+        mailText(mail).includes("second factor was just added"),
+      );
+      expect(mailText(notice)).toContain("a code by email");
+
+      await person.page.call().auth.email.disable({ password: PASSWORD });
+      expect((await trail(person.id)).at(-1)).toEqual({
+        action: "factors_cleared",
+        method: "email",
+        actorId: person.id,
+        detail: "self_service",
+      });
+    });
+
+    it("says an authenticator app added as well", async () => {
+      expect(await trail(administratorId)).toContainEqual({
+        action: "factor_added",
+        method: "totp",
+        actorId: administratorId,
+        detail: "self_service",
+      });
+    });
   });
 
   describe("the code", () => {
@@ -258,8 +305,8 @@ describe("a code by email as a second factor", () => {
     expect(login).toEqual({ status: "mfa", methods: ["email"] });
     expect(person.page.jar[SESSION_COOKIE]).toBeFalsy();
     expect(person.page.jar[MFA_COOKIE]).toBeTruthy();
-    // Nothing is mailed until the person asks.
-    expect(smtp.received).toHaveLength(0);
+    // No code is mailed until the person asks.
+    expect(smtp.received.filter(holdsCode)).toHaveLength(0);
     await person.page.call().auth.email.send();
     const loginCode = await mailed(person.email);
     // A second code within the minute is refused.
@@ -280,7 +327,8 @@ describe("a code by email as a second factor", () => {
       email: person.email,
       mfaEnrolled: true,
     });
-    // The sign-in trail says how the second step was passed.
+    // The sign-in trail says the factor was added, and how the second
+    // step was passed.
     const events = await db
       .selectFrom("authEvents")
       .select(["action", "method"])
@@ -288,6 +336,7 @@ describe("a code by email as a second factor", () => {
       .where("method", "=", "email")
       .execute();
     expect(events.map((event) => event.action).sort()).toEqual([
+      "factor_added",
       "login_failure",
       "login_success",
     ]);
@@ -311,7 +360,7 @@ describe("a code by email as a second factor", () => {
         person.page.call().auth.email.begin({ password: "not the password" }),
       ),
     ).toBe("invalid_credentials");
-    expect(smtp.received).toHaveLength(0);
+    expect(smtp.received.filter(holdsCode)).toHaveLength(0);
     await person.page.call().auth.email.begin({ password: PASSWORD });
     const confirmed = await person.page
       .call()

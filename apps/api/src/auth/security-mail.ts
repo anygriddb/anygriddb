@@ -66,6 +66,7 @@ function securityEvent(
   | "locked"
   | "password_changed"
   | "factors_removed"
+  | "factor_added"
   | "sso_linked"
   | "inactive_soon"
   | "inactive_disabled" {

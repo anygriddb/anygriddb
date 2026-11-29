@@ -27,6 +27,7 @@ export function usePersonEventLabels(): {
       acting_as: t`Administrator acting as you`,
       password_changed: t`Your password changed`,
       factors_removed: t`Your second factors removed`,
+      factor_added: t`A second factor added to your account`,
       sso_linked: t`Your account linked to an identity provider`,
       locked: t`Your account locked`,
       inactive_soon: t`Your account will soon be disabled`,

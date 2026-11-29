@@ -12,7 +12,7 @@ import { keyRing } from "./auth/key-ring.js";
 import { insertBase } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
 import { INSTANCE_LOGO_PATH, registerLogoRoute } from "./instance-logo.js";
-import { fakeSmtp, mailText } from "./mail.test-helpers.js";
+import { fakeSmtp, mailHolding, mailText } from "./mail.test-helpers.js";
 import { createTestDatabase } from "./test-database.js";
 import {
   browserFactory,
@@ -232,7 +232,9 @@ describe("the instance's name, logo and mail", () => {
     });
 
     await admin.call().admin.sendTestMail();
-    const test = mailText(await smtp.next(at("admin")));
+    const test = mailText(
+      await smtp.next(at("admin"), 5_000, mailHolding(/message de test/)),
+    );
     expect(test).toMatch(/^From: Registre des essais <grid@example\.org>/m);
     expect(test).toMatch(
       /^Subject: Registre des essais\u00a0: message de test/m,
@@ -264,8 +266,10 @@ describe("the instance's name, logo and mail", () => {
     // A sender name of its own takes the place of the instance's name.
     await admin.call().admin.updateSettings({ mailSenderName: "Support" });
     await admin.call().admin.sendTestMail();
-    expect(mailText(await smtp.next(at("admin")))).toMatch(
-      /^From: Support <grid@example\.org>/m,
-    );
+    expect(
+      mailText(
+        await smtp.next(at("admin"), 5_000, mailHolding(/message de test/)),
+      ),
+    ).toMatch(/^From: Support <grid@example\.org>/m);
   });
 });

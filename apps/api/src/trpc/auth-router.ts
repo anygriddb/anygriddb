@@ -265,6 +265,29 @@ function mailDeps(ctx: Context): SecurityMailDeps {
 }
 
 /**
+ * A second factor added to one's own account (ADR 0157): on the sign-in
+ * trail, and told by mail, since a borrowed session could add one.
+ */
+async function factorAdded(
+  ctx: Context,
+  userId: string,
+  method: "totp" | "webauthn" | "email",
+): Promise<void> {
+  await recordAuthEvent(ctx.db, {
+    action: "factor_added",
+    userId,
+    actorId: userId,
+    method,
+    detail: "self_service",
+    ip: ctx.req.ip,
+  });
+  void sendSecurityNotice(mailDeps(ctx), userId, {
+    kind: "factor_added",
+    method,
+  });
+}
+
+/**
  * A wrong password or code for a known account: one more toward its lock
  * (ADR 0043). The lock that this one sets is mailed to the person.
  */
@@ -780,6 +803,7 @@ export const authRouter = t.router({
           ctx.env.AUTH_ENCRYPTION_KEY,
           step,
         );
+        await factorAdded(ctx, user.id, "totp");
         const backupCodes = Array.from({ length: 8 }, () =>
           generateBackupCode(),
         );
@@ -900,6 +924,7 @@ export const authRouter = t.router({
           throw new AppError("email_otp_invalid");
         }
         await confirmEmailFactor(ctx.db, user.id);
+        await factorAdded(ctx, user.id, "email");
         // The codes an account already saved stay good: new ones only
         // for an account that has none, as with a first passkey.
         if (await hasBackupCodes(ctx.db, user.id)) {
@@ -927,6 +952,15 @@ export const authRouter = t.router({
         }
         await proveFactorChange(ctx, user.id, "email", input);
         await clearEmailFactor(ctx.db, user.id);
+        // As a passkey removed by its account is.
+        await recordAuthEvent(ctx.db, {
+          action: "factors_cleared",
+          userId: user.id,
+          actorId: user.id,
+          method: "email",
+          detail: "self_service",
+          ip: ctx.req.ip,
+        });
         return { ok: true as const };
       }),
     send: asking({ exception: "secondFactor" }).mutation(async ({ ctx }) => {
@@ -983,6 +1017,7 @@ export const authRouter = t.router({
           // left a challenge to finish, and that challenge is taken once.
           refuseApiToken(ctx);
           await finishRegistration(ctx.db, ctx.env, user.id, input);
+          await factorAdded(ctx, user.id, "webauthn");
           if (await hasBackupCodes(ctx.db, user.id)) {
             return { backupCodes: [] as string[] };
           }

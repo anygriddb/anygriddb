@@ -9,7 +9,7 @@ import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
-import { fakeSmtp, mailText } from "../mail.test-helpers.js";
+import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -198,7 +198,9 @@ describe("emergency access to a base", () => {
     }
     expect(await notices(adminId)).toEqual([]);
     for (const address of [at("owner"), at("co")]) {
-      const mail = mailText(await smtp.next(address));
+      const mail = mailText(
+        await smtp.next(address, 5_000, mailHolding(/an administrator opened/)),
+      );
       expect(mail).toMatch(
         /^Subject: AnyGridDB: an administrator opened "Ventes"/m,
       );
@@ -285,7 +287,13 @@ describe("emergency access to a base", () => {
         },
       },
     ]);
-    const mail = mailText(await smtp.next(at("owner")));
+    const mail = mailText(
+      await smtp.next(
+        at("owner"),
+        5_000,
+        mailHolding(/gave themselves a role/),
+      ),
+    );
     expect(mail).toMatch(
       /^Subject: AnyGridDB: an administrator gave themselves a role on "Ventes"/m,
     );

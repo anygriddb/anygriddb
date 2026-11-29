@@ -71,11 +71,21 @@ export async function fakeSmtp() {
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;
 
-  /** The next mail to `to` that arrives, waiting up to a few seconds. */
-  async function next(to: string, timeoutMs = 5_000): Promise<ReceivedMail> {
+  /**
+   * The next mail to `to` that arrives, waiting up to a few seconds; with
+   * `holding`, the next that also holds what it looks for (a code, not a
+   * notice sent beside it).
+   */
+  async function next(
+    to: string,
+    timeoutMs = 5_000,
+    holding?: (mail: ReceivedMail) => boolean,
+  ): Promise<ReceivedMail> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
-      const index = received.findIndex((mail) => mail.to.includes(to));
+      const index = received.findIndex(
+        (mail) => mail.to.includes(to) && (holding?.(mail) ?? true),
+      );
       if (index >= 0) return received.splice(index, 1)[0] as ReceivedMail;
       if (Date.now() > deadline) throw new Error(`no mail to ${to}`);
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -107,4 +117,9 @@ export function mailText(mail: ReceivedMail): string {
       String.fromCharCode(Number.parseInt(hex, 16)),
     );
   return Buffer.from(bytes, "latin1").toString("utf8");
+}
+
+/** A mail that holds `pattern`, for `next`: past the notices sent beside it. */
+export function mailHolding(pattern: RegExp): (mail: ReceivedMail) => boolean {
+  return (mail) => pattern.test(mailText(mail));
 }

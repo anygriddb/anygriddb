@@ -9,7 +9,7 @@ import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
-import { fakeSmtp, mailText } from "../mail.test-helpers.js";
+import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -96,7 +96,11 @@ describe("operator SMTP", () => {
 
     const sent = await admin.call().admin.sendTestMail();
     expect(sent.to).toContain(`admin-${suffix}@example.org`);
-    const mail = await smtp.next(sent.to);
+    const mail = await smtp.next(
+      sent.to,
+      5_000,
+      mailHolding(/test message|message de test/i),
+    );
     expect(mailText(mail)).toMatch(/test|test message|message de test/i);
 
     const got = await admin.call().admin.smtp.get();
