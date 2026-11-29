@@ -1,3 +1,5 @@
+import { plural } from "@lingui/core/macro";
+import { SIGN_IN_ACTIONS } from "@anygriddb/core";
 import { Button, Label, Select, Spinner } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
@@ -15,7 +17,6 @@ import { useAuthLabels } from "./auth-labels";
 import { useReadsAll } from "./admin-access";
 import { InstantRange } from "./instant-range";
 import {
-  SIGN_IN_ACTIONS,
   nextSignIns,
   toggleSignInDir,
   trailRangeInvalid,
@@ -23,6 +24,14 @@ import {
 } from "./trail-search";
 
 type AuthAction = (typeof SIGN_IN_ACTIONS)[number];
+
+/** The trail's own purge, as it tells it (ADR 0154). */
+function purgedText(events: number): string {
+  return plural(events, {
+    one: `# event deleted: the trail is kept for a time`,
+    other: `# events deleted: the trail is kept for a time`,
+  });
+}
 
 /** The sign-in trail (ADR 0042): sign-ins, failures, and admin actions. */
 export function SignInTrail({
@@ -279,7 +288,9 @@ export function SignInTrail({
                     </span>
                     {event.detail ? (
                       <span className="block text-muted-foreground">
-                        {detailLabel(event.detail)}
+                        {event.action === "trail_purged"
+                          ? purgedText(Number(event.detail))
+                          : detailLabel(event.detail)}
                       </span>
                     ) : null}
                   </td>

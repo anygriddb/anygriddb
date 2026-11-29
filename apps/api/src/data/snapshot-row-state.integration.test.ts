@@ -467,6 +467,7 @@ describe("what a base's copies keep of its rows", () => {
   it("still reads a restore point made before it kept them", async () => {
     const written = await snapshotOf(db, files, baseId, { withData: true });
     if (written.packed.kind !== "zip") throw new Error("not an archive");
+    const packedSize = written.packed.size;
     const id = randomUUID();
     const key = restorePointKey(id);
     await files.put(
@@ -474,21 +475,23 @@ describe("what a base's copies keep of its rows", () => {
       await readFile(written.packed.path),
       "application/zip",
     );
-    await db
-      .insertInto("restorePoints")
-      .values({
-        id,
-        baseId,
-        createdBy: owner,
-        createdAt: new Date(),
-        expiresAt: new Date(Date.now() + 86_400_000),
-        fileKey: key,
-        size: written.packed.size,
-        rows: written.rows,
-        files: written.files,
-        note: null,
-      })
-      .execute();
+    await withAudit(db, { userId: owner, source: "test" }, (tx) =>
+      tx
+        .insertInto("restorePoints")
+        .values({
+          id,
+          baseId,
+          createdBy: owner,
+          createdAt: new Date(),
+          expiresAt: new Date(Date.now() + 86_400_000),
+          fileKey: key,
+          size: packedSize,
+          rows: written.rows,
+          files: written.files,
+          note: null,
+        })
+        .execute(),
+    );
     await written.close();
     const restored = await restoreFromPoint(restoreDeps(), {
       userId: owner,
@@ -670,21 +673,23 @@ describe("what a base's copies keep of its rows", () => {
     const id = randomUUID();
     const key = restorePointKey(id);
     await files.put(key, await readFile(far), "application/zip");
-    await db
-      .insertInto("restorePoints")
-      .values({
-        id,
-        baseId,
-        createdBy: owner,
-        createdAt: new Date(),
-        expiresAt: new Date(Date.now() + 86_400_000),
-        fileKey: key,
-        size,
-        rows: written.rows,
-        files: written.files,
-        note: null,
-      })
-      .execute();
+    await withAudit(db, { userId: owner, source: "test" }, (tx) =>
+      tx
+        .insertInto("restorePoints")
+        .values({
+          id,
+          baseId,
+          createdBy: owner,
+          createdAt: new Date(),
+          expiresAt: new Date(Date.now() + 86_400_000),
+          fileKey: key,
+          size,
+          rows: written.rows,
+          files: written.files,
+          note: null,
+        })
+        .execute(),
+    );
     await written.close();
     const restored = await restoreFromPoint(restoreDeps(), {
       userId: owner,

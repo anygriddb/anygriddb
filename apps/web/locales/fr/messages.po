@@ -821,6 +821,10 @@ msgstr "{error} {said}"
 msgid "{error} {said} Trying again writes no row twice."
 msgstr "{error} {said} Un nouvel essai n’écrit aucune ligne deux fois."
 
+#: components/admin/sign-in-trail.tsx
+msgid "{events, plural, one {# event deleted: the trail is kept for a time} other {# events deleted: the trail is kept for a time}}"
+msgstr "{events, plural, one {# événement supprimé : le journal est conservé un temps} other {# événements supprimés : le journal est conservé un temps}}"
+
 #: components/admin/trails.tsx
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# événement d’avant le {before} supprimé : le journal est conservé un temps} other {# événements d’avant le {before} supprimés : le journal est conservé un temps}}"
@@ -11710,6 +11714,7 @@ msgid "Restore as a new base"
 msgstr "Restaurer dans une nouvelle base"
 
 #: components/admin/support-tab.tsx
+#: components/admin/trails.tsx
 #: components/shell/jobs-menu.tsx
 msgid "Restore point"
 msgstr "Point de restauration"
@@ -13108,6 +13113,10 @@ msgstr "Connexion refusée : vérifiez le compte et le mot de passe"
 #: components/admin/security-tab.tsx
 msgid "Sign-in trail"
 msgstr "Journal des connexions"
+
+#: components/admin/auth-labels.ts
+msgid "Sign-in trail purged"
+msgstr "Journal des connexions purgé"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Sign-in trail retention"

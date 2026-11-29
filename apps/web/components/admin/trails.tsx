@@ -1,4 +1,5 @@
 import { plural } from "@lingui/core/macro";
+import { CHANGE_ACTIONS } from "@anygriddb/core";
 import { Button, Input, Label, Select, Spinner } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -16,7 +17,6 @@ import { useReadsAll } from "./admin-access";
 import { useChangeActionLabel } from "./change-labels";
 import { InstantRange } from "./instant-range";
 import {
-  CHANGE_ACTIONS,
   nextChanges,
   toggleChangesDir,
   trailRangeInvalid,
@@ -134,6 +134,7 @@ export function ChangesTrail({
           dashboards: t`Dashboard`,
           dashboard_widgets: t`Dashboard widget`,
           table_folders: t`Folder`,
+          restore_points: t`Restore point`,
         }[table]
       : undefined) ?? t`Structure`;
   async function exportCsv() {

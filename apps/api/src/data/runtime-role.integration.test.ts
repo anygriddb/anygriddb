@@ -457,6 +457,35 @@ describe("the role the application signs in as", () => {
       });
     });
 
+    it("deletes nothing of the sign-in trail but through its purge, which says so", async () => {
+      await expect(pool.query("delete from auth_events")).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(
+        inTransaction("select gone from ag_purge_auth_events(30, now())"),
+      ).rejects.toThrow(/Invalid purge/);
+      await within(async (client) => {
+        await client.query(
+          `insert into auth_events (action, occurred_at)
+           values ('login_success', now() - interval '400 days')`,
+        );
+        // Asked to take more than the instance keeps (a year, when
+        // nobody chose), or past what a trail may be kept: nothing goes.
+        const short = await client.query<{ gone: number }>(
+          "select gone from ag_purge_auth_events(200, now())",
+        );
+        expect(short.rows).toEqual([{ gone: 0 }]);
+        const { rows } = await client.query<{ gone: number }>(
+          "select gone from ag_purge_auth_events(365, now())",
+        );
+        expect(rows[0]?.gone).toBeGreaterThan(0);
+        const said = await client.query<{ detail: string }>(
+          "select detail from auth_events where action = 'trail_purged'",
+        );
+        expect(said.rows).toEqual([{ detail: String(rows[0]?.gone) }]);
+      });
+    });
+
     it("cannot call the trigger that tells sockets of a change of rights", async () => {
       // It runs only as a trigger, so it sends nothing the role could not
       // send itself; and it does not take what it is given.

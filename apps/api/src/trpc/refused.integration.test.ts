@@ -280,19 +280,21 @@ describe("every way in refuses whom its declared permission is missing", () => {
     ).id;
     // A restore point is a job's work: its line is enough to be refused.
     world.restorePointId = (
-      await db
-        .insertInto("restorePoints")
-        .values({
-          baseId: base.id,
-          createdBy: ownerId,
-          expiresAt: new Date(Date.now() + 86_400_000),
-          fileKey: `restore/${base.id}.agsnap`,
-          size: 0,
-          rows: 0,
-          files: 0,
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow()
+      await withAudit(db, { userId: ownerId, source: "test" }, (tx) =>
+        tx
+          .insertInto("restorePoints")
+          .values({
+            baseId: base.id,
+            createdBy: ownerId,
+            expiresAt: new Date(Date.now() + 86_400_000),
+            fileKey: `restore/${base.id}.agsnap`,
+            size: 0,
+            rows: 0,
+            files: 0,
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow(),
+      )
     ).id;
     world.automationId = (
       await owner.call().automations.create({

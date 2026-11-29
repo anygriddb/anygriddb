@@ -821,6 +821,10 @@ msgstr "{error} {said}"
 msgid "{error} {said} Trying again writes no row twice."
 msgstr "{error} {said} Trying again writes no row twice."
 
+#: components/admin/sign-in-trail.tsx
+msgid "{events, plural, one {# event deleted: the trail is kept for a time} other {# events deleted: the trail is kept for a time}}"
+msgstr "{events, plural, one {# event deleted: the trail is kept for a time} other {# events deleted: the trail is kept for a time}}"
+
 #: components/admin/trails.tsx
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
@@ -11710,6 +11714,7 @@ msgid "Restore as a new base"
 msgstr "Restore as a new base"
 
 #: components/admin/support-tab.tsx
+#: components/admin/trails.tsx
 #: components/shell/jobs-menu.tsx
 msgid "Restore point"
 msgstr "Restore point"
@@ -13108,6 +13113,10 @@ msgstr "Sign-in refused: check the account and the password"
 #: components/admin/security-tab.tsx
 msgid "Sign-in trail"
 msgstr "Sign-in trail"
+
+#: components/admin/auth-labels.ts
+msgid "Sign-in trail purged"
+msgstr "Sign-in trail purged"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Sign-in trail retention"

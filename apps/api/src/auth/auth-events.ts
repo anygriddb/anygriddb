@@ -8,6 +8,7 @@
 import { isIP } from "node:net";
 import type { InstanceSettings } from "@anygriddb/core";
 import type { AuthAction, Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { loggedError } from "../logged-error.js";
 
 export type AuthMethod =
@@ -144,31 +145,45 @@ export async function recordAuthEvent(
       fields: {},
     });
   }
-  // Best-effort fan-out to the collectors (ADR 0056, 0084); failures must
-  // not break the trail.
+  await shipToCollectors(db, { ...event, ip });
+}
+
+/**
+ * Best-effort fan-out to the collectors (ADR 0056, 0084); failures must
+ * not break the trail.
+ */
+async function shipToCollectors(db: Database, event: AuthEvent): Promise<void> {
   try {
     const { queueSiemEvent } = await import("../integrations/siem.js");
-    await queueSiemEvent(db, { ...event, ip });
+    await queueSiemEvent(db, event);
     const { queueSyslogEvent } = await import("../integrations/syslog.js");
-    await queueSyslogEvent(db, { ...event, ip });
+    await queueSyslogEvent(db, event);
   } catch {
     // The worker or the insert already logged; the trail row stays.
   }
 }
 
 /**
- * Deletes events older than the instance keeps them; the table's trigger
- * refuses to delete one younger than six months.
+ * Deletes events older than the instance keeps them, and says so on the
+ * trail when some went (ADR 0154): the store's owner deletes and writes
+ * the purge under who chose the retention, so the application cannot
+ * delete from the trail itself, nor take more than the instance keeps.
+ * The purge is sent to the collectors as any event of the trail is.
  */
 export async function purgeAuthEvents(
   db: Database,
   retentionDays: InstanceSettings["authRetentionDays"],
 ): Promise<number> {
-  const cutoff = new Date(Date.now() - (retentionDays + 1) * 86_400_000);
-  const deleted = await db
-    .deleteFrom("authEvents")
-    .where("occurredAt", "<", cutoff)
-    .returning("id")
-    .execute();
-  return deleted.length;
+  const { rows } = await sql<{ gone: number; chooser: string | null }>`
+    select gone, chooser from ag_purge_auth_events(${retentionDays}::int, now())
+  `.execute(db);
+  const gone = rows[0]?.gone ?? 0;
+  if (gone > 0) {
+    await shipToCollectors(db, {
+      action: "trail_purged",
+      actorId: rows[0]?.chooser ?? null,
+      detail: String(gone),
+    });
+  }
+  return gone;
 }

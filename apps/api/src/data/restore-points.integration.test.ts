@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { madeNames, MAX_RESTORE_POINTS } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { sweepOrphanFiles } from "../files/sweep.js";
@@ -61,6 +62,27 @@ describe("restore points", () => {
   let groupId = "";
   let baseId = "";
   const deps = () => ({ db, files, maxRows: 1_000_000 });
+  /** What the change trail holds of one restore point's line. */
+  const trailOf = async (id: string) =>
+    (
+      await db
+        .selectFrom("auditEvents")
+        .select(["userId", "source", "oldValue", "newValue"])
+        .where("action", "=", "catalog")
+        .where("catalogTable", "=", "restore_points")
+        .where((eb) =>
+          eb.or([
+            eb(sql`old_value ->> 'id'`, "=", id),
+            eb(sql`new_value ->> 'id'`, "=", id),
+          ]),
+        )
+        .execute()
+    ).map((event) => ({
+      userId: event.userId,
+      source: event.source,
+      made: event.oldValue === null,
+      gone: event.newValue === null,
+    }));
 
   beforeAll(async () => {
     const created = await createTestDatabase("restore_points");
@@ -167,6 +189,9 @@ describe("restore points", () => {
     });
     expect(made.rows).toBe(3);
     expect(await files.open(restorePointKey(made.id))).toBeDefined();
+    expect(await trailOf(made.id)).toEqual([
+      { userId: owner, source: "web", made: true, gone: false },
+    ]);
     const [listed] = await listRestorePoints(db, baseId);
     expect(listed).toMatchObject({
       id: made.id,
@@ -358,35 +383,62 @@ describe("restore points", () => {
     ).toEqual([{ groupId }]);
   });
 
-  it("refuses one more past the most a base keeps, and deletes one with its file", async () => {
+  it("refuses one more past the most a base keeps, two asked at once included", async () => {
     const kept = (await listRestorePoints(db, baseId)).length;
     const now = new Date();
-    await db
-      .insertInto("restorePoints")
-      .values(
-        Array.from({ length: MAX_RESTORE_POINTS - kept }, (_, index) => ({
-          baseId,
-          createdBy: owner,
-          expiresAt: new Date(now.getTime() + 60_000),
-          fileKey: `restore-points/00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
-          size: 0,
-          rows: 0,
-          files: 0,
-        })),
-      )
-      .execute();
+    await withAudit(db, { userId: owner, source: "test" }, (tx) =>
+      tx
+        .insertInto("restorePoints")
+        .values(
+          Array.from({ length: MAX_RESTORE_POINTS - kept - 1 }, (_, index) => ({
+            baseId,
+            createdBy: owner,
+            expiresAt: new Date(now.getTime() + 60_000),
+            fileKey: `restore-points/00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+            size: 0,
+            rows: 0,
+            files: 0,
+          })),
+        )
+        .execute(),
+    );
+    // One place left, two managers at once: one point is made, and the
+    // other refused with nothing of it left in the store.
+    const both = await Promise.allSettled([
+      makeRestorePoint(deps(), { userId: owner, baseId }),
+      makeRestorePoint(deps(), { userId: owner, baseId }),
+    ]);
+    expect(both.map((settled) => settled.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    const refused = both.find((settled) => settled.status === "rejected");
+    expect(String(refused?.status === "rejected" && refused.reason)).toMatch(
+      "Too many restore points",
+    );
+    expect(await listRestorePoints(db, baseId)).toHaveLength(
+      MAX_RESTORE_POINTS,
+    );
     await expect(
       makeRestorePoint(deps(), { userId: owner, baseId }),
     ).rejects.toThrow("Too many restore points");
+  });
 
+  it("deletes one with its file, on the change trail under who deleted it", async () => {
     const real = (await listRestorePoints(db, baseId)).find(
       (point) => point.rows === 3,
     );
     if (!real) throw new Error("no real point");
-    await deleteRestorePoint(db, files, real.id, failed);
+    await deleteRestorePoint(db, files, { id: real.id, userId: ada }, failed);
     expect(await files.open(restorePointKey(real.id))).toBeUndefined();
+    expect(await trailOf(real.id)).toContainEqual({
+      userId: ada,
+      source: "web",
+      made: false,
+      gone: true,
+    });
     await expect(
-      deleteRestorePoint(db, files, real.id, failed),
+      deleteRestorePoint(db, files, { id: real.id, userId: ada }, failed),
     ).rejects.toThrow("Unknown restore point");
   });
 
@@ -408,20 +460,33 @@ describe("restore points", () => {
     expect(orphans).not.toContain(restorePointKey(kept.id));
   });
 
-  it("removes the points past their date, and a purged base's points with their files", async () => {
-    await db
-      .updateTable("restorePoints")
-      .set({ expiresAt: new Date(Date.now() - 1_000) })
-      .where("baseId", "=", baseId)
-      .execute();
+  it("removes the points past their date under who made them, and a purged base's points with their files", async () => {
+    const ending = await listRestorePoints(db, baseId);
+    await withAudit(db, { userId: owner, source: "test" }, (tx) =>
+      tx
+        .updateTable("restorePoints")
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where("baseId", "=", baseId)
+        .execute(),
+    );
     expect(await listRestorePoints(db, baseId)).toEqual([]);
-    expect(await purgeRestorePoints(db, files, failed)).toBeGreaterThan(0);
+    expect(await purgeRestorePoints(db, files, failed)).toBeGreaterThanOrEqual(
+      ending.length,
+    );
     const left = await db
       .selectFrom("restorePoints")
       .select("id")
       .where("baseId", "=", baseId)
       .execute();
     expect(left).toEqual([]);
+    for (const point of ending) {
+      expect(await trailOf(point.id)).toContainEqual({
+        userId: owner,
+        source: "retention",
+        made: false,
+        gone: true,
+      });
+    }
 
     const made = await makeRestorePoint(deps(), { userId: owner, baseId });
     await removeBase(db, files, owner, baseId, () => {});

@@ -723,9 +723,21 @@ export const catalogBaseProcedures = {
       handle(ctx, async () => {
         const actor = await authorize(ctx);
         const point = await findRestorePoint(ctx.db, input.restorePointId);
-        await baseAccess(ctx, actor, point.baseId, "base.manage");
-        await deleteRestorePoint(ctx.db, ctx.files, point.id, (error) =>
-          ctx.req.log.error({ err: error }, "restore point file delete failed"),
+        const { user } = await baseAccess(
+          ctx,
+          actor,
+          point.baseId,
+          "base.manage",
+        );
+        await deleteRestorePoint(
+          ctx.db,
+          ctx.files,
+          { id: point.id, userId: user.id },
+          (error) =>
+            ctx.req.log.error(
+              { err: error },
+              "restore point file delete failed",
+            ),
         );
         return { ok: true as const };
       }),

@@ -33,6 +33,7 @@ export function useAuthLabels() {
     account_data_exported: t`Account data exported`,
     sso_unlinked: t`Single sign-on unlinked`,
     operator_mail_sent: t`Notice emailed`,
+    trail_purged: t`Sign-in trail purged`,
   };
   const methods: Record<string, string> = {
     password: t`Password`,

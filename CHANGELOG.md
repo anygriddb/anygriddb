@@ -8,6 +8,23 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- Two managers making a restore point at once could leave a base with
+  one more than it keeps: the ceiling is now counted again, under a
+  lock of the base, as the point is written.
+
+### Security
+
+- What leaves a trail says so on it (ADR 0154). The sign-in trail's
+  daily purge now writes how many events it took, under the
+  administrator who chose how long the trail is kept ("Sign-in trail
+  purged", sent to the collectors too); it is the database owner's, and
+  takes nothing the instance still keeps. The application's own
+  database role no longer deletes from the sign-in trail. A restore
+  point made, deleted, or ended at its date is on the change trail,
+  under who made or deleted it.
+
 ## 0.16.2 - 2026-11-29
 
 Nothing to do before or after upgrading.
