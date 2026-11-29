@@ -49,6 +49,30 @@ import {
 import { asking, requestNames } from "./init.js";
 import { queueDeps } from "./jobs-router.js";
 import { logPublish } from "./catalog-shared.js";
+import type { Context } from "./context.js";
+
+/**
+ * A folder of a base, for whoever may change the base's structure; to
+ * anyone with no role there, as an id that names nothing.
+ */
+async function folderAccess(ctx: Context, folderId: string) {
+  const actor = await authorize(ctx);
+  const folder = await ctx.db
+    .selectFrom("tableFolders")
+    .select(["id", "baseId", "deletedAt"])
+    .where("id", "=", folderId)
+    .executeTakeFirst();
+  if (!folder || folder.deletedAt) throw new AppError("unknown_folder");
+  const { user } = await baseAccess(
+    ctx,
+    actor,
+    folder.baseId,
+    "schema.manage",
+    "base",
+    "unknown_folder",
+  );
+  return { user, folder };
+}
 
 export const catalogTableProcedures = {
   createTable: asking({ asks: ["schema.manage"] })
@@ -132,21 +156,7 @@ export const catalogTableProcedures = {
     .input(updateFolderInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const actor = await authorize(ctx);
-        const folder = await ctx.db
-          .selectFrom("tableFolders")
-          .select(["id", "baseId", "deletedAt"])
-          .where("id", "=", input.folderId)
-          .executeTakeFirst();
-        if (!folder || folder.deletedAt) throw new AppError("unknown_folder");
-        const { user } = await baseAccess(
-          ctx,
-          actor,
-          folder.baseId,
-          "schema.manage",
-          "base",
-          "unknown_folder",
-        );
+        const { user, folder } = await folderAccess(ctx, input.folderId);
         const updated = await updateFolder(ctx.db, user.id, input);
         await publishCatalog(ctx.bus, folder.baseId, logPublish(ctx));
         return updated;
@@ -156,21 +166,7 @@ export const catalogTableProcedures = {
     .input(deleteFolderInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const actor = await authorize(ctx);
-        const folder = await ctx.db
-          .selectFrom("tableFolders")
-          .select(["id", "baseId", "deletedAt"])
-          .where("id", "=", input.folderId)
-          .executeTakeFirst();
-        if (!folder || folder.deletedAt) throw new AppError("unknown_folder");
-        const { user } = await baseAccess(
-          ctx,
-          actor,
-          folder.baseId,
-          "schema.manage",
-          "base",
-          "unknown_folder",
-        );
+        const { user, folder } = await folderAccess(ctx, input.folderId);
         await deleteFolder(ctx.db, user.id, input.folderId);
         await publishCatalog(ctx.bus, folder.baseId, logPublish(ctx));
         return { ok: true as const };
@@ -205,21 +201,7 @@ export const catalogTableProcedures = {
     .input(reorderFolderTablesInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const actor = await authorize(ctx);
-        const folder = await ctx.db
-          .selectFrom("tableFolders")
-          .select(["id", "baseId", "deletedAt"])
-          .where("id", "=", input.folderId)
-          .executeTakeFirst();
-        if (!folder || folder.deletedAt) throw new AppError("unknown_folder");
-        const { user } = await baseAccess(
-          ctx,
-          actor,
-          folder.baseId,
-          "schema.manage",
-          "base",
-          "unknown_folder",
-        );
+        const { user, folder } = await folderAccess(ctx, input.folderId);
         await reorderFolderTables(ctx.db, user.id, input.folderId, input.order);
         await publishCatalog(ctx.bus, folder.baseId, logPublish(ctx));
         return { ok: true as const };
