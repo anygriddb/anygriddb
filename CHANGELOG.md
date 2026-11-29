@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.16.1 - 2026-11-29
+
+Nothing to do before or after upgrading.
+
 ### Added
 
 - A pivot table on a dashboard (ADR 0152, migration 0166): a line for
