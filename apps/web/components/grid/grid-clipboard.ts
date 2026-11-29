@@ -5,6 +5,7 @@ import {
   parseDelimited,
   readCellValue,
 } from "@anygriddb/core";
+import { plural } from "@lingui/core/macro";
 import type { Reading } from "../../lib/cell-reading";
 import { cellDisplay } from "../../lib/format";
 import type { CatalogColumn, Collaborator, RowItem } from "../../lib/types";
@@ -181,7 +182,7 @@ function clipboardCells(text: string): string[][] {
   }
 }
 
-type PastePlan = {
+export type PastePlan = {
   updates: Array<{ rowId: string; values: Record<string, CellValue> }>;
   inserts: Array<Record<string, CellValue>>;
   skipped: number;
@@ -326,4 +327,48 @@ export function fillValues(
     { length: count },
     (_, index) => source[index % Math.max(source.length, 1)] ?? null,
   );
+}
+
+/**
+ * What a paste could not do, one sentence each: the cells it skipped,
+ * the dates and numbers that read two ways, the values it had no place
+ * for. Nothing when every value landed.
+ */
+export function pasteWarnings(plan: PastePlan): string[] {
+  const said: string[] = [];
+  if (plan.skipped > 0) {
+    said.push(
+      plural(plan.skipped, {
+        one: "# cell skipped: incompatible value or computed field",
+        other: "# cells skipped: incompatible value or computed field",
+      }),
+    );
+  }
+  if (plan.ambiguousDates > 0) {
+    said.push(
+      plural(plan.ambiguousDates, {
+        one: "# date reads two ways: write it YYYY-MM-DD, or set the field's date format",
+        other:
+          "# dates read two ways: write them YYYY-MM-DD, or set the field's date format",
+      }),
+    );
+  }
+  if (plan.ambiguousPoints > 0) {
+    said.push(
+      plural(plan.ambiguousPoints, {
+        one: "# number reads two ways with a comma for decimals: write it 1234 or 1,234",
+        other:
+          "# numbers read two ways with a comma for decimals: write them 1234 or 1,234",
+      }),
+    );
+  }
+  if (plan.unplaced > 0) {
+    said.push(
+      plural(plan.unplaced, {
+        one: "# pasted value has no place in this view and was not added",
+        other: "# pasted values have no place in this view and were not added",
+      }),
+    );
+  }
+  return said;
 }
