@@ -891,36 +891,6 @@ export async function purgeColumn(
   return { attachmentKeys };
 }
 
-export async function reorderColumns(
-  db: Database,
-  userId: string,
-  tableId: string,
-  order: readonly string[],
-): Promise<void> {
-  const existing = await db
-    .selectFrom("dataColumns")
-    .select(["id", "name"])
-    .where("tableId", "=", tableId)
-    .where(liveColumn())
-    .execute();
-  const byName = new Map(existing.map((column) => [column.name, column.id]));
-  if (order.length !== byName.size || order.some((name) => !byName.has(name))) {
-    throw new AppError("invalid_order");
-  }
-  await withAudit(db, { userId, tableId, source: "web" }, async (tx) => {
-    for (const [index, name] of order.entries()) {
-      const id = byName.get(name);
-      if (id) {
-        await tx
-          .updateTable("dataColumns")
-          .set({ position: index })
-          .where("id", "=", id)
-          .execute();
-      }
-    }
-  });
-}
-
 export async function setPrimaryColumn(
   db: Database,
   userId: string,

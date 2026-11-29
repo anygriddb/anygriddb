@@ -202,11 +202,6 @@ export const deleteColumnInputSchema = z.object({
   name: columnNameSchema,
 });
 
-export const reorderColumnsInputSchema = z.object({
-  tableId: z.uuid(),
-  order: z.array(columnNameSchema).min(1).max(500),
-});
-
 export const setPrimaryColumnInputSchema = z.object({
   tableId: z.uuid(),
   name: columnNameSchema,
