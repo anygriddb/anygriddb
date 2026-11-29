@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { EngineColumn, ExportFormat } from "@anygriddb/core";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  exportQuery,
   exportValue,
   exportWriter,
   sheetName,
@@ -26,6 +27,30 @@ const name = column("nom", "Nom", "text");
 const when = column("quand", "Quand", "date");
 const owner = column("resp", "Responsable", "user");
 const client = column("client", "Client", "relation_one_to_many");
+
+describe("the direct download's query", () => {
+  it("takes the page's own settings as JSON", () => {
+    const settings = {
+      rows: { sort: [{ column: "title", direction: "desc" }] },
+      layout: { hiddenFields: ["team"] },
+    };
+    expect(
+      exportQuery.parse({ format: "csv", settings: JSON.stringify(settings) }),
+    ).toEqual({ format: "csv", settings });
+  });
+
+  it("refuses settings that are not JSON, or not a page's", () => {
+    expect(
+      exportQuery.safeParse({ format: "csv", settings: "{not json" }).success,
+    ).toBe(false);
+    expect(
+      exportQuery.safeParse({
+        format: "csv",
+        settings: JSON.stringify({ owner: "someone" }),
+      }).success,
+    ).toBe(false);
+  });
+});
 
 describe("exportValue", () => {
   const people = new Map([["u1", "Inès Martin"]]);

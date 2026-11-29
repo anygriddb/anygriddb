@@ -1,6 +1,6 @@
 # 0153 — A view printed
 
-- Status: Accepted
+- Status: Accepted; amended by 0156
 - Date: 2026-11-29
 - Relates to: 0129 (rows leave a base by an export), 0131 (roles add up),
   0144 (a field seen on the rows of the roles that give it), 0149 (reads

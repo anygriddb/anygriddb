@@ -18,6 +18,7 @@ import {
   type ExportJobInput,
   exportJobInputSchema,
   MAX_SNAPSHOT_ARCHIVE_BYTES,
+  pageSettingsSchema,
   roleFor,
   snapshotSummary,
   toCsv,
@@ -391,7 +392,25 @@ const jobFileResultSchema = z.object({
   filename: z.string().min(1).max(255),
   size: z.int().min(0),
 });
-const exportQuery = exportJobInputSchema.omit({ tableId: true });
+/**
+ * The direct download's query: the page's own settings come as JSON, the
+ * one value a link's address cannot spell flat.
+ */
+export const exportQuery = exportJobInputSchema.omit({ tableId: true }).extend({
+  settings: z
+    .string()
+    .max(16_384)
+    .transform((text, check) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        check.addIssue({ code: "custom", message: "settings" });
+        return z.NEVER;
+      }
+    })
+    .pipe(pageSettingsSchema)
+    .optional(),
+});
 
 export const EXPORT_MIME = MIME;
 
