@@ -1828,39 +1828,77 @@ async function restoreComments(
   if (count !== input.count) throw new AppError("invalid_snapshot");
 }
 
+/** What an import is given beside its snapshot. */
+type ImportOptions = {
+  name?: string;
+  onCreated?: (baseId: string) => void;
+  onProgress?: (done: number, total: number | null) => Promise<void>;
+  /**
+   * Gives members with an account here their role back, and their own
+   * role and rules on each table.
+   */
+  restoreMembers?: boolean;
+  /** Only these accounts get theirs back; the others are counted as left. */
+  keepAccounts?: ReadonlySet<string>;
+  /** Runs once the base and its tables exist, before their first row. */
+  beforeRows?: (baseId: string) => Promise<void>;
+  /** An archive's file by its id, checked; none for a JSON snapshot. */
+  readFile?: (id: string, maxBytes: number) => Promise<Buffer | undefined>;
+  /** Version 3: a table's lines, read from its entry in their order. */
+  readLines?: (key: string) => AsyncIterable<SnapshotLine>;
+  /** Version 4: a table's comments, read from their entry in their order. */
+  readComments?: (key: string) => AsyncIterable<SnapshotComment>;
+  /** The most rows a version 3 snapshot brings, all tables together. */
+  maxRows: number;
+  /** The instance's limit for one attachment. */
+  maxFileBytes?: number;
+  /** Names made up where the snapshot gives none; English otherwise. */
+  names?: MadeNames;
+  /** The copy is this instance's own: its rows' state is believed. */
+  keepRowState?: boolean;
+};
+
+/**
+ * One import, as its steps share it: the base made, each table made for
+ * a key of the snapshot, the rows' new ids (versions 1 and 2) or the
+ * numbers an instance's own copy could not keep, what the report counts,
+ * and the progress.
+ */
+type ImportRun = {
+  db: Database;
+  files: FileStore;
+  userId: string;
+  parsed: BaseSnapshot;
+  input: ImportOptions;
+  baseId: string;
+  names: MadeNames;
+  /** Version 3 and later: the rows come as lines, read from their entries. */
+  lines: boolean;
+  /** An instance's own copy: each row's state comes with it. */
+  keepState: boolean;
+  ids: Map<string, string>;
+  rowMaps: Map<string, Map<string, string>>;
+  /**
+   * By table, the rows of an instance's own copy whose number nothing
+   * could follow, and the number each takes here.
+   */
+  renumbered: Map<string, Map<string, string>>;
+  report: SnapshotImportReport;
+  step: (count?: number) => Promise<void>;
+};
+
+const renumberedIn = (run: ImportRun, key: string) =>
+  run.renumbered.get(key) ?? new Map<string, string>();
+
+const rowCountOf = (parsed: BaseSnapshot, key: string) =>
+  parsed.tables.find((table) => table.key === key)?.rowCount ?? 0;
+
 export async function importBaseSnapshot(
   db: Database,
   files: FileStore,
   userId: string,
   snapshot: BaseSnapshot,
-  input: {
-    name?: string;
-    onCreated?: (baseId: string) => void;
-    onProgress?: (done: number, total: number | null) => Promise<void>;
-    /**
-     * Gives members with an account here their role back, and their own
-     * role and rules on each table.
-     */
-    restoreMembers?: boolean;
-    /** Only these accounts get theirs back; the others are counted as left. */
-    keepAccounts?: ReadonlySet<string>;
-    /** Runs once the base and its tables exist, before their first row. */
-    beforeRows?: (baseId: string) => Promise<void>;
-    /** An archive's file by its id, checked; none for a JSON snapshot. */
-    readFile?: (id: string, maxBytes: number) => Promise<Buffer | undefined>;
-    /** Version 3: a table's lines, read from its entry in their order. */
-    readLines?: (key: string) => AsyncIterable<SnapshotLine>;
-    /** Version 4: a table's comments, read from their entry in their order. */
-    readComments?: (key: string) => AsyncIterable<SnapshotComment>;
-    /** The most rows a version 3 snapshot brings, all tables together. */
-    maxRows: number;
-    /** The instance's limit for one attachment. */
-    maxFileBytes?: number;
-    /** Names made up where the snapshot gives none; English otherwise. */
-    names?: MadeNames;
-    /** The copy is this instance's own: its rows' state is believed. */
-    keepRowState?: boolean;
-  },
+  input: ImportOptions,
 ): Promise<{ baseId: string; report: SnapshotImportReport }> {
   const parsed = baseSnapshotSchema.parse(snapshot);
   const lines = parsed.version >= SNAPSHOT_VERSION;
@@ -1880,9 +1918,6 @@ export async function importBaseSnapshot(
   if (lines && totalRows > 0 && !readLines) {
     throw new AppError("invalid_snapshot");
   }
-  const names = input.names ?? madeNames();
-  const rowCountOf = (key: string) =>
-    parsed.tables.find((table) => table.key === key)?.rowCount ?? 0;
 
   const created = await insertBase(db, userId, {
     name: input.name ?? parsed.base.name,
@@ -1892,7 +1927,7 @@ export async function importBaseSnapshot(
 
   const linkedRows = lines
     ? parsed.links.reduce(
-        (sum, link) => sum + (link.name ? rowCountOf(link.from) : 0),
+        (sum, link) => sum + (link.name ? rowCountOf(parsed, link.from) : 0),
         0,
       )
     : 0;
@@ -1904,10 +1939,6 @@ export async function importBaseSnapshot(
     (lines ? totalRows + linkedRows : 0) +
     (keepState ? totalRows : 0);
   let done = 0;
-  const step = async (count = 1) => {
-    done += count;
-    await input.onProgress?.(Math.min(done, total), total);
-  };
   await input.onProgress?.(0, total);
 
   const report: SnapshotImportReport = {
@@ -1922,16 +1953,26 @@ export async function importBaseSnapshot(
     membersRoleMissing: 0,
     widgetsLeft: 0,
   };
+  const run: ImportRun = {
+    db,
+    files,
+    userId,
+    parsed,
+    input,
+    baseId: created.id,
+    names: input.names ?? madeNames(),
+    lines,
+    keepState,
+    ids: new Map(),
+    rowMaps: new Map(),
+    renumbered: new Map(),
+    report,
+    step: async (count = 1) => {
+      done += count;
+      await input.onProgress?.(Math.min(done, total), total);
+    },
+  };
   try {
-    const ids = new Map<string, string>();
-    const rowMaps = new Map<string, Map<string, string>>();
-    /**
-     * By table, the rows of an instance's own copy whose number nothing
-     * could follow, and the number each takes here.
-     */
-    const renumbered = new Map<string, Map<string, string>>();
-    const seqsOfTable = (key: string) =>
-      renumbered.get(key) ?? new Map<string, string>();
     const restoring: Restoring | undefined = input.restoreMembers
       ? {
           userId,
@@ -1956,410 +1997,24 @@ export async function importBaseSnapshot(
             ruledMembers(parsed.tables),
           )
         : new Map<string, HeldRole>();
-    // Formulas may read lookups and rollups, which need the links first:
-    // tables start with their stored fields, formulas come at the end.
-    const formulas = new Map<string, ColumnDefinition[]>();
-    for (const table of parsed.tables) {
-      const stored = table.columns.filter(
-        (column) => column.fieldType !== "formula",
-      );
-      formulas.set(
-        table.key,
-        table.columns.filter((column) => column.fieldType === "formula"),
-      );
-      const made = await insertTable(db, userId, {
-        baseId: created.id,
-        name: table.name,
-        description: table.description,
-        columns:
-          stored.length > 0
-            ? stored
-            : [
-                {
-                  name: names.name.toLowerCase(),
-                  label: names.name,
-                  fieldType: "text",
-                },
-              ],
-        viewName: names.grid,
-      });
-      ids.set(table.key, made.id);
-      await step();
-    }
-    // The folders in the snapshot's order, then each table into its own:
-    // made in the order the base listed them, they keep it there.
-    const folderIds = new Map<string, string>();
-    for (const folder of parsed.folders ?? []) {
-      const made = await createFolder(db, userId, {
-        baseId: created.id,
-        name: folder.name,
-      });
-      folderIds.set(folder.name, made.id);
-    }
-    for (const table of parsed.tables) {
-      const tableId = ids.get(table.key);
-      const folderId = table.folder ? folderIds.get(table.folder) : undefined;
-      if (tableId && folderId) {
-        await moveTableToFolder(db, userId, { tableId, folderId });
-      }
-    }
+    const formulas = await makeTables(run);
+    await placeInFolders(run);
     if (restoring) {
-      await restoreTableAccess(db, parsed.tables, ids, restoring, held);
-      await restoreGroups(db, created.id, parsed, ids, restoring, report);
+      await restoreTableAccess(db, parsed.tables, run.ids, restoring, held);
+      await restoreGroups(db, created.id, parsed, run.ids, restoring, report);
     }
     await input.beforeRows?.(created.id);
-
-    // People in user cells: members of the new base, found by email. A
-    // version 1 file names them by ids of another instance: none.
-    const people = new Map<string, string>();
-    if (parsed.version >= 2) {
-      const members = [...(await baseCollaboratorIds(db, created.id))];
-      if (members.length > 0) {
-        const found = await db
-          .selectFrom("users")
-          .select(["id", "email"])
-          .where("id", "in", members)
-          .execute();
-        for (const user of found) people.set(user.email, user.id);
-      }
-    }
-
+    const people = await peopleOf(run);
     for (const table of parsed.tables) {
-      const tableId = ids.get(table.key);
-      if (!tableId) continue;
-      if (lines ? !table.rowCount : !table.rows?.length) continue;
-      const { engine, rows } = await loadEngine(db, tableId, () => true);
-      const physical = rows.tables.find((item) => item.id === tableId);
-      if (!physical) continue;
-      const columns = writeColumns(engine).filter(
-        (column) => parsed.version >= 2 || column.fieldType !== "user",
-      );
-      const typed = (type: FieldType) =>
-        new Set(
-          columns
-            .filter((column) => column.fieldType === type)
-            .map((column) => column.name),
-        );
-      const stored = new Map<string, string | null>();
-      const target: RowTarget = {
-        writable: new Set(columns.map((column) => column.name)),
-        fileColumns: typed("attachment"),
-        userColumns: typed("user"),
-        stored,
-      };
-      const restore = (
-        batch: ReadonlyArray<Readonly<Record<string, unknown>>>,
-      ) =>
-        restoreFiles(db, files, userId, {
-          tableId,
-          rows: batch,
-          fileColumns: target.fileColumns,
-          readFile: input.readFile,
-          maxBytes: input.maxFileBytes ?? DEFAULT_ATTACHMENT_MAX_BYTES,
-          report,
-          stored,
-        });
-      const context = writeContext(userId, physical);
-
-      if (lines && readLines) {
-        let batch: SnapshotLine[] = [];
-        let count = 0;
-        let last = 0n;
-        const flush = async () => {
-          if (batch.length === 0) return;
-          const fields = batch.map((line) => snapshotLineCells(line));
-          await restore(fields);
-          const values = fields.map((line) =>
-            cellsFor(line, target, people, report),
-          );
-          try {
-            await insertNativeBatch(db, engine, context, values, {
-              seqs: batch.map((line) => line.__seq),
-              positions: batch.map((line) => line.__position),
-              ...(keepState ? { stamps: batch.map(stampOf) } : {}),
-            });
-          } catch (error) {
-            // Two lines with one number, or a value twice in a field that
-            // takes each once: the file does not hold together.
-            if (postgresCode(error) === "23505") {
-              throw new AppError("invalid_snapshot", { cause: error });
-            }
-            throw error;
-          }
-          await step(batch.length);
-          batch = [];
-        };
-        // An instance's own copy lists its rows by number: those nothing
-        // could follow come last, and go on from the others.
-        const far = BigInt(FAR_ROW_NUMBER);
-        const moved = new Map<string, string>();
-        renumbered.set(table.key, moved);
-        for await (const read of readLines(table.key)) {
-          count += 1;
-          if (count > (table.rowCount ?? 0)) {
-            throw new AppError("invalid_snapshot");
-          }
-          let line = read;
-          if (input.keepRowState && BigInt(read.__seq) > far) {
-            const next = String(last + 1n);
-            moved.set(read.__seq, next);
-            line = { ...read, __seq: next };
-          }
-          const seq = BigInt(line.__seq);
-          if (seq > last) last = seq;
-          batch.push(line);
-          if (batch.length >= IMPORT_BATCH) await flush();
-        }
-        await flush();
-        if (count !== table.rowCount) throw new AppError("invalid_snapshot");
-        // A row added later takes a number and a place after these.
-        await withAudit(
-          db,
-          { userId, tableId, source: "snapshot" },
-          async (tx) => {
-            await runRows(
-              tx,
-              buildSequenceAfter({
-                table: physical.physicalName,
-                last: String(last),
-              }),
-            );
-            if (input.keepRowState) {
-              await runRows(
-                tx,
-                buildPlacesInRange({ table: physical.physicalName }),
-              );
-            }
-            await runRows(
-              tx,
-              buildPositionsAfter({ table: physical.physicalName }),
-            );
-          },
-        );
-        if (table.comments) {
-          if (!keepState || !input.readComments) {
-            throw new AppError("invalid_snapshot");
-          }
-          await restoreComments(db, {
-            tableId,
-            physicalName: physical.physicalName,
-            lines: input.readComments(table.key),
-            count: table.comments,
-            renumbered: moved,
-          });
-        }
-      } else if (table.rows) {
-        await restore(table.rows);
-        // Versions 1 and 2 name a row's id under `__id`.
-        const values = table.rows.map(({ __id: _id, ...row }) =>
-          cellsFor(row, target, people, report),
-        );
-        const newIds = await insertNativeBatch(db, engine, context, values);
-        const map = new Map<string, string>();
-        table.rows.forEach((row, index) => {
-          const oldId = typeof row.__id === "string" ? row.__id : undefined;
-          const newId = newIds[index];
-          if (oldId && newId) map.set(oldId, newId);
-        });
-        rowMaps.set(table.key, map);
-      }
+      await importTableRows(run, table, people);
     }
-
-    for (const link of parsed.links) {
-      const from = ids.get(link.from);
-      const to = ids.get(link.to);
-      if (!from || !to) continue;
-      const relation = await addRelation(db, userId, {
-        tableId: from,
-        name: link.name,
-        label: link.label,
-        kind: link.multiple ? "many_to_many" : "one_to_many",
-        targetTableId: to,
-        twoWay: link.twoWay,
-        inverseLabel: link.inverseLabel,
-        inverseName: link.inverseName,
-      });
-      if (lines) {
-        if (readLines && link.name && rowCountOf(link.from) > 0) {
-          await linkLines(db, userId, {
-            lines: readLines(link.from),
-            field: link.name,
-            name: relation.name,
-            from,
-            to,
-            multiple: link.multiple,
-            keepRowState: keepState,
-            fromSeqs: seqsOfTable(link.from),
-            toSeqs: seqsOfTable(link.to),
-            onRows: (count) => step(count),
-          });
-        }
-      } else if (link.links?.length) {
-        const fromMap = rowMaps.get(link.from) ?? new Map<string, string>();
-        const toMap = rowMaps.get(link.to) ?? new Map<string, string>();
-        const { engine, rows } = await loadEngine(db, from, () => true);
-        const physical = rows.tables.find((item) => item.id === from);
-        const column = engine.table.columns.find(
-          (item) => item.name === relation.name,
-        );
-        if (physical && column) {
-          for (const edge of link.links) {
-            const rowId = fromMap.get(edge.from);
-            if (!rowId) continue;
-            const targetIds = edge.to.flatMap((id) => {
-              const mapped = toMap.get(id);
-              return mapped ? [mapped] : [];
-            });
-            if (targetIds.length === 0) continue;
-            await setLinks(db, engine, {
-              userId,
-              tableId: from,
-              physicalName: physical.physicalName,
-              column,
-              rowId,
-              targetIds: link.multiple ? targetIds : targetIds.slice(0, 1),
-              reason: null,
-              source: "snapshot",
-            });
-          }
-        }
-      }
-      await step();
-    }
-
-    for (const item of parsed.computed) {
-      const tableId = ids.get(item.table);
-      if (!tableId) continue;
-      await insertComputed(
-        db,
-        userId,
-        {
-          tableId,
-          name: item.name,
-          label: item.label,
-          relation: item.relation,
-          target: item.target,
-          fn: item.fn,
-        },
-        () => true,
-      );
-      await step();
-    }
-
-    // A formula may read another formula: add them until none is left, or
-    // none can be added, which means the snapshot does not hold together.
-    for (const table of parsed.tables) {
-      const tableId = ids.get(table.key);
-      let pending = [...(formulas.get(table.key) ?? [])];
-      if (!tableId) continue;
-      while (pending.length > 0) {
-        const failed: ColumnDefinition[] = [];
-        let lastError: unknown;
-        for (const definition of pending) {
-          try {
-            await addColumn(db, userId, tableId, definition);
-          } catch (error) {
-            failed.push(definition);
-            lastError = error;
-          }
-        }
-        if (failed.length === pending.length) throw lastError;
-        pending = failed;
-      }
-      if (table.primary) {
-        await setPrimaryColumn(db, userId, tableId, table.primary);
-      }
-    }
-
-    /** Each table's views as made here, in the snapshot's order. */
-    const viewIds = new Map<string, string[]>();
-    for (const table of parsed.tables) {
-      const tableId = ids.get(table.key);
-      if (!tableId) continue;
-      const { engine } = await loadEngine(db, tableId, () => true);
-      // The snapshot's collaborative views replace the grid made with the
-      // table; a table that lists none keeps it.
-      if (table.views.length > 0) {
-        await withAudit(db, { userId, tableId, source: "snapshot" }, (tx) =>
-          tx.deleteFrom("views").where("tableId", "=", tableId).execute(),
-        );
-      }
-      const made: string[] = [];
-      for (const view of table.views) {
-        const created = await createView(db, engine, userId, {
-          tableId,
-          name: view.name,
-          viewType: view.viewType,
-          config: view.config,
-          ownerId: null,
-        });
-        made.push(created.id);
-      }
-      viewIds.set(table.key, made);
-    }
-
-    // Its dashboards last: a widget reads a table and a view made above.
-    for (const dashboard of parsed.dashboards ?? []) {
-      const board = await createDashboard(
-        db,
-        userId,
-        {
-          baseId: created.id,
-          name: dashboard.name,
-          description: dashboard.description,
-        },
-        "snapshot",
-      );
-      for (const widget of dashboard.widgets) {
-        const tableId = ids.get(widget.table);
-        const viewId =
-          widget.view === undefined
-            ? undefined
-            : viewIds.get(widget.table)?.[widget.view];
-        if (!tableId || (widget.view !== undefined && !viewId)) {
-          throw new AppError("invalid_snapshot");
-        }
-        await upsertWidget(
-          db,
-          userId,
-          created.id,
-          {
-            dashboardId: board.id,
-            title: widget.title,
-            kind: widget.kind,
-            x: widget.x,
-            y: widget.y,
-            w: widget.w,
-            h: widget.h,
-            config: widgetConfigOn(widget.config, tableId, viewId),
-          },
-          "snapshot",
-        );
-      }
-      report.widgetsLeft += dashboard.left ?? 0;
-    }
-
+    await importLinks(run);
+    await importComputed(run);
+    await addFormulas(run, formulas);
+    const viewIds = await importViews(run);
+    await importDashboards(run, viewIds);
     // Each row's status last: a locked row takes no link or other write.
-    if (keepState && readLines) {
-      let signed = 0;
-      for (const table of parsed.tables) {
-        const tableId = ids.get(table.key);
-        if (!tableId || !table.rowCount) continue;
-        const { physicalName } = await db
-          .selectFrom("dataTables")
-          .select("physicalName")
-          .where("id", "=", tableId)
-          .executeTakeFirstOrThrow();
-        signed += await restoreStatuses(db, userId, {
-          tableId,
-          physicalName,
-          lines: readLines(table.key),
-          seqs: seqsOfTable(table.key),
-          onRows: (count) => step(count),
-        });
-      }
-      if (signed > 0) report.signaturesLeft = signed;
-    }
+    if (keepState && readLines) await importStatuses(run, readLines);
 
     await input.onProgress?.(total, total);
     return { baseId: created.id, report };
@@ -2369,6 +2024,491 @@ export async function importBaseSnapshot(
     );
     throw error;
   }
+}
+
+/**
+ * The tables, with their stored fields: formulas may read lookups and
+ * rollups, which need the links first, so they come at the end, and are
+ * given back by table.
+ */
+async function makeTables(
+  run: ImportRun,
+): Promise<Map<string, ColumnDefinition[]>> {
+  const { db, userId, names } = run;
+  const formulas = new Map<string, ColumnDefinition[]>();
+  for (const table of run.parsed.tables) {
+    const stored = table.columns.filter(
+      (column) => column.fieldType !== "formula",
+    );
+    formulas.set(
+      table.key,
+      table.columns.filter((column) => column.fieldType === "formula"),
+    );
+    const made = await insertTable(db, userId, {
+      baseId: run.baseId,
+      name: table.name,
+      description: table.description,
+      columns:
+        stored.length > 0
+          ? stored
+          : [
+              {
+                name: names.name.toLowerCase(),
+                label: names.name,
+                fieldType: "text",
+              },
+            ],
+      viewName: names.grid,
+    });
+    run.ids.set(table.key, made.id);
+    await run.step();
+  }
+  return formulas;
+}
+
+/**
+ * The folders in the snapshot's order, then each table into its own:
+ * made in the order the base listed them, they keep it there.
+ */
+async function placeInFolders(run: ImportRun): Promise<void> {
+  const { db, userId } = run;
+  const folderIds = new Map<string, string>();
+  for (const folder of run.parsed.folders ?? []) {
+    const made = await createFolder(db, userId, {
+      baseId: run.baseId,
+      name: folder.name,
+    });
+    folderIds.set(folder.name, made.id);
+  }
+  for (const table of run.parsed.tables) {
+    const tableId = run.ids.get(table.key);
+    const folderId = table.folder ? folderIds.get(table.folder) : undefined;
+    if (tableId && folderId) {
+      await moveTableToFolder(db, userId, { tableId, folderId });
+    }
+  }
+}
+
+/**
+ * People in user cells: members of the new base, found by email. A
+ * version 1 file names them by ids of another instance: none.
+ */
+async function peopleOf(run: ImportRun): Promise<Map<string, string>> {
+  const people = new Map<string, string>();
+  if (run.parsed.version < 2) return people;
+  const members = [...(await baseCollaboratorIds(run.db, run.baseId))];
+  if (members.length === 0) return people;
+  const found = await run.db
+    .selectFrom("users")
+    .select(["id", "email"])
+    .where("id", "in", members)
+    .execute();
+  for (const user of found) people.set(user.email, user.id);
+  return people;
+}
+
+/** Where a table's rows are written, and how a batch of them is. */
+type RowsInto = {
+  tableId: string;
+  engine: EngineCatalog;
+  physicalName: string;
+  target: RowTarget;
+  context: WriteContext;
+  /** A batch's files, stored before its rows are written. */
+  restore: (
+    batch: ReadonlyArray<Readonly<Record<string, unknown>>>,
+  ) => Promise<void>;
+};
+
+/** One table's rows: lines read from its entry, or the rows it holds. */
+async function importTableRows(
+  run: ImportRun,
+  table: SnapshotTable,
+  people: ReadonlyMap<string, string>,
+): Promise<void> {
+  const { db, userId, parsed, input } = run;
+  const tableId = run.ids.get(table.key);
+  if (!tableId) return;
+  if (run.lines ? !table.rowCount : !table.rows?.length) return;
+  const { engine, rows } = await loadEngine(db, tableId, () => true);
+  const physical = rows.tables.find((item) => item.id === tableId);
+  if (!physical) return;
+  const columns = writeColumns(engine).filter(
+    (column) => parsed.version >= 2 || column.fieldType !== "user",
+  );
+  const typed = (type: FieldType) =>
+    new Set(
+      columns
+        .filter((column) => column.fieldType === type)
+        .map((column) => column.name),
+    );
+  const stored = new Map<string, string | null>();
+  const target: RowTarget = {
+    writable: new Set(columns.map((column) => column.name)),
+    fileColumns: typed("attachment"),
+    userColumns: typed("user"),
+    stored,
+  };
+  const into: RowsInto = {
+    tableId,
+    engine,
+    physicalName: physical.physicalName,
+    target,
+    context: writeContext(userId, physical),
+    restore: (batch) =>
+      restoreFiles(db, run.files, userId, {
+        tableId,
+        rows: batch,
+        fileColumns: target.fileColumns,
+        readFile: input.readFile,
+        maxBytes: input.maxFileBytes ?? DEFAULT_ATTACHMENT_MAX_BYTES,
+        report: run.report,
+        stored,
+      }),
+  };
+  if (run.lines && input.readLines) {
+    await importLinesOf(run, table, into, people, input.readLines);
+  } else if (table.rows) {
+    await into.restore(table.rows);
+    // Versions 1 and 2 name a row's id under `__id`.
+    const values = table.rows.map(({ __id: _id, ...row }) =>
+      cellsFor(row, target, people, run.report),
+    );
+    const newIds = await insertNativeBatch(db, engine, into.context, values);
+    const map = new Map<string, string>();
+    table.rows.forEach((row, index) => {
+      const oldId = typeof row.__id === "string" ? row.__id : undefined;
+      const newId = newIds[index];
+      if (oldId && newId) map.set(oldId, newId);
+    });
+    run.rowMaps.set(table.key, map);
+  }
+}
+
+/**
+ * A table's rows as lines, written a batch at a time with their numbers
+ * and places, then its comments. An instance's own copy lists its rows by
+ * number: those nothing could follow come last, and go on from the others.
+ */
+async function importLinesOf(
+  run: ImportRun,
+  table: SnapshotTable,
+  into: RowsInto,
+  people: ReadonlyMap<string, string>,
+  readLines: (key: string) => AsyncIterable<SnapshotLine>,
+): Promise<void> {
+  const { db, userId, input } = run;
+  const { tableId, physicalName } = into;
+  let batch: SnapshotLine[] = [];
+  let count = 0;
+  let last = 0n;
+  const flush = async () => {
+    if (batch.length === 0) return;
+    const fields = batch.map((line) => snapshotLineCells(line));
+    await into.restore(fields);
+    const values = fields.map((line) =>
+      cellsFor(line, into.target, people, run.report),
+    );
+    try {
+      await insertNativeBatch(db, into.engine, into.context, values, {
+        seqs: batch.map((line) => line.__seq),
+        positions: batch.map((line) => line.__position),
+        ...(run.keepState ? { stamps: batch.map(stampOf) } : {}),
+      });
+    } catch (error) {
+      // Two lines with one number, or a value twice in a field that
+      // takes each once: the file does not hold together.
+      if (postgresCode(error) === "23505") {
+        throw new AppError("invalid_snapshot", { cause: error });
+      }
+      throw error;
+    }
+    await run.step(batch.length);
+    batch = [];
+  };
+  const far = BigInt(FAR_ROW_NUMBER);
+  const moved = new Map<string, string>();
+  run.renumbered.set(table.key, moved);
+  for await (const read of readLines(table.key)) {
+    count += 1;
+    if (count > (table.rowCount ?? 0)) {
+      throw new AppError("invalid_snapshot");
+    }
+    let line = read;
+    if (input.keepRowState && BigInt(read.__seq) > far) {
+      const next = String(last + 1n);
+      moved.set(read.__seq, next);
+      line = { ...read, __seq: next };
+    }
+    const seq = BigInt(line.__seq);
+    if (seq > last) last = seq;
+    batch.push(line);
+    if (batch.length >= IMPORT_BATCH) await flush();
+  }
+  await flush();
+  if (count !== table.rowCount) throw new AppError("invalid_snapshot");
+  // A row added later takes a number and a place after these.
+  await withAudit(db, { userId, tableId, source: "snapshot" }, async (tx) => {
+    await runRows(
+      tx,
+      buildSequenceAfter({ table: physicalName, last: String(last) }),
+    );
+    if (input.keepRowState) {
+      await runRows(tx, buildPlacesInRange({ table: physicalName }));
+    }
+    await runRows(tx, buildPositionsAfter({ table: physicalName }));
+  });
+  if (table.comments) {
+    if (!run.keepState || !input.readComments) {
+      throw new AppError("invalid_snapshot");
+    }
+    await restoreComments(db, {
+      tableId,
+      physicalName,
+      lines: input.readComments(table.key),
+      count: table.comments,
+      renumbered: moved,
+    });
+  }
+}
+
+/** The links between tables, and the rows each joins. */
+async function importLinks(run: ImportRun): Promise<void> {
+  const { db, userId, input } = run;
+  for (const link of run.parsed.links) {
+    const from = run.ids.get(link.from);
+    const to = run.ids.get(link.to);
+    if (!from || !to) continue;
+    const relation = await addRelation(db, userId, {
+      tableId: from,
+      name: link.name,
+      label: link.label,
+      kind: link.multiple ? "many_to_many" : "one_to_many",
+      targetTableId: to,
+      twoWay: link.twoWay,
+      inverseLabel: link.inverseLabel,
+      inverseName: link.inverseName,
+    });
+    if (run.lines) {
+      if (
+        input.readLines &&
+        link.name &&
+        rowCountOf(run.parsed, link.from) > 0
+      ) {
+        await linkLines(db, userId, {
+          lines: input.readLines(link.from),
+          field: link.name,
+          name: relation.name,
+          from,
+          to,
+          multiple: link.multiple,
+          keepRowState: run.keepState,
+          fromSeqs: renumberedIn(run, link.from),
+          toSeqs: renumberedIn(run, link.to),
+          onRows: (count) => run.step(count),
+        });
+      }
+    } else if (link.links?.length) {
+      await linkRowsByIds(run, link, from, relation.name);
+    }
+    await run.step();
+  }
+}
+
+/** Versions 1 and 2: a link's rows, by the ids the rows took here. */
+async function linkRowsByIds(
+  run: ImportRun,
+  link: SnapshotLink,
+  from: string,
+  name: string,
+): Promise<void> {
+  const { db, userId } = run;
+  const fromMap = run.rowMaps.get(link.from) ?? new Map<string, string>();
+  const toMap = run.rowMaps.get(link.to) ?? new Map<string, string>();
+  const { engine, rows } = await loadEngine(db, from, () => true);
+  const physical = rows.tables.find((item) => item.id === from);
+  const column = engine.table.columns.find((item) => item.name === name);
+  if (!physical || !column) return;
+  for (const edge of link.links ?? []) {
+    const rowId = fromMap.get(edge.from);
+    if (!rowId) continue;
+    const targetIds = edge.to.flatMap((id) => {
+      const mapped = toMap.get(id);
+      return mapped ? [mapped] : [];
+    });
+    if (targetIds.length === 0) continue;
+    await setLinks(db, engine, {
+      userId,
+      tableId: from,
+      physicalName: physical.physicalName,
+      column,
+      rowId,
+      targetIds: link.multiple ? targetIds : targetIds.slice(0, 1),
+      reason: null,
+      source: "snapshot",
+    });
+  }
+}
+
+/** The lookups and rollups, once the links they read exist. */
+async function importComputed(run: ImportRun): Promise<void> {
+  for (const item of run.parsed.computed) {
+    const tableId = run.ids.get(item.table);
+    if (!tableId) continue;
+    await insertComputed(
+      run.db,
+      run.userId,
+      {
+        tableId,
+        name: item.name,
+        label: item.label,
+        relation: item.relation,
+        target: item.target,
+        fn: item.fn,
+      },
+      () => true,
+    );
+    await run.step();
+  }
+}
+
+/**
+ * The formulas, then each table's primary field. A formula may read
+ * another formula: they are added until none is left, or none can be
+ * added, which means the snapshot does not hold together.
+ */
+async function addFormulas(
+  run: ImportRun,
+  formulas: ReadonlyMap<string, ColumnDefinition[]>,
+): Promise<void> {
+  const { db, userId } = run;
+  for (const table of run.parsed.tables) {
+    const tableId = run.ids.get(table.key);
+    let pending = [...(formulas.get(table.key) ?? [])];
+    if (!tableId) continue;
+    while (pending.length > 0) {
+      const failed: ColumnDefinition[] = [];
+      let lastError: unknown;
+      for (const definition of pending) {
+        try {
+          await addColumn(db, userId, tableId, definition);
+        } catch (error) {
+          failed.push(definition);
+          lastError = error;
+        }
+      }
+      if (failed.length === pending.length) throw lastError;
+      pending = failed;
+    }
+    if (table.primary) {
+      await setPrimaryColumn(db, userId, tableId, table.primary);
+    }
+  }
+}
+
+/**
+ * Each table's collaborative views, in the snapshot's order: they replace
+ * the grid made with the table; a table that lists none keeps it.
+ */
+async function importViews(run: ImportRun): Promise<Map<string, string[]>> {
+  const { db, userId } = run;
+  const viewIds = new Map<string, string[]>();
+  for (const table of run.parsed.tables) {
+    const tableId = run.ids.get(table.key);
+    if (!tableId) continue;
+    const { engine } = await loadEngine(db, tableId, () => true);
+    if (table.views.length > 0) {
+      await withAudit(db, { userId, tableId, source: "snapshot" }, (tx) =>
+        tx.deleteFrom("views").where("tableId", "=", tableId).execute(),
+      );
+    }
+    const made: string[] = [];
+    for (const view of table.views) {
+      const created = await createView(db, engine, userId, {
+        tableId,
+        name: view.name,
+        viewType: view.viewType,
+        config: view.config,
+        ownerId: null,
+      });
+      made.push(created.id);
+    }
+    viewIds.set(table.key, made);
+  }
+  return viewIds;
+}
+
+/** The dashboards last: a widget reads a table and a view made before. */
+async function importDashboards(
+  run: ImportRun,
+  viewIds: ReadonlyMap<string, string[]>,
+): Promise<void> {
+  const { db, userId } = run;
+  for (const dashboard of run.parsed.dashboards ?? []) {
+    const board = await createDashboard(
+      db,
+      userId,
+      {
+        baseId: run.baseId,
+        name: dashboard.name,
+        description: dashboard.description,
+      },
+      "snapshot",
+    );
+    for (const widget of dashboard.widgets) {
+      const tableId = run.ids.get(widget.table);
+      const viewId =
+        widget.view === undefined
+          ? undefined
+          : viewIds.get(widget.table)?.[widget.view];
+      if (!tableId || (widget.view !== undefined && !viewId)) {
+        throw new AppError("invalid_snapshot");
+      }
+      await upsertWidget(
+        db,
+        userId,
+        run.baseId,
+        {
+          dashboardId: board.id,
+          title: widget.title,
+          kind: widget.kind,
+          x: widget.x,
+          y: widget.y,
+          w: widget.w,
+          h: widget.h,
+          config: widgetConfigOn(widget.config, tableId, viewId),
+        },
+        "snapshot",
+      );
+    }
+    run.report.widgetsLeft += dashboard.left ?? 0;
+  }
+}
+
+/** An instance's own copy: each row's status, through the circuit's steps. */
+async function importStatuses(
+  run: ImportRun,
+  readLines: (key: string) => AsyncIterable<SnapshotLine>,
+): Promise<void> {
+  const { db, userId } = run;
+  let signed = 0;
+  for (const table of run.parsed.tables) {
+    const tableId = run.ids.get(table.key);
+    if (!tableId || !table.rowCount) continue;
+    const { physicalName } = await db
+      .selectFrom("dataTables")
+      .select("physicalName")
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    signed += await restoreStatuses(db, userId, {
+      tableId,
+      physicalName,
+      lines: readLines(table.key),
+      seqs: renumberedIn(run, table.key),
+      onRows: (count) => run.step(count),
+    });
+  }
+  if (signed > 0) run.report.signaturesLeft = signed;
 }
 
 /** An attachment cell's files, as a snapshot names them. */
