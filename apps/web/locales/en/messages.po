@@ -295,7 +295,7 @@ msgid "{0, plural, one {# base} other {# bases}}"
 msgstr "{0, plural, one {# base} other {# bases}}"
 
 #. placeholder {0}: plan.skipped
-#: components/grid/grid-view.tsx
+#: components/grid/grid-clipboard.ts
 msgid "{0, plural, one {# cell skipped: incompatible value or computed field} other {# cells skipped: incompatible value or computed field}}"
 msgstr "{0, plural, one {# cell skipped: incompatible value or computed field} other {# cells skipped: incompatible value or computed field}}"
 
@@ -310,7 +310,7 @@ msgid "{0, plural, one {# date can be read in two ways, such as 03/04/2026. A fi
 msgstr "{0, plural, one {# date can be read in two ways, such as 03/04/2026. A field with its own date format follows it.} other {# dates can be read in two ways, such as 03/04/2026. A field with its own date format follows it.}}"
 
 #. placeholder {0}: plan.ambiguousDates
-#: components/grid/grid-view.tsx
+#: components/grid/grid-clipboard.ts
 msgid "{0, plural, one {# date reads two ways: write it YYYY-MM-DD, or set the field's date format} other {# dates read two ways: write them YYYY-MM-DD, or set the field's date format}}"
 msgstr "{0, plural, one {# date reads two ways: write it YYYY-MM-DD, or set the field's date format} other {# dates read two ways: write them YYYY-MM-DD, or set the field's date format}}"
 
@@ -465,12 +465,12 @@ msgid "{0, plural, one {# more series is not shown.} other {# more series are no
 msgstr "{0, plural, one {# more series is not shown.} other {# more series are not shown.}}"
 
 #. placeholder {0}: plan.ambiguousPoints
-#: components/grid/grid-view.tsx
+#: components/grid/grid-clipboard.ts
 msgid "{0, plural, one {# number reads two ways with a comma for decimals: write it 1234 or 1,234} other {# numbers read two ways with a comma for decimals: write them 1234 or 1,234}}"
 msgstr "{0, plural, one {# number reads two ways with a comma for decimals: write it 1234 or 1,234} other {# numbers read two ways with a comma for decimals: write them 1234 or 1,234}}"
 
 #. placeholder {0}: plan.unplaced
-#: components/grid/grid-view.tsx
+#: components/grid/grid-clipboard.ts
 msgid "{0, plural, one {# pasted value has no place in this view and was not added} other {# pasted values have no place in this view and were not added}}"
 msgstr "{0, plural, one {# pasted value has no place in this view and was not added} other {# pasted values have no place in this view and were not added}}"
 
@@ -4724,7 +4724,7 @@ msgstr "Copied on {date}"
 
 #: components/admin/logs-tab.tsx
 #: components/grid/grid-menu.tsx
-#: components/grid/grid-view.tsx
+#: components/grid/use-held-edit.ts
 #: components/settings/account-settings.tsx
 #: components/settings/api-docs.tsx
 #: components/settings/base-links.tsx
@@ -14328,7 +14328,7 @@ msgstr "The false value."
 msgid "The field goes to the base's trash for {days} days with its values."
 msgstr "The field goes to the base's trash for {days} days with its values."
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-held-edit.ts
 msgid "The field you were editing is gone. Nothing was saved."
 msgstr "The field you were editing is gone. Nothing was saved."
 
@@ -14753,7 +14753,7 @@ msgstr "The row is added in the client's database, which checks the values. A fi
 msgid "The row the run is about, with its id and its fields; none when the trigger has no row."
 msgstr "The row the run is about, with its id and its fields; none when the trigger has no row."
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-held-edit.ts
 msgid "The row you were editing was deleted. Nothing was saved."
 msgstr "The row you were editing was deleted. Nothing was saved."
 
@@ -16828,7 +16828,7 @@ msgstr "What was done in {base}, newest first: in the tables and fields you see,
 msgid "What you saved is kept. Reload the page to carry on."
 msgstr "What you saved is kept. Reload the page to carry on."
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-held-edit.ts
 msgid "What you typed: {text}"
 msgstr "What you typed: {text}"
 

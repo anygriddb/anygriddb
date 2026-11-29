@@ -1,8 +1,10 @@
+import { i18n } from "@lingui/core";
 import { describe, expect, it } from "vitest";
 import {
   copiedCells,
   fillValues,
   parseClipboard,
+  pasteWarnings,
   planPaste,
   toTsv,
 } from "./grid-clipboard";
@@ -418,5 +420,34 @@ describe("a paste that reads two ways", () => {
     expect(paste("03/04/2026", 2, english).updates[0]?.values.us).toBe(
       "2026-03-04",
     );
+  });
+});
+
+describe("what a paste says it could not do", () => {
+  i18n.activate("en");
+  const landed = {
+    updates: [],
+    inserts: [],
+    skipped: 0,
+    unplaced: 0,
+    ambiguousDates: 0,
+    ambiguousPoints: 0,
+  };
+
+  it("says nothing when every value landed", () => {
+    expect(pasteWarnings(landed)).toEqual([]);
+  });
+
+  it("says each kind of value it left, with how many", () => {
+    const said = pasteWarnings({
+      ...landed,
+      skipped: 3,
+      ambiguousDates: 1,
+      unplaced: 2,
+    });
+    expect(said).toHaveLength(3);
+    expect(said[0]).toContain("3 cells skipped");
+    expect(said[1]).toContain("1 date reads two ways");
+    expect(said[2]).toContain("2 pasted values have no place");
   });
 });

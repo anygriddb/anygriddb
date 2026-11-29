@@ -15,12 +15,10 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { readingIn } from "../../lib/cell-reading";
 import { useCopy } from "../../lib/clipboard";
@@ -33,7 +31,6 @@ import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { editingOf, opensPanel } from "../fields/field-editing";
 import { DEFAULT_WIDTH } from "../fields/field-meta";
-import { placeAfterMove } from "../table/column-layout";
 import { useTable, type CellValue } from "../table/table-context";
 import {
   COLUMN_WIDTH,
@@ -48,6 +45,7 @@ import {
   isEditableColumn,
   isEditableLink,
   parseClipboard,
+  pasteWarnings,
   planPaste,
 } from "./grid-clipboard";
 import {
@@ -88,6 +86,8 @@ import {
   type Range,
 } from "./selection";
 import { SelectionSummaryBar } from "./selection-summary";
+import { useFieldMove } from "./use-field-move";
+import { useHeldEdit } from "./use-held-edit";
 import type { RowsState } from "./use-rows";
 import { rowLets } from "../record/row-status-model";
 
@@ -387,122 +387,22 @@ export function GridView(props: GridProps) {
     return selection.subscribe(sync);
   });
 
-  // The row being edited, as last seen: it stays drawn, and its editor
-  // open, while it is out of the rows read or scrolled out of view.
-  const editedRow = useRef<{ row: RowItem; index: number; top: number } | null>(
-    null,
-  );
-  const askedAfter = useRef<number | null>(null);
-
-  /** The edit can go nowhere: nothing is written, and the text comes back. */
-  function giveUpEdit(rowId: string, reason: string) {
-    if (selection.getState().editing?.rowId !== rowId) return;
-    const text = selection.takeDraft().trim();
-    // Gone before the keyboard moves: leaving an open editor saves it.
-    // No cell stays active: the next keys would start an edit of whichever
-    // row came to that place.
-    flushSync(() =>
-      selection.update({ editing: null, anchor: null, active: null }),
-    );
-    editedRow.current = null;
-    scroller.current?.focus({ preventScroll: true });
-    toast.warning(reason, {
-      duration: Number.POSITIVE_INFINITY,
-      ...(text
-        ? {
-            description: t`What you typed: ${text}`,
-            action: { label: t`Copy`, onClick: () => copy(text) },
-          }
-        : {}),
-    });
-  }
-
-  // Rows added or removed around the edited one move it: the edit goes
-  // with it. A row no read holds any more is asked for by its id.
-  useLayoutEffect(() => {
-    const { editing } = selection.getState();
-    if (!editing) {
-      editedRow.current = null;
-      return;
-    }
-    const c = columns.findIndex((column) => column.name === editing.column);
-    if (c < 0) {
-      const { rowId } = editing;
-      queueMicrotask(() =>
-        giveUpEdit(
-          rowId,
-          t`The field you were editing is gone. Nothing was saved.`,
-        ),
-      );
-      return;
-    }
-    const index = rows.indexOfRow(editing.rowId);
-    const r = index === undefined ? -1 : positionOf(visibleRowIndexes, index);
-    if (index !== undefined && r >= 0) {
-      const row = rows.rowAt(index);
-      const place = items.findIndex(
-        (item) => item.type === "row" && item.index === index,
-      );
-      const top = rowVirtualizer.measurementsCache[place]?.start;
-      if (row) {
-        editedRow.current = {
-          row,
-          index,
-          top: top ?? editedRow.current?.top ?? 0,
-        };
-      }
-      selection.followEdit({ r, c });
-      return;
-    }
-    if (askedAfter.current === rows.version) return;
-    askedAfter.current = rows.version;
-    const { rowId } = editing;
-    void rows.rowExists(rowId).then((exists) => {
-      if (exists === false) {
-        giveUpEdit(
-          rowId,
-          t`The row you were editing was deleted. Nothing was saved.`,
-        );
-      }
-    });
+  const editedRow = useHeldEdit({
+    selection,
+    columns,
+    rows,
+    items,
+    visibleRowIndexes,
+    rowVirtualizer,
+    scroller,
   });
-
-  // A field moved: once the view has it at its new place, the page shows
-  // it there, and the active cell stays on it.
-  const movedField = useRef<{
-    name: string;
-    from: number;
-    active: boolean;
-  } | null>(null);
-  useEffect(() => {
-    const moved = movedField.current;
-    if (!moved) return;
-    const index = columns.findIndex((column) => column.name === moved.name);
-    if (index === moved.from) return;
-    movedField.current = null;
-    if (index < 0) return;
-    if (index >= frozenCount) {
-      columnVirtualizer.scrollToIndex(index - frozenCount, { align: "auto" });
-    }
-    const { active } = selection.getState();
-    if (moved.active && active) {
-      selection.update({ anchor: null, active: { r: active.r, c: index } });
-    }
-  }, [columns, frozenCount, columnVirtualizer, selection]);
-
-  function reorderField(from: string, to: string) {
-    const index = columns.findIndex((column) => column.name === from);
-    // A drop that changes nothing leaves nothing to follow later.
-    movedField.current =
-      placeAfterMove(columns, from, to) === index
-        ? null
-        : {
-            name: from,
-            from: index,
-            active: selection.getState().active?.c === index,
-          };
-    props.onReorder(from, to);
-  }
+  const reorderField = useFieldMove({
+    columns,
+    frozenCount,
+    columnVirtualizer,
+    selection,
+    onReorder: props.onReorder,
+  });
 
   // What the keyboard opened from a cell gives the keyboard back to the
   // grid when it ends, unless a dialog it opened has taken it.
@@ -844,41 +744,7 @@ export function GridView(props: GridProps) {
     if (plan.inserts.length > 0) {
       await props.onInsertRows(plan.inserts);
     }
-    if (plan.skipped > 0) {
-      toast.warning(
-        plural(plan.skipped, {
-          one: "# cell skipped: incompatible value or computed field",
-          other: "# cells skipped: incompatible value or computed field",
-        }),
-      );
-    }
-    if (plan.ambiguousDates > 0) {
-      toast.warning(
-        plural(plan.ambiguousDates, {
-          one: "# date reads two ways: write it YYYY-MM-DD, or set the field's date format",
-          other:
-            "# dates read two ways: write them YYYY-MM-DD, or set the field's date format",
-        }),
-      );
-    }
-    if (plan.ambiguousPoints > 0) {
-      toast.warning(
-        plural(plan.ambiguousPoints, {
-          one: "# number reads two ways with a comma for decimals: write it 1234 or 1,234",
-          other:
-            "# numbers read two ways with a comma for decimals: write them 1234 or 1,234",
-        }),
-      );
-    }
-    if (plan.unplaced > 0) {
-      toast.warning(
-        plural(plan.unplaced, {
-          one: "# pasted value has no place in this view and was not added",
-          other:
-            "# pasted values have no place in this view and were not added",
-        }),
-      );
-    }
+    for (const warning of pasteWarnings(plan)) toast.warning(warning);
     // What was pasted becomes the selection.
     selection.updateIfStill(held, {
       anchor: start,
