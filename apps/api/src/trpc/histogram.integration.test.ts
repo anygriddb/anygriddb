@@ -5,40 +5,12 @@
  * every value is the same, none without a value; and a chart that is no
  * histogram keeps its groups.
  */
-import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { keyRing } from "../auth/key-ring.js";
-import { withAudit } from "../data/audit-context.js";
-import { bindRole } from "../data/members.js";
-import type { Env } from "../env.js";
-import { createTestDatabase } from "../test-database.js";
-import {
-  browserFactory,
-  enrollTotp,
-  errorCode,
-  signUpProved,
-} from "./caller.test-helpers.js";
-
-const suffix = randomBytes(6).toString("hex");
-const PASSWORD = "correct horse battery staple";
+import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
+import { errorCode, type TestBrowser } from "./caller.test-helpers.js";
 
 describe("a histogram on a dashboard", () => {
-  let db: Database;
-  let close: (() => Promise<void>) | undefined;
-  const env = {
-    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
-    PUBLIC_URL: "https://grid.example.org",
-  } as unknown as Env;
-  const hub = {
-    closeUser: () => 0,
-    closeAllBut: () => 0,
-    closeSession: () => 0,
-  };
-  const browser = browserFactory({ db: () => db, env, hub });
-  const owner = browser();
-  const viewer = browser();
-  let baseId = "";
+  let world: BaseWorld;
   let tableId = "";
   let emptyTableId = "";
   let dashboardId = "";
@@ -46,45 +18,22 @@ describe("a histogram on a dashboard", () => {
   /** A widget made of `config`, and what a reader of it is given. */
   const chart = async (
     config: Record<string, unknown>,
-    reader = owner,
+    reader?: TestBrowser,
   ): Promise<Record<string, unknown>> => {
-    const widget = await owner.call().dashboards.upsertWidget({
+    const widget = await world.owner.call().dashboards.upsertWidget({
       dashboardId,
       title: "Amounts",
       kind: "chart",
       config: { tableId, ...config },
     });
-    return reader
+    return (reader ?? world.owner)
       .call()
       .dashboards.widgetData({ dashboardId, widgetId: widget.id });
   };
 
   beforeAll(async () => {
-    const created = await createTestDatabase("histogram");
-    db = created.db;
-    close = created.close;
-    await owner.signUpFirst({
-      email: `owner-${suffix}@example.org`,
-      displayName: "Olive Owner",
-      password: PASSWORD,
-    });
-    await enrollTotp(owner);
-    const ownerId = (
-      await db
-        .selectFrom("users")
-        .select("id")
-        .where("email", "=", `owner-${suffix}@example.org`)
-        .executeTakeFirstOrThrow()
-    ).id;
-    const viewerId = await signUpProved(viewer, db, {
-      email: `viewer-${suffix}@example.org`,
-      displayName: "Vera Viewer",
-      password: PASSWORD,
-    });
-    baseId = (await owner.call().catalog.createBase({ name: "Shop" })).id;
-    await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
-      bindRole(tx, viewerId, "viewer", baseId),
-    );
+    world = await baseWorld("histogram", "Shop");
+    const { owner, baseId } = world;
     const newTable = async (name: string) =>
       (
         await owner.call().catalog.createTable({
@@ -118,7 +67,7 @@ describe("a histogram on a dashboard", () => {
   }, 120_000);
 
   afterAll(async () => {
-    await close?.();
+    await world.close();
   });
 
   it("counts the rows in equal bins, between the least and the greatest value", async () => {
@@ -156,13 +105,13 @@ describe("a histogram on a dashboard", () => {
     // Whoever may read the table reads the chart.
     const seen = await chart(
       { chartType: "histogram", column: "amount", bins: 4 },
-      viewer,
+      world.viewer,
     );
     expect(seen.series).toEqual([{ name: "", values: [3, 2, 2, 3] }]);
   });
 
   it("keeps to the rows of the view it is given", async () => {
-    const view = await owner.call().catalog.createView({
+    const view = await world.owner.call().catalog.createView({
       tableId,
       name: "Large",
       viewType: "grid",

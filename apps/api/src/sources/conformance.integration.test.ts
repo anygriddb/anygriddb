@@ -4590,20 +4590,36 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
+  /** The client's table `cases` on a source, exposed in a base of its own. */
+  const exposedCases = async (
+    sourceId: string,
+    schema: string,
+    name: string,
+  ): Promise<string> => {
+    const base = await insertBase(db, actorId, { name });
+    const {
+      tableIds: [casesId = ""],
+    } = await exposeTables({ db, key, settings }, actorId, {
+      sourceId,
+      baseId: base.id,
+      tables: [{ schema, name: "cases" }],
+    });
+    return casesId;
+  };
+  /** That table as the read engine knows it, and each column's field. */
+  const casesCatalog = async (casesId: string) => {
+    const { engine: catalog } = await loadEngine(db, casesId, () => true);
+    return {
+      catalog,
+      field: (physical: string) => columnOf(catalog, physical),
+    };
+  };
+
   it("computes a chart's groups and series where the rows live", async () => {
-    const deps = { db, key, settings };
     const traces = new Map<Engine, unknown[]>();
     for (const [engine, { sourceId, schema }] of declared) {
-      const base = await insertBase(db, actorId, { name: `Charts ${engine}` });
-      const {
-        tableIds: [casesId = ""],
-      } = await exposeTables(deps, actorId, {
-        sourceId,
-        baseId: base.id,
-        tables: [{ schema, name: "cases" }],
-      });
-      const { engine: catalog } = await loadEngine(db, casesId, () => true);
-      const field = (physical: string) => columnOf(catalog, physical);
+      const casesId = await exposedCases(sourceId, schema, `Charts ${engine}`);
+      const { catalog, field } = await casesCatalog(casesId);
       const chart = async (
         groups: string[],
         column: string,
@@ -4748,19 +4764,10 @@ describe("conformance of formulas across engines", () => {
   }, 300_000);
 
   it("computes a pivot table's cells and totals where the rows live", async () => {
-    const deps = { db, key, settings };
     const traces = new Map<Engine, unknown[]>();
     for (const [engine, { sourceId, schema }] of declared) {
-      const base = await insertBase(db, actorId, { name: `Pivots ${engine}` });
-      const {
-        tableIds: [casesId = ""],
-      } = await exposeTables(deps, actorId, {
-        sourceId,
-        baseId: base.id,
-        tables: [{ schema, name: "cases" }],
-      });
-      const { engine: catalog } = await loadEngine(db, casesId, () => true);
-      const field = (physical: string) => columnOf(catalog, physical);
+      const casesId = await exposedCases(sourceId, schema, `Pivots ${engine}`);
+      const { catalog, field } = await casesCatalog(casesId);
       // Figures compared as numbers, as the footer's: each engine writes
       // an exact one its own way (`7.25`, `7.250000`).
       const figure = (value: unknown) =>
@@ -4838,17 +4845,9 @@ describe("conformance of formulas across engines", () => {
   }, 300_000);
 
   it("reads a figure's last value where the rows live, the row made last among those that tie", async () => {
-    const deps = { db, key, settings };
     const traces = new Map<Engine, unknown[]>();
     for (const [engine, { sourceId, schema }] of declared) {
-      const base = await insertBase(db, actorId, { name: `Last ${engine}` });
-      const {
-        tableIds: [casesId = ""],
-      } = await exposeTables(deps, actorId, {
-        sourceId,
-        baseId: base.id,
-        tables: [{ schema, name: "cases" }],
-      });
+      const casesId = await exposedCases(sourceId, schema, `Last ${engine}`);
       // The same on every row: ordered by it, the three rows tie, and the
       // last is the one that comes last by its key.
       const same = await addColumn(db, actorId, casesId, {
@@ -4856,8 +4855,7 @@ describe("conformance of formulas across engines", () => {
         fieldType: "formula",
         formulaSource: "{id} * 0",
       });
-      const { engine: catalog } = await loadEngine(db, casesId, () => true);
-      const field = (physical: string) => columnOf(catalog, physical);
+      const { catalog, field } = await casesCatalog(casesId);
       const last = (
         column: string,
         orderBy: string,

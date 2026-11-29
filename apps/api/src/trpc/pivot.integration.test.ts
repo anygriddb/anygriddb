@@ -6,85 +6,34 @@
  * cells, and a column left out still counts in its line. A view's filter
  * keeps to its rows, and whoever may read the table reads the pivot.
  */
-import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { keyRing } from "../auth/key-ring.js";
-import { withAudit } from "../data/audit-context.js";
-import { bindRole } from "../data/members.js";
-import type { Env } from "../env.js";
-import { createTestDatabase } from "../test-database.js";
-import {
-  browserFactory,
-  enrollTotp,
-  errorCode,
-  signUpProved,
-} from "./caller.test-helpers.js";
-
-const suffix = randomBytes(6).toString("hex");
-const PASSWORD = "correct horse battery staple";
+import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
+import { errorCode, type TestBrowser } from "./caller.test-helpers.js";
 
 describe("a pivot table on a dashboard", () => {
-  let db: Database;
-  let close: (() => Promise<void>) | undefined;
-  const env = {
-    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
-    PUBLIC_URL: "https://grid.example.org",
-  } as unknown as Env;
-  const hub = {
-    closeUser: () => 0,
-    closeAllBut: () => 0,
-    closeSession: () => 0,
-  };
-  const browser = browserFactory({ db: () => db, env, hub });
-  const owner = browser();
-  const viewer = browser();
-  let baseId = "";
+  let world: BaseWorld;
   let tableId = "";
   let dashboardId = "";
 
   /** A pivot made of `config`, and what a reader of it is given. */
   const pivot = async (
     config: Record<string, unknown>,
-    reader = owner,
+    reader?: TestBrowser,
   ): Promise<Record<string, unknown>> => {
-    const widget = await owner.call().dashboards.upsertWidget({
+    const widget = await world.owner.call().dashboards.upsertWidget({
       dashboardId,
       title: "Sales",
       kind: "pivot",
       config: { tableId, ...config },
     });
-    return reader
+    return (reader ?? world.owner)
       .call()
       .dashboards.widgetData({ dashboardId, widgetId: widget.id });
   };
 
   beforeAll(async () => {
-    const created = await createTestDatabase("pivot");
-    db = created.db;
-    close = created.close;
-    await owner.signUpFirst({
-      email: `owner-${suffix}@example.org`,
-      displayName: "Olive Owner",
-      password: PASSWORD,
-    });
-    await enrollTotp(owner);
-    const ownerId = (
-      await db
-        .selectFrom("users")
-        .select("id")
-        .where("email", "=", `owner-${suffix}@example.org`)
-        .executeTakeFirstOrThrow()
-    ).id;
-    const viewerId = await signUpProved(viewer, db, {
-      email: `viewer-${suffix}@example.org`,
-      displayName: "Vera Viewer",
-      password: PASSWORD,
-    });
-    baseId = (await owner.call().catalog.createBase({ name: "Shop" })).id;
-    await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
-      bindRole(tx, viewerId, "viewer", baseId),
-    );
+    world = await baseWorld("pivot", "Shop");
+    const { owner, baseId } = world;
     tableId = (
       await owner.call().catalog.createTable({
         baseId,
@@ -135,7 +84,7 @@ describe("a pivot table on a dashboard", () => {
   }, 120_000);
 
   afterAll(async () => {
-    await close?.();
+    await world.close();
   });
 
   it("sums each line's rows by month, with the engine's totals", async () => {
@@ -196,7 +145,7 @@ describe("a pivot table on a dashboard", () => {
       columnTotals: [],
       total: 6,
     });
-    const view = await owner.call().catalog.createView({
+    const view = await world.owner.call().catalog.createView({
       tableId,
       name: "Large",
       viewType: "grid",
@@ -208,7 +157,7 @@ describe("a pivot table on a dashboard", () => {
       },
     });
     expect(
-      await pivot({ rowsBy: "region", viewId: view.id }, viewer),
+      await pivot({ rowsBy: "region", viewId: view.id }, world.viewer),
     ).toMatchObject({
       rows: ["South", "North"],
       rowTotals: [1, 2],
@@ -218,8 +167,8 @@ describe("a pivot table on a dashboard", () => {
 
   it("shows every line and the first fifty columns of a field of many values", async () => {
     const wide = (
-      await owner.call().catalog.createTable({
-        baseId,
+      await world.owner.call().catalog.createTable({
+        baseId: world.baseId,
         name: "Tickets",
         columns: [
           { name: "code", label: "Code", fieldType: "text" },
@@ -227,7 +176,7 @@ describe("a pivot table on a dashboard", () => {
         ],
       })
     ).id;
-    await owner.call().rows.insertMany({
+    await world.owner.call().rows.insertMany({
       tableId: wide,
       rows: Array.from({ length: 60 }, (_, index) => ({
         code: `T${String(index + 1).padStart(2, "0")}`,
