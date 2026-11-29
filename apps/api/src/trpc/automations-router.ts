@@ -123,6 +123,7 @@ export const automationsRouter = t.router({
           actor,
           tableId,
           "automations.manage",
+          "no_row",
         );
         await assertAutomation(ctx.db, table, input);
         if (input.trigger.type === "form_submitted") {
@@ -161,6 +162,7 @@ export const automationsRouter = t.router({
           await authorize(ctx),
           await automationTableId(ctx.db, input.automationId),
           "automations.manage",
+          "no_row",
         );
         const token = await renewAutomationWebhook(
           ctx.db,
@@ -181,6 +183,7 @@ export const automationsRouter = t.router({
           await authorize(ctx),
           await automationTableId(ctx.db, input.automationId),
           "automations.manage",
+          "no_row",
         );
         await setAutomationEnabled(
           ctx.db,
@@ -200,6 +203,7 @@ export const automationsRouter = t.router({
           await authorize(ctx),
           await automationTableId(ctx.db, input.automationId),
           "automations.manage",
+          "no_row",
         );
         await deleteAutomation(ctx.db, user.id, input.automationId);
         return { ok: true as const };
@@ -219,6 +223,7 @@ export const automationsRouter = t.router({
           await authorize(ctx),
           await automationTableId(ctx.db, input.automationId),
           "automations.manage",
+          "no_row",
         );
         return {
           runs: await listRuns(ctx.db, input.automationId, input.limit),
@@ -235,6 +240,7 @@ export const automationsRouter = t.router({
           await authorize(ctx),
           await automationTableId(ctx.db, input.automationId),
           "automations.manage",
+          "no_row",
         );
         const automation = await ctx.db
           .selectFrom("automations")

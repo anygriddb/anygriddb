@@ -84,7 +84,7 @@ export const catalogSharingProcedures = {
       handle(ctx, async () => {
         const actor = await authorize(ctx);
         const view = await loadView(ctx.db, input.viewId);
-        await tableAccess(ctx, actor, view.tableId, "publish");
+        await tableAccess(ctx, actor, view.tableId, "publish", "unknown_view");
         return { shares: await listShares(ctx.db, input.viewId) };
       }),
     ),
@@ -107,6 +107,7 @@ export const catalogSharingProcedures = {
           actor,
           view.tableId,
           "publish",
+          "unknown_view",
         );
         // A view's link shows its rows to whoever holds it: an export.
         assertGrantsAll(
@@ -138,6 +139,7 @@ export const catalogSharingProcedures = {
           actor,
           view.tableId,
           "data.export",
+          "unknown_view",
         );
         return { feed: await calendarFeedOf(ctx.db, user.id, view.id) };
       }),
@@ -154,6 +156,7 @@ export const catalogSharingProcedures = {
           actor,
           view.tableId,
           "data.export",
+          "unknown_view",
         );
         const token = await renewCalendarFeed(ctx.db, user.id, view.id);
         return { url: `${ctx.env.PUBLIC_URL}/ical/${token}.ics` };
@@ -170,6 +173,7 @@ export const catalogSharingProcedures = {
           actor,
           view.tableId,
           "data.export",
+          "unknown_view",
         );
         await revokeCalendarFeed(ctx.db, user.id, view.id);
         return { ok: true as const };
@@ -186,10 +190,17 @@ export const catalogSharingProcedures = {
         const actor = await authorize(ctx);
         const target = await shareTarget(ctx.db, input.shareId);
         if ("baseId" in target) {
-          await baseAccess(ctx, actor, target.baseId, "base.manage");
+          await baseAccess(
+            ctx,
+            actor,
+            target.baseId,
+            "base.manage",
+            "base",
+            "no_row",
+          );
         } else {
           const view = await loadView(ctx.db, target.viewId);
-          await tableAccess(ctx, actor, view.tableId, "publish");
+          await tableAccess(ctx, actor, view.tableId, "publish", "no_row");
         }
         await revokeShare(ctx.db, actor.user.id, input.shareId);
         return { ok: true as const };
@@ -269,6 +280,7 @@ export const catalogSharingProcedures = {
           actor,
           tableId,
           "webhooks.manage",
+          "no_row",
         );
         assertGrants(role, "data.export");
         await assertWebhookColumns(ctx, tableId, {
@@ -294,6 +306,7 @@ export const catalogSharingProcedures = {
           await authorize(ctx),
           await webhookTableId(ctx.db, input.webhookId),
           "webhooks.manage",
+          "no_row",
         );
         assertGrants(role, "data.export");
         const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
@@ -317,6 +330,7 @@ export const catalogSharingProcedures = {
           await authorize(ctx),
           await webhookTableId(ctx.db, input.webhookId),
           "webhooks.manage",
+          "no_row",
         );
         return {
           deliveries: await listDeliveries(
@@ -338,6 +352,7 @@ export const catalogSharingProcedures = {
           actor,
           await webhookTableId(ctx.db, webhookId),
           "webhooks.manage",
+          "no_row",
         );
         await retryDelivery(ctx.db, input.deliveryId, { webhookId });
         return { ok: true as const };
@@ -352,6 +367,7 @@ export const catalogSharingProcedures = {
           await authorize(ctx),
           await webhookTableId(ctx.db, input.webhookId),
           "webhooks.manage",
+          "no_row",
         );
         await deleteWebhook(ctx.db, user.id, input.webhookId);
         return { ok: true as const };

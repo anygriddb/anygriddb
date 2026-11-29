@@ -2,6 +2,7 @@ import {
   AppError,
   type Binding,
   effectiveTableRole,
+  type ErrorCode,
   type Grant,
   type Permission,
   roleFor,
@@ -84,20 +85,6 @@ export async function requireEnrolledUser(ctx: Context): Promise<SessionUser> {
   return (await authorize(ctx)).user;
 }
 
-/**
- * A table that is not there is refused as one the caller has no role on:
- * another answer would tell someone with no right whether an id names
- * anything. The screens say both in one sentence.
- */
-async function loadTable(ctx: Context, tableId: string): Promise<TableRow> {
-  // A table in the trash, or in a base in the trash, reads as missing.
-  const table = await findLiveTable(ctx.db, tableId);
-  if (!table) {
-    throw new AppError("access_denied");
-  }
-  return table;
-}
-
 export type TableAccess = Actor & { table: TableRow; role: Grant };
 
 /**
@@ -157,21 +144,44 @@ function refuseToken(ctx: Context, permission: Permission): void {
 }
 
 /**
+ * A refusal heard as any other, answered `absent` to someone who holds no
+ * role where the thing is.
+ */
+function refusal(error: unknown, absent: ErrorCode | undefined): unknown {
+  return absent && error instanceof AppError ? new AppError(absent) : error;
+}
+
+/**
  * The same, for a caller already asked who they are. A procedure given the
  * id of something a table holds (a view, a webhook, a comment) asks
  * `authorize` first, finds the table, then comes here: someone who is not
  * signed in is told so, and nothing of whether the id names anything.
+ *
+ * `absent` is what the procedure answers for an id that names nothing:
+ * whoever holds no role where the thing is gets that answer too, so that
+ * an account with no right cannot tell an id that names something from
+ * one that names nothing. Who holds a role there, without the one asked,
+ * is refused as before: they may already see what the table holds.
  */
 export async function tableAccess(
   ctx: Context,
   actor: Actor,
   tableId: string,
   permission: Permission,
+  absent?: ErrorCode,
 ): Promise<TableAccess> {
   refuseToken(ctx, permission);
-  const table = await loadTable(ctx, tableId);
+  // A table that is not there (in the trash, or in a base in the trash)
+  // is refused as one the caller has no role on: another answer would
+  // tell someone with no right whether an id names anything.
+  const table = await findLiveTable(ctx.db, tableId);
+  if (!table) throw new AppError(absent ?? "access_denied");
   const role = effectiveTableRole(actor.bindings, table.id, table.baseId);
-  demand(role, permission);
+  try {
+    demand(role, permission);
+  } catch (error) {
+    throw refusal(error, role === null ? absent : undefined);
+  }
   return { ...actor, table, role };
 }
 
@@ -228,13 +238,17 @@ async function seenThroughTables(
   return found ? SEES_BASE : null;
 }
 
-/** The same, for a caller already asked who they are: see `tableAccess`. */
+/**
+ * The same, for a caller already asked who they are: see `tableAccess`,
+ * `absent` included.
+ */
 export async function baseAccess(
   ctx: Context,
   actor: Actor,
   baseId: string,
   permission: Permission,
   reach: BaseReach = "base",
+  absent?: ErrorCode,
 ): Promise<Actor & { role: Grant }> {
   refuseToken(ctx, permission);
   const base = await ctx.db
@@ -246,13 +260,23 @@ export async function baseAccess(
   // As for a table: a base that is not there is one the caller has no
   // role on.
   if (!base) {
-    throw new AppError("access_denied");
+    throw new AppError(absent ?? "access_denied");
   }
   const role =
     roleFor(actor.bindings, "base", baseId) ??
     (reach === "tables" && permission === "rows.read"
       ? await seenThroughTables(ctx, actor.bindings, baseId)
       : null);
-  demand(role, permission);
+  // Someone with a role on one of its tables sees the base, and is
+  // refused as a member is; anyone else is told what an absent id is.
+  const stranger =
+    absent !== undefined &&
+    role === null &&
+    (await seenThroughTables(ctx, actor.bindings, baseId)) === null;
+  try {
+    demand(role, permission);
+  } catch (error) {
+    throw refusal(error, stranger ? absent : undefined);
+  }
   return { ...actor, role };
 }

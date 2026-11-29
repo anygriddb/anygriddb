@@ -1,6 +1,8 @@
 import {
   AppError,
   earlierInputSchema,
+  type ErrorCode,
+  type RevertKind,
   revertCatalogInputSchema,
 } from "@anygriddb/core";
 import { canEditView } from "../data/views.js";
@@ -15,6 +17,22 @@ function logPublish(ctx: Context) {
     ctx.req.log.error({ err: error }, "catalog publish failed");
 }
 
+/**
+ * What `locateRevert` answers for an id of each kind that names nothing:
+ * whoever holds no role where it is gets the same answer.
+ */
+const REVERT_ABSENT = {
+  base: "no_row",
+  table: "no_row",
+  column: "unknown_column",
+  view: "no_row",
+  folder: "unknown_folder",
+  dashboard: "unknown_dashboard",
+  widget: "unknown_widget",
+  automation: "no_row",
+  webhook: "no_row",
+} as const satisfies Record<RevertKind, ErrorCode>;
+
 async function guarded(
   ctx: Context,
   kind: (typeof earlierInputSchema)["_output"]["kind"],
@@ -22,6 +40,7 @@ async function guarded(
 ) {
   const actor = await authorize(ctx);
   const loaded = await locateRevert(ctx.db, kind, id);
+  const absent = REVERT_ABSENT[kind];
   if (kind === "view") {
     if (!loaded.tableId || !loaded.view) throw new AppError("no_row");
     const { user, role } = await tableAccess(
@@ -29,6 +48,7 @@ async function guarded(
       actor,
       loaded.tableId,
       "rows.read",
+      absent,
     );
     if (loaded.personal || !canEditView(loaded.view, user.id, role)) {
       throw new AppError("access_denied");
@@ -41,10 +61,18 @@ async function guarded(
       actor,
       loaded.tableId,
       "schema.manage",
+      absent,
     );
     return { userId: user.id, loaded };
   }
-  const { user } = await baseAccess(ctx, actor, loaded.baseId, "schema.manage");
+  const { user } = await baseAccess(
+    ctx,
+    actor,
+    loaded.baseId,
+    "schema.manage",
+    "base",
+    absent,
+  );
   return { userId: user.id, loaded };
 }
 

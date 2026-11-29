@@ -144,6 +144,8 @@ export const catalogTableProcedures = {
           actor,
           folder.baseId,
           "schema.manage",
+          "base",
+          "unknown_folder",
         );
         const updated = await updateFolder(ctx.db, user.id, input);
         await publishCatalog(ctx.bus, folder.baseId, logPublish(ctx));
@@ -166,6 +168,8 @@ export const catalogTableProcedures = {
           actor,
           folder.baseId,
           "schema.manage",
+          "base",
+          "unknown_folder",
         );
         await deleteFolder(ctx.db, user.id, input.folderId);
         await publishCatalog(ctx.bus, folder.baseId, logPublish(ctx));
@@ -213,6 +217,8 @@ export const catalogTableProcedures = {
           actor,
           folder.baseId,
           "schema.manage",
+          "base",
+          "unknown_folder",
         );
         await reorderFolderTables(ctx.db, user.id, input.folderId, input.order);
         await publishCatalog(ctx.bus, folder.baseId, logPublish(ctx));

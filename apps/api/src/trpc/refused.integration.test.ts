@@ -430,6 +430,65 @@ describe("every way in refuses whom its declared permission is missing", () => {
     expect(walked).toBeGreaterThan(250);
   }, 600_000);
 
+  it("answers whoever holds no role where a thing is as for an id that names nothing", async () => {
+    // What a base or a table holds, named by its own id: a stranger to
+    // the base is told the same of the world's and of an id never made.
+    const held = [
+      "viewId",
+      "dashboardId",
+      "widgetId",
+      "folderId",
+      "webhookId",
+      "deliveryId",
+      "restorePointId",
+      "automationId",
+      "shareId",
+      "commentId",
+    ];
+    const nowhere = Object.fromEntries(
+      Object.entries(world).map(([name, id]) => [
+        name,
+        held.includes(name) ? randomUUID() : id,
+      ]),
+    );
+    const about: Record<string, Record<string, unknown>> = {
+      "catalog.earlier": { kind: "view", id: world.viewId },
+      "catalog.revert": { kind: "view", id: world.viewId },
+    };
+    const names = (value: unknown): string[] =>
+      value !== null && typeof value === "object"
+        ? Object.entries(value).flatMap(([name, inner]) => [
+            name,
+            ...names(inner),
+          ])
+        : [];
+    const stranger = without.get("rows.read");
+    if (!stranger) throw new Error("no stranger");
+    const told: string[] = [];
+    let compared = 0;
+    for (const walked of walkRouter()) {
+      if (walked.declaration.exception === "publicLink") continue;
+      const input =
+        about[walked.path] === undefined
+          ? walked.input
+          : { ...(walked.input as object), ...about[walked.path] };
+      const named = names(input);
+      const byKind = about[walked.path] !== undefined;
+      if (!byKind && !held.some((name) => named.includes(name))) continue;
+      if (named.includes("tableId") || named.includes("baseId")) continue;
+      const revertInput = (ids: Record<string, string>) =>
+        byKind
+          ? { ...(fill(input, ids) as object), id: ids.viewId }
+          : fill(input, ids);
+      compared += 1;
+      const real = await code(ask(stranger, walked.path, revertInput(world)));
+      const none = await code(ask(stranger, walked.path, revertInput(nowhere)));
+      if (real !== none) told.push(`${walked.path}: ${real} / ${none}`);
+    }
+    expect(told).toEqual([]);
+    expect(compared).toBeGreaterThan(30);
+  }, 300_000);
+
   /** Sets, or takes away, a person's role on the world's base. */
   async function giveOnBase(userId: string, role: MadeRole | null) {
     if (role) {
