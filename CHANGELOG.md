@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Security
+
+- An address with no account locks as an account does on every process of
+  the instance and after a restart (ADR 0158, migration 0169): its failed
+  sign-ins are counted in the database, under a keyed digest of the
+  address, where they were counted in each process's memory. A lock no
+  longer tells whether an address has an account.
+
 ## 0.17.0 - 2026-11-29
 
 Nothing to do before or after upgrading. A script of yours that read the

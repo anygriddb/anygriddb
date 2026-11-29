@@ -84,6 +84,8 @@ const UNTRACED: Record<string, string> = {
   signup_requests: PASSING,
   ephemeral_locks: PASSING,
   rate_windows: PASSING,
+  sign_in_failures:
+    "failed sign-ins on an address with no account, each on the sign-in trail",
   live_sockets: PASSING,
   staged_uploads: PASSING,
   jobs: PASSING,

@@ -605,6 +605,10 @@ Supported shape: **one** API process. Multiple behind a balancer:
 
 - Rate limits are counted in PostgreSQL, so they hold across processes. Set
   `ANYGRIDDB_TRUSTED_PROXIES` so each client is counted by its own address.
+- Failed sign-ins are counted in PostgreSQL too, an account's and an
+  address's with no account (ADR 0158), so a lock holds across processes
+  and after a restart. Guesses sent together take turns in each process:
+  as many as there are processes may be compared at once.
 - WebSocket presence per process; row fan-out via `LISTEN`/`NOTIFY`.
 
 Balancer: `/ready` (Postgres ≤ 2 s) / `/readyz` (+ migrations). `/health` /

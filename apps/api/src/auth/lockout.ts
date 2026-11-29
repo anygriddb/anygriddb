@@ -7,9 +7,10 @@
  * locked; its second step here is.
  */
 import { isAdminOf } from "./instance-roles.js";
-import { createHash } from "node:crypto";
 import { AppError, type InstanceSettings, lockState } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
+import { signatures, type KeyRing } from "./key-ring.js";
 import { recordAuthEvent } from "./auth-events.js";
 
 export type LockedAccount = {
@@ -135,64 +136,103 @@ export async function unlockAccount(
 }
 
 /**
- * The lock of an address that has no account to lock. A known account
- * answers `account_locked` once its failures reach the instance's count,
- * and an address that never did told, by that alone, that it has none. So
- * its failures are counted too, by the same policy: here, in memory, since
- * there is no row to keep them on. Nothing is kept of the address but a
- * digest, and the oldest are forgotten past `UNKNOWN_ADDRESSES`.
+ * The lock of an address that has no account to lock (ADR 0158). A known
+ * account answers `account_locked` once its failures reach the instance's
+ * count, and an address that never did told, by that alone, that it has
+ * none. So its failures are counted too, by the same policy, in
+ * `sign_in_failures`: every process of the instance and every restart
+ * sees them, as an account's are on its row. The address is kept as a
+ * keyed digest, never in clear.
  */
-const unknownAddresses = new Map<
-  string,
-  { failed: number; lockedAt: Date | null }
->();
-const UNKNOWN_ADDRESSES = 20_000;
+const ADDRESS_USE = "sign-in-address" as const;
 
-function addressKey(address: string): string {
-  return createHash("sha256")
-    .update(address.trim().toLowerCase())
-    .digest("hex");
+/** The digests an address is kept under: the current key's first. */
+function addressDigests(ring: KeyRing, address: string): Buffer[] {
+  return signatures(ring, ADDRESS_USE, address.trim().toLowerCase());
 }
 
 /**
  * Whether an address with no account is locked now, as an account would
- * be. A lock that has run out is forgotten, and the count starts over.
+ * be. A lock that has run out is forgotten, and the count starts over. A
+ * lock counted under an earlier key still holds.
  */
-export function unknownAddressLocked(
+export async function unknownAddressLocked(
+  db: Database,
+  ring: KeyRing,
   address: string,
   policy: Pick<InstanceSettings, "lockoutMinutes">,
   now: Date = new Date(),
-): boolean {
-  const key = addressKey(address);
-  const kept = unknownAddresses.get(key);
+): Promise<boolean> {
+  const digests = addressDigests(ring, address);
+  const kept = await db
+    .selectFrom("signInFailures")
+    .select("lockedAt")
+    .where("addressDigest", "in", digests)
+    .where("lockedAt", "is not", null)
+    .orderBy("lockedAt", "desc")
+    .executeTakeFirst();
   if (!kept?.lockedAt) return false;
   if (lockState(kept.lockedAt, policy, false, now).locked) return true;
-  unknownAddresses.delete(key);
+  await db
+    .deleteFrom("signInFailures")
+    .where("addressDigest", "in", digests)
+    .where("lockedAt", "<=", kept.lockedAt)
+    .execute();
   return false;
 }
 
-/** One more failure on an address with no account. */
-export function countUnknownAddressFailure(
+/**
+ * One more failure on an address with no account, counted in one
+ * statement: two processes counting at once count two.
+ */
+export async function countUnknownAddressFailure(
+  db: Database,
+  ring: KeyRing,
   address: string,
   policy: Pick<InstanceSettings, "lockoutThreshold">,
   now: Date = new Date(),
-): void {
-  const key = addressKey(address);
-  const failed = (unknownAddresses.get(key)?.failed ?? 0) + 1;
-  // Written again at the end: the oldest entry is the one least lately used.
-  unknownAddresses.delete(key);
-  unknownAddresses.set(key, {
-    failed,
-    lockedAt: failed >= policy.lockoutThreshold ? now : null,
-  });
-  while (unknownAddresses.size > UNKNOWN_ADDRESSES) {
-    const oldest = unknownAddresses.keys().next();
-    if (oldest.done) break;
-    unknownAddresses.delete(oldest.value);
-  }
+): Promise<void> {
+  const [digest] = addressDigests(ring, address);
+  if (!digest) return;
+  const threshold = policy.lockoutThreshold;
+  await db
+    .insertInto("signInFailures")
+    .values({
+      addressDigest: digest,
+      failed: 1,
+      lockedAt: threshold <= 1 ? now : null,
+      updatedAt: now,
+    })
+    .onConflict((conflict) =>
+      conflict.column("addressDigest").doUpdateSet((eb) => ({
+        failed: eb("signInFailures.failed", "+", 1),
+        lockedAt: sql<Date | null>`coalesce(${eb.ref("signInFailures.lockedAt")}, case when ${eb.ref("signInFailures.failed")} + 1 >= ${threshold} then ${now}::timestamptz end)`,
+        updatedAt: now,
+      })),
+    )
+    .execute();
 }
 
-/** Forgets every address counted: for tests, which share the process. */
-export function forgetUnknownAddresses(): void {
-  unknownAddresses.clear();
+/**
+ * The hourly purge: the locks that have run out, and the counts nobody
+ * added to for as long as the sign-in trail keeps its events, which say
+ * as much. A lock that waits for an administrator stays, as an account's.
+ */
+export async function purgeSignInFailures(
+  db: Database,
+  policy: Pick<InstanceSettings, "lockoutMinutes" | "authRetentionDays">,
+  now: Date = new Date(),
+): Promise<number> {
+  const ran = new Date(now.getTime() - policy.lockoutMinutes * 60_000);
+  const idle = new Date(now.getTime() - policy.authRetentionDays * 86_400_000);
+  const removed = await db
+    .deleteFrom("signInFailures")
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("lockedAt", "is", null), eb("updatedAt", "<", idle)]),
+        ...(policy.lockoutMinutes > 0 ? [eb("lockedAt", "<=", ran)] : []),
+      ]),
+    )
+    .executeTakeFirst();
+  return Number(removed.numDeletedRows);
 }
