@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.16.2 - 2026-11-29
+
+Nothing to do before or after upgrading.
+
 ### Added
 
 - A view printed whole, from its menu (ADR 0153): the browser prints it,
