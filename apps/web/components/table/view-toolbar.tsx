@@ -35,6 +35,7 @@ import {
   MoreHorizontal,
   Palette,
   Plus,
+  Printer,
   Redo2,
   Rows3,
   Search,
@@ -110,6 +111,8 @@ export function ViewToolbar(props: {
   onRedo: () => void;
   /** Each set only for those who may: export, import, the row trash. */
   onExport?: ((format: "csv" | "json" | "xlsx") => void) | undefined;
+  /** Prints the view whole; set with the export, which it is (ADR 0153). */
+  onPrint?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
   onTrash?: (() => void) | undefined;
   /** Shown to those who manage the table's automations. */
@@ -733,6 +736,12 @@ export function ViewToolbar(props: {
                       <Download className="h-4 w-4" aria-hidden />
                       {t`Export view to JSON`}
                     </DropdownMenuItem>
+                    {props.onPrint ? (
+                      <DropdownMenuItem onSelect={props.onPrint}>
+                        <Printer className="h-4 w-4" aria-hidden />
+                        {t`Print the view`}
+                      </DropdownMenuItem>
+                    ) : null}
                   </>
                 ) : null}
                 {importFile ? (

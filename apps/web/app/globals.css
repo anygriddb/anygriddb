@@ -20,17 +20,34 @@ mark {
   border-radius: 2px;
 }
 
-/* Printing a record (record panel, "Imprimer la fiche"): the app is set
-   aside and the record, rendered beside it under <body>, prints alone in
-   the page flow, so a long record runs over several pages. */
+/* Printing a record or a view (lib/print-alone.ts): the app is set aside
+   and what is printed, rendered beside it under <body>, prints alone in
+   the page flow, so a long record or a long view runs over several
+   sheets, each numbered. A view's header line comes again at the top of
+   each sheet, and a row is not cut between two. */
 [data-print-root] {
   display: none;
 }
 @media print {
-  body[data-printing="record"] > #root {
+  @page {
+    margin: 12mm;
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-size: 8pt;
+      /* On white paper, whatever the theme on the screen. */
+      color: black;
+    }
+  }
+  body[data-printing] > #root {
     display: none;
   }
-  body[data-printing="record"] > [data-print-root] {
+  body[data-printing] > [data-print-root] {
     display: block;
+  }
+  [data-print-root] thead {
+    display: table-header-group;
+  }
+  [data-print-root] tr {
+    break-inside: avoid;
   }
 }

@@ -117,6 +117,7 @@ msgstr "(date1, date2)"
 
 #: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
+#: components/table/view-print.tsx
 #: components/views/row-cards.tsx
 msgid "(empty)"
 msgstr "(empty)"
@@ -526,8 +527,8 @@ msgid "{0, plural, one {# row, file available for 24 h} other {# rows, file avai
 msgstr "{0, plural, one {# row, file available for 24 h} other {# rows, file available for 24 h}}"
 
 #. placeholder {0}: item.rows
+#. placeholder {0}: line.count
 #. placeholder {0}: point.rows
-#. placeholder {0}: props.total
 #: components/admin/sources-tab.tsx
 #: components/admin/trails.tsx
 #: components/dashboards/view-widget.tsx
@@ -535,6 +536,7 @@ msgstr "{0, plural, one {# row, file available for 24 h} other {# rows, file ava
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/new-base-dialog.tsx
+#: components/table/view-print.tsx
 #: components/views/list-view.tsx
 msgid "{0, plural, one {# row} other {# rows}}"
 msgstr "{0, plural, one {# row} other {# rows}}"
@@ -839,6 +841,10 @@ msgstr "{field}:"
 #: components/fields/cell-editor.tsx
 msgid "{field}: “{date}” does not exist. Nothing was saved."
 msgstr "{field}: “{date}” does not exist. Nothing was saved."
+
+#: components/table/view-print.tsx
+msgid "{field}: {value}"
+msgstr "{field}: {value}"
 
 #. placeholder {0}: preview.total
 #: components/table/import-dialog.tsx
@@ -2172,6 +2178,10 @@ msgstr "A view"
 msgid "A view's rows, as {format}"
 msgstr "A view's rows, as {format}"
 
+#: components/admin/trails.tsx
+msgid "A view's rows, printed"
+msgstr "A view's rows, printed"
+
 #: components/fields/field-meta.tsx
 msgid "A web address, as a link"
 msgstr "A web address, as a link"
@@ -3167,6 +3177,7 @@ msgid "An owner's role does not end: a base keeps an owner"
 msgstr "An owner's role does not end: a base keeps an owner"
 
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "and"
 msgstr "and"
@@ -3378,6 +3389,10 @@ msgstr "As on the base"
 #: components/dashboards/dashboard-board.tsx
 msgid "As the field orders them"
 msgstr "As the field orders them"
+
+#: components/table/view-print.tsx
+msgid "ascending"
+msgstr "ascending"
 
 #: lib/errors.ts
 msgid "Ask an administrator to reset your password"
@@ -4140,6 +4155,7 @@ msgstr "Checkbox"
 
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "checked"
 msgstr "checked"
@@ -5411,6 +5427,10 @@ msgstr "Deny"
 msgid "Department"
 msgstr "Department"
 
+#: components/table/view-print.tsx
+msgid "descending"
+msgstr "descending"
+
 #: components/table/view-tabs.tsx
 msgid "Describe the view"
 msgstr "Describe the view"
@@ -5998,6 +6018,7 @@ msgid "ERROR"
 msgstr "ERROR"
 
 #: components/grid/grid-cell.tsx
+#: components/table/view-print.tsx
 msgid "error, {error}"
 msgstr "error, {error}"
 
@@ -6584,6 +6605,10 @@ msgstr "Filter by name"
 #: components/grid/grid-header.tsx
 msgid "Filter by this field"
 msgstr "Filter by this field"
+
+#: components/table/view-print.tsx
+msgid "Filter: {filter}"
+msgstr "Filter: {filter}"
 
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
@@ -7185,6 +7210,7 @@ msgstr "Here is this webhook's address. Copy it now: it will not be shown again.
 #: components/grid/grid-cell.tsx
 #: components/public/public-view.tsx
 #: components/settings/table-rules-panel.tsx
+#: components/table/view-print.tsx
 msgid "Hidden"
 msgstr "Hidden"
 
@@ -8739,6 +8765,7 @@ msgid "MCP (AI)"
 msgstr "MCP (AI)"
 
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "Me"
 msgstr "Me"
@@ -10336,6 +10363,7 @@ msgid "Options an import adds to a field"
 msgstr "Options an import adds to a field"
 
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "or"
 msgstr "or"
@@ -10754,6 +10782,10 @@ msgstr "Posts to an Apprise API. The destination URLs are a secret and are sent 
 msgid "Preparing the import…"
 msgstr "Preparing the import…"
 
+#: components/table/use-view-print.ts
+msgid "Preparing the print…"
+msgstr "Preparing the print…"
+
 #: components/fields/cell-editor.tsx
 #: components/fields/cell-value.tsx
 #: components/settings/table-rules-panel.tsx
@@ -10792,6 +10824,14 @@ msgstr "Primary field"
 #: components/record/record-panel.tsx
 msgid "Print the row"
 msgstr "Print the row"
+
+#: components/table/view-toolbar.tsx
+msgid "Print the view"
+msgstr "Print the view"
+
+#: components/table/view-print.tsx
+msgid "Printed by {name} on {when}"
+msgstr "Printed by {name} on {when}"
 
 #: components/admin/notifications-tab.tsx
 msgid "Private networks"
@@ -12103,6 +12143,10 @@ msgid "Rows in “{state}” ({count}) move to"
 msgstr "Rows in “{state}” ({count}) move to"
 
 #: components/admin/limits-tab.tsx
+msgid "Rows of a printed view"
+msgstr "Rows of a printed view"
+
+#: components/admin/limits-tab.tsx
 msgid "Rows of a synced copy"
 msgstr "Rows of a synced copy"
 
@@ -12462,6 +12506,10 @@ msgstr "Search the lines"
 #: components/table/view-toolbar.tsx
 msgid "Search this view"
 msgstr "Search this view"
+
+#: components/table/view-print.tsx
+msgid "Search: {search}"
+msgstr "Search: {search}"
 
 #: components/record/circuit-labels.ts
 msgid "Second approval"
@@ -13337,6 +13385,10 @@ msgstr "Sort Z → A"
 #: components/table/view-toolbar.tsx
 msgid "Sorted by {0, plural, one {# field} other {# fields}}"
 msgstr "Sorted by {0, plural, one {# field} other {# fields}}"
+
+#: components/table/view-print.tsx
+msgid "Sorted by {sort}"
+msgstr "Sorted by {sort}"
 
 #: components/admin/limits-tab.tsx
 msgid "Sorts of a view"
@@ -15713,6 +15765,10 @@ msgid "This value holds more digits than a field can be given back: it was left 
 msgstr "This value holds more digits than a field can be given back: it was left as it is"
 
 #: lib/errors.ts
+msgid "This view has more rows than one print holds: filter it, or export it"
+msgstr "This view has more rows than one print holds: filter it, or export it"
+
+#: lib/errors.ts
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "This view has more rows than this instance exports at once: filter it first"
 
@@ -16149,6 +16205,7 @@ msgstr "Unchanged"
 
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "unchecked"
 msgstr "unchecked"

@@ -6,11 +6,13 @@ import {
   keepHiddenParts,
   keepTrashedParts,
   normalizeViewConfig,
+  pageSettingsSchema,
   type ViewConfig,
   viewConfigForReader,
   withRequiredFormFields,
   pruneViewConfig,
   viewConfigColumns,
+  withPageSettings,
 } from "./view-config";
 
 describe("normalizeViewConfig", () => {
@@ -625,5 +627,42 @@ describe("a view's settings under a reader's field rules", () => {
     );
     expect(JSON.stringify(kept)).not.toContain("salary");
     expect(kept.cardFields).toEqual(["name"]);
+  });
+});
+
+describe("withPageSettings (a view printed as it is shown)", () => {
+  const stored: ViewConfig = {
+    filter: {
+      conjunction: "and",
+      conditions: [{ column: "status", op: "is", value: "Open" }],
+    },
+    sort: [{ column: "due", direction: "asc" }],
+    hiddenFields: ["notes"],
+    rowHeight: "tall",
+  };
+
+  it("keeps what is stored when the page holds nothing of its own", () => {
+    expect(withPageSettings(stored, undefined)).toEqual(stored);
+    expect(withPageSettings(stored, {})).toEqual(stored);
+  });
+
+  it("puts each part the page holds in the place of the stored one, whole", () => {
+    expect(
+      withPageSettings(stored, {
+        rows: { sort: [{ column: "due", direction: "desc" }] },
+        layout: { fieldOrder: ["due"] },
+      }),
+    ).toEqual({
+      sort: [{ column: "due", direction: "desc" }],
+      fieldOrder: ["due"],
+      rowHeight: "tall",
+    });
+  });
+
+  it("refuses a setting that chooses nothing of the rows or the fields", () => {
+    expect(
+      pageSettingsSchema.safeParse({ layout: { rowHeight: "tall" } }).success,
+    ).toBe(false);
+    expect(pageSettingsSchema.safeParse({ search: "x" }).success).toBe(false);
   });
 });

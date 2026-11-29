@@ -1,14 +1,9 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type {
-  EngineCatalog,
-  EngineColumn,
-  ExportFormat,
-} from "@anygriddb/core";
+import type { EngineColumn, ExportFormat } from "@anygriddb/core";
 import { afterAll, describe, expect, it } from "vitest";
 import {
-  exportColumns,
   exportValue,
   exportWriter,
   sheetName,
@@ -31,24 +26,6 @@ const name = column("nom", "Nom", "text");
 const when = column("quand", "Quand", "date");
 const owner = column("resp", "Responsable", "user");
 const client = column("client", "Client", "relation_one_to_many");
-const engine = {
-  table: { columns: [name, when, owner, client] },
-} as unknown as EngineCatalog;
-
-describe("exportColumns", () => {
-  it("follows the view order and leaves hidden columns out", () => {
-    expect(
-      exportColumns(engine, {
-        fieldOrder: ["client", "nom"],
-        hiddenFields: ["resp"],
-      }).map((item) => item.name),
-    ).toEqual(["client", "nom", "quand"]);
-  });
-
-  it("keeps every column without a view", () => {
-    expect(exportColumns(engine, null)).toHaveLength(4);
-  });
-});
 
 describe("exportValue", () => {
   const people = new Map([["u1", "Inès Martin"]]);

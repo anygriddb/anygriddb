@@ -227,7 +227,7 @@ async function pageRows(
   return rows;
 }
 
-type GroupRow = {
+export type GroupRow = {
   keys: unknown[];
   depth: number;
   count: number;
@@ -318,6 +318,26 @@ async function estimateRows(
     run({ text, values }),
   );
   return parseEstimate(row);
+}
+
+/**
+ * Runs `body`'s reads in one snapshot of AnyGridDB's database, so a row
+ * written meanwhile is in all of them or none, or in the transaction it is
+ * already in. A client's live rows are read where they live, one statement
+ * after another.
+ */
+export function inOneSnapshot<T>(
+  db: Database,
+  engine: EngineCatalog,
+  body: (within: Database) => Promise<T>,
+): Promise<T> {
+  const live = engine.table.external && !engine.table.external.synced;
+  if (live || db.isTransaction) return body(db);
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(body);
 }
 
 /** True when a read keeps every row of its table: no filter, search, or rule. */

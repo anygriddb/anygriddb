@@ -21,7 +21,7 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { type GroupedColumn, optionRank } from "./group-keys.js";
-import { guardingLongJoins, readTransaction } from "./rows.js";
+import { guardingLongJoins, inOneSnapshot, readTransaction } from "./rows.js";
 
 /** What a pivot table reads: its fields, their periods, its measure. */
 export type PivotConfig = {
@@ -274,17 +274,8 @@ export async function readPivot(
   const item = { column: config.column ?? config.rowsBy, fn: config.fn };
   const rowSpan = spanOf(config.rowsPeriod);
   const columnSpan = spanOf(config.columnsPeriod);
-  const live = engine.table.external && !engine.table.external.synced;
-  const snapshot = <T>(body: (within: Database) => Promise<T>) =>
-    live || db.isTransaction
-      ? body(db)
-      : db
-          .transaction()
-          .setIsolationLevel("repeatable read")
-          .setAccessMode("read only")
-          .execute(body);
   const read = await guardingLongJoins(engine, (guarded) =>
-    snapshot((within) =>
+    inOneSnapshot(db, engine, (within) =>
       readTransaction(within, guarded, async (run): Promise<PivotRead> => {
         const { limit: _limit, ...spec } = scoped;
         const groups = async (names: string[], spans: (typeof rowSpan)[]) =>

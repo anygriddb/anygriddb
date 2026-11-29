@@ -8,6 +8,18 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A view printed whole, from its menu (ADR 0153): the browser prints it,
+  or saves it as a PDF, on numbered sheets, each headed by the names of
+  the fields the view shows; its rows in its order, under the headings of
+  its groups, and the totals of its footer last. The first sheet says who
+  printed it and when, how many rows, and the filter, sort and search
+  they were read under. It prints what the page shows, a reader's own
+  settings on a view they may not change included, under their field and
+  row rules, at most 5,000 rows. A print asks the right to export, and is
+  kept on the change trail as an export is.
+
 ## 0.16.1 - 2026-11-29
 
 Nothing to do before or after upgrading.

@@ -6,11 +6,12 @@
 import type { Database } from "@anygriddb/db";
 
 /**
- * What was exported: a view's rows, a base's file, a copy of the base kept
- * as a restore point, or a report.
+ * What was exported: a view's rows, as a file or printed, a base's file, a
+ * copy of the base kept as a restore point, or a report.
  */
 const EXPORT_KINDS = [
   "view",
+  "print",
   "base",
   "restore_point",
   "access_report",
@@ -23,7 +24,7 @@ type ExportKind = (typeof EXPORT_KINDS)[number];
 /** An export as the trail keeps it, in the event's `new_value`. */
 type ExportRecord = {
   kind: ExportKind;
-  /** `csv`, `json`, `xlsx`, `zip`. */
+  /** `csv`, `json`, `xlsx`, `zip`, or `print` on paper. */
   format: string;
   /** Rows written, when the export counts rows. */
   rows?: number;

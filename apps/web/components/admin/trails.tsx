@@ -79,6 +79,7 @@ export function ChangesTrail({
     const what =
       {
         view: t`A view's rows, as ${{ format }}`,
+        print: t`A view's rows, printed`,
         base: t`The base's file, as ${{ format }}`,
         access_report: t`Who has access, as ${{ format }}`,
         access_review: t`An access review, as ${{ format }}`,

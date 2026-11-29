@@ -1,0 +1,187 @@
+import { rowError, rowHidden } from "@anygriddb/core";
+import { cn } from "@anygriddb/ui";
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { createPortal } from "react-dom";
+import { AGGREGATE_LABELS } from "../../lib/aggregate-labels";
+import { cellDisplay, formatAggregate } from "../../lib/format";
+import { useWhen } from "../../lib/i18n";
+import { raw } from "../../lib/known-text";
+import type { RouterOutputs } from "../../lib/trpc";
+import type { CatalogColumn, RowItem } from "../../lib/types";
+import { rowStateWord } from "../fields/use-row-states";
+import { DATE_MODE_LABELS, OPERATOR_LABELS } from "./filter-builder";
+import { useTable } from "./table-context";
+import { groupLevels } from "../grid/group-layout";
+import { filterSentence, oneLineColumns, printLines } from "./view-print-model";
+
+export type ViewPrint = RouterOutputs["rows"]["print"];
+
+/**
+ * A view as it is printed (ADR 0153): its name, what it holds, who printed
+ * it and when, then its rows under their fields' names, the headings of
+ * its groups, and its footer's totals over every row. Rendered under
+ * <body>, where the print style shows it alone (`lib/print-alone.ts`).
+ */
+export function PrintedView(props: {
+  printed: ViewPrint;
+  baseName: string;
+  viewName: string | undefined;
+  printedBy: string;
+}) {
+  const { t, i18n } = useLingui();
+  const table = useTable();
+  const when = useWhen();
+  const { printed } = props;
+  const all = table.table.columns;
+  const byName = (name: string) => all.find((column) => column.name === name);
+  const label = (name: string) => byName(name)?.label ?? name;
+  const columns = printed.fields.flatMap((name) => byName(name) ?? []);
+  const rows = printed.rows as RowItem[];
+  const lines = printLines(
+    rows,
+    groupLevels(printed.groupBy, all),
+    printed.groups,
+  );
+  const text = (row: RowItem, column: CatalogColumn) => {
+    if (rowHidden(row, column.name)) return t`Hidden`;
+    const error = rowError(row, column.name);
+    if (error !== null) return t`error, ${error}`;
+    const value = row[column.name as keyof RowItem];
+    if (column.fieldType === "row_state" && typeof value === "string") {
+      return rowStateWord(table.states, value, i18n);
+    }
+    return cellDisplay(value, column, table.locale, table.people);
+  };
+  const cells = rows.map((row) => columns.map((column) => text(row, column)));
+  const oneLine = oneLineColumns(cells, columns.length);
+  // A group named as the grid names it, after the field it is of.
+  const heading = (depth: number, shown: string) =>
+    t`${{ field: label(printed.groupBy[depth]?.column ?? "") }}: ${{ value: shown || t`(empty)` }}`;
+  const filter = filterSentence(printed.filter, {
+    me: t`Me`,
+    checked: t`checked`,
+    unchecked: t`unchecked`,
+    period: (mode) => t(DATE_MODE_LABELS[mode] ?? raw(mode)),
+    person: (id) => table.people.get(id)?.displayName,
+    and: t`and`,
+    or: t`or`,
+    field: label,
+    operator: (op) => t(OPERATOR_LABELS[op]),
+  });
+  const sort = printed.sort
+    .map(
+      (item) =>
+        `${label(item.column)} (${item.direction === "desc" ? t`descending` : t`ascending`})`,
+    )
+    .join(", ");
+  const totals = new Map(printed.totals.map((item) => [item.column, item]));
+  const width = columns.length + 1;
+  return createPortal(
+    <div data-print-root className="bg-white p-2 text-black">
+      <header className="mb-3 space-y-0.5 text-xs">
+        <p>
+          {props.baseName} › {table.table.name}
+        </p>
+        <h1 className="text-lg font-semibold">
+          {props.viewName ?? table.table.name}
+        </h1>
+        <p>
+          {plural(rows.length, { one: "# row", other: "# rows" })} ·{" "}
+          {t`Printed by ${{ name: props.printedBy }} on ${{ when: when.instant(printed.readAt) }}`}
+        </p>
+        {filter ? <p>{t`Filter: ${{ filter }}`}</p> : null}
+        {sort ? <p>{t`Sorted by ${{ sort }}`}</p> : null}
+        {printed.search ? (
+          <p>{t`Search: ${{ search: printed.search }}`}</p>
+        ) : null}
+      </header>
+      <table className="w-full border-collapse text-[8pt] leading-snug">
+        <thead>
+          <tr className="border-b border-black text-left align-bottom">
+            <th
+              scope="col"
+              className="border-r-2 border-r-margin px-1 py-0.5 text-right font-medium"
+            >
+              #
+            </th>
+            {columns.map((column) => (
+              <th
+                key={column.name}
+                scope="col"
+                className={cn(
+                  "px-1 py-0.5 font-medium break-words",
+                  column.kind === "number" && "text-right",
+                )}
+              >
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line, index) =>
+            line.kind === "group" ? (
+              <tr
+                key={`group-${String(index)}`}
+                className="border-b border-black/40"
+              >
+                <th
+                  scope="colgroup"
+                  colSpan={width}
+                  className="px-1 pt-2 pb-0.5 text-left font-semibold"
+                  style={{ paddingLeft: `${String(0.25 + line.depth)}rem` }}
+                >
+                  {heading(line.depth, line.label)} ·{" "}
+                  {plural(line.count, { one: "# row", other: "# rows" })}
+                </th>
+              </tr>
+            ) : (
+              <tr
+                key={line.row.id}
+                className="border-b border-black/15 align-top"
+              >
+                <td className="border-r-2 border-r-margin px-1 py-0.5 text-right text-black/60">
+                  {line.number}
+                </td>
+                {columns.map((column, at) => (
+                  <td
+                    key={column.name}
+                    className={cn(
+                      "px-1 py-0.5",
+                      oneLine[at]
+                        ? "whitespace-nowrap"
+                        : "break-words whitespace-pre-wrap",
+                      column.kind === "number" && "text-right",
+                    )}
+                  >
+                    {cells[line.number - 1]?.[at]}
+                  </td>
+                ))}
+              </tr>
+            ),
+          )}
+          {totals.size > 0 ? (
+            <tr className="border-t border-black align-top">
+              <td className="border-r-2 border-r-margin px-1 py-0.5" />
+              {columns.map((column) => {
+                const total = totals.get(column.name);
+                return (
+                  <td
+                    key={column.name}
+                    className="px-1 py-0.5 text-right font-medium whitespace-nowrap"
+                  >
+                    {total
+                      ? `${t(AGGREGATE_LABELS[total.fn] ?? raw(total.fn))} ${formatAggregate(total.value, total.fn, column, table.locale)}`
+                      : null}
+                  </td>
+                );
+              })}
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>,
+    document.body,
+  );
+}

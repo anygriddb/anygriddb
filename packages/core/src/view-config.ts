@@ -218,6 +218,68 @@ export const viewConfigSchema: z.ZodType<ViewConfig> = z
   .object(partialShape)
   .strict();
 
+/**
+ * What a page holds of a view's settings, stored or not (a change not saved
+ * yet, a reader's own on a view they may not change), for a view printed as
+ * it is shown (ADR 0153). Each part the page sends takes the place of what
+ * is stored, whole: a key it leaves out is one it does not hold (no filter,
+ * no sort). The page sends the rows' part only when it holds its own, as
+ * its own reads do: what it holds of a stored filter leaves out the
+ * conditions on fields hidden from its reader.
+ */
+export const pageSettingsSchema = z
+  .object({
+    /** The fields shown, in their order, and the footer's figures. */
+    layout: z
+      .object({
+        fieldOrder: shape.fieldOrder,
+        hiddenFields: shape.hiddenFields,
+        aggregations: shape.aggregations,
+      })
+      .partial()
+      .strict()
+      .optional(),
+    /** What chooses the rows and orders them. */
+    rows: z
+      .object({
+        filter: shape.filter,
+        filtersDisabled: shape.filtersDisabled,
+        sort: shape.sort,
+        groupBy: shape.groupBy,
+      })
+      .partial()
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+export type PageSettings = z.infer<typeof pageSettingsSchema>;
+
+const PAGE_PARTS = {
+  layout: ["fieldOrder", "hiddenFields", "aggregations"],
+  rows: ["filter", "filtersDisabled", "sort", "groupBy"],
+} as const;
+
+/** A view's stored settings, with each part the page holds in its place. */
+export function withPageSettings(
+  stored: ViewConfig,
+  page: PageSettings | undefined,
+): ViewConfig {
+  let config: ViewConfig = stored;
+  for (const part of ["layout", "rows"] as const) {
+    const held = page?.[part];
+    if (!held) continue;
+    const replaced = new Set<string>(PAGE_PARTS[part]);
+    config = {
+      ...(Object.fromEntries(
+        Object.entries(config).filter(([key]) => !replaced.has(key)),
+      ) as ViewConfig),
+      ...held,
+    };
+  }
+  return config;
+}
+
 /** A partial update: present keys replace, `null` removes. */
 export const viewConfigPatchSchema = z.object(nullableShape).strict();
 

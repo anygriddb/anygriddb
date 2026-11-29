@@ -21,6 +21,7 @@ import { type Grant, INSTANCE_CALLERS, PERMISSIONS, ROLES } from "./rbac";
 import {
   MAX_VIEW_GROUPS,
   MAX_VIEW_SORTS,
+  pageSettingsSchema,
   viewConfigPatchSchema,
   viewConfigSchema,
   viewTypeSchema,
@@ -263,6 +264,21 @@ export const rowIdSchema = z
 export const rowsGetInputSchema = z.object({
   tableId: z.uuid(),
   rowIds: z.array(rowIdSchema).min(1).max(500),
+  timeZone: timeZoneInputSchema.optional(),
+});
+
+/**
+ * A view printed (ADR 0153): its rows whole, at most so many, or none, as
+ * the page shows them: its search, which wins over the view's own, and its
+ * settings, which take the place of those stored.
+ */
+export const MAX_PRINT_ROWS = ceilingOf("print.rows");
+
+export const rowsPrintInputSchema = z.object({
+  tableId: z.uuid(),
+  viewId: z.uuid().optional(),
+  search: z.string().trim().min(1).max(200).optional(),
+  settings: pageSettingsSchema.optional(),
   timeZone: timeZoneInputSchema.optional(),
 });
 
