@@ -89,6 +89,8 @@ export type AuthDetail =
   | "siem"
   /** A notification channel saved, changed, or removed (ADR 0092). */
   | "notify"
+  /** The instance's default channels of a person's notices (ADR 0123). */
+  | "notification_defaults"
   /** Operator mail recipients (ADR 0052): all active, or a chosen list. */
   | "all_active"
   | "selected"

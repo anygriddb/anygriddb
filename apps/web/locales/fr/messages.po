@@ -5195,6 +5195,10 @@ msgstr "Par défaut"
 msgid "Default language"
 msgstr "Langue par défaut"
 
+#: components/admin/sign-in-trail.tsx
+msgid "Default notifications"
+msgstr "Notifications par défaut"
+
 #: components/admin/sources-tab.tsx
 msgid "delete"
 msgstr "suppression"

@@ -369,7 +369,7 @@ export const adminInstanceProcedures = {
             ctx.db,
             input.event,
             input.channels,
-            admin.id,
+            { id: admin.id, ip: ctx.req.ip },
           );
           return { ok: true as const, channels };
         }),

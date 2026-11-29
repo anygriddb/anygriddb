@@ -17,6 +17,8 @@ first.
 
 ### Fixed
 
+- An administrator's change of the instance's default notifications is
+  on the sign-in trail, as every other setting they change is.
 - Two managers making a restore point at once could leave a base with
   one more than it keeps: the ceiling is now counted again, under a
   lock of the base, as the point is written.
