@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.17.1 - 2026-11-29
+
+Nothing to do before or after upgrading.
+
 ### Security
 
 - An address with no account locks as an account does on every process of
