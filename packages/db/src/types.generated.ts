@@ -46,7 +46,8 @@ export type AuthAction =
   | "settings_changed"
   | "sso_unlinked"
   | "token_created"
-  | "tokens_revoked";
+  | "tokens_revoked"
+  | "trail_purged";
 
 export type AutomationRunStatus = "failed" | "skipped" | "success";
 

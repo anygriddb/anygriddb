@@ -1362,14 +1362,29 @@ describe("the security policy", () => {
         ])
         .execute();
       expect(await purgeAuthEvents(db, 365)).toBe(0);
-      expect(await purgeAuthEvents(db, 180)).toBe(1);
-      // Younger than six months: the table refuses, whatever is asked.
+      // Never less than the instance keeps, whatever the caller asks.
+      expect(await purgeAuthEvents(db, 180)).toBe(0);
+      await policy({ authRetentionDays: 180 });
+      try {
+        expect(await purgeAuthEvents(db, 180)).toBe(1);
+        // Under the name of the administrator who chose six months.
+        expect(
+          await db
+            .selectFrom("authEvents")
+            .select(["actorId", "detail"])
+            .where("action", "=", "trail_purged")
+            .execute(),
+        ).toEqual([{ actorId: adminId, detail: "1" }]);
+      } finally {
+        await policy({ authRetentionDays: 365 });
+      }
+      // The application deletes nothing from the trail itself.
       await expect(
         db
           .deleteFrom("authEvents")
           .where("occurredAt", "<", sql<Date>`now() - interval '90 days'`)
           .execute(),
-      ).rejects.toThrow(/append-only/);
+      ).rejects.toThrow(/permission denied/);
     });
   });
   describe("who creates, whom owners invite, idle accounts, lock alerts (ADR 0044)", () => {

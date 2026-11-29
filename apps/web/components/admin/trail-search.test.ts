@@ -28,6 +28,11 @@ describe("a trail's address", () => {
     expect(signInSearchSchema.parse({ action: "login_failure" })).toEqual({
       action: "login_failure",
     });
+    // The trail's own purge is searched for as any of its events.
+    expect(signInSearchSchema.parse({ action: "trail_purged" })).toEqual({
+      action: "trail_purged",
+    });
+    expect(signInSearchSchema.parse({ action: "purged" })).toEqual({});
     expect(signInSearchSchema.parse({ action: "nope" })).toEqual({});
   });
 

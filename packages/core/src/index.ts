@@ -20,6 +20,8 @@ export { cutAt, holdsUnwritableText, trimEndRun } from "./plain-text";
 
 export { OUTBOUND_FAILURES } from "./outbound-failures";
 
+export { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "./trail-actions";
+
 export { COMPARING_OPERATORS } from "./query/filter-sql";
 
 export {

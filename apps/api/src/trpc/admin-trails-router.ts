@@ -2,6 +2,7 @@
  * The trails and the reports drawn from them.
  */
 import type { AuthAction } from "@anygriddb/db";
+import { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "@anygriddb/core";
 import { z } from "zod";
 import {
   accessReportCsv,
@@ -19,22 +20,7 @@ import { asking, requireInstance } from "./admin-procedure.js";
 const auditInputSchema = z.object({
   userId: z.uuid().optional(),
   tableId: z.uuid().optional(),
-  action: z
-    .enum([
-      "insert",
-      "update",
-      "delete",
-      "submit",
-      "lock",
-      "unlock",
-      "sign",
-      "catalog",
-      "export",
-      "open",
-      "purge",
-      "access",
-    ])
-    .optional(),
+  action: z.enum(CHANGE_ACTIONS).optional(),
   source: z.string().trim().max(100).optional(),
   before: z.iso.datetime().optional(),
   from: z.iso.datetime().optional(),
@@ -52,34 +38,9 @@ function withinRange<T extends { from?: string; to?: string }>(
   );
 }
 
-const authActionSchema = z.enum([
-  "login_success",
-  "login_failure",
-  "logout",
-  "session_revoked",
-  "factors_cleared",
-  "token_created",
-  "install_token_issued",
-  "install_token_used",
-  "tokens_revoked",
-  "account_locked",
-  "account_unlocked",
-  "password_changed",
-  "password_reset_requested",
-  "password_reset",
-  "settings_changed",
-  "relaxation_enabled",
-  "relaxation_disabled",
-  "account_created",
-  "account_disabled",
-  "account_erased",
-  "account_updated",
-  "acting_as_started",
-  "acting_as_ended",
-  "account_data_exported",
-  "sso_unlinked",
-  "operator_mail_sent",
-] satisfies AuthAction[]);
+const authActionSchema = z.enum(
+  SIGN_IN_ACTIONS satisfies readonly AuthAction[],
+);
 
 const exportLimit = z.int().min(1).max(10_000).default(10_000);
 

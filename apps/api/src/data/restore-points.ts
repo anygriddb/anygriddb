@@ -21,6 +21,8 @@ import { localFolder } from "../files/local-folder.js";
 import { listGroupRoles, setGroupRole } from "../scim/groups.js";
 import { readSettings } from "../settings.js";
 import { importBaseSnapshot, writeBaseSnapshot } from "./base-snapshot.js";
+import { withAudit } from "./audit-context.js";
+import { ERASED_USER_ID } from "./erasure.js";
 import { recordExport } from "./export-audit.js";
 import { liveBase } from "./live.js";
 import { baseCollaboratorIds } from "./rows.js";
@@ -48,6 +50,24 @@ function endOf(days: number) {
 /** How many days the instance keeps a restore point now. */
 async function keepDays(db: Database): Promise<number> {
   return (await readSettings(db)).restorePointDays;
+}
+
+/** Refuses a point past the ceiling of a base's points not yet ended. */
+async function assertRoomFor(
+  db: Database,
+  baseId: string,
+  days: number,
+  now: Date,
+): Promise<void> {
+  const kept = await db
+    .selectFrom("restorePoints as p")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("p.baseId", "=", baseId)
+    .where(endOf(days), ">", now)
+    .executeTakeFirst();
+  if (Number(kept?.count ?? 0) >= MAX_RESTORE_POINTS) {
+    throw new AppError("restore_points_full");
+  }
 }
 
 /** A base's restore points that have not ended, newest first. */
@@ -126,15 +146,9 @@ export async function makeRestorePoint(
   const { db, files } = deps;
   const now = new Date();
   const days = await keepDays(db);
-  const kept = await db
-    .selectFrom("restorePoints as p")
-    .select((eb) => eb.fn.countAll<string>().as("count"))
-    .where("p.baseId", "=", input.baseId)
-    .where(endOf(days), ">", now)
-    .executeTakeFirst();
-  if (Number(kept?.count ?? 0) >= MAX_RESTORE_POINTS) {
-    throw new AppError("restore_points_full");
-  }
+  // Asked first, before the snapshot is written, and again under the
+  // base's lock with the point's line: two made at once are counted.
+  await assertRoomFor(db, input.baseId, days, now);
   const id = randomUUID();
   const key = restorePointKey(id);
   const folder = await localFolder("snapshot");
@@ -146,50 +160,61 @@ export async function makeRestorePoint(
       keepRowState: true,
       ...(input.onProgress ? { onProgress: input.onProgress } : {}),
     });
-    if (written.packed.kind !== "zip") throw new AppError("invalid_snapshot");
+    const { packed } = written;
+    if (packed.kind !== "zip") throw new AppError("invalid_snapshot");
     // The file first, its line after: a file whose line never came, the
     // process stopped between them, is the orphan sweep's.
     await files.putFile(key, {
-      body: createReadStream(written.packed.path),
-      size: written.packed.size,
+      body: createReadStream(packed.path),
+      size: packed.size,
       contentType: "application/zip",
     });
     try {
-      await db
-        .insertInto("restorePoints")
-        .values({
-          id,
-          baseId: input.baseId,
-          createdBy: input.userId,
-          createdAt: now,
-          expiresAt: new Date(now.getTime() + days * DAY_MS),
-          fileKey: key,
-          size: written.packed.size,
-          rows: written.rows,
-          files: written.files,
-          note: input.note ?? null,
-        })
-        .execute();
+      await withAudit(
+        db,
+        { userId: input.userId, source: "web" },
+        async (tx) => {
+          await sql`select pg_advisory_xact_lock(hashtext(${`restore_points:${input.baseId}`}))`.execute(
+            tx,
+          );
+          await assertRoomFor(tx, input.baseId, days, now);
+          await tx
+            .insertInto("restorePoints")
+            .values({
+              id,
+              baseId: input.baseId,
+              createdBy: input.userId,
+              createdAt: now,
+              expiresAt: new Date(now.getTime() + days * DAY_MS),
+              fileKey: key,
+              size: packed.size,
+              rows: written.rows,
+              files: written.files,
+              note: input.note ?? null,
+            })
+            .execute();
+          // A copy of the base's data, kept in the instance: on the trail as
+          // its exports are, by its kind and its rows.
+          await recordExport(tx, {
+            userId: input.userId,
+            source: "web",
+            export: {
+              kind: "restore_point",
+              format: "zip",
+              rows: written.rows,
+              baseId: input.baseId,
+            },
+          });
+        },
+      );
     } catch (error) {
       await files.delete(key).catch(() => undefined);
       throw error;
     }
-    // A copy of the base's data, kept in the instance: on the trail as
-    // its exports are, by its kind and its rows.
-    await recordExport(db, {
-      userId: input.userId,
-      source: "web",
-      export: {
-        kind: "restore_point",
-        format: "zip",
-        rows: written.rows,
-        baseId: input.baseId,
-      },
-    });
     return {
       id,
       rows: written.rows,
-      size: written.packed.size,
+      size: packed.size,
       files: written.files,
     };
   } finally {
@@ -280,27 +305,35 @@ export async function restoreFromPoint(
 }
 
 /**
- * Deletes one restore point: its line, then its file. A file the store
- * fails to delete is reported, and left to the orphan sweep.
+ * Deletes one restore point: its line, on the change trail under who
+ * deleted it, then its file. A file the store fails to delete is
+ * reported, and left to the orphan sweep.
  */
 export async function deleteRestorePoint(
   db: Database,
   files: FileStore,
-  id: string,
+  input: { id: string; userId: string },
   onFileError: (error: unknown) => void,
 ): Promise<void> {
-  const deleted = await db
-    .deleteFrom("restorePoints")
-    .where("id", "=", id)
-    .returning("fileKey")
-    .executeTakeFirst();
+  const deleted = await withAudit(
+    db,
+    { userId: input.userId, source: "web" },
+    (tx) =>
+      tx
+        .deleteFrom("restorePoints")
+        .where("id", "=", input.id)
+        .returning("fileKey")
+        .executeTakeFirst(),
+  );
   if (!deleted) throw new AppError("unknown_restore_point");
   await deleteFiles(files, [deleted.fileKey], onFileError);
 }
 
 /**
  * Removes the restore points that have ended, a thousand at most a run:
- * their lines, then their files.
+ * their lines, on the change trail under who made each (`retention`, as
+ * the trail's own purge), then their files. A point whose author was
+ * erased goes under the erased account.
  */
 export async function purgeRestorePoints(
   db: Database,
@@ -311,25 +344,31 @@ export async function purgeRestorePoints(
   const ends = endOf(await keepDays(db));
   const due = await db
     .selectFrom("restorePoints as p")
-    .select("p.id")
+    .select(["p.id", "p.createdBy"])
     .where(ends, "<=", now)
     .orderBy(ends)
     .limit(PURGE_BATCH)
     .execute();
-  if (due.length === 0) return 0;
-  const deleted = await db
-    .deleteFrom("restorePoints")
-    .where(
-      "id",
-      "in",
-      due.map((point) => point.id),
-    )
-    .returning("fileKey")
-    .execute();
-  await deleteFiles(
-    files,
-    deleted.map((point) => point.fileKey),
-    onFileError,
-  );
-  return deleted.length;
+  const byAuthor = new Map<string, string[]>();
+  for (const point of due) {
+    const author = point.createdBy ?? ERASED_USER_ID;
+    byAuthor.set(author, [...(byAuthor.get(author) ?? []), point.id]);
+  }
+  let removed = 0;
+  for (const [userId, ids] of byAuthor) {
+    const deleted = await withAudit(db, { userId, source: "retention" }, (tx) =>
+      tx
+        .deleteFrom("restorePoints")
+        .where("id", "in", ids)
+        .returning("fileKey")
+        .execute(),
+    );
+    await deleteFiles(
+      files,
+      deleted.map((point) => point.fileKey),
+      onFileError,
+    );
+    removed += deleted.length;
+  }
+  return removed;
 }

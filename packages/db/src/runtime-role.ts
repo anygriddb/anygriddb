@@ -68,7 +68,9 @@ export async function grantRuntimeRole(
       (table) =>
         `revoke insert, update, delete, truncate on "${table}" from ${who}`,
     ),
-    `revoke update, truncate on "auth_events" from ${who}`,
+    // The sign-in trail is added to; its purge is the owner's own
+    // (`ag_purge_auth_events`), which writes what it took (ADR 0154).
+    `revoke update, delete, truncate on "auth_events" from ${who}`,
     `revoke insert, update, delete, truncate on "schema_migrations" from ${who}`,
     `grant usage on schema graphile_worker to ${who}`,
     `grant all on all tables in schema graphile_worker to ${who}`,

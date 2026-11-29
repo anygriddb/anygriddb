@@ -30,6 +30,7 @@ const SIEM_ACTIONS = new Set<AuthAction>([
   "install_token_used",
   "tokens_revoked",
   "sso_unlinked",
+  "trail_purged",
 ]);
 export type SiemRow = {
   url: string;

@@ -88,11 +88,11 @@ Administrators can also keep invitations to the organization's domains, keep bas
 
 Sign-ins, refused sign-ins, sign-outs, and what an administrator does to an account (ended sessions, removed second factors, revoked tokens, unlocks, reset links, a corrected name or address) go to the `auth_events` trail, with the acting administrator and the client address but never an email, a password, or a token: a corrected address is recorded as a change, without the old or the new one (an identity provider keeps the name and address of the accounts it provisions). Each setting an administrator changes goes there too, by name.
 
-It is append-only, kept six months to a year as the instance says, and cleared of an erased account's ids and addresses (ADRs 0042, 0043). Administration > Audit log > Sign-ins shows it. Row and catalog changes stay in the separate `audit_events` trail.
+It is append-only, kept six months to a year as the instance says, and cleared of an erased account's ids and addresses (ADRs 0042, 0043). Its purge is the database owner's, never less than the retention set, and writes on the trail how many events went, under the administrator who chose the retention (ADR 0154). Administration > Audit log > Sign-ins shows it. Row and catalog changes stay in the separate `audit_events` trail.
 
 ### What the application's database account can do
 
-Under Compose the application signs in to PostgreSQL as a role that owns no table. A one-shot service alone holds the owner's credentials, for the migrations. Stolen, the application's account cannot rewrite the change trail, the signatures, or the sign-in trail, or change or remove a value a locked or signed row holds. It could still add an event or a signature in someone's name, since the application says who acts. Unlocking a row, dropping a table, erasing an account, or purging events past a year each leave an event it cannot remove (ADR 0119).
+Under Compose the application signs in to PostgreSQL as a role that owns no table. A one-shot service alone holds the owner's credentials, for the migrations. Stolen, the application's account cannot rewrite the change trail, the signatures, or the sign-in trail, or change or remove a value a locked or signed row holds. It could still add an event or a signature in someone's name, since the application says who acts. Unlocking a row, dropping a table, erasing an account, or purging events past a year each leave an event it cannot remove (ADR 0119), and it deletes nothing from the sign-in trail (ADR 0154).
 
 ### A copy of the change trail out of the database's reach
 

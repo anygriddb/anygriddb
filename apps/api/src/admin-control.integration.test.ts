@@ -143,8 +143,15 @@ describe("instance controls", () => {
         .where("id", "=", first?.id ?? "")
         .execute(),
     ).rejects.toThrow(/append-only/);
+    // The application deletes nothing from it: only the owner's purge does.
     await expect(
       db
+        .deleteFrom("authEvents")
+        .where("id", "=", first?.id ?? "")
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      ownerDb
         .deleteFrom("authEvents")
         .where("id", "=", first?.id ?? "")
         .execute(),
@@ -159,6 +166,14 @@ describe("instance controls", () => {
       .execute();
     expect(await purgeAuthEvents(db, 365)).toBe(1);
     expect(await purgeAuthEvents(db, 365)).toBe(0);
+    // The purge is on the trail itself: what it took, under who chose
+    // how long the trail is kept (nobody here: the instance's default).
+    const purges = await db
+      .selectFrom("authEvents")
+      .select(["actorId", "userId", "detail"])
+      .where("action", "=", "trail_purged")
+      .execute();
+    expect(purges).toEqual([{ actorId: null, userId: null, detail: "1" }]);
   });
 
   it("lets only administrators in during maintenance", async () => {
