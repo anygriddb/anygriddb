@@ -25,6 +25,7 @@ import {
   roleGrants,
   rowsAggregateInputSchema,
   rowsGetInputSchema,
+  rowsPrintInputSchema,
   rowsReadInputSchema,
   setLinksInputSchema,
   setStatusInputSchema,
@@ -79,6 +80,8 @@ import {
 } from "../data/rows.js";
 import { revertRow } from "../services/revert-row.js";
 import { loadView } from "../data/views.js";
+import { recordExport } from "../data/export-audit.js";
+import { readViewPrint } from "../data/view-print.js";
 import { publishCatalog } from "../realtime/channels.js";
 import { enrichAttachments } from "../attachments.js";
 import {
@@ -384,6 +387,39 @@ export const rowsRouter = t.router({
           }
           return { values: input.items.map(() => null) };
         }
+      }),
+    ),
+  /**
+   * A view printed (ADR 0153): its rows whole, for a person at a screen,
+   * who may take them out of the base. Kept on the change trail as an
+   * export is, with how many rows it held.
+   */
+  print: asking({ asks: ["rows.read", "data.export"] })
+    .input(rowsPrintInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const access = await guardTable(ctx, input.tableId, "rows.read");
+        assertGrants(access.role, "data.export");
+        const { engine } = await engineFor(ctx, access);
+        const printed = await readViewPrint(
+          ctx.db,
+          engine,
+          access.user.id,
+          input,
+          ctx.readBudget,
+        );
+        await recordExport(ctx.db, {
+          userId: access.user.id,
+          tableId: access.table.id,
+          source: "web",
+          export: {
+            kind: "print",
+            format: "print",
+            rows: printed.rows.length,
+            ...(input.viewId ? { viewId: input.viewId } : {}),
+          },
+        });
+        return printed;
       }),
     ),
   insert: asking({ asks: ["rows.write"] })

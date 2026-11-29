@@ -483,6 +483,8 @@ export {
   revokeApiTokenInputSchema,
   rowIdSchema,
   rowsAggregateInputSchema,
+  rowsPrintInputSchema,
+  MAX_PRINT_ROWS,
   rowsGetInputSchema,
   rowsReadInputSchema,
   MAX_LINKS_WRITTEN,
@@ -540,6 +542,8 @@ export {
   MAX_VIEW_GROUPS,
   MAX_VIEW_SORTS,
   normalizeViewConfig,
+  type PageSettings,
+  pageSettingsSchema,
   pruneViewConfig,
   stripColumnFromConfig,
   type ViewConfig,
@@ -548,6 +552,7 @@ export {
   type ViewConfigPatch,
   viewFilter,
   type ViewType,
+  withPageSettings,
   withRequiredFormFields,
 } from "./view-config";
 

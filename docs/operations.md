@@ -343,6 +343,7 @@ away a role, an invitation, and the members' list ask a person.
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | A token: REST API, MCP, an application                                | `api.access`, then what each call asks; reading rows: `data.export` too |
 | A view's file, a calendar feed, a base's snapshot                     | `data.export` (snapshot: and `base.manage`)                             |
+| A view printed (never by a token)                                     | `data.export`                                                           |
 | A view's public link (a form's asks `publish` alone)                  | `publish`, `data.export`                                                |
 | A base's public link                                                  | `base.manage`, `publish`, `data.export`                                 |
 | A webhook                                                             | `webhooks.manage`, `data.export`                                        |

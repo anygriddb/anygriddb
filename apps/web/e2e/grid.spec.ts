@@ -1024,6 +1024,31 @@ test.describe("a gallery, a timeline, a kanban, and a map past their first page"
     expect(lines).toHaveLength(1_101);
     expect(lines.at(-1)).toContain("c1100");
 
+    // Printed whole, its 1,100 rows read at once, and drawn alone on the
+    // sheets (ADR 0153). The print dialog is the browser's: it stands in.
+    await page.evaluate(() => {
+      window.print = () => {
+        document.body.dataset.printed = "yes";
+      };
+    });
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Print the view" }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+    const sheet = page.locator("[data-print-root]");
+    await expect(sheet.locator("tbody tr")).toHaveCount(1_100);
+    await expect(sheet.locator("header")).toContainText("1,100 rows");
+    await expect(sheet.locator("header")).toContainText(
+      "Printed by Gallery Keeper",
+    );
+    await expect(sheet.locator("tbody tr").last()).toContainText("c1100");
+    await page.emulateMedia({ media: "print" });
+    await expect(sheet).toBeVisible();
+    await expect(page.locator("#root")).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("#root")).toBeVisible();
+
     const newView = async (type: string) => {
       await page.getByRole("button", { name: "New view" }).click();
       await page.getByRole("menuitem", { name: type }).first().click();

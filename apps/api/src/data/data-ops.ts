@@ -45,11 +45,13 @@ import { moveTableToFolder } from "./folders.js";
 import { liveView, trashedColumnNames } from "./live.js";
 import { addRelation, setLinks } from "./relations.js";
 import {
+  inOneSnapshot,
   readPage,
   writeColumns,
   type RowRecord,
   type WriteContext,
 } from "./rows.js";
+import type { ReadBudget } from "../read-budget.js";
 import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
 import { updateExternalRows } from "../sources/writes.js";
 import { addColumn, insertTable, setPrimaryColumn } from "./schema-ops.js";
@@ -282,9 +284,11 @@ type ReadAllSpec = Omit<ReadSpec, "limit" | "offset" | "fields" | "after">;
  * order, page after page by their key. Without sorts, each page starts
  * after the last row of the one before, by its key or its place, and is
  * found by the index: an offset walks every row before it, and a
- * table's last pages took longest. A table past `max` rows
+ * table's last pages took longest. Rows grouped come in their groups'
+ * order, as a grouped grid shows them. A table past `max` rows
  * (`MAX_COPY_ROWS`) is refused with `over`, never cut there: a file or a
- * copy short of its last rows would read as whole.
+ * copy short of its last rows would read as whole. What a request holds
+ * of the rows it keeps is counted against its `budget`, when it has one.
  */
 export async function readAll(
   db: Database,
@@ -294,17 +298,11 @@ export async function readAll(
   base: ReadAllSpec = {},
   max: number = MAX_COPY_ROWS,
   over: ErrorCode = "too_many_rows",
+  budget?: ReadBudget,
 ): Promise<void> {
-  const live = engine.table.external && !engine.table.external.synced;
-  const limits = { max, over };
-  if (live || db.isTransaction) {
-    return readPages(db, engine, fields, onPage, base, limits);
-  }
-  return db
-    .transaction()
-    .setIsolationLevel("repeatable read")
-    .setAccessMode("read only")
-    .execute((tx) => readPages(tx, engine, fields, onPage, base, limits));
+  return inOneSnapshot(db, engine, (within) =>
+    readPages(within, engine, fields, onPage, base, { max, over, budget }),
+  );
 }
 
 async function readPages(
@@ -313,11 +311,18 @@ async function readPages(
   fields: string[],
   onPage: (rows: RowRecord[]) => void | Promise<void>,
   base: ReadAllSpec,
-  { max, over }: { max: number; over: ErrorCode },
+  {
+    max,
+    over,
+    budget,
+  }: { max: number; over: ErrorCode; budget: ReadBudget | undefined },
 ): Promise<void> {
   const external = engine.table.external;
   const byKey =
-    !external?.synced && (base.sort?.length ?? 0) === 0 && !base.newestFirst;
+    !external?.synced &&
+    (base.sort?.length ?? 0) === 0 &&
+    (base.groupBy?.length ?? 0) === 0 &&
+    !base.newestFirst;
   let after: string | undefined;
   for (let offset = 0; offset < max; offset += PAGE) {
     const limit = Math.min(PAGE, max - offset);
@@ -325,12 +330,15 @@ async function readPages(
       ...base,
       limit,
       fields,
-      groupBy: undefined,
       place: byKey && !external,
     };
     if (!byKey) spec.offset = offset;
     else if (after !== undefined) spec.after = after;
-    const page = await readPage(db, engine, spec, { total: false });
+    const page = await readPage(db, engine, spec, {
+      total: false,
+      groups: "none",
+      ...(budget ? { budget } : {}),
+    });
     // Where the next page starts, then the rows as any read gives them.
     const last = page.rows.at(-1);
     const next = !last ? "" : external ? last.id : rowAfter(last);
@@ -339,10 +347,13 @@ async function readPages(
     if (page.rows.length < limit) return;
     after = next;
   }
-  const next: ReadSpec = { ...base, limit: 1, fields: [], groupBy: undefined };
+  const next: ReadSpec = { ...base, limit: 1, fields: [] };
   if (!byKey) next.offset = max;
   else if (after !== undefined) next.after = after;
-  const beyond = await readPage(db, engine, next, { total: false });
+  const beyond = await readPage(db, engine, next, {
+    total: false,
+    groups: "none",
+  });
   if (beyond.rows.length > 0) throw new AppError(over);
 }
 

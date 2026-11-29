@@ -273,6 +273,7 @@ export const LIMITS = {
   "read.offset": fixed("rows", 10_000_000, "request"),
   "chart.histogram_bins": fixed("items", 40, "view", "code", "display"),
   "pivot.columns": fixed("items", 50, "view", "code", "display"),
+  "print.rows": fixed("rows", 5000, "view"),
   "display.table_activity": fixed("items", 8, "view", "code", "display"),
   // What a cell, a formula, a filter and a view hold.
   "formula.lookup_hops": fixed("levels", 15, "request"),

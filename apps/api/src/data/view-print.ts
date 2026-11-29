@@ -1,0 +1,160 @@
+/**
+ * A view printed (ADR 0153): its rows whole, read once, as its reader may
+ * read them, with the totals its footer shows over the same rows. On
+ * AnyGridDB's own database the count, the rows and the totals are read in
+ * one snapshot; a client's database, one statement after another. A view
+ * past `print.rows` is refused whole: a print short of its last rows would
+ * read as whole.
+ */
+import {
+  AppError,
+  type EngineCatalog,
+  type FilterGroup,
+  MAX_PRINT_ROWS,
+  type PageSettings,
+  type RowSort,
+  viewConfigForReader,
+} from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import { enrichAttachments } from "../attachments.js";
+import { readAll } from "./data-ops.js";
+import type { ReadBudget } from "../read-budget.js";
+import {
+  aggregateRows,
+  type GroupRow,
+  inOneSnapshot,
+  readPage,
+  type RowRecord,
+} from "./rows.js";
+import { viewReading } from "./view-read.js";
+
+export type ViewPrint = {
+  /** The fields printed, in the view's order. */
+  fields: string[];
+  /** What the rows were read under, for the print to say. */
+  filter: FilterGroup | null;
+  sort: RowSort[];
+  search: string | null;
+  /** What the rows are grouped by, outermost first. */
+  groupBy: RowSort[];
+  /** Each group, with its rows' count and where they start. */
+  groups: GroupRow[];
+  rows: RowRecord[];
+  /** The view's footer: each field's figure, over every row printed. */
+  totals: Array<{ column: string; fn: string; value: unknown }>;
+  /** When the rows were read. */
+  readAt: string;
+};
+
+export async function readViewPrint(
+  db: Database,
+  engine: EngineCatalog,
+  userId: string,
+  query: {
+    viewId?: string | undefined;
+    search?: string | undefined;
+    timeZone?: string | undefined;
+    settings?: PageSettings | undefined;
+  },
+  /** What the request may hold of the rows it reads (ADR 0110). */
+  budget?: ReadBudget,
+): Promise<ViewPrint> {
+  const { spec, config, columns } = await viewReading(
+    db,
+    engine,
+    userId,
+    query,
+  );
+  // A button acts on its row: there is nothing of it to print.
+  const printed = columns.filter((column) => column.fieldType !== "button");
+  if (printed.length === 0) throw new AppError("export_no_columns");
+  const names = printed.map((column) => column.name);
+  const hidden = new Set(
+    engine.table.columns
+      .filter((column) => engine.access?.hidden(engine.table.id, column.name))
+      .map((column) => column.name),
+  );
+  const seen = (name: string) =>
+    engine.table.columns.some((column) => column.name === name) &&
+    !hidden.has(name);
+  // What the print says it was read under names no field hidden from its
+  // reader, nor a value a condition on one holds.
+  const said = viewConfigForReader(
+    {
+      ...(spec.filter ? { filter: spec.filter } : {}),
+      sort: [...(spec.sort ?? [])],
+    },
+    hidden,
+  );
+  // A group by a field the reader may not see would print its values.
+  const groupBy = (config?.groupBy ?? []).filter((group) => seen(group.column));
+  const totals = Object.entries(config?.aggregations ?? {})
+    .filter(([column]) => names.includes(column))
+    .map(([column, fn]) => ({ column, fn }));
+  const fields = [
+    ...new Set([...names, ...groupBy.map((group) => group.column)]),
+  ];
+  const files = printed
+    .filter((column) => column.fieldType === "attachment")
+    .map((column) => column.name);
+  // Counted first, exactly, as it is read (a search looks in the fields
+  // printed): a view too large is refused before a row of it is read. Out
+  // of the snapshot: a count stopped by its time limit falls back to an
+  // estimate, and would have ended the transaction it ran in.
+  const counted = await readPage(
+    db,
+    engine,
+    { ...spec, limit: 1, fields },
+    { total: true, exact: true, groups: "none" },
+  );
+  if ((counted.total ?? 0) > MAX_PRINT_ROWS) {
+    throw new AppError("print_too_large");
+  }
+  const held = budget ? { budget } : {};
+  return inOneSnapshot(db, engine, async (within) => {
+    const rows: RowRecord[] = [];
+    await readAll(
+      within,
+      engine,
+      fields,
+      (page) => {
+        rows.push(...page);
+      },
+      { ...spec, groupBy },
+      MAX_PRINT_ROWS,
+      "print_too_large",
+      budget,
+    );
+    // Where each group starts, as a grouped grid places its headers.
+    const groups =
+      groupBy.length > 0
+        ? (
+            await readPage(
+              within,
+              engine,
+              { ...spec, groupBy, limit: 1, fields },
+              { total: false, groups: "starts", ...held },
+            )
+          ).groups
+        : [];
+    await enrichAttachments(within, engine.table.id, files, rows);
+    const values =
+      totals.length > 0
+        ? await aggregateRows(within, engine, { ...spec, fields }, totals)
+        : [];
+    return {
+      fields: names,
+      filter: said.filter ?? null,
+      sort: said.sort ?? [],
+      search: spec.search ?? null,
+      groupBy,
+      groups,
+      rows,
+      totals: totals.map((item, index) => ({
+        ...item,
+        value: values[index] ?? null,
+      })),
+      readAt: new Date().toISOString(),
+    };
+  });
+}

@@ -1,5 +1,4 @@
 import { declaredRoute } from "./access/routes.js";
-import { rulesOwner } from "./data/acting-context.js";
 import { once } from "node:events";
 import { createReadStream, createWriteStream, type WriteStream } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -8,12 +7,10 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
   type Permission,
-  andFilters,
   AppError,
   type Binding,
   cellText,
   effectiveTableRole,
-  type EngineCatalog,
   type EngineColumn,
   type ErrorCode,
   EXPORT_FORMATS,
@@ -21,14 +18,10 @@ import {
   type ExportJobInput,
   exportJobInputSchema,
   MAX_SNAPSHOT_ARCHIVE_BYTES,
-  normalizeViewConfig,
-  pruneViewConfig,
-  type ReadSpec,
   roleFor,
   snapshotSummary,
   toCsv,
   toCsvRows,
-  viewFilter,
 } from "@anygriddb/core";
 import { granted, holds } from "./access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -48,13 +41,8 @@ import { SESSION_COOKIE } from "./auth/session.js";
 import { MAX_COPY_ROWS, readAll } from "./data/data-ops.js";
 import type { TableRow } from "./data/engine.js";
 import { stageImport } from "./data/import-commit.js";
-import {
-  listCollaborators,
-  readPage,
-  safeTimeZone,
-  type RowRecord,
-} from "./data/rows.js";
-import { loadView } from "./data/views.js";
+import { listCollaborators, readPage, type RowRecord } from "./data/rows.js";
+import { viewReading } from "./data/view-read.js";
 import {
   detectImportFormat,
   IMPORT_LIMITS,
@@ -162,22 +150,6 @@ async function loadTable(
 /* ------------------------------------------------------------------ */
 /* Export                                                              */
 /* ------------------------------------------------------------------ */
-
-/** Visible columns of a view, in its order; every column without a view. */
-export function exportColumns(
-  engine: EngineCatalog,
-  config: { fieldOrder?: string[]; hiddenFields?: string[] } | null,
-): EngineColumn[] {
-  const all = engine.table.columns;
-  if (!config) return [...all];
-  const order = config.fieldOrder ?? [];
-  const hidden = new Set(config.hiddenFields ?? []);
-  const ranked = [
-    ...order.flatMap((name) => all.filter((column) => column.name === name)),
-    ...all.filter((column) => !order.includes(column.name)),
-  ];
-  return ranked.filter((column) => !hidden.has(column.name));
-}
 
 /**
  * A cell as exported: people by name, links and attachments by label,
@@ -441,35 +413,12 @@ export async function exportTable(
   },
 ): Promise<{ rows: number; size: number }> {
   const { engine } = await readerEngine(deps.db, table.id, actor);
-  let spec: Omit<ReadSpec, "limit"> = {
-    search: query.search,
-    timeZone: safeTimeZone(query.timeZone),
-    me: rulesOwner(actor.userId),
-  };
-  let config: ReturnType<typeof normalizeViewConfig> | null = null;
-  if (query.viewId) {
-    const view = await loadView(deps.db, query.viewId);
-    if (
-      view.tableId !== table.id ||
-      (view.ownerId && view.ownerId !== actor.userId)
-    ) {
-      throw new AppError("invalid_view");
-    }
-    config = pruneViewConfig(
-      normalizeViewConfig(view.config, view.viewType),
-      new Set(engine.table.columns.map((column) => column.name)),
-    );
-    spec = {
-      ...spec,
-      filter: andFilters(viewFilter(config)),
-      sort: config.sort,
-      search: query.search ?? config.search,
-    };
-  }
-  const columns = exportColumns(engine, config).filter(
-    (column) => !engine.access?.hidden(engine.table.id, column.name),
+  const { spec, columns } = await viewReading(
+    deps.db,
+    engine,
+    actor.userId,
+    query,
   );
-  if (columns.length === 0) throw new AppError("export_no_columns");
   // Counted as it is read: a search looks in the fields the file holds.
   // Exactly, since the statistics of a table grown since its last analysis
   // say fewer rows than it holds; the read refuses past the ceiling still.

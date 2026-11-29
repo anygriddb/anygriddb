@@ -56,7 +56,7 @@ import { useTable } from "../table/table-context";
 import { CommentBody, MentionTextarea } from "./mention-input";
 import { usePanelFocus } from "./panel-focus";
 import { panelDrawing } from "./panel-value";
-import { printRecord } from "./print-record";
+import { printAlone } from "../../lib/print-alone";
 import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
 import { canSubmitRow, rowLets } from "./row-status-model";
 import { useTableCircuit } from "./use-table-circuit";
@@ -773,7 +773,7 @@ export function RecordPanel({
     if (!printing) return;
     const done = () => setPrinting(false);
     window.addEventListener("afterprint", done, { once: true });
-    printRecord(window);
+    printAlone(window, "record");
     return () => window.removeEventListener("afterprint", done);
   }, [printing]);
   const [tab, setTab] = useState<"comments" | "history">("comments");

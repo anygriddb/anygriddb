@@ -117,6 +117,7 @@ msgstr "(date1, date2)"
 
 #: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
+#: components/table/view-print.tsx
 #: components/views/row-cards.tsx
 msgid "(empty)"
 msgstr "(vide)"
@@ -526,8 +527,8 @@ msgid "{0, plural, one {# row, file available for 24 h} other {# rows, file avai
 msgstr "{0, plural, one {# ligne, fichier disponible 24 h} other {# lignes, fichier disponible 24 h}}"
 
 #. placeholder {0}: item.rows
+#. placeholder {0}: line.count
 #. placeholder {0}: point.rows
-#. placeholder {0}: props.total
 #: components/admin/sources-tab.tsx
 #: components/admin/trails.tsx
 #: components/dashboards/view-widget.tsx
@@ -535,6 +536,7 @@ msgstr "{0, plural, one {# ligne, fichier disponible 24 h} other {# lignes, fich
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/new-base-dialog.tsx
+#: components/table/view-print.tsx
 #: components/views/list-view.tsx
 msgid "{0, plural, one {# row} other {# rows}}"
 msgstr "{0, plural, one {# ligne} other {# lignes}}"
@@ -839,6 +841,10 @@ msgstr "{field} :"
 #: components/fields/cell-editor.tsx
 msgid "{field}: “{date}” does not exist. Nothing was saved."
 msgstr "{field} : « {date} » n’existe pas. Rien n’a été enregistré."
+
+#: components/table/view-print.tsx
+msgid "{field}: {value}"
+msgstr "{field} : {value}"
 
 #. placeholder {0}: preview.total
 #: components/table/import-dialog.tsx
@@ -2172,6 +2178,10 @@ msgstr "Une vue"
 msgid "A view's rows, as {format}"
 msgstr "Les lignes d’une vue, en {format}"
 
+#: components/admin/trails.tsx
+msgid "A view's rows, printed"
+msgstr "Les lignes d’une vue, imprimées"
+
 #: components/fields/field-meta.tsx
 msgid "A web address, as a link"
 msgstr "Une adresse web, en lien"
@@ -3167,6 +3177,7 @@ msgid "An owner's role does not end: a base keeps an owner"
 msgstr "Le rôle d’un propriétaire ne prend pas fin : une base garde un propriétaire"
 
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "and"
 msgstr "et"
@@ -3378,6 +3389,10 @@ msgstr "Comme sur la base"
 #: components/dashboards/dashboard-board.tsx
 msgid "As the field orders them"
 msgstr "Dans l’ordre du champ"
+
+#: components/table/view-print.tsx
+msgid "ascending"
+msgstr "croissant"
 
 #: lib/errors.ts
 msgid "Ask an administrator to reset your password"
@@ -4140,6 +4155,7 @@ msgstr "Case à cocher"
 
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "checked"
 msgstr "coché"
@@ -5411,6 +5427,10 @@ msgstr "Refuser"
 msgid "Department"
 msgstr "Département"
 
+#: components/table/view-print.tsx
+msgid "descending"
+msgstr "décroissant"
+
 #: components/table/view-tabs.tsx
 msgid "Describe the view"
 msgstr "Décrire la vue"
@@ -5998,6 +6018,7 @@ msgid "ERROR"
 msgstr "ERREUR"
 
 #: components/grid/grid-cell.tsx
+#: components/table/view-print.tsx
 msgid "error, {error}"
 msgstr "erreur, {error}"
 
@@ -6584,6 +6605,10 @@ msgstr "Filtrer par nom"
 #: components/grid/grid-header.tsx
 msgid "Filter by this field"
 msgstr "Filtrer sur ce champ"
+
+#: components/table/view-print.tsx
+msgid "Filter: {filter}"
+msgstr "Filtre : {filter}"
 
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
@@ -7185,6 +7210,7 @@ msgstr "Voici l’adresse de ce webhook. Copiez-la maintenant : elle ne sera pl
 #: components/grid/grid-cell.tsx
 #: components/public/public-view.tsx
 #: components/settings/table-rules-panel.tsx
+#: components/table/view-print.tsx
 msgid "Hidden"
 msgstr "Masqué"
 
@@ -8739,6 +8765,7 @@ msgid "MCP (AI)"
 msgstr "MCP (IA)"
 
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "Me"
 msgstr "Moi"
@@ -10336,6 +10363,7 @@ msgid "Options an import adds to a field"
 msgstr "Options qu’un import ajoute à un champ"
 
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "or"
 msgstr "ou"
@@ -10754,6 +10782,10 @@ msgstr "Envoie vers une API Apprise. Les adresses de destination sont un secret 
 msgid "Preparing the import…"
 msgstr "Préparation de l’import…"
 
+#: components/table/use-view-print.ts
+msgid "Preparing the print…"
+msgstr "Préparation de l’impression…"
+
 #: components/fields/cell-editor.tsx
 #: components/fields/cell-value.tsx
 #: components/settings/table-rules-panel.tsx
@@ -10792,6 +10824,14 @@ msgstr "Champ principal"
 #: components/record/record-panel.tsx
 msgid "Print the row"
 msgstr "Imprimer la fiche"
+
+#: components/table/view-toolbar.tsx
+msgid "Print the view"
+msgstr "Imprimer la vue"
+
+#: components/table/view-print.tsx
+msgid "Printed by {name} on {when}"
+msgstr "Imprimé par {name} le {when}"
 
 #: components/admin/notifications-tab.tsx
 msgid "Private networks"
@@ -12103,6 +12143,10 @@ msgid "Rows in “{state}” ({count}) move to"
 msgstr "Les lignes de « {state} » ({count}) vont vers"
 
 #: components/admin/limits-tab.tsx
+msgid "Rows of a printed view"
+msgstr "Lignes d’une vue imprimée"
+
+#: components/admin/limits-tab.tsx
 msgid "Rows of a synced copy"
 msgstr "Lignes d’une copie synchronisée"
 
@@ -12462,6 +12506,10 @@ msgstr "Rechercher dans les lignes"
 #: components/table/view-toolbar.tsx
 msgid "Search this view"
 msgstr "Rechercher dans la vue"
+
+#: components/table/view-print.tsx
+msgid "Search: {search}"
+msgstr "Recherche : {search}"
 
 #: components/record/circuit-labels.ts
 msgid "Second approval"
@@ -13337,6 +13385,10 @@ msgstr "Trier Z → A"
 #: components/table/view-toolbar.tsx
 msgid "Sorted by {0, plural, one {# field} other {# fields}}"
 msgstr "Trié par {0, plural, one {# champ} other {# champs}}"
+
+#: components/table/view-print.tsx
+msgid "Sorted by {sort}"
+msgstr "Triée par {sort}"
 
 #: components/admin/limits-tab.tsx
 msgid "Sorts of a view"
@@ -15713,6 +15765,10 @@ msgid "This value holds more digits than a field can be given back: it was left 
 msgstr "Cette valeur a plus de chiffres qu’un champ ne peut en reprendre : elle est restée telle quelle"
 
 #: lib/errors.ts
+msgid "This view has more rows than one print holds: filter it, or export it"
+msgstr "Cette vue a plus de lignes qu’une impression n’en tient : filtrez-la, ou exportez-la"
+
+#: lib/errors.ts
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "Cette vue a plus de lignes que l’instance n’en exporte d’un coup : filtrez-la d’abord"
 
@@ -16149,6 +16205,7 @@ msgstr "Inchangé"
 
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
+#: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx
 msgid "unchecked"
 msgstr "non coché"

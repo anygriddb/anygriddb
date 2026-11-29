@@ -12,8 +12,9 @@ const READ_ONLY_CALLS: ReadonlySet<string> = new Set(["jobs.startExport"]);
 
 /**
  * Refused to every token: what brings the account into a base, an address
- * that goes on serving rows once the token is revoked, and the list of the
- * account's tokens, which names the bases each one reaches.
+ * that goes on serving rows once the token is revoked, the list of the
+ * account's tokens, which names the bases each one reaches, and a view's
+ * print, made for a person at a screen (a token exports instead).
  */
 const SESSION_ONLY: ReadonlySet<string> = new Set([
   "auth.tokens",
@@ -24,6 +25,7 @@ const SESSION_ONLY: ReadonlySet<string> = new Set([
   "catalog.createBaseShare",
   "catalog.renewCalendarFeed",
   "catalog.revokeCalendarFeed",
+  "rows.print",
 ]);
 
 /** What lists or changes the whole account, every base together. */

@@ -229,6 +229,16 @@ describe("what takes rows out of a base", () => {
     }
   });
 
+  it("prints a view only for who may export, and never by a token", async () => {
+    const print = (who: TestBrowser, headers: Record<string, string> = {}) =>
+      who.call(headers).rows.print({ tableId: ids.samples, viewId: ids.grid });
+    expect(await errorCode(print(member))).toBe("access_denied");
+    expect((await print(exporter)).rows).toHaveLength(1);
+    expect(await errorCode(print(exporter, await bearer(ids.exporter)))).toBe(
+      "access_denied",
+    );
+  });
+
   it("makes a view's link only for who may export, and opens it only while they may", async () => {
     expect(
       await errorCode(member.call().catalog.createShare({ viewId: ids.grid })),

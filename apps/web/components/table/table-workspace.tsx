@@ -53,8 +53,10 @@ import { useRecordPanel } from "./use-record-panel";
 import { useRowWrites } from "./use-row-writes";
 import { useUndoKeys } from "./use-undo-keys";
 import { useViewExport } from "./use-view-export";
+import { useViewPrint } from "./use-view-print";
 import { useViewRows } from "./use-view-rows";
 import { useViewSettings } from "./use-view-settings";
+import { PrintedView } from "./view-print";
 import { ViewToolbar, type ViewPatch } from "./view-toolbar";
 
 /** A table not read yet has no field: one list, the same every time. */
@@ -297,6 +299,39 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     viewId: activeView?.id,
     search,
   });
+  // A print holds what the page shows: the fields and figures it holds,
+  // and the rows it chooses when it holds its own filter or order, as its
+  // reads say them (`rowsQuery`).
+  const { local } = settings;
+  const ownRows =
+    local.filter !== undefined ||
+    local.sort !== undefined ||
+    local.groupBy !== undefined ||
+    local.filtersDisabled !== undefined;
+  const viewPrint = useViewPrint({
+    tableId,
+    viewId: activeView?.id,
+    viewName: activeView?.name,
+    search,
+    settings: {
+      layout: {
+        fieldOrder: config.fieldOrder,
+        hiddenFields: config.hiddenFields,
+        // Only a grid has a footer to total its rows.
+        aggregations: isGrid ? config.aggregations : undefined,
+      },
+      ...(ownRows
+        ? {
+            rows: {
+              filter: config.filter,
+              filtersDisabled: config.filtersDisabled,
+              sort: config.sort,
+              groupBy: isGrid ? config.groupBy : undefined,
+            },
+          }
+        : {}),
+    },
+  });
 
   function onHeaderAction(action: string, column: CatalogColumn) {
     const patch = fieldMenuPatch(action, column, { config, visible });
@@ -429,6 +464,11 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           onUndo={writes.undo}
           onRedo={writes.redo}
           onExport={may("data.export") ? exportView : undefined}
+          onPrint={
+            may("data.export") && viewType !== "form"
+              ? () => void viewPrint.printView()
+              : undefined
+          }
           // Imports, the row trash, and automations stay with AnyGridDB's
           // own tables for now.
           onImport={
@@ -672,6 +712,14 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           askReason={() => reason.ask(reason.everyField)}
           onClose={() => setTrashOpen(false)}
           onRestored={() => rows.refresh()}
+        />
+      ) : null}
+      {viewPrint.printed ? (
+        <PrintedView
+          printed={viewPrint.printed.sheet}
+          baseName={base.name}
+          viewName={viewPrint.printed.viewName}
+          printedBy={session.data?.displayName ?? ""}
         />
       ) : null}
       {newRow.filling ? (

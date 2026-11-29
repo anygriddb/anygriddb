@@ -269,6 +269,8 @@ export const ERRORS = {
   restore_points_full: [BAD, "Too many restore points"],
   unknown_restore_point: [BAD, "Unknown restore point"],
   export_too_large: [BAD, "Too many rows to export"],
+  /** A view past what one print holds (`print.rows`), refused whole. */
+  print_too_large: [BAD, "Too many rows to print"],
   /** Nothing the reader may see in this table or view: no file to write. */
   export_no_columns: [BAD, "No column to export"],
   import_too_large: [BAD, "Too many rows to import"],
