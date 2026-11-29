@@ -115,6 +115,7 @@ run_case() {
     --seconds "$SECONDS_LOAD" \
     --concurrency "$CONCURRENCY" \
     --api-rps "$API_RPS" \
+    --account "$ROOT/data/vps/${profile}-account.json" \
     --out "$out" || load_rc=$?
   if [[ ! -f "$out" ]]; then
     printf '%s\n' "{\"started\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"baseUrl\":\"$BASE_URL\",\"load\":null,\"error\":\"load_failed\",\"exitCode\":$load_rc}" >"$out"
@@ -143,13 +144,16 @@ ram_pressure() {
 for profile in "${PROFILES[@]}"; do
   echo "---- profile $profile ----" >&2
   "$SCRIPT_DIR/down.sh" --volumes >/dev/null 2>&1 || true
+  # A new stack has no account: the harness makes its own again.
+  rm -f "$ROOT/data/vps/${profile}-account.json"
   "$SCRIPT_DIR/up.sh" "$profile"
+  # Every compose call of the cases below reads the profile.
+  export VPS_PROFILE="$profile"
+  ensure_env
 
   run_case "$profile" "baseline"
 
   echo "noisy neighbor" >&2
-  export VPS_PROFILE="$profile"
-  ensure_env
   compose --profile noisy up -d neighbor
   sleep 2
   run_case "$profile" "noisy"

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
-import { percentile, summarizeLatencies } from "./load.mjs";
+import { accountFor, percentile, summarizeLatencies } from "./load.mjs";
 
 describe("percentile", () => {
   it("returns null for an empty series", () => {
@@ -25,5 +28,53 @@ describe("summarizeLatencies", () => {
     assert.equal(summary.max, 50);
     assert.equal(summary.p50, 30);
     assert.ok(summary.p95 >= 40);
+  });
+});
+
+describe("accountFor", () => {
+  const account = {
+    email: "vps@example.com",
+    baseId: "b",
+    tableId: "t",
+    token: "ag_x",
+  };
+
+  it("makes the account once, then takes it back for the same instance", async () => {
+    const path = join(
+      mkdtempSync(join(tmpdir(), "vps-")),
+      "entry-account.json",
+    );
+    let made = 0;
+    const make = async () => {
+      made += 1;
+      return account;
+    };
+    assert.deepEqual(
+      await accountFor("https://localhost:3100", path, make),
+      account,
+    );
+    assert.equal(statSync(path).mode & 0o777, 0o600);
+    const again = await accountFor("https://localhost:3100", path, make);
+    assert.equal(again.token, "ag_x");
+    assert.equal(made, 1);
+  });
+
+  it("makes a new one for another instance than the one it kept", async () => {
+    const path = join(
+      mkdtempSync(join(tmpdir(), "vps-")),
+      "entry-account.json",
+    );
+    await accountFor("https://localhost:3100", path, async () => account);
+    const other = { ...account, token: "ag_y" };
+    const got = await accountFor(
+      "https://localhost:3200",
+      path,
+      async () => other,
+    );
+    assert.equal(got.token, "ag_y");
+    assert.equal(
+      JSON.parse(readFileSync(path, "utf8")).baseUrl,
+      "https://localhost:3200",
+    );
   });
 });

@@ -122,4 +122,4 @@ no command line and no access to the database.
 - SDK, secrets CLI, and Helm in this tree
 - AnyGridDB's own store on anything but PostgreSQL (ADR 0003). MySQL, MariaDB, SQL Server, and Oracle come in as external sources (ADRs 0006, 0024)
 - A paid or enterprise build
-- MinIO (abandoned upstream), or any non-OSI default
+- An object store in the stack that is no longer developed, or any default that is not OSI-licensed ([`OPEN_SOURCE_POLICY.md`](OPEN_SOURCE_POLICY.md))

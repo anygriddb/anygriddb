@@ -65,6 +65,8 @@ The app's page runs only the scripts the instance serves, none inline, and no ot
 
 Every connection AnyGridDB opens beyond the machine's loopback is TLS with the certificate verified, and it refuses to start on a setting that breaks this (ADR 0030): its PostgreSQL (`sslmode=verify-full`), S3, SAML, and OIDC. Clients' databases and webhooks are held to it when they are declared and called, and SMTP (implicit TLS or required STARTTLS) when mail is sent: a relay that offers no encryption receives nothing. In the compose stack, PostgreSQL takes TLS connections only, and RustFS serves HTTPS, both with certificates from the instance's internal authority, which only AnyGridDB trusts, name-constrained to the services.
 
+Two requirements may be relaxed, each by an administrator of the instance who confirms the risk, and only there: one client database connecting without TLS, and Administration's notification channels, heartbeats and collectors reaching a private network. Both are listed on one page, Administration › Security › Relaxed requirements, with who relaxed each and when; each change goes to the sign-in trail, and either is taken back from the same page (ADR 0140). No setting turns certificate verification off.
+
 ### Sessions and factors
 
 Sign-in sets a `__Host-` session cookie, `HttpOnly`, `Secure`, and `SameSite=Strict`, only after the password check succeeds. A change or a live connection made with that cookie is taken only from the app's own pages: the browser says which page sent it, and one of another origin is refused. When TOTP or a passkey is enrolled, that factor must succeed before the cookie is set.

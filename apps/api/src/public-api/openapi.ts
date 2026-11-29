@@ -374,8 +374,11 @@ export function buildOpenApi(
             in: "query",
             required: true,
             schema: { type: "string", minLength: 1 },
-            description:
-              "Comma list of ids, or a JSON array of them, 100 at most",
+            // What each id is, as the table's records name them: an id
+            // that names no record of this table is refused.
+            description: table.external
+              ? "Comma list of the client table's keys as text, or a JSON array of them (a key of several columns as JSON), 100 at most"
+              : "Comma list of record ids (UUIDs), or a JSON array of them, 100 at most; any other id is refused as invalid_row_id",
           },
           REASON_HEADER,
         ],

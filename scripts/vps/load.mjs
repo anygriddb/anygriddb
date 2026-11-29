@@ -5,13 +5,18 @@
  *
  * Usage:
  *   node scripts/vps/load.mjs [--base https://localhost:3100] [--seconds 30]
- *     [--concurrency 8] [--out path.json]
+ *     [--concurrency 8] [--out path.json] [--account path.json]
+ *
+ * The account, its base, table and token are made once per instance: with
+ * --account, the first run writes them there and the next runs take them
+ * back, since an instance with an account takes no other sign-up as its
+ * first.
  *
  * TLS is verified: run it with NODE_EXTRA_CA_CERTS pointing at the
  * instance's authority (run.sh copies it to data/vps/authority.crt).
  */
 import { createHmac, randomBytes } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -25,6 +30,7 @@ function parseArgs(argv) {
     /** Cap /api/v1 calls (default under the 600/min rate limit). */
     apiRps: 8,
     out: null,
+    account: null,
     bootstrapOnly: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -34,10 +40,11 @@ function parseArgs(argv) {
     else if (arg === "--concurrency") out.concurrency = Number(argv[++i]);
     else if (arg === "--api-rps") out.apiRps = Number(argv[++i]);
     else if (arg === "--out") out.out = argv[++i];
+    else if (arg === "--account") out.account = argv[++i];
     else if (arg === "--bootstrap-only") out.bootstrapOnly = true;
     else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: load.mjs [--base URL] [--seconds N] [--concurrency N] [--api-rps N] [--out file] [--bootstrap-only]",
+        "Usage: load.mjs [--base URL] [--seconds N] [--concurrency N] [--api-rps N] [--out file] [--account file] [--bootstrap-only]",
       );
       process.exit(0);
     } else {
@@ -208,6 +215,24 @@ async function bootstrap(base) {
   };
 }
 
+/**
+ * The harness's account on its instance: made once, then read back from
+ * `path` (only the token is secret, of a stack made for the run).
+ */
+export async function accountFor(base, path, make = bootstrap) {
+  if (path && existsSync(path)) {
+    const kept = JSON.parse(readFileSync(path, "utf8"));
+    if (kept.baseUrl === base && kept.token) return kept;
+  }
+  const made = await make(base);
+  if (path) {
+    writeFileSync(path, JSON.stringify({ baseUrl: base, ...made }), {
+      mode: 0o600,
+    });
+  }
+  return made;
+}
+
 async function timed(fn) {
   const start = performance.now();
   try {
@@ -324,7 +349,7 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const started = new Date().toISOString();
   console.error(`bootstrap against ${opts.base}`);
-  const ctx = await bootstrap(opts.base);
+  const ctx = await accountFor(opts.base, opts.account);
   console.error(`ready base=${ctx.baseId} table=${ctx.tableId}`);
 
   let load = null;

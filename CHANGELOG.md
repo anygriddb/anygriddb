@@ -13,6 +13,12 @@ first.
 - Two managers making a restore point at once could leave a base with
   one more than it keeps: the ceiling is now counted again, under a
   lock of the base, as the point is written.
+- The API's description of deleting records says what each id is: a
+  record's UUID on AnyGridDB's own tables, the key as text on a client's
+  table; any other id is refused as `invalid_row_id`, as before.
+- `SECURITY.md` says which two requirements an administrator may relax,
+  and where (ADR 0140), and ADRs 0131 and 0132 are amended where they
+  said what the code does not do (ADR 0155).
 
 ### Security
 

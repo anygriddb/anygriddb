@@ -12,9 +12,31 @@
 name: anygriddb-lab
 
 services:
+  # The key is readable by its owner alone (gen-certs.sh), and a bind mount
+  # keeps the host's owner on a Linux Docker, which no engine's user is:
+  # each engine reads a copy owned by its own user (999 for PostgreSQL,
+  # MySQL and MariaDB, 10001 for SQL Server). The fronts and FerretDB read
+  # ./certs as root.
+  certs:
+    image: alpine:3.22
+    container_name: aglab-certs
+    volumes:
+      - ./certs:/from:ro
+      - aglab-certs:/certs
+    command:
+      - sh
+      - -ec
+      - |
+        cp /from/ca.crt /from/server.crt /certs/
+        install -o 999 -g 999 -m 600 /from/server.key /certs/server.key
+        install -o 10001 -g 10001 -m 600 /from/server.key /certs/mssql.key
+
   pg:
     image: postgres:17
     container_name: aglab-pg
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     environment:
       POSTGRES_PASSWORD: ${LAB_PASSWORD}
       POSTGRES_DB: postgres
@@ -22,7 +44,7 @@ services:
       - "127.0.0.1:55432:5432"
     volumes:
       - aglab-pg-data:/var/lib/postgresql/data
-      - ./certs:/certs:ro
+      - aglab-certs:/certs:ro
     command:
       - postgres
       - -c
@@ -40,13 +62,16 @@ services:
   mysql:
     image: mysql:8.4
     container_name: aglab-mysql
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     environment:
       MYSQL_ROOT_PASSWORD: ${LAB_PASSWORD}
     ports:
       - "127.0.0.1:53306:3306"
     volumes:
       - aglab-mysql-data:/var/lib/mysql
-      - ./certs:/certs:ro
+      - aglab-certs:/certs:ro
     command:
       - --ssl-cert=/certs/server.crt
       - --ssl-key=/certs/server.key
@@ -72,13 +97,16 @@ services:
   mariadb:
     image: mariadb:11.4
     container_name: aglab-mariadb
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     environment:
       MARIADB_ROOT_PASSWORD: ${LAB_PASSWORD}
     ports:
       - "127.0.0.1:53307:3306"
     volumes:
       - aglab-mariadb-data:/var/lib/mysql
-      - ./certs:/certs:ro
+      - aglab-certs:/certs:ro
     command:
       - --ssl-cert=/certs/server.crt
       - --ssl-key=/certs/server.key
@@ -95,6 +123,9 @@ services:
     profiles: ["mssql"]
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: aglab-mssql
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${LAB_PASSWORD}
@@ -107,11 +138,12 @@ services:
     volumes:
       - aglab-mssql-data:/var/opt/mssql
       - aglab-mssql-backup:/var/opt/mssql/backup
-      - ./certs:/certs:ro
+      - aglab-certs:/certs:ro
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        cp /certs/server.crt /certs/server.key /var/opt/mssql/ &&
+        cp /certs/server.crt /var/opt/mssql/ &&
+        cp /certs/mssql.key /var/opt/mssql/server.key &&
         chmod 600 /var/opt/mssql/server.key &&
         printf '[network]\ntlscert = /var/opt/mssql/server.crt\ntlskey = /var/opt/mssql/server.key\ntlsprotocols = 1.2\nforceencryption = 1\n[memory]\nmemorylimitmb = 2500\n' > /var/opt/mssql/mssql.conf &&
         exec /opt/mssql/bin/sqlservr
@@ -243,6 +275,7 @@ services:
       - ./opensearch-tls/nginx.conf:/etc/nginx/nginx.conf:ro
 
 volumes:
+  aglab-certs:
   aglab-pg-data:
   aglab-mysql-data:
   aglab-mariadb-data:
