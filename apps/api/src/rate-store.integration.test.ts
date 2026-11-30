@@ -28,6 +28,7 @@ describe("requests counted where every process sees them", () => {
       values: async () => ({}),
     });
     server.post("/api/client-errors", () => ({ ok: true }));
+    server.post("/trpc/auth.login", () => ({ ok: true }));
     server.get("/health", () => ({ ok: true }));
     await server.ready();
     servers.push(server);
@@ -97,6 +98,20 @@ describe("requests counted where every process sees them", () => {
       });
       expect(answer.statusCode).toBe(200);
     }
+    expect(warned).toHaveLength(1);
+  }, 120_000);
+
+  it("refuses a sign-in when its count cannot be taken (ADR 0160)", async () => {
+    const gone = await createTestDatabase("rate_windows_auth_gone");
+    await gone.close();
+    const warned: unknown[] = [];
+    const server = await process(gone.db, (error) => warned.push(error));
+    const answer = await server.inject({
+      method: "POST",
+      url: "/trpc/auth.login",
+      remoteAddress: "203.0.113.32",
+    });
+    expect(answer.statusCode).toBe(429);
     expect(warned).toHaveLength(1);
   }, 120_000);
 

@@ -12,6 +12,12 @@ Nothing to do before or after upgrading.
 
 ### Security
 
+- When PostgreSQL cannot count a request within two seconds, sign-in,
+  the way to an identity provider, and an application's token exchange
+  are refused (HTTP 429) instead of going through uncounted (ADR 0160).
+  Other request limits still let the request through so a busy database
+  does not take the product pages down. The failure is still said once
+  a minute in the log.
 - An IPv6 client is counted by its `/64` network in every limit of
   requests per address: sign-ins, public links and forms, mails anyone
   may ask for, and the API (ADR 0159). It was counted by its full
@@ -20,6 +26,12 @@ Nothing to do before or after upgrading.
   do; raise a limit in Administration › Instance › Limits and usage if
   they need more. An IPv4 address written as an IPv6 one counts as the
   same address.
+
+### Changed
+
+- The OpenAPI document for deleting records says a value of only digits
+  (such as `records=0`) is refused as `invalid_row_id`, as the server
+  already did.
 
 ### Fixed
 

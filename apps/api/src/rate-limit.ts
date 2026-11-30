@@ -32,6 +32,18 @@ export const BUCKET_LIMITS = {
   app: "rate.app",
 } as const satisfies Record<RateBucket, SettableLimitId>;
 
+/**
+ * Buckets that refuse the request when the count cannot be taken (ADR
+ * 0160): a password or code guess, the way to an identity provider, and
+ * an application's token exchange. Their keys end with `:<name>` after
+ * the client address (`rate-store.ts`).
+ */
+export const RATE_FAIL_CLOSED: ReadonlySet<string> = new Set([
+  "auth",
+  "signOn",
+  "oauth",
+]);
+
 /** Requests allowed per minute and per client address, by bucket, as shipped. */
 export const RATE_LIMITS: Record<RateBucket, number> = {
   auth: ceilingOf("rate.auth"),
@@ -221,9 +233,9 @@ export async function registerRateLimit(
     timeWindow: RATE_WINDOW_MS,
     allowList: (request) =>
       buildFile(request.method, request.url) || probe(request.url),
-    // A count the database could not take lets the request through: what
-    // it asks then meets the same database, and is refused there if need
-    // be (the store says it once a minute, `rate-store.ts`).
+    // A count the store could not take: auth, sign-on and OAuth refuse
+    // inside the store; every other bucket lets the request through here
+    // (ADR 0160; the store says the failure once a minute).
     skipOnError: true,
     keyGenerator: (request) =>
       `${countedAddress(request.ip)}:${rateBucket(request.method, request.url)}`,

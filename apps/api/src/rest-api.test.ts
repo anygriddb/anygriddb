@@ -205,6 +205,16 @@ describe("buildOpenApi", () => {
       ).toBe("X-Reason");
     }
     expect(JSON.stringify(records.post?.requestBody)).toContain('"minItems":1');
+    // Digits alone (records=0) are not UUIDs: the document says so.
+    const deleteRecords = records.delete?.parameters.find(
+      (parameter) => parameter.name === "records",
+    );
+    expect(deleteRecords?.schema).toMatchObject({
+      type: "string",
+      minLength: 1,
+      not: { pattern: "^\\d+$" },
+    });
+    expect(deleteRecords?.description).toContain("invalid_row_id");
     // One record takes the key its fields are named by, as the list does.
     const one = document.paths[
       "/tables/11111111-2222-4333-8444-555555555555/records/{recordId}"

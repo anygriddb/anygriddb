@@ -50,7 +50,7 @@ what comes next is in the [roadmap](ROADMAP.md#next).
 | Uploads            | `@fastify/multipart`                                                                                                 | MIT                |
 | Object storage     | `@aws-sdk/client-s3`, only with `STORAGE_DRIVER=s3`                                                                  | Apache-2.0         |
 | Thumbnails         | `sharp` (prebuilt libvips is LGPL-3.0-or-later)                                                                      | Apache-2.0         |
-| Rate limits        | `@fastify/rate-limit`, in memory                                                                                     | MIT                |
+| Rate limits        | `@fastify/rate-limit`, counted in PostgreSQL (`rate_windows`, ADR 0132 / 0160)                                       | MIT                |
 | Compression        | `@fastify/compress`: answers in Brotli or gzip; built files compressed at build time                                 | MIT                |
 | Spreadsheets       | `exceljs`: XLSX import (streamed) and export                                                                         | MIT                |
 | Formula editor     | CodeMirror 6 on the shared parser: completion, inline errors; loaded with a formula                                  | MIT                |

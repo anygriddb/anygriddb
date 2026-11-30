@@ -373,12 +373,20 @@ export function buildOpenApi(
             name: "records",
             in: "query",
             required: true,
-            schema: { type: "string", minLength: 1 },
+            schema: table.external
+              ? { type: "string", minLength: 1 }
+              : {
+                  type: "string",
+                  minLength: 1,
+                  // Digits alone (e.g. "0") are not UUIDs: the server
+                  // refuses them as invalid_row_id.
+                  not: { pattern: "^\\d+$" },
+                },
             // What each id is, as the table's records name them: an id
             // that names no record of this table is refused.
             description: table.external
               ? "Comma list of the client table's keys as text, or a JSON array of them (a key of several columns as JSON), 100 at most"
-              : "Comma list of record ids (UUIDs), or a JSON array of them, 100 at most; any other id is refused as invalid_row_id",
+              : "Comma list of record ids (UUIDs), or a JSON array of them, 100 at most; any other id, including a value of only digits such as 0, is refused as invalid_row_id",
           },
           REASON_HEADER,
         ],
