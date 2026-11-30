@@ -57,6 +57,8 @@ env_file="${ENV_FILE:-.env}"
 read_env_file "$env_file" POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD \
   AUTH_ENCRYPTION_KEY POSTGRES_PASSWORD_FILE AUTH_ENCRYPTION_KEY_FILE \
   BACKUP_AGE_IDENTITY
+# shellcheck source=scripts/database-dump.sh
+. "$root/scripts/database-dump.sh"
 # An install that keeps its secrets in files (scripts/install.sh).
 # shellcheck source=scripts/secret-files.sh
 . "$root/scripts/secret-files.sh"
@@ -181,6 +183,8 @@ read_back() {
     cat "$1"
   fi
 }
+
+read_dump() { read_back "$backup/database.dump"; }
 
 # What is running now: what a failure has to leave running.
 is_running() {
@@ -321,6 +325,7 @@ finish() {
   trap - EXIT HUP INT TERM
   set +e
   docker volume rm -f "$proof_volume" >/dev/null 2>&1
+  if [[ -n "${db_admin:-}" ]]; then forget_dump; fi
   case "$stage" in
     proving)
       if [[ -n "${db_admin:-}" ]]; then drop_database "$new_db" >/dev/null 2>&1; fi
@@ -355,7 +360,7 @@ fi
 
 start_database
 db_admin="$("${compose[@]}" exec -T db psql -X -At -U "$POSTGRES_USER" -d "$maintenance" \
-  -c "select rolname from pg_roles where rolsuper order by rolname = 'postgres' desc, oid limit 1" </dev/null)"
+  -c "$SUPERUSER_SQL" </dev/null)"
 : "${db_admin:?could not find a superuser in the database}"
 
 # A run that stopped midway, killed or with the machine: its old database
@@ -409,6 +414,11 @@ if ! dump_bytes="$(read_back "$backup/database.dump" |
   refuse "database.dump cannot be read to its end: this backup is damaged."
 fi
 dump_bytes="${dump_bytes//[!0-9]/}"
+missing="$(sort_dump "$db_admin" "$maintenance")" ||
+  refuse "database.dump's contents cannot be listed: this backup is damaged."
+if [[ -n "$missing" ]]; then
+  refuse "This backup's database uses an extension this PostgreSQL does not have: ${missing//$'\n'/, }. Run one that has it, then run this again."
+fi
 
 # A volume this stack has not made yet would be made by `docker run`,
 # outside Compose, which would then say so at every start.
@@ -484,6 +494,12 @@ prove_key() {
 }
 
 if [[ -n "$in_place" ]]; then
+  say "Database: the backup's structure restored, empty, beside the one in service"
+  in_db --set=name="$new_db" --set=owner="$POSTGRES_USER" >/dev/null <<'SQL'
+CREATE DATABASE :"name" OWNER :"owner" TEMPLATE template0;
+SQL
+  restore_dump "$db_admin" "$POSTGRES_USER" "$new_db" --schema-only
+  drop_database "$new_db"
   say "Replacing in place, as asked: a failure from here cannot be undone"
   stage=in-place
   "${compose[@]}" stop app
@@ -493,10 +509,9 @@ SET client_min_messages = warning;
 DROP DATABASE IF EXISTS :"name" WITH (FORCE);
 CREATE DATABASE :"name" OWNER :"owner" TEMPLATE template0;
 SQL
-  read_back "$backup/database.dump" |
-    "${compose[@]}" exec -T db pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-      --no-owner --no-privileges --exit-on-error
+  restore_dump "$db_admin" "$POSTGRES_USER" "$POSTGRES_DB"
   prove_key "$POSTGRES_DB"
+  left_out="$(say_left_out)"
   for volume in "${volumes[@]}"; do
     say "Volume ${project}_${volume}: replaced by the backup's"
     read_back "$backup/${volume}.tar.gz" |
@@ -509,6 +524,7 @@ SQL
   # shellcheck disable=SC1010 # the name of the stage
   stage=done
   echo
+  if [[ -n "$left_out" ]]; then printf '%s\n\n' "$left_out"; fi
   echo "Restored from $backup, in place."
   exit 0
 fi
@@ -517,9 +533,8 @@ say "Database: the backup restored whole beside the one in service"
 in_db --set=name="$new_db" --set=owner="$POSTGRES_USER" >/dev/null <<'SQL'
 CREATE DATABASE :"name" OWNER :"owner" TEMPLATE template0;
 SQL
-read_back "$backup/database.dump" |
-  "${compose[@]}" exec -T db pg_restore -U "$POSTGRES_USER" -d "$new_db" \
-    --no-owner --no-privileges --exit-on-error
+restore_dump "$db_admin" "$POSTGRES_USER" "$new_db"
+left_out="$(say_left_out)"
 
 say "Checking AUTH_ENCRYPTION_KEY against the backup"
 prove_key "$new_db"
@@ -596,4 +611,5 @@ done
 drop_database "$spent_db" ||
   echo "Could not remove the old database: $spent_db can go." >&2
 echo
+if [[ -n "$left_out" ]]; then printf '%s\n\n' "$left_out"; fi
 echo "Restored from $backup."

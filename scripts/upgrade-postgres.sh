@@ -25,6 +25,8 @@ env_file="${ENV_FILE:-.env}"
 . "$root/scripts/env-file.sh"
 read_env_file "$env_file" POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD \
   AUTH_ENCRYPTION_KEY POSTGRES_PASSWORD_FILE AUTH_ENCRYPTION_KEY_FILE BACKUP_DIR
+# shellcheck source=scripts/database-dump.sh
+. "$root/scripts/database-dump.sh"
 # An install that keeps its secrets in files (scripts/install.sh).
 # shellcheck source=scripts/secret-files.sh
 . "$root/scripts/secret-files.sh"
@@ -84,8 +86,13 @@ for _ in $(seq 1 60); do
   if docker exec "$helper" pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1; then break; fi
   sleep 1
 done
-docker exec "$helper" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  --format=custom --no-owner --no-privileges >"$dump"
+# By its superuser: the old cluster runs alone, with no network and no
+# application, and is left as it was, without a role of the backups'.
+old_admin="$(docker exec "$helper" psql -X -At -U "$POSTGRES_USER" \
+  -d "$POSTGRES_DB" -c "$SUPERUSER_SQL")"
+: "${old_admin:?could not find a superuser in the PostgreSQL 17 database}"
+docker exec "$helper" pg_dump -U "$old_admin" -d "$POSTGRES_DB" \
+  --format=custom --no-subscriptions >"$dump"
 chmod 600 "$dump"
 docker rm -f "$helper" >/dev/null
 trap - EXIT
@@ -95,12 +102,24 @@ say "Starting PostgreSQL 18 on volume $new"
 ANYGRIDDB_PG_UPGRADE=1 "${compose[@]}" up -d --wait db
 
 say "Restoring the dump into PostgreSQL 18"
-"${compose[@]}" exec -T db pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  --no-owner --no-privileges --exit-on-error <"$dump"
+read_dump() { cat "$dump"; }
+db_admin="$("${compose[@]}" exec -T db psql -X -At -U "$POSTGRES_USER" \
+  -d "$POSTGRES_DB" -c "$SUPERUSER_SQL" </dev/null)"
+: "${db_admin:?could not find a superuser in the PostgreSQL 18 database}"
+missing="$(sort_dump "$db_admin" "$POSTGRES_DB")"
+if [[ -n "$missing" ]]; then
+  echo "The PostgreSQL 17 database uses an extension PostgreSQL 18 does not have here: ${missing//$'\n'/, }." >&2
+  echo "Nothing was moved. Run an image that has it, drop the new volume (docker volume rm $new), then run this again." >&2
+  exit 1
+fi
+restore_dump "$db_admin" "$POSTGRES_USER" "$POSTGRES_DB"
+left_out="$(say_left_out)"
+forget_dump
 
 say "Starting AnyGridDB"
 "${compose[@]}" up -d --wait
 
+if [[ -n "$left_out" ]]; then printf '\n%s\n' "$left_out"; fi
 cat <<EOF
 
 Done: ${POSTGRES_DB} runs on PostgreSQL 18 (volume $new).

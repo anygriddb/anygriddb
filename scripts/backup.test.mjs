@@ -5,6 +5,7 @@ import {
   mkdir,
   mkdtemp,
   readdir,
+  readFile,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -33,7 +34,10 @@ case " $* " in
   *" config --format json "*) echo '{"services":{}}'; exit 0 ;;
   *" config "*) echo 'name: fake'; exit 0 ;;
   *" volume inspect "*) exit 0 ;;
-  *" pg_dump "*) echo dump; exit 0 ;;
+  *"select rolname"*) echo postgres; exit 0 ;;
+  *" psql "*" -U postgres "*) cat >"$FAKE_SQL"; exit 0 ;;
+  *" pg_dump -U anygriddb_backup "*) echo dump; exit 0 ;;
+  *" pg_dump "*) echo "not the backup's role" >&2; exit 1 ;;
   *" run "*)
     while [ "$1" != "postgres:18" ]; do shift; done
     shift
@@ -59,8 +63,10 @@ async function run(tarExit) {
   await chmod(join(bin, "tar"), 0o755);
   const envFile = join(dir, ".env");
   await writeFile(envFile, "POSTGRES_USER=grid\nPOSTGRES_DB=sheets\n");
+  const sql = join(dir, "role.sql");
   const env = {
     ...process.env,
+    FAKE_SQL: sql,
     PATH: `${bin}:${process.env.PATH ?? ""}`,
     ENV_FILE: envFile,
     BACKUP_DIR: kept,
@@ -68,7 +74,12 @@ async function run(tarExit) {
   };
   try {
     const { stdout } = await exec("bash", [backup], { env });
-    return { code: 0, stdout, folders: await readdir(kept) };
+    return {
+      code: 0,
+      stdout,
+      folders: await readdir(kept),
+      sql: await readFile(sql, "utf8"),
+    };
   } catch (error) {
     return {
       code: error.code,
@@ -87,6 +98,16 @@ describe("backup.sh", () => {
     assert.equal(done.code, 0, done.stderr);
     assert.match(done.stdout, /Backup: /);
     assert.equal(done.folders.length, 1);
+  });
+
+  it("dumps with a role that reads everything and is no superuser", async () => {
+    const done = await run(0);
+    assert.equal(done.code, 0, done.stderr);
+    assert.match(done.sql, /ALTER ROLE anygriddb_backup LOGIN/);
+    assert.match(done.sql, /PASSWORD NULL\s+NOSUPERUSER/);
+    assert.match(done.sql, /GRANT pg_read_all_data TO anygriddb_backup/);
+    // As psql reads it: a backslash, not two.
+    assert.match(done.sql, /^SELECT .* AS absent \\gset$/m);
   });
 
   it("keeps nothing when tar fails otherwise", async () => {
