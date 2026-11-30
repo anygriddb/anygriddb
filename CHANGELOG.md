@@ -23,6 +23,14 @@ Nothing to do before or after upgrading.
 
 ### Fixed
 
+- A view, a table or an extension someone else makes in the `public`
+  schema of AnyGridDB's database no longer keeps it from starting. Each
+  start gives the application its rights on all the schema holds, and
+  PostgreSQL refused one on what another role owns: a view an
+  administrator of the database made for a report left `prepare` failed
+  ("permission denied for table …") and the application down, at the next
+  restart or upgrade. It is now given rights on what `POSTGRES_USER` owns,
+  and on nothing else.
 - A container given an operator's certificate from a company's own
   authority is healthy when the file holds no root, as a server sends
   none: it answered, yet read as unhealthy for good, so that
