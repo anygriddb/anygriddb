@@ -8,6 +8,23 @@ first.
 
 ## Unreleased
 
+Nothing to do before or after upgrading.
+
+### Security
+
+- A row follows the status circuit of the table it is in, and its event
+  is filed there, whatever the session says (ADR 0166, migration 0175).
+  Whoever had the application's own account on PostgreSQL could change or
+  delete a signed row by naming another table. In the catalog, a table
+  now keeps its id, its name and its storage, has that name alone, and
+  its line stays while the table exists.
+
+### Fixed
+
+- The key a foreign key clears when a row is deleted is in the history
+  of the row it was on. It was filed under the table of the row deleted.
+  `anygriddb trash recover-links` reads both.
+
 ## 0.18.0 - 2026-12-01
 
 **Before upgrading, have everyone with a role of Administration (support,
