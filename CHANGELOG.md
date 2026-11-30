@@ -8,7 +8,11 @@ first.
 
 ## Unreleased
 
-Nothing to do before or after upgrading.
+## 0.17.2 - 2026-11-30
+
+**Nothing to do before or after upgrading. Take this version's `scripts/`
+too if you back up or restore with them** (see Fixed). At its first
+start, the instance runs the daily and weekly tasks it missed.
 
 ### Security
 
@@ -20,6 +24,10 @@ Nothing to do before or after upgrading.
   do; raise a limit in Administration › Instance › Limits and usage if
   they need more. An IPv4 address written as an IPv6 one counts as the
   same address.
+
+### Changed
+
+- The object store of `compose.s3.yml` is RustFS 1.0.7 (1.0.6 before).
 
 ### Fixed
 
@@ -35,14 +43,14 @@ Nothing to do before or after upgrading.
   version restores the same way. `scripts/upgrade-postgres.sh` moves such
   a database to PostgreSQL 18 too. **Use this version's `scripts/`: a
   restore with the earlier ones still fails.**
-- A view, a table or an extension someone else makes in the `public`
-  schema of AnyGridDB's database no longer keeps it from starting. Each
-  start gives the application its rights on all the schema holds, and
-  PostgreSQL refused one on what another role owns: a view an
-  administrator of the database made for a report left `prepare` failed
-  ("permission denied for table …") and the application down, at the next
-  restart or upgrade. It is now given rights on what `POSTGRES_USER` owns,
-  and on nothing else.
+- A view, a table or an extension someone else makes in the `public` schema
+  of AnyGridDB's database no longer keeps it from starting. Each start gives
+  the application its rights on all the schema holds, and PostgreSQL refused
+  one on what another role owns: a view an administrator of the database
+  made for a report ("permission denied for table …"), or the extension
+  `pg_stat_statements` alone ("permission denied for function …"), left
+  `prepare` failed and the application down, at the next restart or upgrade.
+  It is now given rights on what `POSTGRES_USER` owns, and on nothing else.
 - A container given an operator's certificate from a company's own
   authority is healthy when the file holds no root, as a server sends
   none: it answered, yet read as unhealthy for good, so that
