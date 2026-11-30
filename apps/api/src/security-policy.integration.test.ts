@@ -842,6 +842,11 @@ describe("the security policy", () => {
   });
 
   describe("an account corrected by an administrator", () => {
+    const correct = (input: Parameters<typeof updateAccount>[2]) =>
+      updateAccount(db, adminId, input, {
+        adminEmails: undefined,
+        givesAdmin: true,
+      });
     const changes = (userId: string) =>
       db
         .selectFrom("authEvents")
@@ -860,7 +865,7 @@ describe("the security policy", () => {
       });
       const moved = `renamed-${String(n)}-${suffix}@example.org`;
       expect(
-        await updateAccount(db, adminId, {
+        await correct({
           userId: person.id,
           displayName: "Rightly Named",
           email: moved.toUpperCase(),
@@ -889,7 +894,7 @@ describe("the security policy", () => {
       expect((await signIn(person.email)).result).toBe("invalid_credentials");
       // Saved again as it is: nothing changes, nothing is recorded.
       expect(
-        await updateAccount(db, adminId, {
+        await correct({
           userId: person.id,
           displayName: "Rightly Named",
           email: moved,
@@ -904,7 +909,7 @@ describe("the security policy", () => {
         .select(["displayName", "email"])
         .where("id", "=", adminId)
         .executeTakeFirstOrThrow();
-      await updateAccount(db, adminId, {
+      await correct({
         userId: adminId,
         displayName: "Ada Lovelace",
         email: mine.email,
@@ -912,7 +917,7 @@ describe("the security policy", () => {
       expect(await changes(adminId)).toEqual([
         { detail: "display_name", actorId: adminId, method: "admin" },
       ]);
-      await updateAccount(db, adminId, { userId: adminId, ...mine });
+      await correct({ userId: adminId, ...mine });
 
       const person = await account("Keeps");
       await createResetLink(db, {
@@ -920,7 +925,7 @@ describe("the security policy", () => {
         createdBy: adminId,
         ttlMs: 60_000,
       });
-      await updateAccount(db, adminId, {
+      await correct({
         userId: person.id,
         displayName: "Keeps The Link",
         email: person.email,
@@ -938,7 +943,7 @@ describe("the security policy", () => {
       const person = await account("Fixed");
       const other = await account("Taken");
       const attempt = (userId: string, email: string) =>
-        code(updateAccount(db, adminId, { userId, displayName: "Any", email }));
+        code(correct({ userId, displayName: "Any", email }));
       expect(await attempt(person.id, other.email)).toBe(
         "account_already_exists",
       );
@@ -1076,9 +1081,9 @@ describe("the security policy", () => {
       expect(
         await code(setUserDisabled(db, adminId, ERASED_USER_ID, false)),
       ).toBe("invalid_account");
-      expect(await code(setUserAdmin(db, adminId, ERASED_USER_ID, true))).toBe(
-        "invalid_account",
-      );
+      expect(
+        await code(setUserAdmin(db, adminId, ERASED_USER_ID, true, undefined)),
+      ).toBe("invalid_account");
       expect(await accessReportCsv(db)).not.toContain("users.invalid");
       const listed = await listUsers(db, {
         search: "users.invalid",
@@ -1277,7 +1282,7 @@ describe("the security policy", () => {
       try {
         expect(await code(eraseAccount(db, adminId))).toBe("invalid_account");
         const second = await account("Second");
-        await setUserAdmin(db, adminId, second.id, true);
+        await setUserAdmin(db, adminId, second.id, true, undefined);
         await eraseAccount(db, second.id);
         expect(
           await db

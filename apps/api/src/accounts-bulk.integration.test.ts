@@ -262,6 +262,32 @@ describe("accounts by the dozen", () => {
     ).toBe("people_file_columns");
   });
 
+  it("adds nobody whose address makes an administrator, and adds the others", async () => {
+    env.ADMIN_EMAILS = at("listed");
+    try {
+      const file = [
+        "email,name",
+        `${at("Listed")},Lise Listed`,
+        `${at("beside")},Bea Beside`,
+      ].join("\n");
+      const preview = await admin.call().admin.people.preview({ file });
+      expect(preview.lines.map((line) => line.problem)).toEqual([
+        "administrator_address",
+        null,
+      ]);
+      const result = await admin.call().admin.people.add({ file });
+      expect(result.added).toBe(1);
+      expect(result.refused.map((row) => [row.line, row.problem])).toEqual([
+        [2, "administrator_address"],
+      ]);
+      expect(await account(at("listed"))).toBeUndefined();
+      expect(await account(at("beside"))).toMatchObject({ isAdmin: false });
+    } finally {
+      delete env.ADMIN_EMAILS;
+      await pool.query("delete from graphile_worker._private_jobs");
+    }
+  });
+
   it("sends nothing to an account disabled before its mail went", async () => {
     await pool.query("delete from graphile_worker._private_jobs");
     await admin

@@ -43,6 +43,8 @@ function useProblemText() {
         return t`More than 20 bases for one person`;
       case "account_exists":
         return t`This address already has an account`;
+      case "administrator_address":
+        return t`Whoever has this address is an administrator: add this person on their own`;
       case "unknown_base":
         return t`No base is named ${{ base: base ?? "" }}`;
       case "ambiguous_base":

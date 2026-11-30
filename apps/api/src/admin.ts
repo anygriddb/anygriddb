@@ -10,7 +10,6 @@ import {
   labelSchema,
   lockState,
   memberDomainAllowed,
-  parseAdminEmails,
   givenRoleSchema,
   signupAllowed,
 } from "@anygriddb/core";
@@ -28,6 +27,12 @@ import { bindRole } from "./data/members.js";
 import { givenOf, MADE_COLUMNS, resolveGiven } from "./data/made-roles.js";
 import { assertMemberDomain } from "./data/sharing.js";
 import { recordAuthEvent } from "./auth/auth-events.js";
+import {
+  type AddressGiver,
+  bringsAdmin,
+  giveListedRole,
+  isListedAdmin,
+} from "./auth/listed-administrators.js";
 import {
   holdsAnyInstanceRole,
   instanceRolesOf,
@@ -105,7 +110,7 @@ export async function signupDecision(
     .where("expiresAt", ">", new Date())
     .executeTakeFirst();
   const settings = await readSettings(db);
-  const listedAdmin = parseAdminEmails(adminEmails).has(email);
+  const listedAdmin = isListedAdmin(email, adminEmails);
   const isAdmin = firstAccount || listedAdmin;
   // An invitation counts only while invitations may reach this address.
   const invited = Boolean(invitation) && memberDomainAllowed(email, settings);
@@ -128,37 +133,6 @@ export async function signupDecision(
     };
   }
   return { allowed: true, isAdmin, firstAccount };
-}
-
-/**
- * Grants admin to existing accounts listed in ADMIN_EMAILS, at start-up.
- * Answers how many addresses it lists, and how many accounts it made
- * administrators now: the others are when they sign up.
- */
-export async function promoteListedAdmins(
-  db: Database,
-  adminEmails: string | undefined,
-): Promise<{ listed: number; promoted: number }> {
-  const listed = [...parseAdminEmails(adminEmails)];
-  if (listed.length === 0) return { listed: 0, promoted: 0 };
-  const accounts = await db
-    .selectFrom("users")
-    .select("id")
-    .where("email", "in", listed)
-    .where((eb) => eb.not(isAdminOf("users.id")))
-    .execute();
-  // The operator's environment gives it: the change trail says so, in the
-  // name of the account it reaches.
-  for (const account of accounts) {
-    await withAudit(db, { userId: account.id, source: "environment" }, (tx) =>
-      setInstanceAttribution(tx, {
-        userId: account.id,
-        role: "administrator",
-        held: true,
-      }),
-    );
-  }
-  return { listed: listed.length, promoted: accounts.length };
 }
 
 /* ------------------------------------------------------------------ */
@@ -386,62 +360,76 @@ type UpdateAccountInput = z.infer<typeof updateAccountInputSchema>;
  * Corrects an account's name or address, the administrator's own included.
  * An identity provider keeps the accounts it provisions: it would write
  * its values back. A link mailed to the old address stops working, so the
- * mailbox left behind cannot open the account. The sign-in trail names
- * what changed, never the values.
+ * mailbox left behind cannot open the account. An address `ADMIN_EMAILS`
+ * lists brings administration (ADR 0165). The sign-in trail names what
+ * changed, never the values.
  */
 export async function updateAccount(
   db: Database,
   actorId: string,
   input: UpdateAccountInput,
+  giver: AddressGiver,
 ): Promise<{ displayName: boolean; email: boolean }> {
   if (input.userId === ERASED_USER_ID) {
     throw new AppError("invalid_account");
   }
   const email = input.email.toLowerCase();
   try {
-    return await db.transaction().execute(async (tx) => {
-      const account = await tx
-        .selectFrom("users")
-        .select(["email", "displayName", "scimUserName", "deprovisionedAt"])
-        .where("id", "=", input.userId)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!account) throw new AppError("unknown_account");
-      if (account.scimUserName !== null && account.deprovisionedAt === null) {
-        throw new AppError("invalid_account");
-      }
-      const changed = {
-        displayName: account.displayName !== input.displayName,
-        email: account.email !== email,
-      };
-      if (!changed.displayName && !changed.email) return changed;
-      await tx
-        .updateTable("users")
-        .set({ displayName: input.displayName, email })
-        .where("id", "=", input.userId)
-        .execute();
-      if (changed.email) {
+    return await withAudit(
+      db,
+      { userId: actorId, source: "web" },
+      async (tx) => {
+        const account = await tx
+          .selectFrom("users")
+          .select(["email", "displayName", "scimUserName", "deprovisionedAt"])
+          .where("id", "=", input.userId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!account) throw new AppError("unknown_account");
+        if (account.scimUserName !== null && account.deprovisionedAt === null) {
+          throw new AppError("invalid_account");
+        }
+        const changed = {
+          displayName: account.displayName !== input.displayName,
+          email: account.email !== email,
+        };
+        if (!changed.displayName && !changed.email) return changed;
+        const makesAdmin = changed.email && bringsAdmin(email, giver);
         await tx
-          .deleteFrom("passwordResets")
-          .where("userId", "=", input.userId)
-          .where("usedAt", "is", null)
+          .updateTable("users")
+          .set({ displayName: input.displayName, email })
+          .where("id", "=", input.userId)
           .execute();
-      }
-      for (const detail of [
-        changed.displayName ? ("display_name" as const) : null,
-        changed.email ? ("email" as const) : null,
-      ]) {
-        if (!detail) continue;
-        await recordAuthEvent(tx, {
-          action: "account_updated",
-          userId: input.userId,
-          actorId,
-          method: "admin",
-          detail,
-        });
-      }
-      return changed;
-    });
+        if (changed.email) {
+          await tx
+            .deleteFrom("passwordResets")
+            .where("userId", "=", input.userId)
+            .where("usedAt", "is", null)
+            .execute();
+        }
+        for (const detail of [
+          changed.displayName ? ("display_name" as const) : null,
+          changed.email ? ("email" as const) : null,
+        ]) {
+          if (!detail) continue;
+          await recordAuthEvent(tx, {
+            action: "account_updated",
+            userId: input.userId,
+            actorId,
+            method: "admin",
+            detail,
+          });
+        }
+        if (makesAdmin) {
+          await giveListedRole(tx, {
+            userId: input.userId,
+            actorId,
+            method: "admin",
+          });
+        }
+        return changed;
+      },
+    );
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new AppError("account_already_exists");
@@ -457,17 +445,20 @@ export async function updateAccount(
  * domains people are invited from do, for the bases it joins. Those may be
  * any live base: Administration decides who sees which base (ADR 0057),
  * each role given here on the change trail under the administrator's
- * name, and the account's creation on the sign-in trail.
+ * name, and the account's creation on the sign-in trail. An address
+ * `ADMIN_EMAILS` lists makes an administrator (ADR 0165).
  */
 export async function createAccount(
   db: Database,
   actorId: string,
   input: z.infer<typeof createAccountInputSchema>,
+  giver: AddressGiver,
   /** From Administration's page, or with a token of its API (ADR 0086). */
   method: "admin" | "admin_token" = "admin",
 ): Promise<{ id: string; email: string; displayName: string }> {
   const email = input.email.toLowerCase();
   const { memberships } = input;
+  const admin = bringsAdmin(email, giver) || input.admin;
   if (memberships.length > 0) await assertMemberDomain(db, email);
   try {
     return await withAudit(
@@ -495,7 +486,7 @@ export async function createAccount(
           .returning(["id", "email", "displayName"])
           .executeTakeFirst();
         if (!row) throw new AppError("no_row");
-        if (input.admin) {
+        if (admin) {
           await setInstanceAttribution(tx, {
             userId: row.id,
             role: "administrator",
@@ -516,7 +507,7 @@ export async function createAccount(
           userId: row.id,
           actorId,
           method,
-          detail: input.admin ? "as_admin" : null,
+          detail: admin ? "as_admin" : null,
         });
         return row;
       },
@@ -765,14 +756,17 @@ export async function listBaseChoices(
 
 /**
  * Gives or takes away administration. The instance keeps one active
- * administrator at least. The change is on the sign-in trail under the
- * name of who made it; one that changes nothing leaves no event.
+ * administrator at least, and whoever has an address `ADMIN_EMAILS`
+ * lists stays one: the next start would give it back (ADR 0165). The
+ * change is on the sign-in trail under the name of who made it; one that
+ * changes nothing leaves no event.
  */
 export async function setUserAdmin(
   db: Database,
   actorId: string,
   userId: string,
   admin: boolean,
+  adminEmails: string | undefined,
 ): Promise<void> {
   await changeInstanceRole(
     db,
@@ -781,6 +775,16 @@ export async function setUserAdmin(
     admin ? "admin_granted" : "admin_revoked",
     async (tx) => {
       if (admin) return;
+      // Locked: its address cannot become a listed one meanwhile.
+      const { email } = await tx
+        .selectFrom("users")
+        .select("email")
+        .where("id", "=", userId)
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+      if (isListedAdmin(email, adminEmails)) {
+        throw new AppError("set_by_environment");
+      }
       await assertKeepsPasswordAdmin(tx, userId);
       // Locking the active administrators' roles keeps two of them from
       // removing each other at the same moment and leaving none.

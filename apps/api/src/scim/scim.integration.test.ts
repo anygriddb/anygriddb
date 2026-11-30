@@ -67,6 +67,7 @@ describe("SCIM 2.0", () => {
     registerScim(app, {
       db,
       publicUrl: "https://grid.example",
+      adminEmails: undefined,
     });
     await app.ready();
   });

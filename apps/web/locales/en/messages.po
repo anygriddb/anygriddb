@@ -6009,6 +6009,10 @@ msgstr "Enter your password."
 msgid "Entry point (SSO URL)"
 msgstr "Entry point (SSO URL)"
 
+#: components/admin/auth-labels.ts
+msgid "Environment"
+msgstr "Environment"
+
 #: components/admin/health-tab.tsx
 #: components/admin/logs-tab.tsx
 #: components/admin/notifications-tab.tsx
@@ -10115,6 +10119,10 @@ msgstr "On this instance, only administrators create bases"
 #: lib/errors.ts
 msgid "On this instance, people are invited only with your organization's addresses"
 msgstr "On this instance, people are invited only with your organization's addresses"
+
+#: lib/errors.ts
+msgid "On this instance, whoever has this address is an administrator: only an administrator can give it to an account"
+msgstr "On this instance, whoever has this address is an administrator: only an administrator can give it to an account"
 
 #: components/settings/second-factor.tsx
 msgid "On this phone? Open it in your authenticator app."
@@ -16999,6 +17007,10 @@ msgstr "Who takes it"
 #: components/admin/account-handoff.tsx
 msgid "Who takes over"
 msgstr "Who takes over"
+
+#: components/admin/people-file-dialog.tsx
+msgid "Whoever has this address is an administrator: add this person on their own"
+msgstr "Whoever has this address is an administrator: add this person on their own"
 
 #: lib/errors.ts
 msgid "Whoever manages this table sets its rules: no rule narrows them"

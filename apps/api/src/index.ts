@@ -1,10 +1,7 @@
 import { purgeParseLeftovers } from "./import-isolated.js";
 import { createDb, PostgresTooOld, UpgradeRefused } from "@anygriddb/db";
-import {
-  databaseRoleIsSuperuser,
-  hasAccounts,
-  promoteListedAdmins,
-} from "./admin.js";
+import { databaseRoleIsSuperuser, hasAccounts } from "./admin.js";
+import { promoteListedAdmins } from "./auth/listed-administrators.js";
 import { passkeysEligible } from "./auth/relying-party.js";
 import { BUILD, describeBuild } from "./build-info.js";
 import {

@@ -1,7 +1,7 @@
 # 0050 — Operator integrations in the UI
 
 - Status: Accepted; amended by 0083 (the environment wins when it sets a
-  whole configuration); amended by 0092
+  whole configuration); amended by 0092, 0165
 - Date: 2026-11-11
 
 ## Context

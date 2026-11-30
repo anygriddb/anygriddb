@@ -304,19 +304,19 @@ describe("the administration API", () => {
       displayName: "Sam Second",
       password: PASSWORD,
     });
-    await setUserAdmin(db, adminId, secondId, true);
+    await setUserAdmin(db, adminId, secondId, true, undefined);
     await enrollTotp(second);
     await second.call().admin.stepUp({ password: PASSWORD });
     const theirs = await token(["settings"], second);
     expect((await call("GET", "/settings", theirs)).statusCode).toBe(200);
-    await setUserAdmin(db, adminId, secondId, false);
+    await setUserAdmin(db, adminId, secondId, false, undefined);
     expect((await call("GET", "/settings", theirs)).statusCode).toBe(401);
     expect(
       (await admin.call().admin.apiTokens.list()).tokens.find(
         (item) => item.createdBy === "Sam Second",
       )?.active,
     ).toBe(false);
-    await setUserAdmin(db, adminId, secondId, true);
+    await setUserAdmin(db, adminId, secondId, true, undefined);
     expect((await call("GET", "/settings", theirs)).statusCode).toBe(200);
     await setUserDisabled(db, adminId, secondId, true);
     expect((await call("GET", "/settings", theirs)).statusCode).toBe(401);
@@ -509,6 +509,31 @@ describe("the administration API", () => {
     );
     env.SMTP_HOST = "127.0.0.1";
     clearSmtpCache(db);
+  });
+
+  it("makes no account with an address that makes an administrator", async () => {
+    env.ADMIN_EMAILS = address("listed");
+    try {
+      const refused = await call(
+        "POST",
+        "/accounts",
+        await token(["accounts"]),
+        { email: address("Listed"), displayName: "Lise Listed" },
+      );
+      expect([refused.statusCode, code(refused)]).toEqual([
+        403,
+        "administrator_address",
+      ]);
+    } finally {
+      delete env.ADMIN_EMAILS;
+    }
+    expect(
+      await db
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", address("listed"))
+        .execute(),
+    ).toEqual([]);
   });
 
   it("reads the settings, and changes those of the instance's running by the screen's rules", async () => {

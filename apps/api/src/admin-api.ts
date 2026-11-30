@@ -141,6 +141,8 @@ export function registerAdminApi(app: FastifyInstance, deps: Deps): void {
           deps.db,
           actor.maker.id,
           { ...input, admin: false, memberships: [] },
+          // A token gives no proof: it makes no administrator.
+          { adminEmails: deps.env.ADMIN_EMAILS, givesAdmin: false },
           "admin_token",
         );
         request.log.info(

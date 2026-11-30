@@ -408,7 +408,7 @@ describe("a code by email as a second factor", () => {
           .admin.users({ search: person.email, mfa: true })
       ).users.map((user) => user.id);
     expect(await counted()).toEqual([person.id]);
-    await setUserAdmin(db, administratorId, person.id, true);
+    await setUserAdmin(db, administratorId, person.id, true, undefined);
     expect(await counted()).toEqual([]);
     // The policy asks an administrator for a factor: the code by email
     // is none for them.
@@ -435,7 +435,7 @@ describe("a code by email as a second factor", () => {
       "mfa_enrollment_required",
     );
     // No longer an administrator, the factor they chose counts again.
-    await setUserAdmin(db, administratorId, person.id, false);
+    await setUserAdmin(db, administratorId, person.id, false, undefined);
     expect(await person.page.call().session.current()).toMatchObject({
       mfaEnrolled: true,
       mfaMethods: ["email"],

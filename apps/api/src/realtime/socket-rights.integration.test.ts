@@ -219,6 +219,7 @@ describe("what an open socket hears", () => {
     registerScim(scim, {
       db,
       publicUrl: "https://grid.example",
+      adminEmails: undefined,
     });
     await scim.ready();
     witness = await following(adminId);
