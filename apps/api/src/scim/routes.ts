@@ -67,7 +67,11 @@ function withoutMembers(query: Query): boolean {
 
 export function registerScim(
   app: FastifyInstance,
-  deps: { db: Database; publicUrl: string },
+  deps: {
+    db: Database;
+    publicUrl: string;
+    adminEmails: string | undefined;
+  },
 ): void {
   const baseUrl = `${deps.publicUrl}/scim/v2`;
   void app.register(
@@ -138,7 +142,12 @@ export function registerScim(
 
       const context = (actorId: string | undefined): ScimContext => {
         if (!actorId) throw new ScimError(401, "Invalid token");
-        return { db: deps.db, actorId, baseUrl };
+        return {
+          db: deps.db,
+          actorId,
+          baseUrl,
+          adminEmails: deps.adminEmails,
+        };
       };
 
       scope.get("/ServiceProviderConfig", (_request, reply) =>

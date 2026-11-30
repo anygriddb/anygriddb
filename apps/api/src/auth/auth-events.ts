@@ -25,7 +25,9 @@ export type AuthMethod =
   | "admin_token"
   | "scim"
   /** What the operator ran on the instance's own command line. */
-  | "command";
+  | "command"
+  /** What the instance's environment sets, read when it starts. */
+  | "environment";
 
 /** What a signed-in person gave a proof again for (`proof_failed`). */
 export type ProofPurpose =

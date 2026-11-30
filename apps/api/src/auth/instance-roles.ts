@@ -83,6 +83,7 @@ function instanceColumns(userRef: string) {
  * Gives a role of Administration or takes it away, in the caller's
  * audited transaction: the change trail names who did it. Given again
  * once ended, and not yet removed, it is given anew, with no end.
+ * Answers whether anything changed.
  */
 export async function setInstanceAttribution(
   tx: AuditTx,
@@ -92,9 +93,9 @@ export async function setInstanceAttribution(
     held: boolean;
     givenBy?: string | null;
   },
-): Promise<void> {
+): Promise<boolean> {
   if (input.held) {
-    await tx
+    const given = await tx
       .insertInto("attributions")
       .values({
         userId: input.userId,
@@ -110,15 +111,16 @@ export async function setInstanceAttribution(
           .doUpdateSet({ endsAt: null, givenBy: input.givenBy ?? null })
           .where("attributions.endsAt", "<=", sql<Date>`now()`),
       )
-      .execute();
-    return;
+      .executeTakeFirst();
+    return (given.numInsertedOrUpdatedRows ?? 0n) > 0n;
   }
-  await tx
+  const taken = await tx
     .deleteFrom("attributions")
     .where("userId", "=", input.userId)
     .where("scope", "=", "instance")
     .where("instanceRole", "=", input.role)
-    .execute();
+    .executeTakeFirst();
+  return taken.numDeletedRows > 0n;
 }
 
 /**

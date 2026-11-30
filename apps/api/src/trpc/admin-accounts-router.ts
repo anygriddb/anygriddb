@@ -104,13 +104,16 @@ export const adminAccountProcedures = {
    * Corrects an account's name or address. The trail names what changed,
    * and the log neither value.
    */
-  updateAccount: asking({ asks: ["accounts.manage"] })
+  updateAccount: asking({ asks: ["accounts.manage"], also: ["access.grant"] })
     .input(updateAccountInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);
         await helpdeskReach(ctx.db, admin, input.userId);
-        const changed = await updateAccount(ctx.db, admin.id, input);
+        const changed = await updateAccount(ctx.db, admin.id, input, {
+          adminEmails: ctx.env.ADMIN_EMAILS,
+          givesAdmin: holds(admin, "access.grant"),
+        });
         ctx.req.log.info(
           { actor: admin.id, target: input.userId, changed },
           "account updated",
@@ -171,7 +174,7 @@ export const adminAccountProcedures = {
         handle(ctx, async () => {
           await requireInstance(ctx);
           await requireMail(ctx);
-          return previewPeople(ctx.db, input.file);
+          return previewPeople(ctx.db, input.file, ctx.env.ADMIN_EMAILS);
         }),
       ),
     add: asking({ asks: ["accounts.control"] })
@@ -184,6 +187,7 @@ export const adminAccountProcedures = {
             ctx.db,
             admin,
             input.file,
+            ctx.env.ADMIN_EMAILS,
           );
           // One notice per base, however many people the file gave a role
           // on it (ROADMAP #91).
@@ -325,7 +329,13 @@ export const adminAccountProcedures = {
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);
-        await setUserAdmin(ctx.db, admin.id, input.userId, input.admin);
+        await setUserAdmin(
+          ctx.db,
+          admin.id,
+          input.userId,
+          input.admin,
+          ctx.env.ADMIN_EMAILS,
+        );
         ctx.req.log.info(
           { actor: admin.id, target: input.userId, admin: input.admin },
           "admin role changed",
@@ -351,7 +361,10 @@ export const adminAccountProcedures = {
         ) {
           throw new AppError("access_denied");
         }
-        const created = await createAccount(ctx.db, admin.id, input);
+        const created = await createAccount(ctx.db, admin.id, input, {
+          adminEmails: ctx.env.ADMIN_EMAILS,
+          givesAdmin: holds(admin, "access.grant"),
+        });
         for (const { baseId, role } of input.memberships) {
           await tellOwnersOfRole(await roleNoticeDeps(ctx), {
             baseId,

@@ -37,9 +37,22 @@ addresses", right after upgrading, if it does (see Breaking).
   only if people cannot change their address at the provider without
   proving it. `email_verified: false` is always refused, and an account
   already bound to the provider signs in as before.
+- Whoever has an address `ADMIN_EMAILS` lists stays an administrator
+  (ADR 0165): taking the role away in Administration is refused
+  (`set_by_environment`). Before, it was taken away and came back at the
+  next start. Take the address out of `ADMIN_EMAILS` and restart first.
+  The administration API and a file of people no longer make an account
+  with such an address (`administrator_address`): an administrator adds
+  that person in Administration.
 
 ### Security
 
+- An account manager can no longer give an account an address
+  `ADMIN_EMAILS` lists, which made it an administrator at the next start
+  (ADR 0165). **If `ADMIN_EMAILS` is set and you have an account manager,
+  look at who the administrators are.** The role now comes with the
+  address, at once, also from provisioning, and one given at a start is
+  on the sign-in trail (Environment).
 - An address no provider vouches for no longer makes an account, and so
   takes no invitation sent to it and no administration from
   `ADMIN_EMAILS` (ADR 0164). **Look at the accounts that came by single

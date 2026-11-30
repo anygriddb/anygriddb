@@ -22,6 +22,10 @@ import {
 import type { Database, UserRow } from "@anygriddb/db";
 import { type Expression, type SqlBool, sql } from "kysely";
 import { recordAuthEvent } from "../auth/auth-events.js";
+import {
+  giveListedRole,
+  isListedAdmin,
+} from "../auth/listed-administrators.js";
 import { type AuditTx, withAudit } from "../data/audit-context.js";
 import {
   enterpriseOf,
@@ -30,7 +34,12 @@ import {
 import { ERASED_USER_ID } from "../data/erasure.js";
 import { postgresCode } from "../data/pg-error.js";
 
-export type ScimContext = { db: Database; actorId: string; baseUrl: string };
+export type ScimContext = {
+  db: Database;
+  actorId: string;
+  baseUrl: string;
+  adminEmails: string | undefined;
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new ScimError(404, "Resource not found");
@@ -255,10 +264,29 @@ async function assertNotLastAdmin(tx: AuditTx, account: Account) {
   }
 }
 
+/**
+ * The provider vouches for the addresses it gives: one `ADMIN_EMAILS`
+ * lists makes its account an administrator at once (ADR 0165), and not
+ * at the next start, so that nobody who helps accounts reaches it.
+ */
+async function giveRoleOfAddress(
+  tx: AuditTx,
+  context: ScimContext,
+  userId: string,
+  email: string,
+) {
+  if (!isListedAdmin(email, context.adminEmails)) return;
+  await giveListedRole(tx, {
+    userId,
+    actorId: context.actorId,
+    method: "scim",
+  });
+}
+
 /** Writes what the provider says the account is. */
 async function saveAccount(
   tx: AuditTx,
-  actorId: string,
+  context: ScimContext,
   account: Account,
   next: ScimUserState,
 ) {
@@ -288,7 +316,8 @@ async function saveAccount(
     })
     .where("id", "=", account.id)
     .execute();
-  await provisionAttributes(tx, actorId, account.id, next.enterprise);
+  await giveRoleOfAddress(tx, context, account.id, next.email);
+  await provisionAttributes(tx, context.actorId, account.id, next.enterprise);
   // A new address ends sessions and API tokens, so a reset link for the
   // old address cannot be redirected, and a stolen token does not outlive
   // the change. A deactivated account is signed out the same way.
@@ -298,14 +327,14 @@ async function saveAccount(
     await recordAuthEvent(tx, {
       action: "session_revoked",
       userId: account.id,
-      actorId,
+      actorId: context.actorId,
       method: "scim",
       detail: "scim",
     });
     await recordAuthEvent(tx, {
       action: "tokens_revoked",
       userId: account.id,
-      actorId,
+      actorId: context.actorId,
       method: "scim",
       detail: "scim",
     });
@@ -336,7 +365,7 @@ export async function createScimUser(context: ScimContext, body: unknown) {
       if (account.scimUserName !== null && account.deprovisionedAt === null) {
         throw taken("This user name");
       }
-      await saveAccount(tx, context.actorId, account, next);
+      await saveAccount(tx, context, account, next);
       return account.id;
     }
     const created = await tx
@@ -352,6 +381,7 @@ export async function createScimUser(context: ScimContext, body: unknown) {
       })
       .returning("id")
       .executeTakeFirstOrThrow();
+    await giveRoleOfAddress(tx, context, created.id, next.email);
     await provisionAttributes(tx, context.actorId, created.id, next.enterprise);
     return created.id;
   });
@@ -367,7 +397,7 @@ export async function replaceScimUser(
     const account = await findAccount(tx, id, true);
     await saveAccount(
       tx,
-      context.actorId,
+      context,
       account,
       parseScimUser(body, await heldState(tx, account)),
     );
@@ -384,7 +414,7 @@ export async function patchScimUserById(
     const account = await findAccount(tx, id, true);
     await saveAccount(
       tx,
-      context.actorId,
+      context,
       account,
       patchScimUser(await heldState(tx, account), operations),
     );

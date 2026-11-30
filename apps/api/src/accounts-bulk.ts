@@ -17,6 +17,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { helpdeskReach } from "./admin-control.js";
 import { createAccount, setUserDisabled } from "./admin.js";
+import { isListedAdmin } from "./auth/listed-administrators.js";
 import {
   ACCOUNT_LINK_TTL_MS,
   createResetLink,
@@ -81,6 +82,7 @@ type PeopleLine = {
 export async function previewPeople(
   db: Database,
   text: string,
+  adminEmails: string | undefined,
 ): Promise<{ lines: PeopleLine[]; ready: number }> {
   const read = readPeopleFile(text);
   const sound = read.filter((line) => line.problem === null);
@@ -142,6 +144,9 @@ export async function previewPeople(
     });
     if (line.problem) return stopped(line.problem);
     if (hasAccount.has(line.email)) return stopped("account_exists");
+    if (isListedAdmin(line.email, adminEmails)) {
+      return stopped("administrator_address");
+    }
     const found: PeopleLine["bases"] = [];
     for (const { base, role } of line.bases) {
       const named = byName.get(base.toLowerCase()) ?? [];
@@ -178,6 +183,7 @@ export async function previewPeople(
 /** What `createAccount` refuses, said as the preview says it. */
 const REFUSALS: Partial<Record<string, PeopleFileProblem>> = {
   account_already_exists: "account_exists",
+  administrator_address: "administrator_address",
   not_found: "unknown_base",
   invitation_domain_not_allowed: "domain_not_allowed",
 };
@@ -193,13 +199,14 @@ export async function addPeople(
   db: Database,
   actor: { id: string; displayName: string },
   text: string,
+  adminEmails: string | undefined,
 ): Promise<{
   added: number;
   refused: { line: number; email: string; problem: PeopleFileProblem }[];
   /** The roles given, for the notice to each base's owners. */
   given: { baseId: string; userId: string; role: Role }[];
 }> {
-  const { lines } = await previewPeople(db, text);
+  const { lines } = await previewPeople(db, text, adminEmails);
   const given: { baseId: string; userId: string; role: Role }[] = [];
   const refused: {
     line: number;
@@ -217,12 +224,17 @@ export async function addPeople(
       continue;
     }
     try {
-      const account = await createAccount(db, actor.id, {
-        email: line.email,
-        displayName: line.displayName,
-        admin: false,
-        memberships: line.bases.map(({ baseId, role }) => ({ baseId, role })),
-      });
+      const account = await createAccount(
+        db,
+        actor.id,
+        {
+          email: line.email,
+          displayName: line.displayName,
+          admin: false,
+          memberships: line.bases.map(({ baseId, role }) => ({ baseId, role })),
+        },
+        { adminEmails, givesAdmin: false },
+      );
       const payload: AccountWelcomePayload = {
         userId: account.id,
         actorId: actor.id,
