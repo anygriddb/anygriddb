@@ -18,6 +18,21 @@ Nothing to do before or after upgrading.
   sign-ins, public links or the API from one address. Each process now
   counts by itself, under the same limits, until PostgreSQL counts again;
   no one is refused for want of a count.
+
+### Changed
+
+- The API's document says in full which ids a deletion of records names:
+  UUIDs separated by commas, 100 at most, or a JSON array of them. The
+  server already refused any other (`invalid_row_id`).
+
+## 0.17.2 - 2026-11-30
+
+**Nothing to do before or after upgrading. Take this version's `scripts/`
+too if you back up or restore with them** (see Fixed). At its first
+start, the instance runs the daily and weekly tasks it missed.
+
+### Security
+
 - An IPv6 client is counted by its `/64` network in every limit of
   requests per address: sign-ins, public links and forms, mails anyone
   may ask for, and the API (ADR 0159). It was counted by its full
@@ -29,9 +44,7 @@ Nothing to do before or after upgrading.
 
 ### Changed
 
-- The API's document says in full which ids a deletion of records names:
-  UUIDs separated by commas, 100 at most, or a JSON array of them. The
-  server already refused any other (`invalid_row_id`).
+- The object store of `compose.s3.yml` is RustFS 1.0.7 (1.0.6 before).
 
 ### Fixed
 
@@ -47,14 +60,14 @@ Nothing to do before or after upgrading.
   version restores the same way. `scripts/upgrade-postgres.sh` moves such
   a database to PostgreSQL 18 too. **Use this version's `scripts/`: a
   restore with the earlier ones still fails.**
-- A view, a table or an extension someone else makes in the `public`
-  schema of AnyGridDB's database no longer keeps it from starting. Each
-  start gives the application its rights on all the schema holds, and
-  PostgreSQL refused one on what another role owns: a view an
-  administrator of the database made for a report left `prepare` failed
-  ("permission denied for table …") and the application down, at the next
-  restart or upgrade. It is now given rights on what `POSTGRES_USER` owns,
-  and on nothing else.
+- A view, a table or an extension someone else makes in the `public` schema
+  of AnyGridDB's database no longer keeps it from starting. Each start gives
+  the application its rights on all the schema holds, and PostgreSQL refused
+  one on what another role owns: a view an administrator of the database
+  made for a report ("permission denied for table …"), or the extension
+  `pg_stat_statements` alone ("permission denied for function …"), left
+  `prepare` failed and the application down, at the next restart or upgrade.
+  It is now given rights on what `POSTGRES_USER` owns, and on nothing else.
 - A container given an operator's certificate from a company's own
   authority is healthy when the file holds no root, as a server sends
   none: it answered, yet read as unhealthy for good, so that
