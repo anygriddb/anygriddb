@@ -13,6 +13,10 @@ after it removes what was kept past its days.
 
 ### Security
 
+- An administrator's account is locked for an hour at most, as the
+  security policy says, whatever its lock duration. It held only for
+  "until an administrator unlocks it": a lock of up to 24 hours applied
+  to administrators too, and could lock out the last one.
 - A password or a code given again by a signed-in person is held as one
   given at sign-in, wherever it is asked (ADR 0162). To sign a row or a
   step, as for a change in Administration, to change a second factor or

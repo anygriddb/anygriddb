@@ -2,7 +2,7 @@ import { purgeRecordOf } from "./data/audit-purge.js";
 import { accessRecordOf } from "./data/emergency-access.js";
 import { exportRecordOf } from "./data/export-audit.js";
 import {
-  ADMIN_LOCK_MINUTES,
+  lockMinutes,
   AppError,
   emailDomainAllowed,
   type InstanceCaller,
@@ -204,6 +204,14 @@ export async function listUsers(
   // waits for an administrator, except an administrator's own.
   const minutesAgo = (minutes: number) =>
     new Date(Date.now() - minutes * 60_000);
+  // What `lockState` says of one account, for the list.
+  const stillLocked = (isAdmin: boolean) => {
+    const minutes = lockMinutes(policy, isAdmin);
+    return minutes === 0
+      ? sqlTag`u.locked_at is not null`
+      : sqlTag`u.locked_at > ${minutesAgo(minutes)}`;
+  };
+  const lockedNow = sqlTag<boolean>`(case when ${isAdminOf("u.id")} then ${stillLocked(true)} else ${stillLocked(false)} end)`;
   const matching = () =>
     db
       .selectFrom("users as u")
@@ -222,22 +230,7 @@ export async function listUsers(
       .$if(query.status === "disabled", (q) =>
         q.where("u.disabledAt", "is not", null),
       )
-      .$if(query.status === "locked", (q) =>
-        q.where((eb) =>
-          policy.lockoutMinutes > 0
-            ? eb("u.lockedAt", ">", minutesAgo(policy.lockoutMinutes))
-            : eb.or([
-                eb.and([
-                  eb.not(isAdminOf("u.id")),
-                  eb("u.lockedAt", "is not", null),
-                ]),
-                eb.and([
-                  isAdminOf("u.id"),
-                  eb("u.lockedAt", ">", minutesAgo(ADMIN_LOCK_MINUTES)),
-                ]),
-              ]),
-        ),
-      )
+      .$if(query.status === "locked", (q) => q.where(lockedNow))
       .$if(query.admin !== undefined, (q) =>
         q.where((eb) =>
           query.admin ? isAdminOf("u.id") : eb.not(isAdminOf("u.id")),
@@ -258,10 +251,6 @@ export async function listUsers(
           .where("u.scimUserName", "is", null)
           .where(sqlTag<boolean>`not ${signOn}`),
       );
-  const lockedNow =
-    policy.lockoutMinutes > 0
-      ? sqlTag`u.locked_at > ${minutesAgo(policy.lockoutMinutes)}`
-      : sqlTag`((not ${isAdminOf("u.id")} and u.locked_at is not null) or (${isAdminOf("u.id")} and u.locked_at > ${minutesAgo(ADMIN_LOCK_MINUTES)}))`;
   const order = {
     name: sqlTag`lower(u.display_name)`,
     email: sqlTag`lower(u.email)`,

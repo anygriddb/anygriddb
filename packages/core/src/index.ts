@@ -204,7 +204,7 @@ export {
 export { FieldGuess, inferFieldType, type InferredField } from "./import-infer";
 
 export {
-  ADMIN_LOCK_MINUTES,
+  lockMinutes,
   INSTANCE_DEFAULTS,
   PRODUCT_NAME,
   ATTACHMENT_MAX_BYTES_CEILING,

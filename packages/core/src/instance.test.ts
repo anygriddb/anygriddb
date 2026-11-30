@@ -153,6 +153,23 @@ describe("the security policy (ADR 0043)", () => {
     expect(
       lockState(at, { lockoutMinutes: 0 }, true, later(ADMIN_LOCK_MINUTES)),
     ).toEqual({ locked: false });
+    // An hour at most, however long the policy locks the others; a
+    // shorter lock is theirs too.
+    const day = { lockoutMinutes: 1_440 };
+    expect(lockState(at, day, true, later(ADMIN_LOCK_MINUTES - 1))).toEqual({
+      locked: true,
+      until: later(ADMIN_LOCK_MINUTES),
+    });
+    expect(lockState(at, day, true, later(ADMIN_LOCK_MINUTES))).toEqual({
+      locked: false,
+    });
+    expect(lockState(at, day, false, later(ADMIN_LOCK_MINUTES))).toEqual({
+      locked: true,
+      until: later(1_440),
+    });
+    expect(lockState(at, { lockoutMinutes: 15 }, true, later(15))).toEqual({
+      locked: false,
+    });
   });
 
   it("keeps the idle window inside the lifetime", () => {

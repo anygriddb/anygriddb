@@ -647,6 +647,22 @@ export function inactivityDates(
 }
 
 /**
+ * How many minutes an account stays locked, 0 until an administrator
+ * unlocks it. An administrator is locked for an hour at most, whatever
+ * the policy says: nobody else might be there to unlock them.
+ */
+export function lockMinutes(
+  policy: Pick<InstanceSettings, "lockoutMinutes">,
+  isAdmin: boolean,
+): number {
+  const { lockoutMinutes } = policy;
+  return isAdmin &&
+    (lockoutMinutes === 0 || lockoutMinutes > ADMIN_LOCK_MINUTES)
+    ? ADMIN_LOCK_MINUTES
+    : lockoutMinutes;
+}
+
+/**
  * Whether an account locked at `lockedAt` is still locked, and until
  * when; `until: null` means until an administrator unlocks it.
  */
@@ -657,10 +673,7 @@ export function lockState(
   now: Date = new Date(),
 ): { locked: false } | { locked: true; until: Date | null } {
   if (!lockedAt) return { locked: false };
-  const minutes =
-    policy.lockoutMinutes === 0 && isAdmin
-      ? ADMIN_LOCK_MINUTES
-      : policy.lockoutMinutes;
+  const minutes = lockMinutes(policy, isAdmin);
   if (minutes === 0) return { locked: true, until: null };
   const until = new Date(lockedAt.getTime() + minutes * 60_000);
   return until > now ? { locked: true, until } : { locked: false };
