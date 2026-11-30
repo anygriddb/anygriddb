@@ -144,6 +144,8 @@ export async function addJobs(
 export const rowEventsPayloadSchema = z.union([
   z.object({
     xact: z.string().regex(/^\d{1,20}$/),
+    // When it began. A job queued by a version before this has none.
+    at: z.iso.datetime({ offset: true }).optional(),
     depth: z.int().min(0).max(10).default(0),
   }),
   z.object({ event: rowEventSchema }),
@@ -152,7 +154,10 @@ export const rowEventsPayloadSchema = z.union([
 /**
  * Queues the row events of the current transaction. Call it inside the
  * write's transaction, after the writes; the task reads them once the
- * transaction committed.
+ * transaction committed. A transaction is named by its number and by when
+ * it began, as its audit entries are: a cluster a database is restored
+ * into counts its transactions again, over the numbers the entries and
+ * the jobs it was given already have.
  */
 export async function queueTransactionEvents(
   executor: SqlExecutor,
@@ -164,10 +169,12 @@ export async function queueTransactionEvents(
       identifier => ${TASKS.rowEvents}::text,
       payload => json_build_object(
         'xact', pg_current_xact_id()::text,
+        'at', now(),
         'depth', ${depth}::integer
       ),
       max_attempts => 10,
-      job_key => 'row_events:' || pg_current_xact_id()::text,
+      job_key => 'row_events:' || pg_current_xact_id()::text
+        || ':' || extract(epoch from now())::text,
       job_key_mode => 'unsafe_dedupe'
     )
   `.execute(executor);
