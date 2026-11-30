@@ -1,4 +1,4 @@
-import rateLimit from "@fastify/rate-limit";
+import rateLimit, { normalizeIP } from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 import { publicErrorBody } from "./http.js";
 import {
@@ -171,6 +171,19 @@ export function probe(url: string): boolean {
 /** One window of counting: a minute. */
 const RATE_WINDOW_MS = 60_000;
 
+/** What one IPv6 client is given at least: it may use any address of it. */
+const IPV6_CLIENT_PREFIX = 64;
+
+/**
+ * The address a request is counted under (ADR 0159): an IPv4 address,
+ * however it is written, or the network of an IPv6 one. Counted by its
+ * full address, an IPv6 client would send each request from another and
+ * never reach a limit. A connection already closed has no address.
+ */
+export function countedAddress(address: string | undefined): string {
+  return address ? normalizeIP(address, IPV6_CLIENT_PREFIX) : "none";
+}
+
 /**
  * Counts each address's requests by kind, a minute at a time. Given a
  * store, in it: the instance's is PostgreSQL (ADR 0132), so every process
@@ -213,7 +226,7 @@ export async function registerRateLimit(
     // be (the store says it once a minute, `rate-store.ts`).
     skipOnError: true,
     keyGenerator: (request) =>
-      `${request.ip}:${rateBucket(request.method, request.url)}`,
+      `${countedAddress(request.ip)}:${rateBucket(request.method, request.url)}`,
     max: async (request) => {
       const bucket = rateBucket(request.method, request.url);
       if (!shared) return RATE_LIMITS[bucket];

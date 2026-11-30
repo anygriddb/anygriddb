@@ -1,6 +1,6 @@
 # 0132 — A single catalogue of limits
 
-- Status: Accepted; amended by 0136, 0155
+- Status: Accepted; amended by 0136, 0155, 0159
 - Date: 2026-11-25
 - Amends: 0009 (rate limits leave process memory), 0043 / 0044 (policy
   numbers declared here), 0069 (retention declared here), 0110 (read budget

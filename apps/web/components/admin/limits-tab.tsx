@@ -283,7 +283,7 @@ function useFamilyNames(): Record<
   return {
     rate: {
       title: t`Requests a minute, per address`,
-      description: t`Each address may send this many requests of a kind a minute, counted across every process of the instance; one more is refused until the minute ends. Raise one when many people share an address (an office behind one proxy), within its bounds.`,
+      description: t`Each address may send this many requests of a kind a minute, counted across every process of the instance; one more is refused until the minute ends. An IPv6 address counts with the others of its /64 network. Raise one when many people share an address (an office behind one proxy), within its bounds.`,
     },
     work: {
       title: t`Work in the background and live connections`,

@@ -3,6 +3,7 @@ import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import {
   buildFile,
+  countedAddress,
   credentialCalls,
   RATE_LIMITS,
   rateBucket,
@@ -286,6 +287,64 @@ describe("an application's calls and people's sign-ins", () => {
       }
       const past = await app.inject({ method: "POST", url: "/oauth/token" });
       expect(past.statusCode).toBe(429);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("the address a request is counted under", () => {
+  it("is found for any address, and for none", () => {
+    expect(countedAddress("203.0.113.7")).toBe("203.0.113.7");
+    expect(countedAddress("2001:db8:1:2::1")).toBe("2001:db8:1:2::");
+    expect(countedAddress("fe80::1%eth0")).toBe("fe80::");
+    // What a proxy wrote that is no address is counted as it is.
+    expect(countedAddress("unknown")).toBe("unknown");
+    expect(countedAddress(undefined)).toBe("none");
+    expect(countedAddress("")).toBe("none");
+  });
+
+  async function server() {
+    const app = Fastify();
+    await registerRateLimit(app);
+    app.post("/trpc/auth.login", () => ({ ok: true }));
+    await app.ready();
+    const signIn = async (remoteAddress: string) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/trpc/auth.login",
+          remoteAddress,
+        })
+      ).statusCode;
+    return { app, signIn };
+  }
+
+  it("is an IPv6 client's network: it may use another address each time", async () => {
+    const { app, signIn } = await server();
+    try {
+      for (let sent = 1; sent <= RATE_LIMITS.auth; sent += 1) {
+        expect(await signIn(`2001:db8:1:2::${sent.toString(16)}`)).toBe(200);
+      }
+      expect(await signIn("2001:db8:1:2:a:b:c:d")).toBe(429);
+      expect(await signIn("2001:DB8:1:2::1")).toBe(429);
+      // The network beside it is someone else.
+      expect(await signIn("2001:db8:1:3::1")).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("is one IPv4 address, in either way of writing it", async () => {
+    const { app, signIn } = await server();
+    try {
+      for (let sent = 1; sent <= RATE_LIMITS.auth; sent += 1) {
+        const written = sent % 2 ? "203.0.113.7" : "::ffff:203.0.113.7";
+        expect(await signIn(written)).toBe(200);
+      }
+      expect(await signIn("203.0.113.7")).toBe(429);
+      expect(await signIn("::ffff:cb00:7107")).toBe(429);
+      expect(await signIn("203.0.113.8")).toBe(200);
     } finally {
       await app.close();
     }
