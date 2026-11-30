@@ -9,21 +9,17 @@ type Answer = (error: Error | null, count?: Count) => void;
 const KEPT_WINDOWS = 2;
 
 /**
- * How long a request waits for its count. Past it the store answers as
- * for a failure: a pool busy with long reads must not hold every request
- * behind it, the app's own pages included (ADR 0160).
+ * How long a request waits for PostgreSQL's count. Past it the process
+ * counts the request itself: a pool busy with long reads must not hold
+ * every request behind it, the app's own pages included.
  */
 const COUNT_WAIT_MS = 2_000;
 
+/** How many addresses, each by kind of request, a process counts itself. */
+const COUNTED_HERE = 10_000;
+
 /** A failure to count is said at most once a minute: an outage says it once. */
 const SAID_EVERY_MS = 60_000;
-
-/**
- * Buckets that refuse when the count cannot be taken (ADR 0160). Kept
- * here so this module does not import the Fastify limiter; `rate-limit`
- * exports the same set as `RATE_FAIL_CLOSED`.
- */
-const FAIL_CLOSED = new Set(["auth", "signOn", "oauth"]);
 
 class CountTooSlow extends Error {
   constructor() {
@@ -40,10 +36,31 @@ function within<T>(promise: Promise<T>, waitMs: number): Promise<T> {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
-/** The bucket a count key names: the segment after the last colon. */
-export function rateBucketOf(key: string): string {
-  const at = key.lastIndexOf(":");
-  return at === -1 ? key : key.slice(at + 1);
+/**
+ * Counts requests in this process alone, a window at a time (ADR 0161).
+ * Past `keys` of them the first one counted leaves its place: what is
+ * held stays bounded, and no address is refused for the others' sake.
+ */
+function countsHere(keys: number) {
+  let window = 0;
+  let hits = new Map<string, number>();
+  return (key: string, timeWindow: number, add: boolean): Count => {
+    const now = Date.now();
+    const start = now - (now % timeWindow);
+    if (start !== window) {
+      window = start;
+      hits = new Map();
+    }
+    const current = (hits.get(key) ?? 0) + (add ? 1 : 0);
+    if (add) {
+      const [first] = hits.keys();
+      if (first !== undefined && !hits.has(key) && hits.size >= keys) {
+        hits.delete(first);
+      }
+      hits.set(key, current);
+    }
+    return { current, ttl: start + timeWindow - now };
+  };
 }
 
 /**
@@ -51,16 +68,20 @@ export function rateBucketOf(key: string): string {
  * key, shared by every process of the instance: a limit is the limit,
  * however many processes serve it. The window is the database's, so that
  * processes whose clocks differ count in the same one. A count that fails
- * or waits past `COUNT_WAIT_MS` is said to `warn` once a minute at most:
- * for `auth`, `signOn` and `oauth` the request is refused as if the
- * ceiling were hit; every other bucket lets the request through (ADR
- * 0160).
+ * or waits past `COUNT_WAIT_MS` is taken by this process alone, under the
+ * same limits, and is said to `warn` once a minute at most: no request
+ * goes uncounted, and none is refused for want of a count (ADR 0161).
  */
 export function rateStoreIn(
   db: Database,
-  options: { warn: (error: unknown) => void; waitMs?: number },
+  options: {
+    warn: (error: unknown) => void;
+    waitMs?: number;
+    countedHere?: number;
+  },
 ) {
   const said = { at: Number.NEGATIVE_INFINITY };
+  const here = countsHere(options.countedHere ?? COUNTED_HERE);
   const count = (key: string, timeWindow: number, add: boolean) => {
     const stride = sql.lit(`${String(timeWindow)} milliseconds`);
     const start = sql`date_bin(${stride}::interval, now(), timestamptz 'epoch')`;
@@ -81,10 +102,11 @@ export function rateStoreIn(
   const answer = (
     key: string,
     timeWindow: number,
-    promise: ReturnType<typeof count>,
+    add: boolean,
     callback: Answer,
   ): void => {
-    within(promise, options.waitMs ?? COUNT_WAIT_MS).then(
+    const counted = count(key, timeWindow, add);
+    within(counted, options.waitMs ?? COUNT_WAIT_MS).then(
       ({ rows }) => {
         const [row] = rows;
         callback(null, { current: row?.hits ?? 0, ttl: row?.ttl ?? 0 });
@@ -95,25 +117,17 @@ export function rateStoreIn(
           said.at = now;
           options.warn(error);
         }
-        if (FAIL_CLOSED.has(rateBucketOf(key))) {
-          // Refuse as over the ceiling: skipOnError must not open these.
-          callback(null, {
-            current: Number.MAX_SAFE_INTEGER,
-            ttl: timeWindow,
-          });
-          return;
-        }
-        callback(error instanceof Error ? error : new Error("rate count"));
+        callback(null, here(key, timeWindow, add));
       },
     );
   };
   return class PostgresRateStore {
     incr(key: string, callback: Answer, timeWindow: number): void {
-      answer(key, timeWindow, count(key, timeWindow, true), callback);
+      answer(key, timeWindow, true, callback);
     }
 
     read(key: string, callback: Answer, timeWindow: number): void {
-      answer(key, timeWindow, count(key, timeWindow, false), callback);
+      answer(key, timeWindow, false, callback);
     }
 
     child(): this {

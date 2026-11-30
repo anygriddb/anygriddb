@@ -221,8 +221,7 @@ said. Each case is counted by the migration's check:
 - **What it may do is what it was entrusted ∩ what its author holds when
   it acts**, a job a token started included, at each run. While the author
   no longer holds it, or is disabled, it is **suspended** (it stays, does
-  nothing, and comes back); the suspension itself is not written to the
-  trail (ADR 0155).
+  nothing, and comes back); a suspension is written to the trail.
 - **The same rules for all:** an end date for every kind (a feed and a link
   get the instance's longest; an existing one keeps none until it is
   renewed), a last use, a revocation.

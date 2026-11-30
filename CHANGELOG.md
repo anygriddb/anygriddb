@@ -12,12 +12,12 @@ Nothing to do before or after upgrading.
 
 ### Security
 
-- When PostgreSQL cannot count a request within two seconds, sign-in,
-  the way to an identity provider, and an application's token exchange
-  are refused (HTTP 429) instead of going through uncounted (ADR 0160).
-  Other request limits still let the request through so a busy database
-  does not take the product pages down. The failure is still said once
-  a minute in the log.
+- Requests keep their limits while PostgreSQL cannot count them
+  (ADR 0161). A count that failed, or took more than two seconds, let the
+  request through uncounted: while the database was busy, nothing limited
+  sign-ins, public links or the API from one address. Each process now
+  counts by itself, under the same limits, until PostgreSQL counts again;
+  no one is refused for want of a count.
 - An IPv6 client is counted by its `/64` network in every limit of
   requests per address: sign-ins, public links and forms, mails anyone
   may ask for, and the API (ADR 0159). It was counted by its full
@@ -29,12 +29,24 @@ Nothing to do before or after upgrading.
 
 ### Changed
 
-- The OpenAPI document for deleting records says a value of only digits
-  (such as `records=0`) is refused as `invalid_row_id`, as the server
-  already did.
+- The API's document says in full which ids a deletion of records names:
+  UUIDs separated by commas, 100 at most, or a JSON array of them. The
+  server already refused any other (`invalid_row_id`).
 
 ### Fixed
 
+- **Backups and restores take what others add to the database**
+  (ADR 0160). A table in a schema another role made stopped every backup,
+  and an extension an administrator created (`pg_stat_statements`, say)
+  was backed up, then stopped the restore, after dropping the database
+  with `--in-place`. Backups now hold all of the database, made by a role
+  that reads everything and is no superuser, `anygriddb_backup`. Restores
+  make the extensions again, name what only an administrator of the
+  database can make again, and refuse a backup whose extensions this
+  PostgreSQL lacks before anything changes. A backup made by an earlier
+  version restores the same way. `scripts/upgrade-postgres.sh` moves such
+  a database to PostgreSQL 18 too. **Use this version's `scripts/`: a
+  restore with the earlier ones still fails.**
 - A view, a table or an extension someone else makes in the `public`
   schema of AnyGridDB's database no longer keeps it from starting. Each
   start gives the application its rights on all the schema holds, and

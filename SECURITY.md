@@ -63,11 +63,11 @@ AnyGridDB serves HTTPS only (ADR 0029): the operator's certificate, or one signe
 
 The app's page runs only the scripts the instance serves, none inline, and no other site frames it but the ones a shared link names (ADR 0067). It also tells the browser that it uses no camera, microphone, location, motion sensor, payment or device port: a script that came in by a hole would be refused them too.
 
-Every connection AnyGridDB opens beyond the machine's loopback is TLS with the certificate verified, unless a listed exception below applies, and it refuses to start on a setting that breaks this (ADR 0030): its PostgreSQL (`sslmode=verify-full`), S3, SAML, and OIDC. Clients' databases and webhooks are held to it when they are declared and called, and SMTP (implicit TLS or required STARTTLS) when mail is sent: a relay that offers no encryption receives nothing. In the compose stack, PostgreSQL takes TLS connections only, and RustFS serves HTTPS, both with certificates from the instance's internal authority, which only AnyGridDB trusts, name-constrained to the services.
+Every connection AnyGridDB opens beyond the machine's loopback is TLS with the certificate verified, and it refuses to start on a setting that breaks this (ADR 0030): its PostgreSQL (`sslmode=verify-full`), S3, SAML, and OIDC. Clients' databases and webhooks are held to it when they are declared and called, and SMTP (implicit TLS or required STARTTLS) when mail is sent: a relay that offers no encryption receives nothing. In the compose stack, PostgreSQL takes TLS connections only, and RustFS serves HTTPS, both with certificates from the instance's internal authority, which only AnyGridDB trusts, name-constrained to the services.
 
 Two requirements may be relaxed, each by an administrator of the instance who confirms the risk, and only there: one client database connecting without TLS, and Administration's notification channels, heartbeats and collectors reaching a private network. Both are listed on one page, Administration › Security › Relaxed requirements, with who relaxed each and when; each change goes to the sign-in trail, and either is taken back from the same page (ADR 0140). No setting turns certificate verification off.
 
-An identity provider an administrator named may sit on a private network: discovery and token calls allow private addresses by design (ADR 0135), and that is not a row on Relaxed requirements (ADR 0160). Loopback and cloud metadata stay refused.
+The identity provider an administrator names may be on a private network, which is no relaxed requirement: naming it is their choice (ADR 0135). The machine itself and a cloud's metadata stay refused.
 
 ### Sessions and factors
 
@@ -82,7 +82,7 @@ The security policy is the administrator's, from defaults most organizations kee
 - Administrators always need a second factor, and by default so do base owners.
 - An account locks for 15 minutes after 10 failed passwords or codes in a row, counted per account whatever the address, and guesses sent together take turns so that none is compared past the count (each API process keeps its own turns).
 - An address with no account locks the same way, so that a lock tells nothing of whether it has one: its failures are counted in the database, shared by every process and kept across a restart, under a keyed digest of the address (ADR 0158).
-- Requests are limited per client address a minute (sign-ins to 20 by default), counted across every process. An IPv6 client is counted by its `/64` network, so that using another address of it changes nothing (ADR 0159). When the count cannot be taken, sign-in, sign-on and OAuth are refused; other buckets still let the request through (ADR 0160).
+- Requests are limited per client address a minute (sign-ins to 20 by default), counted across every process. An IPv6 client is counted by its `/64` network, so that using another address of it changes nothing (ADR 0159). While the database cannot count, each process counts for itself, under the same limits (ADR 0161).
 - Sessions end after 15 minutes idle and 12 hours in any case.
 - Passwords have 12 characters at least, with no character classes or expiry.
 

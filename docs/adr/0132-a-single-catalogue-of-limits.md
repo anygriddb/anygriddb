@@ -1,6 +1,6 @@
 # 0132 — A single catalogue of limits
 
-- Status: Accepted; amended by 0136, 0155, 0159, 0160
+- Status: Accepted; amended by 0136, 0155, 0159, 0161
 - Date: 2026-11-25
 - Amends: 0009 (rate limits leave process memory), 0043 / 0044 (policy
   numbers declared here), 0069 (retention declared here), 0110 (read budget
@@ -124,11 +124,10 @@ the ceiling. Display ceilings stay on the view, as today.
 ## Catalogue
 
 Defaults below are the values the tree holds today, or the operator defaults
-in `docs/operations.md` where the environment already sets a ceiling. Where
-a later record renamed an id or left a family unbuilt, ADR 0160 is the
-source of truth for the tree. Bounds for new admin-set entries follow the
-same floors the security policy already uses: a lower bound that still
-protects, an upper bound the process can survive.
+in `docs/operations.md` where the environment already sets a ceiling. Bounds
+for new admin-set entries follow the same floors the security policy already
+uses: a lower bound that still protects, an upper bound the process can
+survive.
 
 ### Rate of requests (per client address, per minute)
 

@@ -472,7 +472,8 @@ scripts/upgrade-postgres.sh
 ```
 
 Stops app → dump with PG17 on old volume → restore to PG18 → start app.
-Old volume and dump kept until you drop them.
+Old volume and dump kept until you drop them. Moves what an administrator
+added as a restore does ("What others add to the database", below).
 
 ## Backups
 
@@ -519,8 +520,23 @@ BACKUP_AGE_IDENTITY=/path/to/anygriddb-backup.key \
 Checks sums → decrypt → room for two copies → restore to temp DB →
 `keys status` → cut over; previous data removed only when healthy. Exit 3 =
 key mismatch, 4 = no room, 1 = other. `--in-place` when disk cannot hold two
-copies (failure not undoable). `--keep-store-files` for backups without
+copies (failure not undoable; the structure is first restored, empty, beside
+the database in service). `--keep-store-files` for backups without
 object-store files. `RESTORE_START_SECONDS` default 600.
+
+### What others add to the database
+
+A backup holds all of it: an extension, a view or a schema for reports. It
+is made by the role `anygriddb_backup` (reads everything, changes nothing,
+no password, the container's socket only), which the script creates
+(ADR 0160).
+
+A restore puts it back as `POSTGRES_USER`, which then owns it: give views
+and schemas back to their owner and readers. Extensions are made again
+from the server's own files; one this PostgreSQL does not have refuses the
+restore before anything changes: run an image that has it. Event triggers,
+publications, subscriptions, and foreign servers, tables and user mappings
+are left out, named at the end, for an administrator to make again.
 
 Pass the same `-f` / `ENV_FILE` the stack uses. Published-image installs:
 checkout the tag beside the install and point scripts at its compose files

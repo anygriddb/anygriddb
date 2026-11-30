@@ -28,7 +28,6 @@ describe("requests counted where every process sees them", () => {
       values: async () => ({}),
     });
     server.post("/api/client-errors", () => ({ ok: true }));
-    server.post("/trpc/auth.login", () => ({ ok: true }));
     server.get("/health", () => ({ ok: true }));
     await server.ready();
     servers.push(server);
@@ -85,33 +84,21 @@ describe("requests counted where every process sees them", () => {
     expect(rows[0]?.n).toBe(0);
   });
 
-  it("lets a request through when its count cannot be taken, and says so once", async () => {
+  it("counts a request itself when the database cannot, and says so once", async () => {
     const gone = await createTestDatabase("rate_windows_gone");
     await gone.close();
     const warned: unknown[] = [];
     const server = await process(gone.db, (error) => warned.push(error));
-    for (let sent = 0; sent < 3; sent += 1) {
-      const answer = await server.inject({
+    const send = () =>
+      server.inject({
         method: "POST",
         url: "/api/client-errors",
         remoteAddress: "203.0.113.31",
       });
-      expect(answer.statusCode).toBe(200);
+    for (let sent = 0; sent < RATE_LIMITS.report; sent += 1) {
+      expect((await send()).statusCode, String(sent)).toBe(200);
     }
-    expect(warned).toHaveLength(1);
-  }, 120_000);
-
-  it("refuses a sign-in when its count cannot be taken (ADR 0160)", async () => {
-    const gone = await createTestDatabase("rate_windows_auth_gone");
-    await gone.close();
-    const warned: unknown[] = [];
-    const server = await process(gone.db, (error) => warned.push(error));
-    const answer = await server.inject({
-      method: "POST",
-      url: "/trpc/auth.login",
-      remoteAddress: "203.0.113.32",
-    });
-    expect(answer.statusCode).toBe(429);
+    expect((await send()).statusCode).toBe(429);
     expect(warned).toHaveLength(1);
   }, 120_000);
 
