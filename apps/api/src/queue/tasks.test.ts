@@ -1,7 +1,11 @@
 import type { RowEvent } from "@anygriddb/core";
+import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
+import { DiskStore } from "../files/index.js";
+import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
+import { unaskedDatabase } from "../unasked-database.test-helpers.js";
 import { TASKS } from "./jobs.js";
-import { consumerTasks } from "./tasks.js";
+import { consumerTasks, eachStep, taskGroups } from "./tasks.js";
 
 const event: RowEvent = {
   tableId: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -52,5 +56,56 @@ describe("the consumers of a row event", () => {
       TASKS.webhooksEvent,
       TASKS.automationsEvent,
     ]);
+  });
+});
+
+describe("the steps of a task", () => {
+  it("each run, whatever became of the ones before", async () => {
+    const ran: string[] = [];
+    const logged: string[] = [];
+    const away = new Error("the store is away");
+    const steps = eachStep(
+      {
+        "first purge": () => Promise.resolve(ran.push("first")),
+        "second purge": () => Promise.reject(away),
+        "third purge": () => Promise.resolve(ran.push("third")),
+      },
+      (error, message) => {
+        expect(error).toBe(away);
+        logged.push(message);
+      },
+    );
+    await expect(steps).rejects.toThrow("Failed: second purge");
+    expect(ran).toEqual(["first", "third"]);
+    expect(logged).toEqual(["second purge failed"]);
+  });
+
+  it("say nothing when all went well", async () => {
+    const log = () => {
+      throw new Error("nothing to say");
+    };
+    await expect(
+      eachStep({ purge: () => Promise.resolve(3) }, log),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe("the schedules", () => {
+  it("catch up what runs once a day or a week, and nothing else", () => {
+    const groups = taskGroups({
+      db: unaskedDatabase(),
+      bus: recordingBus().bus,
+      env: {} as never,
+      files: new DiskStore(tmpdir()),
+      log: () => undefined,
+    });
+    const schedules = groups.flatMap((group) => group.cron ?? []);
+    expect(schedules.length).toBeGreaterThan(0);
+    const day = 86_400_000;
+    for (const { identifier, match, options } of schedules) {
+      const [, hour, , , weekday] = String(match).split(" ");
+      const missed = hour === "*" ? 0 : weekday === "*" ? day : 6 * day;
+      expect(options?.backfillPeriod, identifier).toBe(missed);
+    }
   });
 });

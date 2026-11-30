@@ -21,6 +21,25 @@ Nothing to do before or after upgrading.
   they need more. An IPv4 address written as an IPv6 one counts as the
   same address.
 
+### Fixed
+
+- One item of the trash that cannot be removed no longer keeps the rest.
+  A table that a view made outside AnyGridDB reads, or whose source is
+  away, stopped the nightly purge where it stood: the tables after it,
+  every deleted base and the restore points past their date stayed, each
+  night. Everything else now goes, and the task fails and says how many
+  items went. Emptying a base's trash does the same. The first purge
+  after upgrading removes what was kept past its days.
+- A step of the hourly purge that fails no longer keeps the others from
+  running: the sign-in trail, expired sessions, inactive accounts, roles
+  whose end has come, reminders of access reviews, and the rest. Each
+  failure is logged under its step's name, and the task still fails.
+- What runs once a day or once a week, missed while the instance was
+  down, runs when it starts: the change trail's purge, the cleaning of
+  files, the check for a new release, and the notification digests. An
+  instance turned off at those hours never ran them, and the notices
+  waiting for a digest were dropped after 30 days.
+
 ## 0.17.1 - 2026-11-29
 
 Nothing to do before or after upgrading.

@@ -489,7 +489,10 @@ const runDuplicate =
 
 /**
  * Empties chosen items, or a whole base's trash, for an author who still
- * manages the base; or, as a system job, purges what the trash no longer keeps.
+ * manages the base; or, as a system job, purges what the trash no longer
+ * keeps. An item that cannot go (its source is away, another object of the
+ * database reads its table) keeps only itself: the rest goes, and the job
+ * then fails with how many went.
  */
 const runTrashPurge =
   (deps: RunnerDeps): JobRunner =>
@@ -528,11 +531,17 @@ const runTrashPurge =
     await progress(0, targets.length);
     let purged = 0;
     const bases = new Set<string>();
+    const failures: unknown[] = [];
     for (const [index, target] of targets.entries()) {
-      const baseId = await itemBaseId(deps.db, target);
-      if (await purgeItem(deps, target)) {
-        purged += 1;
-        if (baseId) bases.add(baseId);
+      try {
+        const baseId = await itemBaseId(deps.db, target);
+        if (await purgeItem(deps, target)) {
+          purged += 1;
+          if (baseId) bases.add(baseId);
+        }
+      } catch (error) {
+        deps.log(error, "trash item not purged");
+        failures.push(error);
       }
       await progress(index + 1, targets.length);
     }
@@ -542,6 +551,9 @@ const runTrashPurge =
       await purgeRestorePoints(deps.db, deps.files, (cause) =>
         deps.log(cause, "restore point file delete failed"),
       );
+    }
+    if (failures.length > 0) {
+      throw new JobStoppedAfter(failures[0], { purged });
     }
     return { result: { purged } };
   };

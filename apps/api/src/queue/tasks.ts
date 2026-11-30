@@ -104,6 +104,8 @@ import { runScheduledReleaseCheck } from "../release-status.js";
 import { transactionEvents } from "./row-events.js";
 import type { WorkerGroup } from "./worker.js";
 
+const DAY_MS = 86_400_000;
+
 type TaskDeps = {
   db: Database;
   bus: Bus;
@@ -271,6 +273,27 @@ async function withPulse(
   }
 }
 
+/**
+ * Runs each step in turn, whatever became of the ones before it. A step
+ * that fails is logged under its name, and the task fails once every one
+ * has run: what it keeps from being done is its own work alone.
+ */
+export async function eachStep(
+  steps: Readonly<Record<string, () => Promise<unknown>>>,
+  log: (error: unknown, message: string) => void,
+): Promise<void> {
+  const failed: string[] = [];
+  for (const [name, step] of Object.entries(steps)) {
+    try {
+      await step();
+    } catch (error) {
+      log(error, `${name} failed`);
+      failed.push(name);
+    }
+  }
+  if (failed.length > 0) throw new Error(`Failed: ${failed.join(", ")}`);
+}
+
 export function taskGroups(deps: TaskDeps): WorkerGroup[] {
   async function mailSmtp() {
     return (await resolveSmtp(deps.db, deps.env)).config;
@@ -434,36 +457,49 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     [TASKS.purge]: () =>
       withPulse(deps, "purge", async () => {
         const settings = await readSettings(deps.db);
-        await purgeDeliveries(deps.db);
-        await purgeAuthEvents(deps.db, settings.authRetentionDays);
-        await purgeResetLinks(deps.db);
-        await purgeSignupRequests(deps.db);
-        await purgeExpiredSignIns(deps.db);
-        await purgeSignInFailures(deps.db, settings);
-        await purgeOauthGrants(deps.db);
-        await sweepInactiveAccounts({
-          db: deps.db,
-          env: deps.env,
-          log: { error: (object, message) => deps.log(object, message) },
-        });
-        // Roles whose end has come (ADR 0146): the database tells open
-        // pages to ask again. Then those whose end comes within the week
-        // (ADR 0148), told once.
-        await endRoles(deps.db);
-        await tellRoleEnds(await notifyDeps());
-        // Reviews of who has access whose last day comes within three
-        // days (ADR 0150), told again once.
-        await remindReviews(await notifyDeps());
-        await purgeNotifications(deps.db);
-        await purgeRuns(deps.db);
-        await purgeJobs({ db: deps.db, files: deps.files, log: deps.log });
-        await purgeLocks(deps.db);
-        await purgeStagedUploads(deps.db, deps.files, (error) => {
-          deps.log(error, "staged upload delete failed");
-        });
-        await purgeStagedAttachments(deps.db, deps.files, (error) => {
-          deps.log(error, "staged attachment delete failed");
-        });
+        await eachStep(
+          {
+            "purge of deliveries": () => purgeDeliveries(deps.db),
+            "purge of the sign-in trail": () =>
+              purgeAuthEvents(deps.db, settings.authRetentionDays),
+            "purge of reset links": () => purgeResetLinks(deps.db),
+            "purge of sign-ups": () => purgeSignupRequests(deps.db),
+            "purge of expired sign-ins": () => purgeExpiredSignIns(deps.db),
+            "purge of sign-in failures": () =>
+              purgeSignInFailures(deps.db, settings),
+            "purge of application grants": () => purgeOauthGrants(deps.db),
+            "sweep of inactive accounts": () =>
+              sweepInactiveAccounts({
+                db: deps.db,
+                env: deps.env,
+                log: { error: (object, message) => deps.log(object, message) },
+              }),
+            // Roles whose end has come (ADR 0146): the database tells open
+            // pages to ask again. Then those whose end comes within the
+            // week (ADR 0148), told once.
+            "end of roles": () => endRoles(deps.db),
+            "notice of roles that end": async () =>
+              tellRoleEnds(await notifyDeps()),
+            // Reviews of who has access whose last day comes within three
+            // days (ADR 0150), told again once.
+            "reminder of access reviews": async () =>
+              remindReviews(await notifyDeps()),
+            "purge of notifications": () => purgeNotifications(deps.db),
+            "purge of automation runs": () => purgeRuns(deps.db),
+            "purge of jobs": () =>
+              purgeJobs({ db: deps.db, files: deps.files, log: deps.log }),
+            "purge of locks": () => purgeLocks(deps.db),
+            "purge of staged uploads": () =>
+              purgeStagedUploads(deps.db, deps.files, (error) => {
+                deps.log(error, "staged upload delete failed");
+              }),
+            "purge of staged attachments": () =>
+              purgeStagedAttachments(deps.db, deps.files, (error) => {
+                deps.log(error, "staged attachment delete failed");
+              }),
+          },
+          deps.log,
+        );
       }),
     [TASKS.fileRelease]: async (payload) => {
       const tableId =
@@ -575,7 +611,12 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     },
   };
 
-  const once = { maxAttempts: 1, backfillPeriod: 0 };
+  // Run often: one missed is the next one's.
+  const often = { maxAttempts: 1, backfillPeriod: 0 };
+  // Run once a day or a week: one missed while the instance was down, as
+  // each is on a machine turned off at that hour, runs once it starts.
+  const daily = { maxAttempts: 1, backfillPeriod: DAY_MS };
+  const weekly = { maxAttempts: 1, backfillPeriod: 6 * DAY_MS };
   return [
     {
       tasks: declaredTasks(events, deps.log),
@@ -584,25 +625,25 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         {
           task: TASKS.automationSchedules,
           match: "* * * * *",
-          options: once,
+          options: often,
           identifier: "automation_schedules",
         },
         {
           task: TASKS.jobsRecover,
           match: "* * * * *",
-          options: once,
+          options: often,
           identifier: "jobs_recover",
         },
         {
           task: TASKS.deliverySweep,
           match: "*/10 * * * *",
-          options: once,
+          options: often,
           identifier: "delivery_sweep",
         },
         {
           task: TASKS.purge,
           match: "17 * * * *",
-          options: once,
+          options: often,
           identifier: "purge",
         },
         {
@@ -610,7 +651,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           // night, once a day, so the trail says so once a day at most.
           task: TASKS.auditPurge,
           match: "23 3 * * *",
-          options: once,
+          options: daily,
           identifier: "audit_purge",
         },
         {
@@ -618,14 +659,14 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           // the certificate, sources, failures (ROADMAP #25).
           task: TASKS.alerts,
           match: "*/10 * * * *",
-          options: once,
+          options: often,
           identifier: "alerts",
         },
         {
           // Writes to client tables a crash or a lost connection left open.
           task: TASKS.externalSettle,
           match: "* * * * *",
-          options: once,
+          options: often,
           identifier: "external_settle",
         },
         {
@@ -633,7 +674,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           // after a restart or a check that failed.
           task: TASKS.externalWatches,
           match: "* * * * *",
-          options: once,
+          options: often,
           identifier: "external_watches",
         },
         {
@@ -641,33 +682,32 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           // after a restart or a failure; orphaned copies dropped.
           task: TASKS.externalSyncs,
           match: "* * * * *",
-          options: once,
+          options: often,
           identifier: "external_syncs",
         },
         {
           // Sealed client rows compared with their fingerprint (ADR 0033).
           task: TASKS.externalSeals,
           match: "*/5 * * * *",
-          options: once,
+          options: often,
           identifier: "external_seals",
         },
         {
           task: TASKS.fileRelease,
           match: "15 4 * * *",
-          options: once,
+          options: daily,
           identifier: "file_release",
         },
         {
           task: TASKS.fileSweep,
           match: "45 4 * * *",
-          options: once,
+          options: daily,
           identifier: "file_sweep",
         },
         {
           task: TASKS.trashPurge,
           match: "30 3 * * *",
-          // A purge missed while the instance was down runs at start.
-          options: { maxAttempts: 1, backfillPeriod: 86_400_000 },
+          options: daily,
           identifier: "trash_purge",
         },
         {
@@ -675,34 +715,34 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           // minute behind at most, and nothing while it is off.
           task: TASKS.trailShip,
           match: "* * * * *",
-          options: once,
+          options: often,
           identifier: "trail_ship",
         },
         {
           // Opt-in GitHub release check (ADR 0048); no-op while off.
           task: TASKS.releaseCheck,
           match: "12 5 * * *",
-          options: once,
+          options: daily,
           identifier: "release_check",
         },
         {
           // Usage trend and source-load retention (ROADMAP #40, #41).
           task: TASKS.usageSnapshot,
           match: "5 4 * * *",
-          options: { maxAttempts: 1, backfillPeriod: 86_400_000 },
+          options: daily,
           identifier: "usage_snapshot",
         },
         {
           // Person notification digests (ADR 0123).
           task: TASKS.notificationDigestDaily,
           match: "10 8 * * *",
-          options: once,
+          options: daily,
           identifier: "notification_digest_daily",
         },
         {
           task: TASKS.notificationDigestWeekly,
           match: "15 8 * * 1",
-          options: once,
+          options: weekly,
           identifier: "notification_digest_weekly",
         },
       ],
