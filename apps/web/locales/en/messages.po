@@ -5671,8 +5671,8 @@ msgid "Duration"
 msgstr "Duration"
 
 #: components/admin/limits-tab.tsx
-msgid "Each address may send this many requests of a kind a minute, counted across every process of the instance; one more is refused until the minute ends. Raise one when many people share an address (an office behind one proxy), within its bounds."
-msgstr "Each address may send this many requests of a kind a minute, counted across every process of the instance; one more is refused until the minute ends. Raise one when many people share an address (an office behind one proxy), within its bounds."
+msgid "Each address may send this many requests of a kind a minute, counted across every process of the instance; one more is refused until the minute ends. An IPv6 address counts with the others of its /64 network. Raise one when many people share an address (an office behind one proxy), within its bounds."
+msgstr "Each address may send this many requests of a kind a minute, counted across every process of the instance; one more is refused until the minute ends. An IPv6 address counts with the others of its /64 network. Raise one when many people share an address (an office behind one proxy), within its bounds."
 
 #: components/admin/security-tab.tsx
 msgid "Each choice starts at a value that suits most organizations. Change it to follow your own rules: the limits that protect accounts cannot be turned off."

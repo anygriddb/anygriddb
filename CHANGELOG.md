@@ -8,6 +8,19 @@ first.
 
 ## Unreleased
 
+Nothing to do before or after upgrading.
+
+### Security
+
+- An IPv6 client is counted by its `/64` network in every limit of
+  requests per address: sign-ins, public links and forms, mails anyone
+  may ask for, and the API (ADR 0159). It was counted by its full
+  address, and could use another for each request. The people of one
+  IPv6 network now share its limits, as those behind one IPv4 address
+  do; raise a limit in Administration › Instance › Limits and usage if
+  they need more. An IPv4 address written as an IPv6 one counts as the
+  same address.
+
 ## 0.17.1 - 2026-11-29
 
 Nothing to do before or after upgrading.

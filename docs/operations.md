@@ -621,7 +621,8 @@ instance keeps, where it is set (AnyGridDB, the environment, Settings),
 and what is used of it where it is counted: for each kind of request,
 the most one address sent over this minute and the one before, and how
 many addresses were refused; for jobs, the most one account holds. Counts
-only, never an address or an account.
+only, never an address or an account. An IPv6 address counts with the
+others of its `/64` network (ADR 0159).
 
 The requests a minute, per address, are set there, each between a floor
 that still protects the instance and a top that still protects the
