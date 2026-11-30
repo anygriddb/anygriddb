@@ -8,6 +8,32 @@ first.
 
 ## Unreleased
 
+**Before upgrading, have everyone with a role of Administration (support,
+auditor, account manager, source manager) set up an authenticator app or
+a passkey in their account's settings** (see Breaking). After it, they
+are asked for one before they go on.
+
+### Breaking
+
+- Every role of Administration needs a second factor of its own, an
+  authenticator app or a passkey, as an administrator always has
+  (ADR 0163), whatever "Who needs a second factor" says. A code by email
+  no longer counts for these accounts, nor does the identity provider's
+  second factor, even when the instance trusts it. Until one of them has
+  set a factor up, they do not work in any base, and their API tokens
+  and the applications they gave access to are refused
+  (`mfa_enrollment_required`). Nothing changes for anyone without a role.
+  Before, these roles opened Administration with no second factor unless
+  the policy asked one of them as of anyone.
+
+### Security
+
+- A code by email chosen before holding a role of Administration, an
+  administrator's included, is still asked at sign-in until the person
+  has an authenticator app or a passkey (ADR 0163). It was no longer
+  asked of a member made an administrator, whose password alone then
+  opened the account.
+
 ## 0.17.3 - 2026-11-30
 
 **Nothing to do before or after upgrading. Take this version before you

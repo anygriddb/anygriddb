@@ -60,7 +60,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   email_otp_invalid: msg`This code is wrong, or works no longer`,
   email_otp_rate_limited: msg`A code was sent a moment ago: wait a minute before asking for another`,
   email_otp_not_sent: msg`The code could not be sent: try again in a minute, or use a backup code`,
-  email_factor_administrator: msg`An administrator's second factor is an authenticator app or a passkey, not a code by email`,
+  email_factor_administrator: msg`With a role of Administration, the second factor is an authenticator app or a passkey, not a code by email`,
 
   unknown_base: msg`Base not found`,
   unknown_table: msg`Table not found`,

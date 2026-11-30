@@ -415,24 +415,32 @@ describe("a code by email as a second factor", () => {
     expect(await person.page.call().session.current()).toMatchObject({
       isAdmin: true,
       mfaEnrolled: false,
-      mfaMethods: [],
+      mfaMethods: ["email"],
       mfaRequired: true,
     });
-    // Their sign-in is the password alone, and offers no code by email.
+    // Their sign-in still asks it, so that a password alone never opens
+    // the account, until they have the factor the policy asks for.
     await person.page.call().auth.logout();
     expect(
       await person.page
         .call()
         .auth.login({ email: person.email, password: PASSWORD }),
-    ).toEqual({ status: "session", methods: [] });
-    expect(await errorCode(person.page.call().auth.email.send())).toBe(
-      "UNAUTHORIZED",
+    ).toEqual({ status: "mfa", methods: ["email"] });
+    expect(
+      await person.page
+        .call()
+        .auth.backup.verify({ code: person.backupCodes[0] ?? "" }),
+    ).toEqual({ status: "session" });
+    expect(await errorCode(person.page.call().catalog.list())).toBe(
+      "mfa_enrollment_required",
     );
-    // No longer an administrator, they have the factor they chose again.
+    // No longer an administrator, the factor they chose counts again.
     await setUserAdmin(db, administratorId, person.id, false);
-    expect((await person.page.call().session.current())?.mfaMethods).toEqual([
-      "email",
-    ]);
+    expect(await person.page.call().session.current()).toMatchObject({
+      mfaEnrolled: true,
+      mfaMethods: ["email"],
+      mfaRequired: false,
+    });
   });
 
   it("sends nothing where mail is not set up, and still asks the second step", async () => {

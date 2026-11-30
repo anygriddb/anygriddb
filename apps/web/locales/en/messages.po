@@ -1525,8 +1525,8 @@ msgid "A code by email"
 msgstr "A code by email"
 
 #: components/settings/second-factor.tsx
-msgid "A code by email is not offered to an administrator: it reaches the mailbox a password is reset from."
-msgstr "A code by email is not offered to an administrator: it reaches the mailbox a password is reset from."
+msgid "A code by email is not offered to someone who holds a role of Administration: it reaches the mailbox a password is reset from."
+msgstr "A code by email is not offered to someone who holds a role of Administration: it reaches the mailbox a password is reset from."
 
 #: components/settings/second-factor.tsx
 msgid "A code by email is one more way into this account: confirm it is you before it is added."
@@ -2800,16 +2800,7 @@ msgstr "Administrator opened a base you own"
 msgid "Administrators"
 msgstr "Administrators"
 
-#: components/admin/security-tab.tsx
-msgid "Administrators always need one; base owners include anyone creating a base. A person without one is asked to set it up before going on."
-msgstr "Administrators always need one; base owners include anyone creating a base. A person without one is asked to set it up before going on."
-
-#: components/admin/security-tab.tsx
-msgid "Administrators and base owners"
-msgstr "Administrators and base owners"
-
 #: components/admin/account-actions.tsx
-#: components/admin/security-tab.tsx
 #: components/admin/sessions-tab.tsx
 msgid "Administrators only"
 msgstr "Administrators only"
@@ -3047,10 +3038,6 @@ msgstr "An administrator's password alone opens every account and setting of the
 #: lib/errors.ts
 msgid "An administrator's role does not end: the instance keeps its administrators"
 msgstr "An administrator's role does not end: the instance keeps its administrators"
-
-#: lib/errors.ts
-msgid "An administrator's second factor is an authenticator app or a passkey, not a code by email"
-msgstr "An administrator's second factor is an authenticator app or a passkey, not a code by email"
 
 #: components/admin/limits-tab.tsx
 msgid "An alert sent again"
@@ -3296,6 +3283,10 @@ msgstr "AnyGridDB writes none of its rows: “Rows change” and “Rows are del
 #: components/admin/sources-tab.tsx
 msgid "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
 msgstr "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
+
+#: components/admin/security-tab.tsx
+msgid "Anyone who holds a role of Administration always needs an authenticator app or a passkey; base owners include anyone creating a base. A person without a second factor is asked to set it up before going on."
+msgstr "Anyone who holds a role of Administration always needs an authenticator app or a passkey; base owners include anyone creating a base. A person without a second factor is asked to set it up before going on."
 
 #: components/admin/security-tab.tsx
 msgid "Anyone with a password"
@@ -11973,6 +11964,14 @@ msgstr "Roles made in Administration"
 msgid "Roles of Administration"
 msgstr "Roles of Administration"
 
+#: components/admin/security-tab.tsx
+msgid "Roles of Administration and base owners"
+msgstr "Roles of Administration and base owners"
+
+#: components/admin/security-tab.tsx
+msgid "Roles of Administration only"
+msgstr "Roles of Administration only"
+
 #: components/admin/group-page.tsx
 msgid "Roles on bases"
 msgstr "Roles on bases"
@@ -17045,6 +17044,10 @@ msgstr "with a condition"
 #: components/admin/account-page.tsx
 msgid "With a password"
 msgstr "With a password"
+
+#: lib/errors.ts
+msgid "With a role of Administration, the second factor is an authenticator app or a passkey, not a code by email"
+msgstr "With a role of Administration, the second factor is an authenticator app or a passkey, not a code by email"
 
 #: components/admin/effective-rights.tsx
 msgid "with a rule"

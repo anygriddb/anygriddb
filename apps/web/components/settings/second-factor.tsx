@@ -1,3 +1,4 @@
+import { instanceCallers } from "@anygriddb/core";
 import { Button, Input, Label } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -193,7 +194,9 @@ export function SecondFactorSetup({
   const [emailStep, setEmailStep] = useState<
     "proof" | "code" | "disable" | null
   >(null);
-  const administrator = session.data?.isAdmin === true;
+  // Their second factor is never a code by email (ADR 0163).
+  const administers =
+    session.data != null && instanceCallers(session.data).length > 0;
   const [code, setCode] = useState("");
   const [proofValue, setProofValue] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
@@ -386,7 +389,7 @@ export function SecondFactorSetup({
                 ? t`Add another passkey`
                 : t`Register a passkey`}
             </Button>
-            {mailReady && !administrator && !methods.includes("email") ? (
+            {mailReady && !administers && !methods.includes("email") ? (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -418,9 +421,9 @@ export function SecondFactorSetup({
               {t`Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Use an authenticator app, or open AnyGridDB at that hostname.`}
             </p>
           ) : null}
-          {mailReady && administrator ? (
+          {mailReady && administers ? (
             <p className="text-sm text-muted-foreground">
-              {t`A code by email is not offered to an administrator: it reaches the mailbox a password is reset from.`}
+              {t`A code by email is not offered to someone who holds a role of Administration: it reaches the mailbox a password is reset from.`}
             </p>
           ) : null}
         </>

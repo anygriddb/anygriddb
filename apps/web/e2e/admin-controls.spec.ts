@@ -788,7 +788,13 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await newcomer.getByRole("button", { name: "Set the password" }).click();
     await expect(newcomer.getByText("Your password is changed")).toBeVisible();
     await signIn(newcomer, newcomerEmail, "a-first-long-passphrase");
-    await newcomer.waitForURL((url) => !url.pathname.startsWith("/login"));
+    // Support now, they are asked for a second factor of their own before
+    // anything else (ADR 0163): their base opens once they have one.
+    await newcomer.waitForURL(/\/settings/);
+    await expect(
+      newcomer.getByText("Your organization asks for a second factor"),
+    ).toBeVisible();
+    await enableTotp(newcomer);
     await newcomer.goto("/");
     await expect(newcomer.getByText(baseName).first()).toBeVisible();
     await theirs.close();

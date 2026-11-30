@@ -42,6 +42,7 @@ describe("delegated administration", () => {
     ids.admin = bench.adminId;
     accounts = browser();
     ids.accounts = await signUpProved(accounts, db, account("accounts"));
+    await enrollTotp(accounts);
     sources = browser();
     ids.sources = await signUpProved(sources, db, account("sources"));
     // Making a base of its own asks for a second factor (ADR 0043).

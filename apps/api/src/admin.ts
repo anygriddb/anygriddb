@@ -29,6 +29,7 @@ import { givenOf, MADE_COLUMNS, resolveGiven } from "./data/made-roles.js";
 import { assertMemberDomain } from "./data/sharing.js";
 import { recordAuthEvent } from "./auth/auth-events.js";
 import {
+  holdsAnyInstanceRole,
   instanceRolesOf,
   isAdminOf,
   isAuditorOf,
@@ -195,8 +196,8 @@ export async function listUsers(
     ? `%${query.search.replace(/[%_\\]/g, "\\$&")}%`
     : undefined;
   // As `factorMethods` counts them: a code by email is one for anyone but
-  // an administrator (ADR 0085).
-  const hasFactor = sqlTag<boolean>`(exists (select 1 from totp_secrets t where t.user_id = u.id and t.confirmed_at is not null) or exists (select 1 from webauthn_credentials w where w.user_id = u.id) or (not ${isAdminOf("u.id")} and exists (select 1 from email_factors e where e.user_id = u.id)))`;
+  // who holds a role of Administration (ADRs 0085, 0163).
+  const hasFactor = sqlTag<boolean>`(exists (select 1 from totp_secrets t where t.user_id = u.id and t.confirmed_at is not null) or exists (select 1 from webauthn_credentials w where w.user_id = u.id) or (not ${holdsAnyInstanceRole("u.id")} and exists (select 1 from email_factors e where e.user_id = u.id)))`;
   const signOn = sqlTag<boolean>`exists (select 1 from sso_identities i where i.user_id = u.id)`;
   // Kept on the account: sessions go once expired, the trail in time.
   const lastSeen = sqlTag<Date | null>`u.last_sign_in_at`;

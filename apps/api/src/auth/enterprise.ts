@@ -1,4 +1,4 @@
-import { isAdminOf } from "./instance-roles.js";
+import { holdsAnyInstanceRole, isAdminOf } from "./instance-roles.js";
 import { oidcFetch } from "../integrations/oidc.js";
 import { declaredRoute } from "../access/routes.js";
 import type { KeyRing } from "./key-ring.js";
@@ -361,7 +361,11 @@ async function finishSignIn(
   assertSignInAddressAllowed(policy.signInAllowlist, request.ip);
   const account = await deps.db
     .selectFrom("users")
-    .select(["disabledAt", isAdminOf("users.id").as("isAdmin")])
+    .select([
+      "disabledAt",
+      isAdminOf("users.id").as("isAdmin"),
+      holdsAnyInstanceRole("users.id").as("administration"),
+    ])
     .where("id", "=", userId)
     .executeTakeFirst();
   if (!account || account.disabledAt) throw new AppError("account_disabled");
@@ -371,7 +375,7 @@ async function finishSignIn(
   reply.setCookie(SSO_AGAIN_COOKIE, "", ssoAgainOptions(0));
   if (
     proofFirst ||
-    ((policy.ssoMfa === "local" || account.isAdmin || oneFactor) &&
+    ((policy.ssoMfa === "local" || account.administration || oneFactor) &&
       (await factorMethods(deps.db, userId)).length > 0)
   ) {
     const challenge = await createLoginChallenge(deps.db, userId, signOn);

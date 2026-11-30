@@ -115,7 +115,7 @@ describe("enrollmentGate", () => {
     enrollmentGate({
       bindings,
       factors: 0,
-      isAdmin: false,
+      administration: false,
       scope: "owners",
       ...patch,
     });
@@ -127,18 +127,18 @@ describe("enrollmentGate", () => {
     expect(gate()).toBe("ok");
   });
 
-  it("always requires one of an administrator", () => {
+  it("always requires one of who holds a role of Administration", () => {
     for (const scope of ["admins", "owners", "everyone"] as const) {
-      expect(gate({ isAdmin: true, scope })).toBe("enroll");
-      expect(gate({ isAdmin: true, scope, factors: 1 })).toBe("ok");
+      expect(gate({ administration: true, scope })).toBe("enroll");
+      expect(gate({ administration: true, scope, factors: 1 })).toBe("ok");
     }
   });
 
-  it("asks an administrator for one even when the provider vouches", () => {
-    expect(gate({ isAdmin: true, providerFactor: true })).toBe("enroll");
-    expect(gate({ isAdmin: true, providerFactor: true, factors: 1 })).toBe(
-      "ok",
-    );
+  it("asks a role of Administration for one even when the provider vouches", () => {
+    expect(gate({ administration: true, providerFactor: true })).toBe("enroll");
+    expect(
+      gate({ administration: true, providerFactor: true, factors: 1 }),
+    ).toBe("ok");
     expect(gate({ scope: "everyone", providerFactor: true })).toBe("ok");
   });
 
@@ -360,7 +360,7 @@ describe("made roles", () => {
       enrollmentGate({
         bindings: [{ role, scope: "base", scopeId: "b" }],
         factors: 0,
-        isAdmin: false,
+        administration: false,
         scope: "owners",
       });
     expect(gate(STEWARD)).toBe("enroll");

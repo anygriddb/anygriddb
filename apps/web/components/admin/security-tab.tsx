@@ -189,15 +189,15 @@ function SecurityTab() {
 
       <RuledSection
         title={t`Second factor`}
-        description={t`Administrators always need one; base owners include anyone creating a base. A person without one is asked to set it up before going on.`}
+        description={t`Anyone who holds a role of Administration always needs an authenticator app or a passkey; base owners include anyone creating a base. A person without a second factor is asked to set it up before going on.`}
       >
         <Choice
           id="policy-mfa-scope"
           label={t`Who needs a second factor`}
           value={data.mfaScope}
           options={[
-            ["admins", t`Administrators only`],
-            ["owners", t`Administrators and base owners`],
+            ["admins", t`Roles of Administration only`],
+            ["owners", t`Roles of Administration and base owners`],
             ["everyone", t`Everyone`],
           ]}
           onChange={(mfaScope) => void save({ mfaScope })}

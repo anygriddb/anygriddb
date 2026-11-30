@@ -166,8 +166,9 @@ ORDER BY EXISTS (SELECT 1 FROM attributions a WHERE a.user_id = u.id
 
 Unlink in Administration, then end sessions.
 
-**Second factor.** Administrators always keep their own factor, even with
-**Trust the identity provider's second factor**. Others: provider `amr`/`acr`
+**Second factor.** Whoever holds a role of Administration always keeps an
+authenticator app or a passkey of their own, even with
+**Trust the identity provider's second factor** (ADR 0163). Others: provider `amr`/`acr`
 or SAML auth class can replace the local factor when that setting is on.
 
 **Sessions.** SAML sessions never outlive `SessionNotOnOrAfter`. Disabling at

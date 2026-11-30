@@ -5,12 +5,18 @@ import {
   createApiTokenInputSchema,
   labelSchema,
   revokeApiTokenInputSchema,
+  instanceCallers,
 } from "@anygriddb/core";
 import { previewOauthClient } from "../oauth/clients.js";
 import { issueAuthorizationCode } from "../oauth/flow.js";
 import { isCodeChallenge } from "../oauth/pkce.js";
 import { TRPCError } from "@trpc/server";
-import { factorMethods, mfaGate, loadBindings } from "../auth/access.js";
+import {
+  factorMethods,
+  factorState,
+  loadBindings,
+  mfaGate,
+} from "../auth/access.js";
 import {
   DUMMY_PASSWORD_HASH,
   hashPassword,
@@ -84,6 +90,7 @@ import {
   SSO_AGAIN_COOKIE,
   createSession,
   findSessionUser,
+  type SessionUser,
   hashSessionToken,
   isSessionToken,
   revokeSession,
@@ -175,6 +182,13 @@ async function signupRefusal(
   if (settings.ssoOnly) return "password_sign_in_disabled";
   const decision = await signupDecision(ctx.db, email, ctx.env.ADMIN_EMAILS);
   return decision.allowed ? null : (decision.refusal ?? "signup_closed");
+}
+
+/** A code by email is no factor of who holds a role of Administration. */
+function refuseRoleHolder(user: SessionUser): void {
+  if (instanceCallers(user).length > 0) {
+    throw new AppError("email_factor_administrator");
+  }
 }
 
 /** A token acts for its owner. It does not change the account itself. */
@@ -873,8 +887,9 @@ export const authRouter = t.router({
   }),
   /**
    * A code by email as a second factor (ADR 0085): chosen from the
-   * account's settings, then sent and taken at sign-in. Never an
-   * administrator's: `factorMethods` leaves it out for one.
+   * account's settings, then sent and taken at sign-in. Refused to who
+   * holds a role of Administration: what they chose before is asked
+   * only until they have another (`askedFactors`).
    */
   email: t.router({
     // The proof a change of factor asks is given here, where the code
@@ -884,7 +899,7 @@ export const authRouter = t.router({
       .mutation(async ({ ctx, input }) => {
         const user = await requireUser(ctx);
         refuseApiToken(ctx);
-        if (user.isAdmin) throw new AppError("email_factor_administrator");
+        refuseRoleHolder(user);
         await assertFactorChange(ctx, user.id, "email", input ?? {});
         return sendFactorCode(ctx, user.id, "enroll");
       }),
@@ -893,7 +908,7 @@ export const authRouter = t.router({
       .mutation(async ({ ctx, input }) => {
         const user = await requireUser(ctx);
         refuseApiToken(ctx);
-        if (user.isAdmin) throw new AppError("email_factor_administrator");
+        refuseRoleHolder(user);
         if (
           !(await consumeEmailOtp(
             ctx.db,
@@ -1439,7 +1454,7 @@ export const sessionRouter = t.router({
       return null;
     }
     await extendSessionCookie(ctx, token);
-    const methods = await factorMethods(ctx.db, user.id);
+    const { methods, enrolled } = await factorState(ctx.db, user.id);
     const bindings = await loadBindings(ctx.db, user.id);
     const policy = await readGateSettings(ctx.db);
     const provisioning = await ctx.db
@@ -1451,8 +1466,9 @@ export const sessionRouter = t.router({
       ...user,
       /** An identity provider keeps the account's name: not renamed here. */
       nameManaged: profileManaged(provisioning),
-      mfaEnrolled: methods.length > 0,
-      /** Which second factors this account has confirmed. */
+      /** Whether it has a second factor the policy counts. */
+      mfaEnrolled: enrolled,
+      /** Which second factors its sign-in asks for. */
       mfaMethods: methods,
       // What the policy asks of this account (ADR 0043): a factor before
       // working at all, and one before creating a base.

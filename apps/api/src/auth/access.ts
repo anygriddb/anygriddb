@@ -1,4 +1,4 @@
-import { isAdminOf } from "./instance-roles.js";
+import { holdsAnyInstanceRole, isAdminOf } from "./instance-roles.js";
 import {
   AppError,
   type Binding,
@@ -59,19 +59,8 @@ export async function authorBindings(
   return active ? loadBindings(db, userId) : [];
 }
 
-/**
- * The second factors an account has, read in one query: what its sign-in
- * asks for, and what the policy counts. A code by email (ADR 0085) is one
- * for anyone but an administrator: the mailbox it reaches is the one a
- * password is reset from, and an administrator's second factor has to be
- * something that mailbox does not hold. An administrator who chose it
- * before becoming one keeps it, unused, until they are one no longer.
- * It stays listed while mail is down: the second step is never skipped.
- */
-export async function factorMethods(
-  db: Database,
-  userId: string,
-): Promise<FactorMethod[]> {
+/** The second factors an account set up, read in one query. */
+async function readFactors(db: Database, userId: string) {
   const found = await db
     .selectNoFrom((eb) => [
       eb
@@ -95,25 +84,70 @@ export async function factorMethods(
         .exists(
           eb
             .selectFrom("emailFactors")
-            .innerJoin("users", "users.id", "emailFactors.userId")
-            .select("emailFactors.userId")
-            .where("emailFactors.userId", "=", userId)
-            .where((eb) => eb.not(isAdminOf("users.id"))),
+            .select("userId")
+            .where("userId", "=", userId),
         )
         .as("email"),
+      eb
+        .exists(
+          eb
+            .selectFrom("users")
+            .select("id")
+            .where("id", "=", userId)
+            .where(holdsAnyInstanceRole("users.id")),
+        )
+        .as("administration"),
     ])
     .executeTakeFirst();
-  const methods: FactorMethod[] = [];
-  if (found?.totp) {
-    methods.push("totp");
-  }
-  if (found?.webauthn) {
-    methods.push("webauthn");
-  }
-  if (found?.email) {
-    methods.push("email");
-  }
-  return methods;
+  const own: FactorMethod[] = [];
+  if (found?.totp) own.push("totp");
+  if (found?.webauthn) own.push("webauthn");
+  return {
+    own,
+    email: Boolean(found?.email),
+    administration: Boolean(found?.administration),
+  };
+}
+
+type Factors = Awaited<ReturnType<typeof readFactors>>;
+
+/**
+ * The second factors an account's sign-in asks for. A code by email (ADR
+ * 0085) is one for anyone who holds no role of Administration. For who
+ * holds one it is asked only while they have no other (ADR 0163): the
+ * policy does not count it, but without it their password alone would
+ * open the account, and let another factor be set up. It stays listed
+ * while mail is down: the second step is never skipped.
+ */
+function askedFactors({ own, email, administration }: Factors): FactorMethod[] {
+  const asksEmail = email && (!administration || own.length === 0);
+  return asksEmail ? [...own, "email"] : own;
+}
+
+/**
+ * Whether the policy counts a second factor of the account's own: never a
+ * code by email for who holds a role of Administration, since the mailbox
+ * it reaches is the one a password is reset from.
+ */
+function countsFactor({ own, email, administration }: Factors): boolean {
+  return own.length > 0 || (email && !administration);
+}
+
+/** The second factors an account's sign-in asks for (`askedFactors`). */
+export async function factorMethods(
+  db: Database,
+  userId: string,
+): Promise<FactorMethod[]> {
+  return askedFactors(await readFactors(db, userId));
+}
+
+/** Those, and whether the policy counts one (`countsFactor`). */
+export async function factorState(
+  db: Database,
+  userId: string,
+): Promise<{ methods: FactorMethod[]; enrolled: boolean }> {
+  const factors = await readFactors(db, userId);
+  return { methods: askedFactors(factors), enrolled: countsFactor(factors) };
 }
 
 /**
@@ -124,14 +158,14 @@ export async function factorMethods(
  */
 export async function mfaGate(
   db: Database,
-  user: { id: string; isAdmin: boolean },
+  user: { id: string },
   bindings: readonly Binding[],
   creatingBase = false,
 ): Promise<"ok" | "enroll"> {
   const policy = await readGateSettings(db);
-  const factors = (await factorMethods(db, user.id)).length;
+  const factors = await readFactors(db, user.id);
+  if (countsFactor(factors)) return "ok";
   const providerFactor =
-    factors === 0 &&
     policy.ssoMfa === "provider" &&
     !(await db
       .selectFrom("passwordHashes")
@@ -140,9 +174,9 @@ export async function mfaGate(
       .executeTakeFirst());
   return enrollmentGate({
     bindings,
-    factors,
+    factors: 0,
     creatingBase,
-    isAdmin: user.isAdmin,
+    administration: factors.administration,
     scope: policy.mfaScope,
     providerFactor,
   });
@@ -150,7 +184,7 @@ export async function mfaGate(
 
 export async function assertEnrolled(
   db: Database,
-  user: { id: string; isAdmin: boolean },
+  user: { id: string },
   bindings: readonly Binding[],
   creatingBase = false,
 ): Promise<void> {
@@ -246,7 +280,7 @@ const CHANNEL_ID =
 /** Who, of these accounts, the policy asks to enrol a second factor first. */
 async function accountsToEnrol(
   db: Database,
-  accounts: ReadonlyArray<{ id: string; isAdmin: boolean }>,
+  accounts: ReadonlyArray<{ id: string; administration: boolean }>,
   bindingsOf: ReadonlyMap<string, readonly Binding[]>,
 ): Promise<Set<string>> {
   const ids = accounts.map((account) => account.id);
@@ -268,7 +302,7 @@ async function accountsToEnrol(
       .innerJoin("users", "users.id", "emailFactors.userId")
       .select("emailFactors.userId")
       .where("emailFactors.userId", "in", ids)
-      .where((eb) => eb.not(isAdminOf("users.id")))
+      .where((eb) => eb.not(holdsAnyInstanceRole("users.id")))
       .execute(),
     policy.ssoMfa === "provider"
       ? db
@@ -288,7 +322,7 @@ async function accountsToEnrol(
     const gate = enrollmentGate({
       bindings: bindingsOf.get(account.id) ?? [],
       factors,
-      isAdmin: account.isAdmin,
+      administration: account.administration,
       scope: policy.mfaScope,
       providerFactor:
         factors === 0 &&
@@ -324,7 +358,11 @@ export async function gridChannelRights(
   const [accounts, held, tables, inBases] = await Promise.all([
     db
       .selectFrom("users")
-      .select(["id", isAdminOf("users.id").as("isAdmin")])
+      .select([
+        "id",
+        isAdminOf("users.id").as("isAdmin"),
+        holdsAnyInstanceRole("users.id").as("administration"),
+      ])
       .where("id", "in", userIds)
       .execute(),
     attributionsOf(db, userIds),

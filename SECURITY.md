@@ -79,7 +79,7 @@ Passwords are hashed with Argon2id (64 MiB). TOTP secrets are encrypted at rest 
 
 The security policy is the administrator's, from defaults most organizations keep (ADR 0043, Administration > Security):
 
-- Administrators always need a second factor, and by default so do base owners.
+- Whoever holds a role of Administration always needs an authenticator app or a passkey, whatever the policy or their identity provider says (ADR 0163). By default, base owners need a second factor too.
 - An account locks for 15 minutes after 10 failed passwords or codes in a row, counted per account whatever the address, and guesses sent together take turns so that none is compared past the count (each API process keeps its own turns).
 - A password or a code asked again of a signed-in person (to sign a row or a step, for a change in Administration, to change a second factor or the password, to delete the account) counts toward the same lock. A locked account's is not compared, and each one refused is on the sign-in trail (ADR 0162).
 - An address with no account locks the same way, so that a lock tells nothing of whether it has one: its failures are counted in the database, shared by every process and kept across a restart, under a keyed digest of the address (ADR 0158).
@@ -87,7 +87,7 @@ The security policy is the administrator's, from defaults most organizations kee
 - Sessions end after 15 minutes idle and 12 hours in any case.
 - Passwords have 12 characters at least, with no character classes or expiry.
 
-A reset link works once, an hour when the person asks by email, a day when an administrator sends it, and keeps the second factors. After single sign-on, an account's own second factor is asked too, unless the instance trusts the identity provider's. No setting turns the lock off, lets an administrator work without a second factor, or keeps the sign-in trail less than six months.
+A reset link works once, an hour when the person asks by email, a day when an administrator sends it, and keeps the second factors. After single sign-on, an account's own second factor is asked too, unless the instance trusts the identity provider's. No setting turns the lock off, lets someone with a role of Administration work without a second factor of their own, or keeps the sign-in trail less than six months.
 
 Administrators can also keep invitations to the organization's domains, keep base and API token creation to themselves, and have accounts nobody used for 30 to 730 days disabled, after an email warning a week before; administrators and identity-provider accounts are never disabled this way. Administrators are told of each lock in the app and by email, at most ten times an hour (ADR 0044).
 

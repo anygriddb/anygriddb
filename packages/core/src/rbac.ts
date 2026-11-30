@@ -767,9 +767,9 @@ export function can(
 }
 
 /**
- * Who must confirm a second factor before working (ADR 0043):
- * administrators always, with one of their own whatever a provider says;
- * then, as the instance chooses, owners (and whoever a made role lets
+ * Who must confirm a second factor before working (ADR 0043): whoever
+ * holds a role of Administration always, with one of their own whatever a
+ * provider says (ADR 0163); then, as the instance chooses, owners (and whoever a made role lets
  * give access or run a base) and anyone creating a base (the default),
  * every account, or nobody else. Anyone else the identity provider
  * vouches for (`providerFactor`) counts as enrolled.
@@ -778,12 +778,13 @@ export function enrollmentGate(input: {
   bindings: readonly Binding[];
   factors: number;
   creatingBase?: boolean;
-  isAdmin: boolean;
+  /** Whether the account holds a role of Administration, any of them. */
+  administration: boolean;
   scope: "admins" | "owners" | "everyone";
   providerFactor?: boolean;
 }): "ok" | "enroll" {
   if (input.factors > 0) return "ok";
-  if (input.isAdmin) return "enroll";
+  if (input.administration) return "enroll";
   if (input.providerFactor) return "ok";
   if (input.scope === "everyone") return "enroll";
   if (input.scope === "admins") return "ok";

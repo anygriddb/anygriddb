@@ -1,6 +1,6 @@
 # 0085 — A code by email as a second factor, for anyone but an administrator
 
-- Status: Accepted
+- Status: Accepted; amended by 0163
 - Date: 2026-11-15
 - Relates to: 0015 (sessions and the second step), 0043 (who must have
   a second factor), 0050 (mail set up in Administration), 0072 (the
