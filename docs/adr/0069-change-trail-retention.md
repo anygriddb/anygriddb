@@ -1,6 +1,6 @@
 # 0069 — The change trail kept for a time
 
-- Status: Accepted
+- Status: Accepted; amended by 0132
 - Date: 2026-11-13
 
 ## Context

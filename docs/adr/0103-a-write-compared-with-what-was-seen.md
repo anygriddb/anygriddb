@@ -2,9 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-11-17
-- Relates to: 0028 (a client's table compares under lock), 0049 (which
-  left conflicting writes as a separate question), 0089 (putting a value
-  back compares too)
+- Amends: 0049 (conflicting writes, which it left as a separate question)
+- Relates to: 0028 (a client's table compares under lock), 0089
+  (putting a value back compares too)
 
 ## Context
 

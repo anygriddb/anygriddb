@@ -1,6 +1,6 @@
 # 0077 — Restore points: a base kept on the instance, restored beside it
 
-- Status: Accepted
+- Status: Accepted; amended by 0108, 0117
 - Date: 2026-11-14
 - Relates to: 0039 (files and people in snapshots), 0076 (snapshot rows as
   lines), 0069 (the change trail kept for a time)

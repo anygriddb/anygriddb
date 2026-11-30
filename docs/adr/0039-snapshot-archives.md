@@ -1,6 +1,6 @@
 # 0039 — Base snapshots carry their files and their people
 
-- Status: Accepted
+- Status: Accepted; amended by 0108
 - Date: 2026-11-08
 
 ## Context

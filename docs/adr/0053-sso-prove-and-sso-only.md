@@ -1,6 +1,6 @@
 # 0053 — Prove SSO at save, and SSO-only sign-in
 
-- Status: Accepted
+- Status: Accepted; amended by 0114
 - Date: 2026-11-11
 
 ## Context

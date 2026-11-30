@@ -1,6 +1,7 @@
 # 0006 — External sources: live reads and writes on the client's databases
 
-- Status: Accepted
+- Status: Accepted; amended by 0046, 0102; its sign-in and TLS lines
+  superseded by 0026
 - Date: 2026-11-07
 
 ## Decision

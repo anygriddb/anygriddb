@@ -1,9 +1,11 @@
 # 0125 — One outbound service for every call that leaves the instance
 
-- Status: Accepted
+- Status: Accepted; amended by 0135, 0140
 - Date: 2026-11-24
-- Relates to: 0030 (encrypted connections), 0092 (notification channels),
-  0101 (a script's fetch), 0105 (syslog from Administration)
+- Amends: 0092 (its deliveries, their journal and the check of their
+  addresses)
+- Relates to: 0030 (encrypted connections), 0101 (a script's fetch), 0105
+  (syslog from Administration)
 
 ## Context
 

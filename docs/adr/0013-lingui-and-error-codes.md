@@ -1,6 +1,6 @@
 # 0013 — Lingui, and stable error codes
 
-- Status: Accepted
+- Status: Accepted; its source language superseded by 0041
 - Date: 2026-11-07
 
 ## Context

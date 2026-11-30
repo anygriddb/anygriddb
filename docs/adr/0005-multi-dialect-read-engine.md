@@ -1,6 +1,6 @@
 # 0005 — A read engine with one compiler per SQL dialect
 
-- Status: Accepted
+- Status: Accepted; amended by 0027, 0097
 - Date: 2026-11-07
 
 ## Context

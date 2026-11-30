@@ -1,6 +1,6 @@
 # 0088 — Stores that speak no SQL are read from a copy
 
-- Status: Accepted
+- Status: Accepted; amended by 0102, 0104
 - Date: 2026-11-15
 - Relates to: 0006 (client databases), 0026 (declaring a source), 0027
   (one read engine, limits said), 0034 (synced tables, whose copy this

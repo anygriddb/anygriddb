@@ -1,6 +1,6 @@
 # 0146 — A role given until a date
 
-- Status: Accepted
+- Status: Accepted; amended by 0147
 - Date: 2026-11-28
 - Relates to: 0077 (restore points), 0128 (who gives which role), 0131
   (attributions)

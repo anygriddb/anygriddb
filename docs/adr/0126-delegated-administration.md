@@ -1,6 +1,7 @@
 # 0126 — Parts of Administration given apart: an account manager, a source manager
 
-- Status: Accepted; superseded in part by 0131 (its roles are attributions at the instance)
+- Status: Accepted; superseded in part by 0131 (its roles are attributions
+  at the instance); its list of what each part opens superseded by 0134
 - Date: 2026-11-25
 - Relates to: 0054 (support, and its reach), 0071 (the auditor), 0073 (the proof)
 

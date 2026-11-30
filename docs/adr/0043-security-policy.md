@@ -1,7 +1,8 @@
 # 0043 — A security policy the administrator sets, from simple defaults
 
-- Status: Accepted (refines 0042's second factor for everyone)
+- Status: Accepted; amended by 0114, 0132
 - Date: 2026-11-09
+- Amends: 0042 (who needs a second factor)
 
 ## Context
 

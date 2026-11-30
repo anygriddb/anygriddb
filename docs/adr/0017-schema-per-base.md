@@ -1,6 +1,6 @@
 # 0017 — One PostgreSQL schema per base; links across bases deferred
 
-- Status: Not built: deferred by 0097
+- Status: Not built: deferred by 0097; amended by 0161
 - Date: 2026-11-07
 
 ## Decision

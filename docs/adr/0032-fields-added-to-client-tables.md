@@ -1,6 +1,6 @@
 # 0032 — Fields added to client tables live in a side table of the client's database
 
-- Status: Accepted
+- Status: Accepted; amended by 0046
 - Date: 2026-11-08
 
 ## Context

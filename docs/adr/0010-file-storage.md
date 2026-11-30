@@ -1,6 +1,6 @@
 # 0010 — Files on local disk by default, any S3 as an option
 
-- Status: Accepted
+- Status: Accepted; amended by 0097
 - Date: 2026-11-07
 
 ## Context

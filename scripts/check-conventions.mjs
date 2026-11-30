@@ -18,12 +18,15 @@
  * - a ceiling is declared in the catalogue of limits, never as a constant
  *   of its own (`ceilings.mjs`), but the few named there with why;
  * - the queries read a type's entry, never test a type by its name
- *   (`type-tests.mjs`).
+ *   (`type-tests.mjs`);
+ * - a decision record and the ones it changes name each other, in their
+ *   files and in the index (`adr-links.mjs`).
  * Only files Git tracks are read. Exits 1 with one line per problem.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
+import { adrProblems } from "./adr-links.mjs";
 import { conflictMarkers } from "./conflict-markers.mjs";
 import { CEILING_EXCEPTIONS, ceilingsIn } from "./ceilings.mjs";
 import { handRefusals } from "./hand-refusals.mjs";
@@ -161,6 +164,17 @@ for (const path of tracked.filter(
       `${path}:${line}: a field type tested by its name: read its entry (packages/core/src/query/field-sql.ts)`,
     );
   }
+}
+
+const ADR = "docs/adr/";
+const records = tracked
+  .filter((file) => /^docs\/adr\/\d{4}-[^/]*\.md$/.test(file))
+  .filter((file) => existsSync(file));
+for (const problem of adrProblems(
+  new Map(records.map((file) => [basename(file), readFileSync(file, "utf8")])),
+  readFileSync(`${ADR}README.md`, "utf8"),
+)) {
+  problems.push(`${ADR}${problem}`);
 }
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));

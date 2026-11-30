@@ -2,9 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-11-28
+- Amends: 0146 (an end for the roles of Administration too)
 - Relates to: 0057 (Administration gives any base's roles), 0126 (the
-  parts of Administration), 0131 (attributions), 0146 (a role given
-  until a date)
+  parts of Administration), 0131 (attributions)
 
 ## Context
 

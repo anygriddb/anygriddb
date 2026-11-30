@@ -2,8 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-11-28
-- Relates to: 0016 (field and row rules), 0131 (attributions), 0142 (a
-  person's attributes in a rule), 0144 (a field's access holds on its
+- Amends: 0142 (a person's attributes in a field's condition too)
+- Relates to: 0016 (field and row rules), 0131 (attributions), 0144 (a field's access holds on its
   attribution's rows)
 
 ## Context

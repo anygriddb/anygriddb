@@ -1,6 +1,6 @@
 # 0142 — A person's attributes in a rule
 
-- Status: Accepted
+- Status: Accepted; amended by 0143, 0145
 - Date: 2026-11-28
 - Relates to: 0016 (field and row rules), 0038 (SCIM), 0070 (groups),
   0131 (attributions), 0134 (every way in declares what it asks)

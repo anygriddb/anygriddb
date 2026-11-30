@@ -1,6 +1,6 @@
 # 0044 — Who creates, whom owners invite, idle accounts, and lock alerts
 
-- Status: Accepted (extends 0043)
+- Status: Accepted (extends 0043); amended by 0132
 - Date: 2026-11-09
 
 ## Context

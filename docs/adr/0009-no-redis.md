@@ -1,6 +1,6 @@
 # 0009 — No Redis
 
-- Status: Accepted
+- Status: Accepted; amended by 0102, 0104, 0132
 - Date: 2026-11-07
 
 ## Context

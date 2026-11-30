@@ -1,6 +1,6 @@
 # 0061 — A release publishes only what was checked, for amd64 and arm64
 
-- Status: Accepted
+- Status: Accepted; amended by 0100
 - Date: 2026-11-13
 
 ## Context

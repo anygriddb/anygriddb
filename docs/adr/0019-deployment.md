@@ -1,6 +1,6 @@
 # 0019 — One image, offline install, no telemetry
 
-- Status: Accepted
+- Status: Accepted; amended by 0097, 0102
 - Date: 2026-11-07
 
 ## Decision
