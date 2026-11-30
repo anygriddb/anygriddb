@@ -8,8 +8,13 @@ first.
 
 ## Unreleased
 
-Nothing to do before or after upgrading: the first purge of the trash
-after it removes what was kept past its days.
+## 0.17.3 - 2026-11-30
+
+**Nothing to do before or after upgrading. Take this version before you
+move a database to another cluster (another machine, or PostgreSQL 17 to
+18 with `scripts/upgrade-postgres.sh`), or right after it** (see Fixed).
+The first purge of the trash after upgrading removes what was kept past
+its days.
 
 ### Security
 
