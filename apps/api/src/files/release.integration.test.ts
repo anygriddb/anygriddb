@@ -27,6 +27,7 @@ import {
   assertStorageRoom,
   baseStorage,
   queueFileRelease,
+  releaseAllFiles,
   releaseFilesOf,
 } from "./release.js";
 
@@ -34,6 +35,7 @@ const suffix = randomBytes(6).toString("hex");
 
 describe("files no cell holds", () => {
   let db: Database;
+  let ownerDb: Database;
   let close: (() => Promise<void>) | undefined;
   let files: DiskStore;
   let owner = "";
@@ -77,6 +79,7 @@ describe("files no cell holds", () => {
   beforeAll(async () => {
     const created = await createTestDatabase("release");
     db = created.db;
+    ownerDb = created.owner.db;
     close = created.close;
     files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-release-")));
     owner = (
@@ -162,6 +165,54 @@ describe("files no cell holds", () => {
     expect(await released(kept.trashed)).toBeNull();
     // Sent a moment ago and in no cell yet: its change may still come.
     expect(await released(fresh)).toBeNull();
+  });
+
+  it("looks at every table past those that cannot be read, then fails", async () => {
+    const away: string[] = [];
+    for (const name of ["One", "Two", "Three"]) {
+      const { id } = await insertTable(db, owner, {
+        baseId,
+        name,
+        columns: [{ name: "files", label: "Files", fieldType: "attachment" }],
+      });
+      await storeAttachment(db, files, {
+        tableId: id,
+        userId: owner,
+        filename: `${name}.txt`,
+        bytes: Buffer.alloc(8, 1),
+      });
+      const { rows } = await loadEngine(db, id, () => true);
+      away.push(rows.tables.find((item) => item.id === id)?.physicalName ?? "");
+    }
+    // Their data is elsewhere, as a hand in the database may leave it.
+    for (const name of away) {
+      await sql`alter table ${sql.table(name)} rename to ${sql.ref(`${name}_x`)}`.execute(
+        ownerDb,
+      );
+    }
+    const letGo = await send("let-go.txt");
+    await age(letGo, 2);
+    const logged: string[] = [];
+    try {
+      await expect(
+        releaseAllFiles(db, (_error, message) => {
+          logged.push(message);
+        }),
+      ).rejects.toThrow("Files not released: 3");
+      expect(logged).toEqual(
+        Array.from({ length: 3 }, () => "files of a table not released"),
+      );
+      expect(await released(letGo)).toBeInstanceOf(Date);
+    } finally {
+      for (const name of away) {
+        await sql`alter table ${sql.table(`${name}_x`)} rename to ${sql.ref(name)}`.execute(
+          ownerDb,
+        );
+      }
+      await sql`delete from attachments where key = ${letGo} or table_id <> ${tableId}`.execute(
+        db,
+      );
+    }
   });
 
   it("deletes a file released longer ago than the trash keeps, and counts it for nobody", async () => {

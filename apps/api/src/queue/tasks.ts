@@ -508,7 +508,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           : null;
       await withPulse(deps, "file_release", async () => {
         if (tableId) await releaseFilesOf(deps.db, tableId);
-        else await releaseAllFiles(deps.db);
+        else await releaseAllFiles(deps.db, deps.log);
       });
     },
     [TASKS.fileSweep]: () =>

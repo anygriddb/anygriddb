@@ -34,6 +34,10 @@ Nothing to do before or after upgrading.
   running: the sign-in trail, expired sessions, inactive accounts, roles
   whose end has come, reminders of access reviews, and the rest. Each
   failure is logged under its step's name, and the task still fails.
+- A table whose files cannot be read no longer keeps the nightly pass
+  from the tables after it: the files nothing holds in them are released,
+  then removed from storage, and the pass fails with how many tables it
+  could not read.
 - What runs once a day or once a week, missed while the instance was
   down, runs when it starts: the change trail's purge, the cleaning of
   files, the check for a new release, and the notification digests. An
