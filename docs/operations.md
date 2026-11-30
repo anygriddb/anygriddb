@@ -139,18 +139,22 @@ runs with.
 ### Email and single sign-on: Administration, or the environment
 
 SMTP / OIDC / SAML: Administration → Connections after the first account, or
-env vars (`SMTP_*`, `OIDC_*`, `SAML_*`, `SAML_TRUST_ADDRESSES`,
+env vars (`SMTP_*`, `OIDC_*`, `OIDC_TRUST_ADDRESSES`, `SAML_*`, `SAML_TRUST_ADDRESSES`,
 `ATTACHMENT_MAX_BYTES`). Environment wins; Administration shows it without
 secrets and cannot change it (ADR 0083). Half a config is none. A relay
 whose certificate a private authority signs: paste that authority in
 Administration, or name its PEM file in `SMTP_CA_FILE` beside `SMTP_HOST`;
 the certificate is still verified.
 
-**SAML address trust.** A first SAML sign-in does not bind an existing
-account by address alone unless **This identity provider verifies
-addresses** (`SAML_TRUST_ADDRESSES=true`) — only if the provider proves
-address changes. Then the address maps to that account (second factor here
-still required when set). Bound accounts are found by subject afterwards.
+**Addresses a provider does not prove** (ADR 0164). A first sign-in makes an
+account, or reaches the one with the same address, only with a proved
+address: an OIDC provider says `email_verified: true`, or **This identity
+provider verifies addresses** is on (`OIDC_TRUST_ADDRESSES=true`,
+`SAML_TRUST_ADDRESSES=true`), for an OIDC provider that does not say or for
+SAML, which cannot. Turn it on only if people cannot change their address at
+the provider without proving it. `email_verified: false` is always refused.
+The second factor here is still required when set. Bound accounts are found
+by subject afterwards, whatever their address says.
 Transient/address NameIDs bind nothing. Email notifies when an existing
 account is bound.
 

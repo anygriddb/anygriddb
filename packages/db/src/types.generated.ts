@@ -726,6 +726,7 @@ export interface InstanceOidc {
   clientSecretNonce: Buffer;
   id: Generated<boolean>;
   issuer: string;
+  trustsAddresses: Generated<boolean>;
   updatedAt: Generated<Timestamp>;
   updatedBy: string | null;
 }

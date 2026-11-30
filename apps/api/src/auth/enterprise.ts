@@ -499,8 +499,9 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
         if (!claims) throw new AppError("invalid_credentials");
         const email = typeof claims.email === "string" ? claims.email : null;
         // The subject finds a bound account, whatever the address says. A
-        // first binding reads the address: only a boolean `true` reaches an
-        // account that exists, and one marked unverified makes no account.
+        // first binding reads the address, proved by a boolean `true`, or
+        // by the administrator's choice where the provider says nothing
+        // (ADR 0164): what it does say stands.
         const reached = await userForIdentity(
           deps.db,
           { provider: "oidc", issuer: claims.iss, subject: claims.sub },
@@ -508,8 +509,10 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           typeof claims.name === "string" ? claims.name : (email ?? ""),
           deps.env.ADMIN_EMAILS,
           {
-            linkExisting: claims.email_verified === true,
-            mayCreate: claims.email_verified !== false,
+            proved:
+              claims.email_verified === true ||
+              (claims.email_verified === undefined &&
+                oidcEnv.OIDC_TRUST_ADDRESSES),
             otherProtocolLive:
               (await resolveSaml(deps.db, deps.env)).config !== null,
             onBound: tellOfBinding(deps, request),
@@ -646,9 +649,9 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
         await spendSamlAssertion(deps, profile);
         // A persistent NameID binds the account, and finds it from then on;
         // a transient or address-shaped one says nothing lasting. An
-        // assertion does not say its address was verified: a first sign-in
-        // reaches an account that exists only when an administrator says
-        // this provider verifies addresses (ADR 0111).
+        // assertion does not say its address was verified: it makes or
+        // reaches an account only when an administrator says this provider
+        // verifies addresses (ADRs 0111, 0164).
         const reached = await userForIdentity(
           deps.db,
           {
@@ -660,7 +663,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           email ?? "",
           deps.env.ADMIN_EMAILS,
           {
-            linkExisting: samlEnv.SAML_TRUST_ADDRESSES,
+            proved: samlEnv.SAML_TRUST_ADDRESSES,
             otherProtocolLive:
               (await resolveOidc(deps.db, deps.env)).config !== null,
             onBound: tellOfBinding(deps, request),

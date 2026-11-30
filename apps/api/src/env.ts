@@ -46,6 +46,7 @@ export type Env = {
   OIDC_CLIENT_ID?: string;
   OIDC_CLIENT_SECRET?: string;
   OIDC_REDIRECT_URL?: string;
+  OIDC_TRUST_ADDRESSES?: boolean;
   SAML_ENTRY_POINT?: string;
   SAML_ISSUER?: string;
   SAML_CERT?: string;
@@ -640,6 +641,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     OIDC_CLIENT_ID: source.OIDC_CLIENT_ID,
     OIDC_CLIENT_SECRET: secretFromEnv(source, "OIDC_CLIENT_SECRET"),
     OIDC_REDIRECT_URL: source.OIDC_REDIRECT_URL,
+    OIDC_TRUST_ADDRESSES: flag(source, "OIDC_TRUST_ADDRESSES"),
     SAML_ENTRY_POINT: source.SAML_ENTRY_POINT,
     SAML_ISSUER: source.SAML_ISSUER,
     SAML_CERT: source.SAML_CERT,

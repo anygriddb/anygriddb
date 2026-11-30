@@ -334,6 +334,7 @@ function OidcSection() {
   const [issuer, setIssuer] = useState<string | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
   const [clientSecret, setClientSecret] = useState("");
+  const [trustsAddresses, setTrustsAddresses] = useState<boolean | null>(null);
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -355,6 +356,7 @@ function OidcSection() {
 
   const issuerValue = issuer ?? oidc.data.issuer ?? "";
   const clientIdValue = clientId ?? oidc.data.clientId ?? "";
+  const trustsValue = trustsAddresses ?? oidc.data.trustsAddresses;
   const tenantMissing = needsTenant(issuerValue);
 
   const clearSaved = oidc.data.configured ? (
@@ -382,6 +384,10 @@ function OidcSection() {
             [t`Client ID`, oidc.data.clientId],
             [t`Redirect URL`, oidc.data.redirectUrl],
             [t`Back-channel logout URL`, oidc.data.logoutUrl],
+            [
+              t`Provider verifies addresses`,
+              oidc.data.trustsAddresses ? t`Yes` : t`No`,
+            ],
           ]}
         >
           {clearSaved}
@@ -399,10 +405,12 @@ function OidcSection() {
                   issuer: issuerValue.trim(),
                   clientId: clientIdValue.trim(),
                   ...(clientSecret ? { clientSecret } : {}),
+                  trustsAddresses: trustsValue,
                 });
                 setClientSecret("");
                 setIssuer(null);
                 setClientId(null);
+                setTrustsAddresses(null);
                 await refresh();
                 toast.success(t`OIDC settings saved`);
               } catch (cause) {
@@ -475,6 +483,18 @@ function OidcSection() {
               onChange={(event) => setClientSecret(event.target.value)}
             />
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox
+              checked={trustsValue}
+              onChange={(event) => setTrustsAddresses(event.target.checked)}
+            />
+            <span>
+              {t`This identity provider verifies addresses`}
+              <span className="block text-xs text-muted-foreground">
+                {t`For a provider that does not say whether an address is verified: without it, such an address makes no account and reaches none. An address it says is not verified is always refused. Leave it off if people can change their address at the provider without proving it.`}
+              </span>
+            </span>
+          </label>
           {oidc.data.redirectUrl ? (
             <p className="text-xs text-muted-foreground">
               {t`Redirect URL for the identity provider:`}{" "}
@@ -692,7 +712,7 @@ function SamlSection() {
             <span>
               {t`This identity provider verifies addresses`}
               <span className="block text-xs text-muted-foreground">
-                {t`A first sign-in then reaches the existing account with the same address. Leave it off if people can change their address at the provider without proving it.`}
+                {t`A first sign-in then makes an account, or reaches the one with the same address. Without it, it does neither. Leave it off if people can change their address at the provider without proving it.`}
               </span>
             </span>
           </label>

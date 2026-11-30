@@ -1668,8 +1668,8 @@ msgid "A finished job kept"
 msgstr "Une tâche terminée, gardée"
 
 #: components/admin/integrations-tab.tsx
-msgid "A first sign-in then reaches the existing account with the same address. Leave it off if people can change their address at the provider without proving it."
-msgstr "Une première connexion rejoint alors le compte existant de même adresse. Laissez décoché si on peut changer son adresse chez le fournisseur sans la prouver."
+msgid "A first sign-in then makes an account, or reaches the one with the same address. Without it, it does neither. Leave it off if people can change their address at the provider without proving it."
+msgstr "Une première connexion crée alors un compte, ou atteint celui qui a la même adresse. Sans cette option, elle ne fait ni l’un ni l’autre. Laissez-la désactivée si l’on peut changer son adresse chez le fournisseur sans la prouver."
 
 #: lib/errors.ts
 msgid "A folder already has this name"
@@ -6696,6 +6696,10 @@ msgstr "Pendant 30 minutes, vous voyez et faites ce qu’elles peuvent. Chaque m
 #: components/admin/sign-in-trail.tsx
 msgid "For a change in Administration"
 msgstr "Pour un changement dans l’Administration"
+
+#: components/admin/integrations-tab.tsx
+msgid "For a provider that does not say whether an address is verified: without it, such an address makes no account and reaches none. An address it says is not verified is always refused. Leave it off if people can change their address at the provider without proving it."
+msgstr "Pour un fournisseur qui ne dit pas si une adresse est vérifiée : sans cette option, une telle adresse ne crée aucun compte et n’en atteint aucun. Une adresse qu’il dit non vérifiée est toujours refusée. Laissez l’option désactivée si l’on peut changer son adresse chez le fournisseur sans la prouver."
 
 #: components/admin/settings-tab.tsx
 msgid "For an upgrade or a restore. Turning it on signs everyone else out; their API tokens stop working until it is off."

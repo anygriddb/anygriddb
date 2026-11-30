@@ -1,6 +1,6 @@
 # 0111 — SAML trusts an address only when told to
 
-- Status: Accepted
+- Status: Accepted; amended by 0164
 - Date: 2026-11-22
 
 ## Context

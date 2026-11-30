@@ -211,20 +211,20 @@ describe("OIDC sign-in through openid-client", () => {
     expect(session(response)).toBe("");
   });
 
-  it("creates an account when the address is new and not marked verified", async () => {
+  it("makes no account when nothing says the address is verified", async () => {
     const email = `new-${suffix}@example.com`;
     const { state, nonce, browser } = await start();
     provider.state.nonce = nonce;
     provider.state.claims = { email, name: "New" };
     const response = await callback({ state, browser });
-    expect(response.statusCode).toBe(302);
-    expect(session(response)).toMatch(/=/);
+    expect(response.headers.location).toBe("/login?refused=sso_refused");
+    expect(session(response)).toBe("");
     const user = await database
       .selectFrom("users")
       .select("id")
       .where("email", "=", email)
       .executeTakeFirst();
-    expect(user?.id).toBeTruthy();
+    expect(user).toBeUndefined();
   });
 
   it("refuses an address the provider did not verify", async () => {

@@ -27,10 +27,12 @@ export function stableNameId(
 }
 
 type BindingOptions = {
-  /** Whether the address may reach an account that already exists. */
-  linkExisting?: boolean;
-  /** False when the provider says the address is not verified. */
-  mayCreate?: boolean;
+  /**
+   * Whether the address is proved (ADR 0164): the provider says it
+   * verified it, or says nothing and an administrator said it verifies
+   * them. One that is not makes no account, and reaches none.
+   */
+  proved: boolean;
   /** Whether the other protocol's provider is still set up here. */
   otherProtocolLive?: boolean;
   /** Told when an account that existed is bound to a subject. */
@@ -100,19 +102,19 @@ export type SignOnAccount = {
 /**
  * The account for a sign-on identity. The subject comes first: it finds the
  * account bound to it, whatever its address is now, or whether the provider
- * sends one. Only a first binding reads the address, and it never reaches an
- * account that another subject holds. An account with a factor of its own
- * is bound only once that factor is proved (`bindAfterProof`): until then
- * nothing is written. A new account is made when the instance's sign-up
- * policy allows it.
+ * sends one. Only a first binding reads the address, which has to be
+ * proved, and it never reaches an account that another subject holds. An
+ * account with a factor of its own is bound only once that factor is
+ * proved (`bindAfterProof`): until then nothing is written. A new account
+ * is made when the instance's sign-up policy allows it.
  */
 export async function userForIdentity(
   db: Database,
   identity: SsoIdentity,
   email: string | null,
   name: string,
-  adminEmails?: string,
-  options: BindingOptions = {},
+  adminEmails: string | undefined,
+  options: BindingOptions,
 ): Promise<SignOnAccount> {
   const { provider, issuer, subject } = identity;
   const found = await db.transaction().execute(async (tx) => {
@@ -134,7 +136,9 @@ export async function userForIdentity(
         };
       }
     }
-    if (email === null) throw new AppError("invalid_credentials");
+    if (email === null || !options.proved) {
+      throw new AppError("invalid_credentials");
+    }
     const normalized = email.toLowerCase();
     // Locked: two subjects bringing one address bind it one at a time.
     const existing = await tx
@@ -143,11 +147,6 @@ export async function userForIdentity(
       .where("email", "=", normalized)
       .forUpdate()
       .executeTakeFirst();
-    // An unverified address must not take over an account that already
-    // exists. A new account can still be created when sign-up allows it.
-    if (existing && options.linkExisting === false) {
-      throw new AppError("invalid_credentials");
-    }
     let userId = existing?.id;
     if (userId) {
       await assertAccountFree(
@@ -167,9 +166,6 @@ export async function userForIdentity(
     }
     const boundExisting = userId !== undefined && subject !== null;
     if (!userId) {
-      if (options.mayCreate === false) {
-        throw new AppError("invalid_credentials");
-      }
       const decision = await signupDecision(tx, normalized, adminEmails);
       if (!decision.allowed) {
         throw new AppError(decision.refusal ?? "signup_closed");

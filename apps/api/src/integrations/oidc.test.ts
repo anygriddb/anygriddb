@@ -24,6 +24,7 @@ describe("operator OIDC", () => {
         clientId: "client",
         clientSecretCiphertext: Buffer.from("sealed"),
         clientSecretNonce: Buffer.from("nonce"),
+        trustsAddresses: true,
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedBy: null,
       },
@@ -36,6 +37,7 @@ describe("operator OIDC", () => {
       hasClientSecret: true,
       redirectUrl: "https://app.example.org/auth/oidc/callback",
       logoutUrl: "https://app.example.org/auth/oidc/backchannel-logout",
+      trustsAddresses: true,
       updatedAt: "2026-01-01T00:00:00.000Z",
     });
     expect(publicOidc(null, "https://app.example.org")).toMatchObject({
@@ -43,6 +45,7 @@ describe("operator OIDC", () => {
       hasClientSecret: false,
       redirectUrl: null,
       logoutUrl: null,
+      trustsAddresses: false,
     });
   });
 
