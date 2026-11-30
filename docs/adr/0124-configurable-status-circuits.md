@@ -2,7 +2,7 @@
 
 - Status: Accepted, amended by 0130 (who takes a step, what the code holds
   of this record and what is still to do) and 0162 (what a signed step's
-  proof answers to); amended by 0133
+  proof answers to); amended by 0133, 0166
 - Date: 2026-11-24
 - Amends: 0007 and 0033 (the values of a status, and when a row is locked)
 
