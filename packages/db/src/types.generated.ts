@@ -41,6 +41,7 @@ export type AuthAction =
   | "password_changed"
   | "password_reset"
   | "password_reset_requested"
+  | "proof_failed"
   | "relaxation_disabled"
   | "relaxation_enabled"
   | "session_revoked"

@@ -1,6 +1,6 @@
 # 0095 — Guesses at an account take turns, and a request carries one
 
-- Status: Accepted
+- Status: Accepted, amended by 0162 (a turn is the account's)
 - Date: 2026-11-16
 - Relates to: 0043 (the lock), 0009 (what is kept in memory)
 

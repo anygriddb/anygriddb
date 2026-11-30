@@ -10,6 +10,7 @@ export function useAuthLabels() {
     account_created: t`Account created`,
     login_success: t`Signed in`,
     login_failure: t`Sign-in refused`,
+    proof_failed: t`Proof refused`,
     logout: t`Signed out`,
     session_revoked: t`Session ended`,
     factors_cleared: t`Second factors removed`,

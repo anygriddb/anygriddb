@@ -48,10 +48,8 @@ import {
   type AuthMethod,
 } from "../auth/auth-events.js";
 import { proveOwnErasure, sessionStartedAt } from "../auth/erase-proof.js";
-import { alertLock } from "../auth/lock-alerts.js";
 import {
   clearFailures,
-  countFailure,
   countUnknownAddressFailure,
   currentLock,
   lockOf,
@@ -103,7 +101,14 @@ import {
   totpCodeSchema,
   totpConfirmSchema,
 } from "../auth/signup.js";
-import { assertMayChangeFactor } from "../auth/factor-step-up.js";
+import { proveFactorChange } from "../auth/factor-step-up.js";
+import {
+  compareProof,
+  failedAttempt,
+  type GivenProof,
+  hasProof,
+  ownPassword,
+} from "../auth/proofs.js";
 import { assertSignInAddressAllowed } from "../auth/sign-in-allowlist.js";
 import { assertPasswordSignupAllowed } from "../auth/sso-only.js";
 import { bindAfterProof } from "../auth/sso.js";
@@ -178,37 +183,23 @@ function refuseApiToken(ctx: Context): void {
 }
 
 /**
- * Replacing an authenticator or registering a passkey. A wrong password
- * or code counts toward the lock, as one at sign-in does; a proof left
- * out is refused without counting, since nothing was guessed.
+ * Replacing an authenticator or registering a passkey. A proof left out
+ * guesses nothing: a first factor, which asks none, is added even while
+ * the account is locked.
  */
-async function proveFactorChange(
+async function assertFactorChange(
   ctx: Context,
   userId: string,
   kind: "totp" | "passkey" | "email",
-  proof: { password?: string; factorCode?: string },
+  given: GivenProof,
 ): Promise<void> {
   refuseApiToken(ctx);
-  try {
-    await assertMayChangeFactor(
-      ctx.db,
-      ctx.env.AUTH_ENCRYPTION_KEY,
-      userId,
-      kind,
-      proof,
-    );
-  } catch (error) {
-    const guessed =
-      proof.password !== undefined || proof.factorCode !== undefined;
-    if (
-      guessed &&
-      error instanceof AppError &&
-      error.code === "invalid_credentials"
-    ) {
-      await failedAttempt(ctx, userId);
-    }
-    throw error;
-  }
+  const compare = () =>
+    proveFactorChange(ctx.db, ctx.env.AUTH_ENCRYPTION_KEY, userId, kind, given);
+  const found = hasProof(given)
+    ? await compareProof(ctx, userId, "second_factor", given, compare)
+    : await compare();
+  if (found !== "ok") throw new AppError("invalid_credentials");
 }
 
 /** A refused sign-in: logged, and kept in the sign-in trail (ADR 0042). */
@@ -285,30 +276,6 @@ async function factorAdded(
     kind: "factor_added",
     method,
   });
-}
-
-/**
- * A wrong password or code for a known account: one more toward its lock
- * (ADR 0043). The lock that this one sets is mailed to the person.
- */
-async function failedAttempt(ctx: Context, userId: string): Promise<void> {
-  const policy = await readGateSettings(ctx.db);
-  if (await countFailure(ctx.db, userId, policy, ctx.req.ip)) {
-    const lock = await lockOf(ctx.db, userId, policy);
-    const until = lock.locked ? lock.until : null;
-    void sendSecurityNotice(mailDeps(ctx), userId, {
-      kind: "locked",
-      failures: policy.lockoutThreshold,
-      until,
-    });
-    // Administrators hear of it too (ADR 0044), unless turned off.
-    await alertLock(
-      { db: ctx.db, bus: ctx.bus, env: ctx.env, log: ctx.req.log },
-      { userId, failures: policy.lockoutThreshold, until },
-    ).catch((error: unknown) => {
-      ctx.req.log.error({ err: error }, "lock alert failed");
-    });
-  }
 }
 
 /**
@@ -805,7 +772,7 @@ export const authRouter = t.router({
       .input(totpConfirmSchema)
       .mutation(async ({ ctx, input }) => {
         const user = await requireUser(ctx);
-        await proveFactorChange(ctx, user.id, "totp", input);
+        await assertFactorChange(ctx, user.id, "totp", input);
         const step = acceptedTotpStep(input.secret, input.code);
         if (step === null) {
           ctx.req.log.warn("authentication failed");
@@ -918,7 +885,7 @@ export const authRouter = t.router({
         const user = await requireUser(ctx);
         refuseApiToken(ctx);
         if (user.isAdmin) throw new AppError("email_factor_administrator");
-        await proveFactorChange(ctx, user.id, "email", input ?? {});
+        await assertFactorChange(ctx, user.id, "email", input ?? {});
         return sendFactorCode(ctx, user.id, "enroll");
       }),
     confirm: asking({ exception: "ownAccount" })
@@ -965,7 +932,7 @@ export const authRouter = t.router({
         if (!(await hasEmailFactor(ctx.db, user.id))) {
           return { ok: true as const };
         }
-        await proveFactorChange(ctx, user.id, "email", input);
+        await assertFactorChange(ctx, user.id, "email", input);
         await clearEmailFactor(ctx.db, user.id);
         // As a passkey removed by its account is.
         await recordAuthEvent(ctx.db, {
@@ -1017,7 +984,7 @@ export const authRouter = t.router({
       .mutation(async ({ ctx, input }) => {
         const user = await requireUser(ctx);
         try {
-          await proveFactorChange(ctx, user.id, "passkey", input ?? {});
+          await assertFactorChange(ctx, user.id, "passkey", input ?? {});
           return await beginRegistration(ctx.db, ctx.env, user);
         } catch (error) {
           mapProcedureError(error, ctx.req.log);
@@ -1061,7 +1028,7 @@ export const authRouter = t.router({
       .mutation(async ({ ctx, input }) => {
         const user = await requireUser(ctx);
         const { id, ...proof } = input;
-        await proveFactorChange(ctx, user.id, "passkey", proof);
+        await assertFactorChange(ctx, user.id, "passkey", proof);
         await removePasskey(ctx.db, user.id, id, ctx.req.ip);
         return { ok: true as const };
       }),
@@ -1126,16 +1093,18 @@ export const authRouter = t.router({
       try {
         // A token acts for its owner, never as them: no password change.
         if (ctx.tokenScope) throw new AppError("access_denied");
-        const stored = await ctx.db
-          .selectFrom("passwordHashes")
-          .select("hash")
-          .where("userId", "=", user.id)
-          .executeTakeFirst();
-        if (!stored) throw new AppError("sso_account");
-        if (!(await verifyPassword(stored.hash, input.current))) {
-          await failedAttempt(ctx, user.id);
-          throw new AppError("invalid_credentials");
-        }
+        const given = { password: input.current };
+        const found = await compareProof(
+          ctx,
+          user.id,
+          "own_password",
+          given,
+          () => ownPassword(ctx, user.id, given.password),
+        );
+        // The current password is always given: only an account that has
+        // none leaves it out.
+        if (found === "missing") throw new AppError("sso_account");
+        if (found !== "ok") throw new AppError("invalid_credentials");
         assertPasswordPolicy(input.password, await readSettings(ctx.db));
         const token = ctx.req.cookies[SESSION_COOKIE];
         const keepSessionHash = isSessionToken(token)
@@ -1289,26 +1258,22 @@ export const authRouter = t.router({
       try {
         // A token acts for its holder on rows, never on the account.
         refuseApiToken(ctx);
-        // Guesses made here count as guesses at sign-in do, and a locked
-        // account takes no more of them.
-        const policy = await readGateSettings(ctx.db);
-        if ((await lockOf(ctx.db, user.id, policy)).locked) {
-          throw new AppError("account_locked");
-        }
-        const proved = await proveOwnErasure(
-          ctx.db,
-          ctx.env.AUTH_ENCRYPTION_KEY,
-          {
-            userId: user.id,
-            startedAt: await sessionStartedAt(
-              ctx.db,
-              ctx.req.cookies[SESSION_COOKIE],
-            ),
-            proof: input,
-          },
+        const proved = await compareProof(
+          ctx,
+          user.id,
+          "own_account",
+          input,
+          async () =>
+            proveOwnErasure(ctx.db, ctx.env.AUTH_ENCRYPTION_KEY, {
+              userId: user.id,
+              startedAt: await sessionStartedAt(
+                ctx.db,
+                ctx.req.cookies[SESSION_COOKIE],
+              ),
+              proof: input,
+            }),
         );
         if (proved === "stale") throw new AppError("fresh_sign_in_required");
-        if (proved === "wrong") await failedAttempt(ctx, user.id);
         if (proved !== "ok") throw new AppError("invalid_credentials");
         await eraseAccount(ctx.db, user.id);
         ctx.hub.closeUser(user.id);

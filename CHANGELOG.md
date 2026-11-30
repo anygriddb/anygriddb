@@ -13,6 +13,15 @@ after it removes what was kept past its days.
 
 ### Security
 
+- A password or a code given again by a signed-in person is held as one
+  given at sign-in, wherever it is asked (ADR 0162). To sign a row or a
+  step, as for a change in Administration, to change a second factor or
+  the password, or to delete the account: a wrong one counts toward the
+  account's lock, a locked account's is not compared, those sent together
+  take turns by account, and each one refused is on the sign-in trail
+  (`proof_failed`, migration 0171) and goes to the collector. Signing
+  was not held this way before. Someone whose account is locked cannot
+  sign until the lock ends or an administrator lifts it.
 - Requests keep their limits while PostgreSQL cannot count them
   (ADR 0161). A count that failed, or took more than two seconds, let the
   request through uncounted: while the database was busy, nothing limited

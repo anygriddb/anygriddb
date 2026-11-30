@@ -6,19 +6,12 @@ import { consumeBackupCode } from "./backup-store.js";
 import type { KeyRing } from "./key-ring.js";
 import { hashSessionToken, isSessionToken, SESSION_COOKIE } from "./session.js";
 import { sessionStartedAt } from "./erase-proof.js";
+import type { ProofFound } from "./proofs.js";
 import { consumeTotpCode } from "./totp.js";
 import type { Context } from "../trpc/context.js";
 
 /** How long a proved step-up stays fresh for sensitive Administration acts. */
 export const FRESH_STEP_UP_MS = ceilingOf("protocol.proof_ms");
-
-/**
- * What proving a step-up found: `missing` when a proof was left out,
- * `wrong` when one was given and is not the account's, `stale` when an
- * account that signs in through its provider alone and has only a passkey
- * needs a sign-in less than five minutes old.
- */
-type StepUpProof = "ok" | "missing" | "wrong" | "stale";
 
 /**
  * Password or second factor asked again before a sensitive Administration
@@ -38,7 +31,7 @@ export async function proveStepUp(
     proof: { password?: string | undefined; factorCode?: string | undefined };
     now?: Date;
   },
-): Promise<StepUpProof> {
+): Promise<ProofFound> {
   const { userId, proof } = input;
   const stored = await db
     .selectFrom("passwordHashes")
@@ -131,7 +124,7 @@ export async function confirmStepUp(
   ctx: Context,
   userId: string,
   proof: { password?: string | undefined; factorCode?: string | undefined },
-): Promise<StepUpProof> {
+): Promise<ProofFound> {
   if (ctx.tokenScope) throw new AppError("access_denied");
   const token = ctx.req.cookies[SESSION_COOKIE];
   const startedAt = await sessionStartedAt(ctx.db, token);

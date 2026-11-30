@@ -711,7 +711,6 @@ export async function transitionRecord(
       rowId: recordId,
       transitionKey: body.data.transition,
       reason: body.data.reason,
-      signs: "never",
     },
     origin ?? { source: "api" },
   );

@@ -80,6 +80,7 @@ import {
 } from "../data/rows.js";
 import { revertRow } from "../services/revert-row.js";
 import { loadView } from "../data/views.js";
+import { proveSigner } from "../auth/proofs.js";
 import { recordExport } from "../data/export-audit.js";
 import { readViewPrint } from "../data/view-print.js";
 import { publishCatalog } from "../realtime/channels.js";
@@ -140,7 +141,8 @@ function serviceDeps(ctx: Context): RowServiceDeps {
     db: ctx.db,
     bus: ctx.bus,
     log: (error, message) => ctx.req.log.error({ err: error }, message),
-    key: ctx.env.AUTH_ENCRYPTION_KEY,
+    proveSigner: (userId, signature, given) =>
+      proveSigner(ctx, userId, signature, given),
   };
 }
 
@@ -612,7 +614,7 @@ export const rowsRouter = t.router({
         return transitionRowAs(
           serviceDeps(ctx),
           { ...scope, role: access.role },
-          { ...input, signs: ctx.tokenScope ? "never" : "with_proof" },
+          input,
           { source: "web" },
         );
       }),
@@ -621,8 +623,6 @@ export const rowsRouter = t.router({
     .input(signRowInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        // A token signs nothing: a signature is its signer's proof.
-        if (ctx.tokenScope) throw new AppError("signature_in_app");
         const access = await guardTable(ctx, input.tableId, "rows.transition");
         await signRowAs(
           serviceDeps(ctx),

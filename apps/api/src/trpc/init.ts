@@ -3,7 +3,7 @@ import "@fastify/cookie";
 import { AppError, holdsUnwritableText, type MadeNames } from "@anygriddb/core";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { actingOf, assertNotInMaintenance } from "../auth/access.js";
-import { MFA_COOKIE } from "../auth/challenge.js";
+import { findLoginChallenge, MFA_COOKIE } from "../auth/challenge.js";
 import { inTurn } from "../auth/guess-turns.js";
 import { findApiToken, namesApiToken } from "../auth/tokens.js";
 import {
@@ -18,7 +18,6 @@ import type { SessionUser } from "../auth/session.js";
 import type { Context } from "./context.js";
 import { describeTRPCError, toTRPCError } from "./map-error.js";
 import { measureProcedure } from "../observability.js";
-import { checksCredential } from "../rate-limit.js";
 import { madeNamesFor } from "../settings.js";
 import { tokenMayCall } from "./token-rule.js";
 
@@ -85,10 +84,9 @@ export const baseProcedure = t.procedure.use(
           ),
         ),
       );
-    const subject =
-      request && checksCredential(path)
-        ? guessSubject(path, request, await getRawInput())
-        : null;
+    const subject = request
+      ? await guessSubject(ctx, path, meta, await getRawInput())
+      : null;
     const result = await (subject === null
       ? run()
       : inTurn(subject, run).catch((error: unknown) => {
@@ -140,16 +138,19 @@ function bearerOf(ctx: Context) {
 }
 
 /**
- * Whose password or code a call guesses at, so that such guesses take
- * turns (`auth/guess-turns`): the address a sign-in names, else the
- * sign-in under way, the session, or the token the call carries. A call
- * with none of them (a link's token, a new sign-up) guesses at no account.
+ * What a sign-in guesses at, so that such guesses take turns
+ * (`auth/guess-turns`): the address it names, or the account its second
+ * step is for, read from the sign-in under way and never from what the
+ * call sends. The proofs of a signed-in person take their account's turn
+ * where they are compared (`auth/proofs`); no other call guesses at an
+ * account.
  */
-function guessSubject(
+async function guessSubject(
+  ctx: Context,
   path: string,
-  request: Context["req"],
+  meta: Declaration | undefined,
   input: unknown,
-): string | null {
+): Promise<string | null> {
   if (path === "auth.login") {
     const email =
       typeof input === "object" && input !== null && "email" in input
@@ -157,12 +158,12 @@ function guessSubject(
         : undefined;
     return typeof email === "string" ? `email:${email.toLowerCase()}` : null;
   }
-  const challenge = request.cookies[MFA_COOKIE];
-  if (challenge) return `challenge:${challenge}`;
-  const session = request.cookies[SESSION_COOKIE];
-  if (session) return `session:${session}`;
-  const token = request.headers.authorization;
-  return token ? `token:${token}` : null;
+  if (meta?.exception !== "secondFactor") return null;
+  const challenge = await findLoginChallenge(
+    ctx.db,
+    ctx.req.cookies[MFA_COOKIE],
+  );
+  return challenge ? `account:${challenge.userId}` : null;
 }
 
 /**

@@ -1,7 +1,8 @@
 # 0124 — Configurable status circuits
 
 - Status: Accepted, amended by 0130 (who takes a step, what the code
-  holds of this record and what is still to do)
+  holds of this record and what is still to do) and 0162 (what a signed
+  step's proof answers to)
 - Date: 2026-11-24
 
 ## Context

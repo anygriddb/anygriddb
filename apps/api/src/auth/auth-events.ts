@@ -27,7 +27,16 @@ export type AuthMethod =
   /** What the operator ran on the instance's own command line. */
   | "command";
 
+/** What a signed-in person gave a proof again for (`proof_failed`). */
+export type ProofPurpose =
+  | "signature"
+  | "administration"
+  | "second_factor"
+  | "own_password"
+  | "own_account";
+
 export type AuthDetail =
+  | ProofPurpose
   | "invalid_credentials"
   | "account_disabled"
   | "instance_maintenance"

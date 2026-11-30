@@ -6702,6 +6702,10 @@ msgstr "Pendant"
 msgid "For 30 minutes you see and do what they can. Every change is recorded under your name, as you acting as them. They are told."
 msgstr "Pendant 30 minutes, vous voyez et faites ce qu’elles peuvent. Chaque modification est enregistrée sous votre nom, en agissant en leur nom. Elles en sont informées."
 
+#: components/admin/sign-in-trail.tsx
+msgid "For a change in Administration"
+msgstr "Pour un changement dans l’Administration"
+
 #: components/admin/settings-tab.tsx
 msgid "For an upgrade or a restore. Turning it on signs everyone else out; their API tokens stop working until it is off."
 msgstr "Pour une mise à jour ou une restauration. L’activer déconnecte tous les autres ; leurs jetons d’API ne fonctionnent plus jusqu’à sa désactivation."
@@ -10880,6 +10884,10 @@ msgstr "Projets"
 #: lib/known-text.ts
 msgid "Projects and tasks, with a timeline and a status board."
 msgstr "Projets et tâches, avec chronologie et tableau par statut."
+
+#: components/admin/auth-labels.ts
+msgid "Proof refused"
+msgstr "Preuve refusée"
 
 #: components/shell/welcome-page.tsx
 msgid "Protect your account"
@@ -15898,9 +15906,21 @@ msgstr "Jusqu’à"
 msgid "To answer"
 msgstr "À revoir"
 
+#: components/admin/sign-in-trail.tsx
+msgid "To change a second factor"
+msgstr "Pour changer un second facteur"
+
+#: components/admin/sign-in-trail.tsx
+msgid "To change their password"
+msgstr "Pour changer son mot de passe"
+
 #: components/auth/confirm-signup-page.tsx
 msgid "To create the account of {email}, enter the password you chose when signing up."
 msgstr "Pour créer le compte de {email}, saisissez le mot de passe choisi à l’inscription."
+
+#: components/admin/sign-in-trail.tsx
+msgid "To delete their account"
+msgstr "Pour supprimer son compte"
 
 #: components/shell/new-table-dialog.tsx
 msgid "To do"
@@ -15909,6 +15929,10 @@ msgstr "À faire"
 #: components/views/list-view.tsx
 msgid "To nest rows under one another, add a link to a row of this table."
 msgstr "Pour imbriquer les lignes les unes sous les autres, ajoutez un lien vers une ligne de cette table."
+
+#: components/admin/sign-in-trail.tsx
+msgid "To sign"
+msgstr "Pour signer"
 
 #: components/table/filter-builder.tsx
 msgid "today"

@@ -14,6 +14,7 @@ import { assertPublicHttps, signBody } from "../webhooks.js";
 
 const SIEM_ACTIONS = new Set<AuthAction>([
   "login_failure",
+  "proof_failed",
   "account_locked",
   "account_unlocked",
   "account_created",
