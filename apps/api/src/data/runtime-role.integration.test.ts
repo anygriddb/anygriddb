@@ -479,19 +479,29 @@ describe("the role the application signs in as", () => {
               contextOf(named),
               `${statement} where id = '${rowId}'`,
             ),
-          ).rejects.toThrow(/Row locked|Audit context required/);
+          ).rejects.toThrow(/Row locked/);
         }
         expect(await held()).toEqual({ amount: "10", status: "signed" });
       },
     );
 
-    it("cannot put a row's event under another table", async () => {
-      await expect(
-        inTransaction(
-          contextOf(looseId),
-          `insert into "${table}" (amount) values (5)`,
-        ),
-      ).rejects.toThrow(/Audit context required/);
+    it("files a row's event under the table written, whatever is named", async () => {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        await client.query(contextOf(looseId));
+        const added = await client.query<{ id: string }>(
+          `insert into "${table}" (amount) values (5) returning id`,
+        );
+        const { rows } = await client.query(
+          "select table_id from audit_events where record_id = $1",
+          [added.rows[0]?.id],
+        );
+        expect(rows).toEqual([{ table_id: tableId }]);
+      } finally {
+        await client.query("rollback").catch(() => undefined);
+        client.release();
+      }
     });
 
     it.each([

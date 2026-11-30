@@ -926,6 +926,61 @@ describe("a row's links through the trash", () => {
       expect(await linked(holders, holder, "parent")).toEqual([targetRow]);
     });
 
+    it("leave the key a foreign key clears in its own row's history", async () => {
+      const { target, holders, targetRow, holder } = await oneToMany();
+      await deletedBefore(target, targetRow);
+      const filed = await db
+        .selectFrom("auditEvents")
+        .select(["tableId", "action"])
+        .where("recordId", "=", holder)
+        .execute();
+      expect(new Set(filed.map((event) => event.tableId))).toEqual(
+        new Set([holders]),
+      );
+    });
+
+    it("are caught up from a trail that filed the key with the row deleted", async () => {
+      const { target, holders, targetRow, holder } = await oneToMany();
+      await deletedBefore(target, targetRow);
+      const last = (tableId: string, recordId: string) =>
+        db
+          .selectFrom("auditEvents")
+          .select(["action", "oldValue", "newValue"])
+          .where("tableId", "=", tableId)
+          .where("recordId", "=", recordId)
+          .orderBy("occurredAt", "desc")
+          .limit(1)
+          .executeTakeFirstOrThrow();
+      const deleted = await last(target, targetRow);
+      const cleared = await last(holders, holder);
+      expect([deleted.action, cleared.action]).toEqual(["delete", "update"]);
+      // The same delete again, later, filed as it was before ADR 0166.
+      await db
+        .insertInto("auditEvents")
+        .values([
+          {
+            userId: owner,
+            action: "delete",
+            tableId: target,
+            recordId: targetRow,
+            oldValue: deleted.oldValue,
+          },
+          {
+            userId: owner,
+            action: "update",
+            tableId: target,
+            recordId: holder,
+            oldValue: cleared.oldValue,
+            newValue: cleared.newValue,
+          },
+        ])
+        .execute();
+      const real = await recoverTrashedLinks(db, { dryRun: false });
+      expect(real.written).toBeGreaterThanOrEqual(1);
+      await restoreRows(deps(), await scopeOf(target), [targetRow], meta);
+      expect(await linked(holders, holder, "parent")).toEqual([targetRow]);
+    });
+
     it("are not touched when a restore comes without the command", async () => {
       const { target, holders, targetRow, holder } = await oneToMany();
       await deletedBefore(target, targetRow);

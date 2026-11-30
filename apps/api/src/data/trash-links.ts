@@ -143,12 +143,14 @@ async function recoverPage(
   if (open.length === 0) return totals;
 
   const holders = new Map<string, SavedHolders[]>();
+  // The key cleared is in its own row's history since ADR 0166, and was
+  // before in that of the table of the row deleted.
   for (const holder of map.holders) {
     const { rows } = await sql<{ deleteId: string; holder: string }>`
       select d.id as "deleteId", h.record_id as holder
       from audit_events d
       join audit_events h
-        on h.table_id = d.table_id
+        on h.table_id in (d.table_id, ${holder.tableId}::uuid)
         and h.occurred_at = d.occurred_at
         and h.action = 'update'
         and h.record_id <> d.record_id

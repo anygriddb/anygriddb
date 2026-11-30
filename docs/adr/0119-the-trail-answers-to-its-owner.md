@@ -1,6 +1,6 @@
 # 0119 — The change trail answers to the role that owns it
 
-- Status: Accepted
+- Status: Accepted; amended by 0166
 - Date: 2026-11-23
 
 ## Context
