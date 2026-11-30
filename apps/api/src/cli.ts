@@ -355,6 +355,7 @@ async function health(): Promise<number> {
     port,
     host: publicHost(process.env, port),
     ca: await healthAuthorities(process.env),
+    say: (reason) => process.stderr.write(`${reason}\n`),
   });
 }
 

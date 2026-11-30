@@ -243,8 +243,18 @@ new one. Sealed DB secrets stay closed.
 
 ### Replacing your own certificate
 
-Replace `TLS_CERT_FILE` / `TLS_KEY_FILE` together; reloaded every minute.
-Mismatched pair refused (`TLS certificate check failed`); old pair stays.
+`TLS_CERT_FILE` holds your certificate, then its intermediates; a private
+root may be left out. Replace `TLS_CERT_FILE` / `TLS_KEY_FILE` together;
+reloaded every minute. Mismatched pair refused (`TLS certificate check
+failed`); old pair stays.
+
+A container that is not healthy says why (a certificate lapsed, or for
+another name than `PUBLIC_URL`'s):
+
+```sh
+docker inspect -f '{{range .State.Health.Log}}{{.Output}}{{end}}' \
+  "$(docker compose ps -q app)"
+```
 
 ### Address people open (`PUBLIC_URL`)
 

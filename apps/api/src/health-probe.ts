@@ -3,7 +3,8 @@
  * with its certificate verified (ADR 0029). The probe reaches the loopback
  * but checks the certificate for the name people open (`PUBLIC_URL`),
  * which is the one an operator's certificate is sure to carry; a lapsed or
- * wrong certificate reads as unhealthy.
+ * wrong certificate reads as unhealthy. What failed goes to `say`, which a
+ * container's health log keeps: nothing else tells an operator why.
  */
 import { readFile } from "node:fs/promises";
 import { get } from "node:https";
@@ -17,6 +18,8 @@ type HealthProbe = {
   host: string;
   /** Authorities that may vouch for it. */
   ca: readonly string[];
+  /** Told why it is not healthy. */
+  say?: (reason: string) => void;
 };
 
 /** The host people open, from PUBLIC_URL. */
@@ -47,6 +50,7 @@ export async function healthAuthorities(
 
 /** 0 when `/health` answers 200 over a verified connection, 1 otherwise. */
 export function probeHealth(probe: HealthProbe): Promise<number> {
+  const { say = () => undefined } = probe;
   return new Promise((resolve) => {
     const request = get(
       {
@@ -54,6 +58,9 @@ export function probeHealth(probe: HealthProbe): Promise<number> {
         port: probe.port,
         path: "/health",
         ca: [...probe.ca],
+        // The operator's file may hold its certificate and no root, as a
+        // company's own authority leaves it: each one named above vouches.
+        allowPartialTrustChain: true,
         // SNI takes a name, never an address.
         ...(isIP(probe.host) === 0 ? { servername: probe.host } : {}),
         checkServerIdentity: (_loopback, certificate) =>
@@ -62,11 +69,14 @@ export function probeHealth(probe: HealthProbe): Promise<number> {
       },
       (response) => {
         response.resume();
-        resolve(response.statusCode === 200 ? 0 : 1);
+        const { statusCode } = response;
+        if (statusCode !== 200) say(`/health answered ${String(statusCode)}`);
+        resolve(statusCode === 200 ? 0 : 1);
       },
     );
-    request.on("timeout", () => request.destroy());
-    request.on("error", () => {
+    request.on("timeout", () => request.destroy(new Error("no answer in 4s")));
+    request.on("error", (error) => {
+      say(`/health not reached: ${error.message}`);
       resolve(1);
     });
   });
