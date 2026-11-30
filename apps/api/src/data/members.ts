@@ -114,13 +114,15 @@ export async function bindRole(
   baseId: string,
   givenBy?: string,
 ): Promise<void> {
-  // A role changed keeps its end (ADR 0146); an owner's has none.
+  // A role changed keeps its end while it is to come (ADR 0146); an
+  // owner's has none.
   const before = await tx
-    .selectFrom("attributions")
-    .select("endsAt")
-    .where("userId", "=", userId)
-    .where("scope", "=", "base")
-    .where("scopeId", "=", baseId)
+    .selectFrom("attributions as a")
+    .select("a.endsAt")
+    .where("a.userId", "=", userId)
+    .where("a.scope", "=", "base")
+    .where("a.scopeId", "=", baseId)
+    .where(liveAttribution)
     .executeTakeFirst();
   await tx
     .deleteFrom("attributions")
@@ -203,7 +205,8 @@ export async function setMemberRole(
       ) {
         throw new AppError("invalid_owner");
       }
-      // The role of their own they had before: a role set again is no news.
+      // The role of their own they had before: a role set again is no
+      // news, one given again after its end is.
       const before = await tx
         .selectFrom("attributions as a")
         .leftJoin("madeRoles as m", "m.id", "a.madeRoleId")
@@ -211,6 +214,7 @@ export async function setMemberRole(
         .where("a.userId", "=", input.userId)
         .where("a.scope", "=", "base")
         .where("a.scopeId", "=", input.baseId)
+        .where(liveAttribution)
         .executeTakeFirst();
       await bindRole(tx, input.userId, input.role, input.baseId, actorId);
       return { owners, previous: before ? givenOf(before) : null };
@@ -220,9 +224,10 @@ export async function setMemberRole(
 
 /**
  * Gives someone their own role on a base table by table (ADR 0131): the
- * same role on each of its tables where they hold none of their own, the
- * trashed ones included, and none on the base. A rule may then narrow one
- * table alone. The base keeps an owner.
+ * same role, until the same end, on each of its tables where they hold
+ * none of their own, the trashed ones included, and none on the base. A
+ * rule may then narrow one table alone. The base keeps an owner. A role
+ * that has ended, and is not purged yet, is none (ADR 0146).
  */
 export async function splitBaseRole(
   db: Database,
@@ -232,11 +237,12 @@ export async function splitBaseRole(
   await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
     const owners = await lockedOwners(tx, input.baseId);
     const own = await tx
-      .selectFrom("attributions")
-      .select(["id", "role", "madeRoleId"])
-      .where("userId", "=", input.userId)
-      .where("scope", "=", "base")
-      .where("scopeId", "=", input.baseId)
+      .selectFrom("attributions as a")
+      .select(["a.id", "a.role", "a.madeRoleId", "a.endsAt"])
+      .where("a.userId", "=", input.userId)
+      .where("a.scope", "=", "base")
+      .where("a.scopeId", "=", input.baseId)
+      .where(liveAttribution)
       .executeTakeFirst();
     if (!own) throw new AppError("no_base_role");
     if (
@@ -246,6 +252,18 @@ export async function splitBaseRole(
     ) {
       throw new AppError("invalid_owner");
     }
+    await tx
+      .deleteFrom("attributions")
+      .where("userId", "=", input.userId)
+      .where("scope", "=", "table")
+      .where("endsAt", "<=", sql<Date>`now()`)
+      .where("scopeId", "in", (eb) =>
+        eb
+          .selectFrom("dataTables")
+          .select("id")
+          .where("baseId", "=", input.baseId),
+      )
+      .execute();
     const tables = await tx
       .selectFrom("dataTables as t")
       .select("t.id")
@@ -274,6 +292,7 @@ export async function splitBaseRole(
             scope: "table" as const,
             scopeId: table.id,
             givenBy: actorId,
+            endsAt: own.endsAt,
           })),
         )
         .execute();

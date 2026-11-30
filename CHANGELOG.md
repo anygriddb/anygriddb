@@ -24,6 +24,12 @@ Nothing to do before or after upgrading.
 - The key a foreign key clears when a row is deleted is in the history
   of the row it was on. It was filed under the table of the row deleted.
   `anygriddb trash recover-links` reads both.
+- Giving someone's role on a base table by table keeps its end on each
+  table. The end was lost, and the role then had none: **look at the
+  roles on tables of people who were to leave.** A role that has ended,
+  and that the hourly purge has not removed yet, is no longer given back
+  this way. Given again, it has no end and the base's owners are told;
+  it kept the end that had passed, and gave nothing.
 
 ## 0.18.0 - 2026-12-01
 

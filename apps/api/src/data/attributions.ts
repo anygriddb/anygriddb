@@ -6,6 +6,7 @@
 import {
   type Binding,
   type FilterGroup,
+  type Given,
   filterAttributes,
   type Permission,
   resolveAttributes,
@@ -33,6 +34,17 @@ export function liveAttribution(
     eb("a.endsAt", "is", null),
     eb("a.endsAt", ">", sql<Date>`now()`),
   ]);
+}
+
+/**
+ * The end of a role changed where it is (ADR 0146): kept while it is to
+ * come. One that has passed is not the end of the role given again before
+ * the purge, and an owner's role has none.
+ */
+export function endOfChanged(role: Given) {
+  return role === "owner"
+    ? null
+    : sql<Date | null>`case when attributions.ends_at > now() then attributions.ends_at end`;
 }
 
 /** For each person, what reaches them now, their groups' included. */

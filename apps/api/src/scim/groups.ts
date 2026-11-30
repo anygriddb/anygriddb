@@ -9,6 +9,7 @@ import { AppError, type Given, labelSchema } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
+import { endOfChanged } from "../data/attributions.js";
 import { type AuditTx, withAudit } from "../data/audit-context.js";
 import { ERASED_USER_ID } from "../data/erasure.js";
 import { liveAttribution } from "../data/attributions.js";
@@ -323,7 +324,12 @@ export async function setGroupRole(
     const before = await tx
       .selectFrom("attributions as r")
       .leftJoin("madeRoles as m", "m.id", "r.madeRoleId")
-      .select(["r.id", "r.role", ...MADE_COLUMNS])
+      .select((eb) => [
+        "r.id",
+        "r.role",
+        liveRole(eb).as("live"),
+        ...MADE_COLUMNS,
+      ])
       .where("r.groupId", "=", input.groupId)
       .where("r.scope", "=", "base")
       .where("r.scopeId", "=", input.baseId)
@@ -336,8 +342,7 @@ export async function setGroupRole(
           .set({
             ...given,
             givenBy: actorId,
-            // A role changed keeps its end; an owner's has none.
-            ...(input.role === "owner" ? { endsAt: null } : {}),
+            endsAt: endOfChanged(input.role),
           })
           .where("id", "=", before.id)
           .execute();
@@ -357,7 +362,8 @@ export async function setGroupRole(
       await tx.deleteFrom("attributions").where("id", "=", before.id).execute();
     }
     await assertOwnersLeft(tx, owned);
-    return { previous: before ? givenOf(before) : null };
+    // One that has ended gave nothing: given again, it is news.
+    return { previous: before?.live ? givenOf(before) : null };
   });
 }
 

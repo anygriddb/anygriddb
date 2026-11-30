@@ -16,7 +16,7 @@ import type { Database, TableRow, ViewRow } from "@anygriddb/db";
 import { sql } from "kysely";
 import { hashPassword, verifyPassword } from "../auth/argon2.js";
 import { accessEnd } from "../auth/delegated.js";
-import { liveAttribution } from "./attributions.js";
+import { endOfChanged, liveAttribution } from "./attributions.js";
 import { withAudit } from "./audit-context.js";
 import { liveBase, liveTable, liveView } from "./live.js";
 import {
@@ -256,8 +256,7 @@ export async function setTableRole(
               .doUpdateSet({
                 ...givenColumns(role),
                 givenBy: actorId,
-                // A role changed keeps its end; an owner's has none.
-                ...(role === "owner" ? { endsAt: null } : {}),
+                endsAt: endOfChanged(role),
               }),
           )
           .execute();
