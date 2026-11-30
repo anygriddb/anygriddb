@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, it } from "node:test";
 import { accountFor, percentile, summarizeLatencies } from "./load.mjs";
 
@@ -32,49 +29,21 @@ describe("summarizeLatencies", () => {
 });
 
 describe("accountFor", () => {
-  const account = {
-    email: "vps@example.com",
-    baseId: "b",
-    tableId: "t",
-    token: "ag_x",
-  };
+  const base = "https://localhost:3100";
+  const made = { token: "ag_made", tableId: "made" };
 
-  it("makes the account once, then takes it back for the same instance", async () => {
-    const path = join(
-      mkdtempSync(join(tmpdir(), "vps-")),
-      "entry-account.json",
+  it("takes the account an earlier run made", async () => {
+    const account = await accountFor(
+      base,
+      { VPS_API_TOKEN: "ag_x", VPS_TABLE_ID: "t" },
+      () => assert.fail("a second account was made"),
     );
-    let made = 0;
-    const make = async () => {
-      made += 1;
-      return account;
-    };
-    assert.deepEqual(
-      await accountFor("https://localhost:3100", path, make),
-      account,
-    );
-    assert.equal(statSync(path).mode & 0o777, 0o600);
-    const again = await accountFor("https://localhost:3100", path, make);
-    assert.equal(again.token, "ag_x");
-    assert.equal(made, 1);
+    assert.deepEqual(account, { token: "ag_x", tableId: "t" });
   });
 
-  it("makes a new one for another instance than the one it kept", async () => {
-    const path = join(
-      mkdtempSync(join(tmpdir(), "vps-")),
-      "entry-account.json",
-    );
-    await accountFor("https://localhost:3100", path, async () => account);
-    const other = { ...account, token: "ag_y" };
-    const got = await accountFor(
-      "https://localhost:3200",
-      path,
-      async () => other,
-    );
-    assert.equal(got.token, "ag_y");
-    assert.equal(
-      JSON.parse(readFileSync(path, "utf8")).baseUrl,
-      "https://localhost:3200",
-    );
+  it("makes one when none is named, or only half of one", async () => {
+    for (const env of [{}, { VPS_API_TOKEN: "ag_x" }, { VPS_TABLE_ID: "t" }]) {
+      assert.deepEqual(await accountFor(base, env, async () => made), made);
+    }
   });
 });
