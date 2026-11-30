@@ -6,6 +6,7 @@
  * background, by batches, read-only meanwhile, with a short switch.
  */
 import { randomBytes } from "node:crypto";
+import { tmpdir } from "node:os";
 import {
   buildConversionGuard,
   buildConversionMarks,
@@ -114,7 +115,7 @@ describe("a field converted", () => {
     runners = jobRunners({
       db,
       bus,
-      files: {} as DiskStore,
+      files: new DiskStore(tmpdir()),
       log: () => undefined,
     });
     queue = { db, bus, log: () => undefined };

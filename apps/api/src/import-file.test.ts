@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import { Writable } from "node:stream";
 import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -416,12 +415,10 @@ describe("reading an import file", () => {
       .spyOn(fs, "createWriteStream")
       .mockImplementation((...args: Parameters<typeof createWriteStream>) => {
         const file = createWriteStream(...args);
-        return new Writable({
-          write: (chunk, encoding, done) => file.write(chunk, encoding, done),
-          final: (done) => {
-            setTimeout(() => file.end(done), 50);
-          },
-        }) as fs.WriteStream;
+        file._final = (done) => {
+          setTimeout(done, 50);
+        };
+        return file;
       });
     try {
       const bytes = await workbookBytes([
