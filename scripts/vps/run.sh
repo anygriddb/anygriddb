@@ -100,22 +100,30 @@ print(load_path)
 PY
 }
 
+# The account every case of a profile runs as: a new stack has none, and
+# its first takes its operator's token. Its token and its table are kept in
+# this shell and handed over in the environment, never written to a file.
+make_account() {
+  local install_token made
+  fetch_authority || echo "warning: no authority copied from the app" >&2
+  install_token="$(compose exec -T app anygriddb install-token 2>/dev/null | head -n 1 || true)"
+  made="$(VPS_INSTALL_TOKEN="$install_token" NODE_EXTRA_CA_CERTS="$AUTHORITY" \
+    node "$SCRIPT_DIR/load.mjs" --base "$BASE_URL" --bootstrap-only)"
+  read -r VPS_API_TOKEN VPS_TABLE_ID <<<"$made"
+  export VPS_API_TOKEN VPS_TABLE_ID
+}
+
 run_case() {
   local profile="$1" case_name="$2"
   local out="$OUT_DIR/${profile}-${case_name}.json"
   echo "==> $profile / $case_name" >&2
   local load_rc=0
   fetch_authority || echo "warning: no authority copied from the app" >&2
-  # The first account of the instance takes its operator's token; the
-  # command prints none once the instance has an account.
-  local install_token
-  install_token="$(compose exec -T app anygriddb install-token 2>/dev/null | head -n 1 || true)"
-  VPS_INSTALL_TOKEN="$install_token" NODE_EXTRA_CA_CERTS="$AUTHORITY" node "$SCRIPT_DIR/load.mjs" \
+  NODE_EXTRA_CA_CERTS="$AUTHORITY" node "$SCRIPT_DIR/load.mjs" \
     --base "$BASE_URL" \
     --seconds "$SECONDS_LOAD" \
     --concurrency "$CONCURRENCY" \
     --api-rps "$API_RPS" \
-    --account "$ROOT/data/vps/${profile}-account.json" \
     --out "$out" || load_rc=$?
   if [[ ! -f "$out" ]]; then
     printf '%s\n' "{\"started\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"baseUrl\":\"$BASE_URL\",\"load\":null,\"error\":\"load_failed\",\"exitCode\":$load_rc}" >"$out"
@@ -144,12 +152,11 @@ ram_pressure() {
 for profile in "${PROFILES[@]}"; do
   echo "---- profile $profile ----" >&2
   "$SCRIPT_DIR/down.sh" --volumes >/dev/null 2>&1 || true
-  # A new stack has no account: the harness makes its own again.
-  rm -f "$ROOT/data/vps/${profile}-account.json"
   "$SCRIPT_DIR/up.sh" "$profile"
   # Every compose call of the cases below reads the profile.
   export VPS_PROFILE="$profile"
   ensure_env
+  make_account
 
   run_case "$profile" "baseline"
 

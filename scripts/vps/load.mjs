@@ -5,18 +5,19 @@
  *
  * Usage:
  *   node scripts/vps/load.mjs [--base https://localhost:3100] [--seconds 30]
- *     [--concurrency 8] [--out path.json] [--account path.json]
+ *     [--concurrency 8] [--out path.json] [--bootstrap-only]
  *
- * The account, its base, table and token are made once per instance: with
- * --account, the first run writes them there and the next runs take them
- * back, since an instance with an account takes no other sign-up as its
- * first.
+ * An instance takes one sign-up as its first, so its account is made once:
+ * --bootstrap-only makes it and prints its token and table, which the runs
+ * that follow take from VPS_API_TOKEN and VPS_TABLE_ID (run.sh does both).
+ * A run given neither makes its own. Nothing is read from a file: what is
+ * on the disk never goes to the instance.
  *
  * TLS is verified: run it with NODE_EXTRA_CA_CERTS pointing at the
  * instance's authority (run.sh copies it to data/vps/authority.crt).
  */
 import { createHmac, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -30,7 +31,6 @@ function parseArgs(argv) {
     /** Cap /api/v1 calls (default under the 600/min rate limit). */
     apiRps: 8,
     out: null,
-    account: null,
     bootstrapOnly: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -40,11 +40,10 @@ function parseArgs(argv) {
     else if (arg === "--concurrency") out.concurrency = Number(argv[++i]);
     else if (arg === "--api-rps") out.apiRps = Number(argv[++i]);
     else if (arg === "--out") out.out = argv[++i];
-    else if (arg === "--account") out.account = argv[++i];
     else if (arg === "--bootstrap-only") out.bootstrapOnly = true;
     else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: load.mjs [--base URL] [--seconds N] [--concurrency N] [--api-rps N] [--out file] [--account file] [--bootstrap-only]",
+        "Usage: load.mjs [--base URL] [--seconds N] [--concurrency N] [--api-rps N] [--out file] [--bootstrap-only]",
       );
       process.exit(0);
     } else {
@@ -207,30 +206,13 @@ async function bootstrap(base) {
     baseIds: [baseRow.id],
   });
 
-  return {
-    email,
-    baseId: baseRow.id,
-    tableId: table.id,
-    token: tokenRow.token,
-  };
+  return { tableId: table.id, token: tokenRow.token };
 }
 
-/**
- * The harness's account on its instance: made once, then read back from
- * `path` (only the token is secret, of a stack made for the run).
- */
-export async function accountFor(base, path, make = bootstrap) {
-  if (path && existsSync(path)) {
-    const kept = JSON.parse(readFileSync(path, "utf8"));
-    if (kept.baseUrl === base && kept.token) return kept;
-  }
-  const made = await make(base);
-  if (path) {
-    writeFileSync(path, JSON.stringify({ baseUrl: base, ...made }), {
-      mode: 0o600,
-    });
-  }
-  return made;
+/** The account `env` names, made by an earlier run, or one made here. */
+export async function accountFor(base, env, make = bootstrap) {
+  const { VPS_API_TOKEN: token, VPS_TABLE_ID: tableId } = env;
+  return token && tableId ? { token, tableId } : make(base);
 }
 
 async function timed(fn) {
@@ -348,23 +330,22 @@ async function runLoad(opts, ctx) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const started = new Date().toISOString();
-  console.error(`bootstrap against ${opts.base}`);
-  const ctx = await accountFor(opts.base, opts.account);
-  console.error(`ready base=${ctx.baseId} table=${ctx.tableId}`);
-
-  let load = null;
-  if (!opts.bootstrapOnly) {
-    console.error(`load ${opts.seconds}s concurrency=${opts.concurrency}`);
-    load = await runLoad(opts, ctx);
+  if (opts.bootstrapOnly) {
+    console.error(`bootstrap against ${opts.base}`);
+    const { token, tableId } = await bootstrap(opts.base);
+    process.stdout.write(`${token} ${tableId}\n`);
+    return;
   }
+  const account = await accountFor(opts.base, process.env);
+  console.error(`load ${opts.seconds}s concurrency=${opts.concurrency}`);
+  const load = await runLoad(opts, account);
 
+  // Measured here only: what the server sent (ids, bodies) stays out of
+  // the file.
   const report = {
     started,
     finished: new Date().toISOString(),
     baseUrl: opts.base,
-    // Measured here only: what the server sent (ids, bodies) stays out of
-    // the file; the base and table are on the console.
-    bootstrap: { email: ctx.email },
     load,
   };
 
