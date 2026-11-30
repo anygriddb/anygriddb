@@ -393,14 +393,32 @@ describe("single sign-on, end to end", () => {
       expect(opened(back)).toBeNull();
     });
 
+    it.each([
+      "support",
+      "auditor",
+      "account_manager",
+      "source_manager",
+    ] as const)(
+      "keeps the own factor of %s, whatever the provider says",
+      async (role) => {
+        const holder = await person(`mfa-${role}`);
+        await giveInstanceRole(db, holder.id, role);
+        await giveFactor(holder.id);
+        const { back } = await oidcSignIn({
+          sub: holder.sub,
+          email: holder.email,
+          email_verified: true,
+          amr: ["pwd", "otp"],
+        });
+        expect(back.headers.location).toBe("/login?mfa=1");
+        expect(opened(back)).toBeNull();
+      },
+    );
+
     it("asks an administrator with no factor to enrol one", async () => {
       const admin = await person("mfa-noadmin", true);
       await expect(
-        assertEnrolled(
-          db,
-          { id: admin.id, isAdmin: true },
-          await loadBindings(db, admin.id),
-        ),
+        assertEnrolled(db, admin, await loadBindings(db, admin.id)),
       ).rejects.toMatchObject({ code: "mfa_enrollment_required" });
     });
 

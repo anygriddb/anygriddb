@@ -1525,8 +1525,8 @@ msgid "A code by email"
 msgstr "Code par courriel"
 
 #: components/settings/second-factor.tsx
-msgid "A code by email is not offered to an administrator: it reaches the mailbox a password is reset from."
-msgstr "Un code par email n’est pas proposé à un administrateur : il arrive dans la boîte qui sert à réinitialiser un mot de passe."
+msgid "A code by email is not offered to someone who holds a role of Administration: it reaches the mailbox a password is reset from."
+msgstr "Un code par email n’est pas proposé à une personne qui a un rôle dans l’Administration : il arrive dans la boîte par laquelle on réinitialise un mot de passe."
 
 #: components/settings/second-factor.tsx
 msgid "A code by email is one more way into this account: confirm it is you before it is added."
@@ -2800,16 +2800,7 @@ msgstr "Un administrateur a ouvert une base dont vous êtes propriétaire"
 msgid "Administrators"
 msgstr "Administrateurs"
 
-#: components/admin/security-tab.tsx
-msgid "Administrators always need one; base owners include anyone creating a base. A person without one is asked to set it up before going on."
-msgstr "Les administrateurs en ont toujours besoin ; les propriétaires de base comprennent quiconque crée une base. Une personne qui n’en a pas doit le configurer avant de continuer."
-
-#: components/admin/security-tab.tsx
-msgid "Administrators and base owners"
-msgstr "Les administrateurs et les propriétaires de base"
-
 #: components/admin/account-actions.tsx
-#: components/admin/security-tab.tsx
 #: components/admin/sessions-tab.tsx
 msgid "Administrators only"
 msgstr "Les administrateurs seulement"
@@ -3047,10 +3038,6 @@ msgstr "Le seul mot de passe d’un administrateur ouvre tous les comptes et tou
 #: lib/errors.ts
 msgid "An administrator's role does not end: the instance keeps its administrators"
 msgstr "Le rôle d’un administrateur ne prend pas fin : l’instance garde ses administrateurs"
-
-#: lib/errors.ts
-msgid "An administrator's second factor is an authenticator app or a passkey, not a code by email"
-msgstr "Le second facteur d’un administrateur est une application d’authentification ou une clé d’accès, pas un code par email"
 
 #: components/admin/limits-tab.tsx
 msgid "An alert sent again"
@@ -3296,6 +3283,10 @@ msgstr "AnyGridDB n’écrit aucune de ses lignes : « Lignes modifiables » 
 #: components/admin/sources-tab.tsx
 msgid "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
 msgstr "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT est actif : les sources se connectent sans TLS. Réservé au développement."
+
+#: components/admin/security-tab.tsx
+msgid "Anyone who holds a role of Administration always needs an authenticator app or a passkey; base owners include anyone creating a base. A person without a second factor is asked to set it up before going on."
+msgstr "Toute personne qui a un rôle dans l’Administration a toujours besoin d’une application d’authentification ou d’une clé d’accès ; les propriétaires de base comprennent quiconque crée une base. Une personne sans second facteur doit le configurer avant de continuer."
 
 #: components/admin/security-tab.tsx
 msgid "Anyone with a password"
@@ -11973,6 +11964,14 @@ msgstr "Rôles créés dans l’administration"
 msgid "Roles of Administration"
 msgstr "Rôles dans l’Administration"
 
+#: components/admin/security-tab.tsx
+msgid "Roles of Administration and base owners"
+msgstr "Les rôles dans l’Administration et les propriétaires de base"
+
+#: components/admin/security-tab.tsx
+msgid "Roles of Administration only"
+msgstr "Les rôles dans l’Administration seulement"
+
 #: components/admin/group-page.tsx
 msgid "Roles on bases"
 msgstr "Rôles sur les bases"
@@ -17045,6 +17044,10 @@ msgstr "avec condition"
 #: components/admin/account-page.tsx
 msgid "With a password"
 msgstr "Avec un mot de passe"
+
+#: lib/errors.ts
+msgid "With a role of Administration, the second factor is an authenticator app or a passkey, not a code by email"
+msgstr "Avec un rôle dans l’Administration, le second facteur est une application d’authentification ou une clé d’accès, pas un code par email"
 
 #: components/admin/effective-rights.tsx
 msgid "with a rule"

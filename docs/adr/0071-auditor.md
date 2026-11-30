@@ -1,7 +1,7 @@
 # 0071 — An auditor reads Administration and changes nothing
 
 - Status: Accepted; its column superseded by 0131; its list of what an
-  auditor may call superseded by 0134
+  auditor may call superseded by 0134; amended by 0163
 - Date: 2026-11-14
 
 ## Context

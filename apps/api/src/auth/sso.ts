@@ -2,8 +2,7 @@ import { giveOwnInstanceRole } from "./instance-roles.js";
 import { AppError, labelSchema, madeNames } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { signupDecision } from "../admin.js";
-import { factorMethods } from "./access.js";
-import { hasEmailFactor } from "./email-otp.js";
+import { factorState } from "./access.js";
 import { readGateSettings } from "../settings.js";
 
 /**
@@ -77,15 +76,16 @@ async function assertAccountFree(
 
 /**
  * Whether reaching this account by its address must first prove a factor
- * of its own. A factor that cannot be asked (a code by email, once the
- * account administers the instance) cannot be proved: refused.
+ * of its own. One the policy does not count (a code by email, for who
+ * holds a role of Administration) does not prove it: refused. Their
+ * mailbox is at the address the provider gave.
  */
 async function proofFirst(tx: Database, userId: string): Promise<boolean> {
-  if ((await factorMethods(tx, userId)).length > 0) return true;
-  if (await hasEmailFactor(tx, userId)) {
+  const { methods, enrolled } = await factorState(tx, userId);
+  if (methods.length > 0 && !enrolled) {
     throw new AppError("invalid_credentials");
   }
-  return false;
+  return enrolled;
 }
 
 /** The account a sign-on reaches, and what it must prove before a session. */
