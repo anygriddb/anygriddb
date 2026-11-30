@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-01
+
 **Before upgrading, have everyone with a role of Administration (support,
 auditor, account manager, source manager) set up an authenticator app or
 a passkey in their account's settings** (see Breaking). After it, they
