@@ -124,20 +124,34 @@ export async function releaseFilesOf(
   };
 }
 
-/** Every table that has files, each looked at: the nightly pass. */
-export async function releaseAllFiles(db: Database): Promise<ReleaseOutcome> {
+/**
+ * Every table that has files, each looked at: the nightly pass. One that
+ * cannot be read keeps only its own files as they are: the others are
+ * looked at, and the pass then fails.
+ */
+export async function releaseAllFiles(
+  db: Database,
+  log: (error: unknown, message: string) => void,
+): Promise<ReleaseOutcome> {
   const tables = await db
     .selectFrom("attachments")
     .select("tableId")
     .distinct()
     .execute();
   const total = { released: 0, heldAgain: 0, deleted: 0 };
+  let failed = 0;
   for (const { tableId } of tables) {
-    const outcome = await releaseFilesOf(db, tableId);
-    total.released += outcome.released;
-    total.heldAgain += outcome.heldAgain;
-    total.deleted += outcome.deleted;
+    try {
+      const outcome = await releaseFilesOf(db, tableId);
+      total.released += outcome.released;
+      total.heldAgain += outcome.heldAgain;
+      total.deleted += outcome.deleted;
+    } catch (error) {
+      log(error, "files of a table not released");
+      failed += 1;
+    }
   }
+  if (failed > 0) throw new Error(`Files not released: ${String(failed)}`);
   return total;
 }
 
