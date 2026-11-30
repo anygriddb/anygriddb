@@ -23,6 +23,18 @@ Nothing to do before or after upgrading.
 
 ### Fixed
 
+- **Backups and restores take what others add to the database**
+  (ADR 0160). A table in a schema another role made stopped every backup,
+  and an extension an administrator created (`pg_stat_statements`, say)
+  was backed up, then stopped the restore, after dropping the database
+  with `--in-place`. Backups now hold all of the database, made by a role
+  that reads everything and is no superuser, `anygriddb_backup`. Restores
+  make the extensions again, name what only an administrator of the
+  database can make again, and refuse a backup whose extensions this
+  PostgreSQL lacks before anything changes. A backup made by an earlier
+  version restores the same way. `scripts/upgrade-postgres.sh` moves such
+  a database to PostgreSQL 18 too. **Use this version's `scripts/`: a
+  restore with the earlier ones still fails.**
 - A view, a table or an extension someone else makes in the `public`
   schema of AnyGridDB's database no longer keeps it from starting. Each
   start gives the application its rights on all the schema holds, and

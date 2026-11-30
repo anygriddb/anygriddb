@@ -102,6 +102,8 @@ trap 'exit 143' TERM
 read_env_file "$env_file" POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD \
   AUTH_ENCRYPTION_KEY POSTGRES_PASSWORD_FILE AUTH_ENCRYPTION_KEY_FILE \
   BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_KEEP_DAYS
+# shellcheck source=scripts/database-dump.sh
+. "$root/scripts/database-dump.sh"
 # An install that keeps its secrets in files (scripts/install.sh).
 # shellcheck source=scripts/secret-files.sh
 . "$root/scripts/secret-files.sh"
@@ -175,8 +177,13 @@ for volume in "${volumes[@]}"; do
 done
 
 echo "== Database ${POSTGRES_DB}"
-"${compose[@]}" exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  --format=custom | keep "$out/database.dump"
+db_admin="$("${compose[@]}" exec -T db psql -X -At -U "$POSTGRES_USER" \
+  -d "$POSTGRES_DB" -c "$SUPERUSER_SQL" </dev/null)"
+: "${db_admin:?could not find a superuser in the database}"
+"${compose[@]}" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U "$db_admin" \
+  -d "$POSTGRES_DB" >/dev/null <<<"$BACKUP_ROLE_SQL"
+"${compose[@]}" exec -T db pg_dump -U "$BACKUP_ROLE" -d "$POSTGRES_DB" \
+  --format=custom --no-subscriptions | keep "$out/database.dump"
 
 archives=("database.dump$suffix")
 for volume in "${volumes[@]}"; do
