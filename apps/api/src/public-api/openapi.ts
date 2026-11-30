@@ -75,6 +75,11 @@ function fieldSchema(
   };
 }
 
+/** Ids of AnyGridDB's records: a comma list of them, or a JSON array. */
+const RECORD_ID =
+  "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const RECORD_IDS = `^(?:${RECORD_ID}(?:,${RECORD_ID}){0,${String(MAX_RECORDS - 1)}}|\\[.+\\])$`;
+
 export function buildOpenApi(
   base: { id: string; name: string },
   tableList: Array<{
@@ -373,7 +378,9 @@ export function buildOpenApi(
             name: "records",
             in: "query",
             required: true,
-            schema: { type: "string", minLength: 1 },
+            schema: table.external
+              ? { type: "string", minLength: 1 }
+              : { type: "string", pattern: RECORD_IDS },
             // What each id is, as the table's records name them: an id
             // that names no record of this table is refused.
             description: table.external

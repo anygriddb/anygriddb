@@ -8,6 +8,23 @@ first.
 
 ## Unreleased
 
+Nothing to do before or after upgrading.
+
+### Security
+
+- Requests keep their limits while PostgreSQL cannot count them
+  (ADR 0161). A count that failed, or took more than two seconds, let the
+  request through uncounted: while the database was busy, nothing limited
+  sign-ins, public links or the API from one address. Each process now
+  counts by itself, under the same limits, until PostgreSQL counts again;
+  no one is refused for want of a count.
+
+### Changed
+
+- The API's document says in full which ids a deletion of records names:
+  UUIDs separated by commas, 100 at most, or a JSON array of them. The
+  server already refused any other (`invalid_row_id`).
+
 ## 0.17.2 - 2026-11-30
 
 **Nothing to do before or after upgrading. Take this version's `scripts/`

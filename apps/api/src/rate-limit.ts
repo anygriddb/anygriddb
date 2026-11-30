@@ -221,10 +221,6 @@ export async function registerRateLimit(
     timeWindow: RATE_WINDOW_MS,
     allowList: (request) =>
       buildFile(request.method, request.url) || probe(request.url),
-    // A count the database could not take lets the request through: what
-    // it asks then meets the same database, and is refused there if need
-    // be (the store says it once a minute, `rate-store.ts`).
-    skipOnError: true,
     keyGenerator: (request) =>
       `${countedAddress(request.ip)}:${rateBucket(request.method, request.url)}`,
     max: async (request) => {

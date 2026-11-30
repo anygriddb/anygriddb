@@ -84,19 +84,21 @@ describe("requests counted where every process sees them", () => {
     expect(rows[0]?.n).toBe(0);
   });
 
-  it("lets a request through when its count cannot be taken, and says so once", async () => {
+  it("counts a request itself when the database cannot, and says so once", async () => {
     const gone = await createTestDatabase("rate_windows_gone");
     await gone.close();
     const warned: unknown[] = [];
     const server = await process(gone.db, (error) => warned.push(error));
-    for (let sent = 0; sent < 3; sent += 1) {
-      const answer = await server.inject({
+    const send = () =>
+      server.inject({
         method: "POST",
         url: "/api/client-errors",
         remoteAddress: "203.0.113.31",
       });
-      expect(answer.statusCode).toBe(200);
+    for (let sent = 0; sent < RATE_LIMITS.report; sent += 1) {
+      expect((await send()).statusCode, String(sent)).toBe(200);
     }
+    expect((await send()).statusCode).toBe(429);
     expect(warned).toHaveLength(1);
   }, 120_000);
 

@@ -67,6 +67,8 @@ Every connection AnyGridDB opens beyond the machine's loopback is TLS with the c
 
 Two requirements may be relaxed, each by an administrator of the instance who confirms the risk, and only there: one client database connecting without TLS, and Administration's notification channels, heartbeats and collectors reaching a private network. Both are listed on one page, Administration › Security › Relaxed requirements, with who relaxed each and when; each change goes to the sign-in trail, and either is taken back from the same page (ADR 0140). No setting turns certificate verification off.
 
+The identity provider an administrator names may be on a private network, which is no relaxed requirement: naming it is their choice (ADR 0135). The machine itself and a cloud's metadata stay refused.
+
 ### Sessions and factors
 
 Sign-in sets a `__Host-` session cookie, `HttpOnly`, `Secure`, and `SameSite=Strict`, only after the password check succeeds. A change or a live connection made with that cookie is taken only from the app's own pages: the browser says which page sent it, and one of another origin is refused. When TOTP or a passkey is enrolled, that factor must succeed before the cookie is set.
@@ -80,7 +82,7 @@ The security policy is the administrator's, from defaults most organizations kee
 - Administrators always need a second factor, and by default so do base owners.
 - An account locks for 15 minutes after 10 failed passwords or codes in a row, counted per account whatever the address, and guesses sent together take turns so that none is compared past the count (each API process keeps its own turns).
 - An address with no account locks the same way, so that a lock tells nothing of whether it has one: its failures are counted in the database, shared by every process and kept across a restart, under a keyed digest of the address (ADR 0158).
-- Requests are limited per client address a minute (sign-ins to 20 by default), counted across every process. An IPv6 client is counted by its `/64` network, so that using another address of it changes nothing (ADR 0159).
+- Requests are limited per client address a minute (sign-ins to 20 by default), counted across every process. An IPv6 client is counted by its `/64` network, so that using another address of it changes nothing (ADR 0159). While the database cannot count, each process counts for itself, under the same limits (ADR 0161).
 - Sessions end after 15 minutes idle and 12 hours in any case.
 - Passwords have 12 characters at least, with no character classes or expiry.
 

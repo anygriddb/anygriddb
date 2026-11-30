@@ -1,6 +1,6 @@
 # 0110 — A read has a budget in bytes
 
-- Status: Accepted
+- Status: Accepted; amended by 0161
 - Date: 2026-11-22
 
 ## Context

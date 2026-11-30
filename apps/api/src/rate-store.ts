@@ -9,11 +9,14 @@ type Answer = (error: Error | null, count?: Count) => void;
 const KEPT_WINDOWS = 2;
 
 /**
- * How long a request waits for its count. Past it the request goes on
- * uncounted: a pool busy with long reads must not hold every request
- * behind it, the app's own pages included.
+ * How long a request waits for PostgreSQL's count. Past it the process
+ * counts the request itself: a pool busy with long reads must not hold
+ * every request behind it, the app's own pages included.
  */
 const COUNT_WAIT_MS = 2_000;
+
+/** How many addresses, each by kind of request, a process counts itself. */
+const COUNTED_HERE = 10_000;
 
 /** A failure to count is said at most once a minute: an outage says it once. */
 const SAID_EVERY_MS = 60_000;
@@ -34,18 +37,51 @@ function within<T>(promise: Promise<T>, waitMs: number): Promise<T> {
 }
 
 /**
+ * Counts requests in this process alone, a window at a time (ADR 0161).
+ * Past `keys` of them the first one counted leaves its place: what is
+ * held stays bounded, and no address is refused for the others' sake.
+ */
+function countsHere(keys: number) {
+  let window = 0;
+  let hits = new Map<string, number>();
+  return (key: string, timeWindow: number, add: boolean): Count => {
+    const now = Date.now();
+    const start = now - (now % timeWindow);
+    if (start !== window) {
+      window = start;
+      hits = new Map();
+    }
+    const current = (hits.get(key) ?? 0) + (add ? 1 : 0);
+    if (add) {
+      const [first] = hits.keys();
+      if (first !== undefined && !hits.has(key) && hits.size >= keys) {
+        hits.delete(first);
+      }
+      hits.set(key, current);
+    }
+    return { current, ttl: start + timeWindow - now };
+  };
+}
+
+/**
  * Counts requests in PostgreSQL (ADR 0132), one window of `timeWindow` a
  * key, shared by every process of the instance: a limit is the limit,
  * however many processes serve it. The window is the database's, so that
  * processes whose clocks differ count in the same one. A count that fails
- * or waits past `COUNT_WAIT_MS` is an error the limiter lets through, and
- * is said to `warn` once a minute at most.
+ * or waits past `COUNT_WAIT_MS` is taken by this process alone, under the
+ * same limits, and is said to `warn` once a minute at most: no request
+ * goes uncounted, and none is refused for want of a count (ADR 0161).
  */
 export function rateStoreIn(
   db: Database,
-  options: { warn: (error: unknown) => void; waitMs?: number },
+  options: {
+    warn: (error: unknown) => void;
+    waitMs?: number;
+    countedHere?: number;
+  },
 ) {
   const said = { at: Number.NEGATIVE_INFINITY };
+  const here = countsHere(options.countedHere ?? COUNTED_HERE);
   const count = (key: string, timeWindow: number, add: boolean) => {
     const stride = sql.lit(`${String(timeWindow)} milliseconds`);
     const start = sql`date_bin(${stride}::interval, now(), timestamptz 'epoch')`;
@@ -64,10 +100,13 @@ export function rateStoreIn(
         `.execute(db);
   };
   const answer = (
-    promise: ReturnType<typeof count>,
+    key: string,
+    timeWindow: number,
+    add: boolean,
     callback: Answer,
   ): void => {
-    within(promise, options.waitMs ?? COUNT_WAIT_MS).then(
+    const counted = count(key, timeWindow, add);
+    within(counted, options.waitMs ?? COUNT_WAIT_MS).then(
       ({ rows }) => {
         const [row] = rows;
         callback(null, { current: row?.hits ?? 0, ttl: row?.ttl ?? 0 });
@@ -78,17 +117,17 @@ export function rateStoreIn(
           said.at = now;
           options.warn(error);
         }
-        callback(error instanceof Error ? error : new Error("rate count"));
+        callback(null, here(key, timeWindow, add));
       },
     );
   };
   return class PostgresRateStore {
     incr(key: string, callback: Answer, timeWindow: number): void {
-      answer(count(key, timeWindow, true), callback);
+      answer(key, timeWindow, true, callback);
     }
 
     read(key: string, callback: Answer, timeWindow: number): void {
-      answer(count(key, timeWindow, false), callback);
+      answer(key, timeWindow, false, callback);
     }
 
     child(): this {

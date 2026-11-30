@@ -1,6 +1,6 @@
 # 0132 — A single catalogue of limits
 
-- Status: Accepted; amended by 0136, 0155, 0159
+- Status: Accepted; amended by 0136, 0155, 0159, 0161
 - Date: 2026-11-25
 - Amends: 0009 (rate limits leave process memory), 0043 / 0044 (policy
   numbers declared here), 0069 (retention declared here), 0110 (read budget
@@ -13,13 +13,12 @@ Security policy numbers are bounded and changeable (`POLICY_BOUNDS` in
 `RATE_LIMITS` in `apps/api/src/rate-limit.ts`, jobs per person, sockets per
 account, automation runs per minute, import and export row ceilings, display
 ceilings for a calendar, a map and a list, retention of jobs and export files,
-parse and script sandbox budgets. Defaults disagree with what the docs say
-(campaign BUG-API-013). Rate limits are counted in memory per process, so with
-several API processes they multiply (ADR 0009 accepted that; it no longer
-suits an instance that must tell the truth). Jobs per person are checked
-outside the insert (campaign BUG-API-008). Storage quotas by base and by
-account are still open (roadmap 38). There is no one place an administrator
-reads what is in force and what is being used.
+parse and script sandbox budgets. Defaults disagree with what the docs say.
+Rate limits are counted in memory per process, so with several API processes
+they multiply (ADR 0009 accepted that; it no longer suits an instance that
+must tell the truth). Jobs per person are checked outside the insert.
+Storage quotas by base and by account are still open (roadmap 38). There is
+no one place an administrator reads what is in force and what is being used.
 
 ## Decision
 
@@ -125,9 +124,7 @@ the ceiling. Display ceilings stay on the view, as today.
 ## Catalogue
 
 Defaults below are the values the tree holds today, or the operator defaults
-in `docs/operations.md` where the environment already sets a ceiling. No
-`LIMITES.md` was found under the campaign folder; campaign cards that measured
-a gap (BUG-API-008, BUG-API-013) are cited where they force the design. Bounds
+in `docs/operations.md` where the environment already sets a ceiling. Bounds
 for new admin-set entries follow the same floors the security policy already
 uses: a lower bound that still protects, an upper bound the process can
 survive.
@@ -151,17 +148,17 @@ ask nothing a limit protects).
 
 ### Jobs, sockets, automation pace
 
-| id                             |   default |    min |       max | scope      | admin | why                                                                                      |
-| ------------------------------ | --------: | -----: | --------: | ---------- | ----- | ---------------------------------------------------------------------------------------- |
-| `jobs.active_per_account`      |         5 |      1 |        50 | account    | yes   | Protects the queue; floor stops a runaway; the check moves into the insert (BUG-API-008) |
-| `jobs.retention_days`          |         7 |      1 |        90 | instance   | yes   | Finished jobs listed this long                                                           |
-| `export.file_hours`            |        24 |      1 |       168 | instance   | yes   | How long an export file can be downloaded                                                |
-| `sockets.per_account`          |        64 |      4 |       256 | account    | yes   | Live updates; counted across processes                                                   |
-| `sockets.channels_per_socket`  |       128 |      8 |       512 | account    | no    | Wire shape of one connection; raising it does not help an operator                       |
-| `sockets.queued_messages`      |       256 |     32 |     2_048 | account    | no    | Same                                                                                     |
-| `sockets.buffered_bytes`       | 1_048_576 | 65_536 | 8_388_608 | account    | no    | Same                                                                                     |
-| `automation.runs_per_minute`   |       300 |     30 |     3_000 | automation | yes   | ADR 0115; floor keeps a loop from taking the workers                                     |
-| `automation.max_delay_minutes` |     1_440 |     60 |    10_080 | automation | yes   | Past this a waiting run is dropped and said so                                           |
+| id                             |   default |    min |       max | scope      | admin | why                                                                        |
+| ------------------------------ | --------: | -----: | --------: | ---------- | ----- | -------------------------------------------------------------------------- |
+| `jobs.active_per_account`      |         5 |      1 |        50 | account    | yes   | Protects the queue; floor stops a runaway; the check moves into the insert |
+| `jobs.retention_days`          |         7 |      1 |        90 | instance   | yes   | Finished jobs listed this long                                             |
+| `export.file_hours`            |        24 |      1 |       168 | instance   | yes   | How long an export file can be downloaded                                  |
+| `sockets.per_account`          |        64 |      4 |       256 | account    | yes   | Live updates; counted across processes                                     |
+| `sockets.channels_per_socket`  |       128 |      8 |       512 | account    | no    | Wire shape of one connection; raising it does not help an operator         |
+| `sockets.queued_messages`      |       256 |     32 |     2_048 | account    | no    | Same                                                                       |
+| `sockets.buffered_bytes`       | 1_048_576 | 65_536 | 8_388_608 | account    | no    | Same                                                                       |
+| `automation.runs_per_minute`   |       300 |     30 |     3_000 | automation | yes   | ADR 0115; floor keeps a loop from taking the workers                       |
+| `automation.max_delay_minutes` |     1_440 |     60 |    10_080 | automation | yes   | Past this a waiting run is dropped and said so                             |
 
 ### Import, export, attachments, snapshots
 
