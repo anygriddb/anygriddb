@@ -45,10 +45,10 @@ from_dump() (
 
 # Sorts the dump's entries by who makes them. A line of `pg_restore -l` is
 # an entry's numbers, then its kind, before any name: a name cannot pass
-# for a kind. Rows and the place of a sequence carry their table's number
-# or the sequence's: those of neither in the dump are an extension's.
-# shellcheck disable=SC2016 # run in the container, where it expands
-SORT_ENTRIES='set -e
+# for a kind. Rows carry their table's number, and a sequence's place only
+# its name: those of no table or sequence in the dump are an extension's.
+read -r -d '' SORT_ENTRIES <<'SH' || true
+set -e
 umask 077
 rm -rf "$1"
 mkdir "$1"
@@ -59,15 +59,19 @@ left="EVENT TRIGGER|PUBLICATION|PUBLICATION TABLE|PUBLICATION TABLES IN SCHEMA|S
 grep -E "$entry SCHEMA - " all >schemas || true
 grep -E "$entry EXTENSION - " all >extensions || true
 grep -E "$entry ($left) " all >left || true
-sed -nE "s/^[0-9]+; 1259 ([0-9]+) (TABLE|SEQUENCE) .*/\1/p" all | sort -u >made
-sed -nE "s/^[0-9]+; 0 ([0-9]+) (TABLE DATA|SEQUENCE SET) .*/\1/p" all | sort -u >filled
-theirs="$(comm -13 made filled | paste -sd"|" -)"
-: >extension-rows
-if [ -n "$theirs" ]; then
-  grep -E "^[0-9]+; 0 ($theirs) (TABLE DATA|SEQUENCE SET) " all >extension-rows
-fi
+awk '
+  { named = $0; sub(/^[0-9]+; [0-9]+ [0-9]+ /, "", named) }
+  FNR == NR {
+    if ($2 == 1259 && named ~ /^TABLE /) tables[$3] = 1
+    if ($2 == 1259 && sub(/^SEQUENCE /, "", named)) sequences[named] = 1
+    next
+  }
+  $2 == 0 && named ~ /^TABLE DATA / && !($3 in tables) { print; next }
+  $2 == 0 && sub(/^SEQUENCE SET /, "", named) && !(named in sequences) { print }
+' all all >extension-rows
 grep -vE "$entry (SCHEMA - |EXTENSION - |COMMENT - (EXTENSION|$left) |($left) )" all |
-  grep -vxFf extension-rows >rest'
+  grep -vxFf extension-rows >rest
+SH
 
 # The extensions the dump names and this server does not have.
 # shellcheck disable=SC2016 # run in the container, where it expands

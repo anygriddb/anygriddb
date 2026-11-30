@@ -96,6 +96,20 @@ printf '%s\\n' "create table kept_rows (n integer, label text);" \
       "store",
       `set role anygriddb; create schema ag_sync; create table things as select 1 as n; create table "${FORGED}" as select 2 as n`,
     );
+    // The owner's own rows and sequences, in each way a table has one.
+    await ask(
+      "store",
+      `set role anygriddb;
+create table numbered (id integer generated always as identity, label text);
+insert into numbered (label) values ('a'), ('b'), ('c');
+create table counted (id serial, label text);
+insert into counted (label) values ('a'), ('b');
+create sequence alone;
+select setval('alone', 9);
+create table parts (n integer) partition by range (n);
+create table parts_low partition of parts for values from (0) to (10);
+insert into parts values (4)`,
+    );
     for (const sql of [
       "create extension pg_stat_statements",
       "create schema extensions",
@@ -184,11 +198,17 @@ docker exec "$CONTAINER" sh -c 'ls -d /tmp/anygriddb-dump-lists 2>/dev/null || e
         `select (select n from things), (select n from "${FORGED}"), (select count(*) from reporting.facts), to_regclass('report') is not null`,
       ),
     ).toBe("1|2|3|t");
+    expect(
+      await ask(
+        "restored",
+        "select (select count(*) from numbered), (select last_value from numbered_id_seq), (select count(*) from counted), (select last_value from counted_id_seq), (select last_value from alone), (select n from parts_low)",
+      ),
+    ).toBe("3|3|2|2|9|4");
     // What is the owner's, and what the superuser's alone.
     expect(
       await ask(
         "restored",
-        "select string_agg(distinct pg_get_userbyid(relowner), ', ') from pg_class where relkind in ('r', 'v') and relnamespace in ('public'::regnamespace, 'reporting'::regnamespace) and relname not like 'pg_stat_statements%'",
+        "select string_agg(distinct pg_get_userbyid(relowner), ', ') from pg_class where relkind in ('r', 'v', 'p', 'S') and relnamespace in ('public'::regnamespace, 'reporting'::regnamespace) and relname not like 'pg_stat_statements%'",
       ),
     ).toBe("anygriddb");
     expect(
