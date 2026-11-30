@@ -1,6 +1,6 @@
 # 0076 — Base snapshots carry their rows line by line
 
-- Status: Accepted
+- Status: Accepted; amended by 0117
 - Date: 2026-11-14
 - Relates to: 0039 (files and people in snapshots), 0064 (imports read as
   they are written), 0065 (table copies in SQL)

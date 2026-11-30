@@ -1,6 +1,6 @@
 # 0020 — Pieces kept as they are
 
-- Status: Accepted
+- Status: Accepted; amended by 0025
 - Date: 2026-11-07
 
 Each of these was challenged and kept on its merits:

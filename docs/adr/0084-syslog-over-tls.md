@@ -1,6 +1,6 @@
 # 0084 — Sign-in events to a syslog collector, over TLS
 
-- Status: Accepted (extends 0056)
+- Status: Accepted (extends 0056); amended by 0105
 - Date: 2026-11-15
 - Relates to: 0056 (the HTTPS collector), 0050 and 0083 (what the
   environment holds), 0006 (which hosts the instance connects to)

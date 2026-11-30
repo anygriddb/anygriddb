@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-11-26
-- Relates to: 0132 (one catalogue of limits, its storage family), 0062
+- Amends: 0132 (its storage family)
+- Relates to: 0062
   (files sent to a form), 0077 (restore points), 0069 (what the trail keeps)
 
 ## Context

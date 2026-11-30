@@ -1,6 +1,6 @@
 # 0012 — React Aria Components and a DOM grid
 
-- Status: Accepted
+- Status: Accepted; amended by 0045, 0102
 - Date: 2026-11-07
 
 ## Context

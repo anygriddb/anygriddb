@@ -2,9 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-11-26
-- Relates to: 0033 (statuses on a client's rows), 0124 (configurable status
-  circuits), 0130 (whose decision that a client's table keeps compliance
-  this replaces), 0118 (seal formats)
+- Supersedes: in 0130, that a client's table keeps compliance
+- Amends: 0033 (the states of a client's rows)
+- Relates to: 0124 (configurable status circuits), 0118 (seal formats)
 
 ## Context
 

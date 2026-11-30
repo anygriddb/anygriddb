@@ -1,6 +1,6 @@
 # 0014 — Node 26, pnpm 11, compiled API, strict type-checked lint
 
-- Status: Accepted
+- Status: Accepted; amended by 0097
 - Date: 2026-11-07
 
 ## Decision

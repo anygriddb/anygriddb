@@ -1,6 +1,6 @@
 # 0038 — SCIM 2.0: accounts and groups kept by the identity provider
 
-- Status: Accepted
+- Status: Accepted; groups by SCIM alone superseded by 0070
 - Date: 2026-11-08
 
 ## Context

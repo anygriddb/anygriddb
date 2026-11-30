@@ -1,6 +1,6 @@
 # 0099 — A script in an automation runs apart from the instance, as its author
 
-- Status: Accepted
+- Status: Accepted; amended by 0101
 - Date: 2026-11-16
 
 ## Context

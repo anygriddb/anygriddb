@@ -1,6 +1,6 @@
 # 0054 — Support role for account helpdesk
 
-- Status: Accepted
+- Status: Accepted; its column superseded by 0131
 - Date: 2026-11-11
 
 ## Context

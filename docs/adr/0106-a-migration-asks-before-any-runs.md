@@ -1,6 +1,6 @@
 # 0106 — A migration that may refuse asks before any of them runs
 
-- Status: Accepted
+- Status: Accepted; amended by 0131
 - Date: 2026-11-17
 - Amends: 0004
 - Relates to: 0048 (releases), 0104 (the first migration that refuses)

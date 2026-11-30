@@ -1,6 +1,6 @@
 # 0139 — A source may connect without TLS when an administrator opts in
 
-- Status: Accepted
+- Status: Accepted; amended by 0140
 - Date: 2026-11-27
 - Amends: [0026](0026-source-connections.md), [0030](0030-every-connection-encrypted.md)
 

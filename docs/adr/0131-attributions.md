@@ -5,11 +5,12 @@
 - Supersedes: 0126 (`instance_roles` and the three columns of
   Administration), 0127 and 0128 ("a table's role still replaces the
   base's"; rights at a past date without a made role's permissions), 0129
-  (a table's role that keeps a token out of its base's reach)
+  (a table's role that keeps a token out of its base's reach), 0054 and
+  0071 (the column each role was kept in)
+- Amends: 0106 (an upgrade that a check refuses may be accepted)
 - Relates to: 0016 (field and row rules), 0038 (SCIM), 0043 and 0094
-  (tokens, applications), 0054 (support), 0070 (groups), 0071 (the
-  auditor), 0073 (the proof), 0086 (the administration API), 0106 (a
-  migration that refuses), 0134 (every way in declares what it asks)
+  (tokens, applications), 0070 (groups), 0073 (the proof), 0086 (the
+  administration API), 0134 (every way in declares what it asks)
 
 ## Context
 

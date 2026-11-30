@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-11-07
+- Amends: 0005 (a function a backend cannot reproduce exactly is shown, not
+  refused)
 
 ## Context
 

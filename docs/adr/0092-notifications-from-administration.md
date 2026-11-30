@@ -1,9 +1,10 @@
 # 0092 — Notifications configured in Administration
 
-- Status: Accepted
+- Status: Accepted; amended by 0125
 - Date: 2026-11-15
-- Relates to: 0018 (metrics and traces), 0030 (encrypted connections),
-  0050 (integrations in the UI), 0083 (the environment wins)
+- Amends: 0018 (where its token and endpoint are set), 0050 (what is set
+  in Administration)
+- Relates to: 0030 (encrypted connections), 0083 (the environment wins)
 
 ## Context
 

@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-13
+- Supersedes: in 0038, groups that SCIM alone makes
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 - Status: Superseded: its SQL Server part by
   [0026](0026-source-connections.md), its Oracle part by
-  [0047](0047-oracle-dialect-spike.md)
+  [0047](0047-oracle-dialect-spike.md); amended by 0102
 - Date: 2026-11-07
 
 ## Context

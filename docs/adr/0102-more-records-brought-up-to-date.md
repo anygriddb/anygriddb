@@ -1,6 +1,6 @@
 # 0102 — Seven more records that no longer say what is so
 
-- Status: Accepted
+- Status: Accepted; amended by 0104, 0107
 - Date: 2026-11-17
 - Amends: 0006, 0009, 0012, 0019, 0024, 0026, 0088
 

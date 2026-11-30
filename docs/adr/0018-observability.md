@@ -1,6 +1,6 @@
 # 0018 — Logs, Prometheus metrics, OpenTelemetry off by default
 
-- Status: Accepted
+- Status: Accepted; amended by 0092, 0097
 - Date: 2026-11-07
 
 ## Decision

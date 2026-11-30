@@ -2,7 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-11-10
-- Relates: [0024](0024-sql-server-authentication-and-oracle.md), [0006](0006-external-sources.md)
+- Supersedes: the Oracle part of
+  [0024](0024-sql-server-authentication-and-oracle.md)
+- Relates to: [0006](0006-external-sources.md)
 
 ## Context
 

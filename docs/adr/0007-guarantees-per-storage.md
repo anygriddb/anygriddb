@@ -1,6 +1,6 @@
 # 0007 — What audit, locks, and signatures guarantee on native and external tables
 
-- Status: Accepted
+- Status: Accepted; amended by 0124
 - Date: 2026-11-07
 
 ## Context
