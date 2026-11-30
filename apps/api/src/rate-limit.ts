@@ -71,10 +71,9 @@ const PROOF_CALL =
 
 /**
  * Whether a call checks a password, a code or a secret link. A request
- * names at most one such call, and those about one account take turns
- * (`auth/guess-turns`).
+ * names at most one such call.
  */
-export function checksCredential(procedure: string): boolean {
+function checksCredential(procedure: string): boolean {
   return SIGN_IN_CALL.test(procedure) || PROOF_CALL.test(procedure);
 }
 

@@ -80,6 +80,12 @@ export function SignInTrail({
             account_disabled: t`Account disabled`,
             instance_maintenance: t`Maintenance`,
             mfa_failed: t`Wrong second factor`,
+            // What a refused proof was given for (proof_failed).
+            signature: t`To sign`,
+            administration: t`For a change in Administration`,
+            second_factor: t`To change a second factor`,
+            own_password: t`To change their password`,
+            own_account: t`To delete their account`,
             admin_disable: t`Account disabled`,
             admin_erase: t`By an administrator`,
             // What an administrator corrected (account_updated).
@@ -280,7 +286,8 @@ export function SignInTrail({
                   <td className="px-2 py-1.5">
                     <span
                       className={
-                        event.action === "login_failure"
+                        event.action === "login_failure" ||
+                        event.action === "proof_failed"
                           ? "font-medium text-danger"
                           : undefined
                       }

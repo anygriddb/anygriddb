@@ -6702,6 +6702,10 @@ msgstr "For"
 msgid "For 30 minutes you see and do what they can. Every change is recorded under your name, as you acting as them. They are told."
 msgstr "For 30 minutes you see and do what they can. Every change is recorded under your name, as you acting as them. They are told."
 
+#: components/admin/sign-in-trail.tsx
+msgid "For a change in Administration"
+msgstr "For a change in Administration"
+
 #: components/admin/settings-tab.tsx
 msgid "For an upgrade or a restore. Turning it on signs everyone else out; their API tokens stop working until it is off."
 msgstr "For an upgrade or a restore. Turning it on signs everyone else out; their API tokens stop working until it is off."
@@ -10880,6 +10884,10 @@ msgstr "Projects"
 #: lib/known-text.ts
 msgid "Projects and tasks, with a timeline and a status board."
 msgstr "Projects and tasks, with a timeline and a status board."
+
+#: components/admin/auth-labels.ts
+msgid "Proof refused"
+msgstr "Proof refused"
 
 #: components/shell/welcome-page.tsx
 msgid "Protect your account"
@@ -15898,9 +15906,21 @@ msgstr "To"
 msgid "To answer"
 msgstr "To answer"
 
+#: components/admin/sign-in-trail.tsx
+msgid "To change a second factor"
+msgstr "To change a second factor"
+
+#: components/admin/sign-in-trail.tsx
+msgid "To change their password"
+msgstr "To change their password"
+
 #: components/auth/confirm-signup-page.tsx
 msgid "To create the account of {email}, enter the password you chose when signing up."
 msgstr "To create the account of {email}, enter the password you chose when signing up."
+
+#: components/admin/sign-in-trail.tsx
+msgid "To delete their account"
+msgstr "To delete their account"
 
 #: components/shell/new-table-dialog.tsx
 msgid "To do"
@@ -15909,6 +15929,10 @@ msgstr "To do"
 #: components/views/list-view.tsx
 msgid "To nest rows under one another, add a link to a row of this table."
 msgstr "To nest rows under one another, add a link to a row of this table."
+
+#: components/admin/sign-in-trail.tsx
+msgid "To sign"
+msgstr "To sign"
 
 #: components/table/filter-builder.tsx
 msgid "today"

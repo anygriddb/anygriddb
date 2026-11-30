@@ -17,12 +17,9 @@ import { instanceRuntime, listFailedDeliveries } from "../admin-control.js";
 import { retryDelivery } from "../outbound/deliveries.js";
 import { operatorFixedFromEnv } from "../operator-fixed.js";
 import { readLogoVersion, removeLogo, saveLogo } from "../instance-logo.js";
-import { alertLock } from "../auth/lock-alerts.js";
-import { countFailure, lockOf } from "../auth/lockout.js";
-import { sendSecurityNotice } from "../auth/security-mail.js";
+import { compareProof } from "../auth/proofs.js";
 import { SESSION_COOKIE } from "../auth/session.js";
 import { confirmStepUp, stepUpIsFresh, stepUpNeeds } from "../auth/step-up.js";
-import { readGateSettings } from "../settings.js";
 import { cancelAnyJob, listAllJobs } from "../jobs.js";
 import { resolveOidc } from "../integrations/oidc.js";
 import { resolveSaml } from "../integrations/saml.js";
@@ -59,33 +56,9 @@ import {
   readDefaultChannels,
   saveDefault,
 } from "../notify/person-preferences.js";
-import type { Context } from "./context.js";
 import { handle } from "./guard.js";
 import { t } from "./init.js";
 import { asking, requireInstance } from "./admin-procedure.js";
-
-/**
- * A wrong password or code on a step-up counts toward the lock, as one at
- * sign-in does; a proof left out does not.
- */
-async function stepUpFailed(ctx: Context, userId: string): Promise<void> {
-  const policy = await readGateSettings(ctx.db);
-  if (await countFailure(ctx.db, userId, policy, ctx.req.ip)) {
-    const lock = await lockOf(ctx.db, userId, policy);
-    const until = lock.locked ? lock.until : null;
-    void sendSecurityNotice(
-      { db: ctx.db, env: ctx.env, log: ctx.req.log },
-      userId,
-      { kind: "locked", failures: policy.lockoutThreshold, until },
-    );
-    await alertLock(
-      { db: ctx.db, bus: ctx.bus, env: ctx.env, log: ctx.req.log },
-      { userId, failures: policy.lockoutThreshold, until },
-    ).catch((error: unknown) => {
-      ctx.req.log.error({ err: error }, "lock alert failed");
-    });
-  }
-}
 
 const stepUpProofInput = z
   .object({
@@ -127,18 +100,15 @@ export const adminInstanceProcedures = {
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);
-        // A locked account takes no more guesses here than at sign-in: a
-        // stolen session must not try passwords without end.
-        const policy = await readGateSettings(ctx.db);
-        if ((await lockOf(ctx.db, admin.id, policy)).locked) {
-          throw new AppError("account_locked");
-        }
-        const proved = await confirmStepUp(ctx, admin.id, input);
-        if (proved === "missing" || proved === "wrong") {
-          if (proved === "wrong") await stepUpFailed(ctx, admin.id);
-          throw new AppError("invalid_credentials");
-        }
+        const proved = await compareProof(
+          ctx,
+          admin.id,
+          "administration",
+          input,
+          () => confirmStepUp(ctx, admin.id, input),
+        );
         if (proved === "stale") throw new AppError("fresh_sign_in_required");
+        if (proved !== "ok") throw new AppError("invalid_credentials");
         return { ok: true as const, windowMs: 5 * 60_000 };
       }),
     ),

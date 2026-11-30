@@ -27,9 +27,7 @@ import {
 import { demand } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
 import { assertAttachmentKeys } from "../attachments.js";
-import { DUMMY_PASSWORD_HASH, verifyPassword } from "../auth/argon2.js";
-import type { KeyRing } from "../auth/key-ring.js";
-import { proveStepUp } from "../auth/step-up.js";
+import type { GivenProof } from "../auth/proofs.js";
 import { readerEngine } from "../data/acl.js";
 import { announceRows, type AnnounceDeps } from "../data/announce.js";
 import type { CatalogRows, TableRow } from "../data/engine.js";
@@ -68,8 +66,15 @@ import { assertLinksInSelection } from "../data/link-selection.js";
 
 export type RowServiceDeps = AnnounceDeps & {
   db: Database;
-  /** Opens an account's second factor, for a step signed with it. */
-  key?: KeyRing;
+  /**
+   * Proves who signs, or refuses. Without it nothing is signed: a token
+   * or an automation gives no proof.
+   */
+  proveSigner?: (
+    userId: string,
+    signature: "password" | "step_up",
+    given: GivenProof,
+  ) => Promise<void>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1063,37 +1068,15 @@ export async function replaceLinks(
   await announceRows(deps, scope.table.id, "update", [rowId], extra);
 }
 
-/**
- * Whoever signs a step proves it is them: with their password, or for a
- * step signed `step_up` their password or second factor. A wrong or
- * missing proof is `invalid_credentials`.
- */
-async function assertSignatureProof(
+/** Has the caller prove who signs; one that cannot signs nothing. */
+async function proveSigned(
   deps: RowServiceDeps,
   userId: string,
   signature: "password" | "step_up",
-  proof: { password?: string; factorCode?: string },
+  given: GivenProof,
 ): Promise<void> {
-  if (signature === "step_up" && deps.key) {
-    const proved = await proveStepUp(deps.db, deps.key, {
-      userId,
-      startedAt: null,
-      proof,
-    });
-    if (proved !== "ok") throw new AppError("invalid_credentials");
-    return;
-  }
-  if (!proof.password) throw new AppError("invalid_credentials");
-  const stored = await deps.db
-    .selectFrom("passwordHashes")
-    .select("hash")
-    .where("userId", "=", userId)
-    .executeTakeFirst();
-  const verified = await verifyPassword(
-    stored?.hash ?? DUMMY_PASSWORD_HASH,
-    proof.password,
-  );
-  if (!stored || !verified) throw new AppError("invalid_credentials");
+  if (!deps.proveSigner) throw new AppError("signature_in_app");
+  await deps.proveSigner(userId, signature, given);
 }
 
 /**
@@ -1112,7 +1095,6 @@ export async function transitionRowAs(
     meaning?: string;
     password?: string;
     factorCode?: string;
-    signs: "with_proof" | "never";
   },
   meta: WriteMeta,
 ): Promise<{ from: string; to: string; transitionKey: string }> {
@@ -1139,8 +1121,7 @@ export async function transitionRowAs(
       ? "password"
       : "none";
   if (signature !== "none") {
-    if (input.signs === "never") throw new AppError("signature_in_app");
-    await assertSignatureProof(deps, scope.actorId, signature, input);
+    await proveSigned(deps, scope.actorId, signature, input);
   }
   const step = {
     userId: scope.actorId,
@@ -1213,16 +1194,9 @@ export async function signRowAs(
     [input.rowId],
     "rows.transition",
   );
-  const stored = await deps.db
-    .selectFrom("passwordHashes")
-    .select("hash")
-    .where("userId", "=", scope.actorId)
-    .executeTakeFirst();
-  const verified = await verifyPassword(
-    stored?.hash ?? DUMMY_PASSWORD_HASH,
-    input.password,
-  );
-  if (!stored || !verified) throw new AppError("invalid_credentials");
+  await proveSigned(deps, scope.actorId, "password", {
+    password: input.password,
+  });
   if (isExternal(scope)) {
     await transitionExternalRow(deps.db, {
       userId: scope.actorId,

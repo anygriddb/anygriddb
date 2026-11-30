@@ -22,6 +22,7 @@ export const SIGN_IN_ACTIONS = [
   "account_created",
   "login_success",
   "login_failure",
+  "proof_failed",
   "logout",
   "session_revoked",
   "factors_cleared",

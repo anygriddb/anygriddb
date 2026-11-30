@@ -4,19 +4,12 @@ import type { Database } from "@anygriddb/db";
 import { factorMethods } from "./access.js";
 import { verifyPassword } from "./argon2.js";
 import { consumeBackupCode } from "./backup-store.js";
+import type { ProofFound } from "./proofs.js";
 import { hashSessionToken, isSessionToken } from "./session.js";
 import { consumeTotpCode } from "./totp.js";
 
 /** How old a sign-in may be to stand where nothing else can be asked. */
 export const FRESH_SIGN_IN_MS = ceilingOf("protocol.erase_sign_in_ms");
-
-/**
- * What deleting one's own account found of its proof: `missing` when a
- * proof was left out (nothing was guessed), `wrong` when one was given
- * and is not the account's (it counts toward the lock), `stale` when the
- * sign-in is too old to stand for a proof.
- */
-type ErasureProof = "ok" | "missing" | "wrong" | "stale";
 
 /** When the session of this cookie began: its sign-in, not its last use. */
 export async function sessionStartedAt(
@@ -50,7 +43,7 @@ export async function proveOwnErasure(
     proof: { password?: string | undefined; factorCode?: string | undefined };
     now?: Date;
   },
-): Promise<ErasureProof> {
+): Promise<ProofFound> {
   const { userId, proof } = input;
   const stored = await db
     .selectFrom("passwordHashes")

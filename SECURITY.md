@@ -81,6 +81,7 @@ The security policy is the administrator's, from defaults most organizations kee
 
 - Administrators always need a second factor, and by default so do base owners.
 - An account locks for 15 minutes after 10 failed passwords or codes in a row, counted per account whatever the address, and guesses sent together take turns so that none is compared past the count (each API process keeps its own turns).
+- A password or a code asked again of a signed-in person (to sign a row or a step, for a change in Administration, to change a second factor or the password, to delete the account) counts toward the same lock. A locked account's is not compared, and each one refused is on the sign-in trail (ADR 0162).
 - An address with no account locks the same way, so that a lock tells nothing of whether it has one: its failures are counted in the database, shared by every process and kept across a restart, under a keyed digest of the address (ADR 0158).
 - Requests are limited per client address a minute (sign-ins to 20 by default), counted across every process. An IPv6 client is counted by its `/64` network, so that using another address of it changes nothing (ADR 0159). While the database cannot count, each process counts for itself, under the same limits (ADR 0161).
 - Sessions end after 15 minutes idle and 12 hours in any case.
