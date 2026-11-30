@@ -8,7 +8,8 @@ first.
 
 ## Unreleased
 
-Nothing to do before or after upgrading.
+Nothing to do before or after upgrading: the first purge of the trash
+after it removes what was kept past its days.
 
 ### Security
 
@@ -24,6 +25,14 @@ Nothing to do before or after upgrading.
 - The API's document says in full which ids a deletion of records names:
   UUIDs separated by commas, 100 at most, or a JSON array of them. The
   server already refused any other (`invalid_row_id`).
+
+### Fixed
+
+- Purging a link of many rows to many, or a field, a table or a base
+  that has one, works again (migration 0170). Since 0.10.0 it always
+  failed: the trash never removed them, and what a failed copy or import
+  had begun stayed. What such a purge takes of locked or signed rows is
+  on the change trail, by each table's own circuit.
 
 ## 0.17.2 - 2026-11-30
 
