@@ -52,6 +52,10 @@ after it removes what was kept past its days.
   failed: the trash never removed them, and what a failed copy or import
   had begun stayed. What such a purge takes of locked or signed rows is
   on the change trail, by each table's own circuit.
+- A table whose status circuit begins with a state other than `draft`
+  takes new rows again, in that state (migration 0172). It refused every
+  one (`invalid_status`), from the grid, a form, an import or the API.
+  Upgrading corrects the tables already concerned.
 
 ## 0.17.2 - 2026-11-30
 
