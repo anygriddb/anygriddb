@@ -270,6 +270,28 @@ describe("the security policy", () => {
       expect(row).toEqual({ failedSignIns: 0, lockedAt: null });
     });
 
+    it("holds an administrator for an hour at most, and lists them so", async () => {
+      await policy({ lockoutMinutes: 1_440 });
+      try {
+        const [person, chief] = [await account("Pat"), await account("Cleo")];
+        await giveInstanceRole(db, chief.id);
+        await db
+          .updateTable("users")
+          .set({ lockedAt: sql<Date>`now() - interval '90 minutes'` })
+          .where("id", "in", [person.id, chief.id])
+          .execute();
+        const listed = async (email: string) =>
+          (await admin.call().admin.users({ search: email, status: "locked" }))
+            .users.length;
+        expect(await listed(person.email)).toBe(1);
+        expect(await listed(chief.email)).toBe(0);
+        expect((await signIn(person.email)).result).toBe("account_locked");
+        expect((await signIn(chief.email)).result).toBe("ok");
+      } finally {
+        await policy({ lockoutMinutes: 15 });
+      }
+    });
+
     it("waits for an administrator when the policy says so", async () => {
       await policy({ lockoutMinutes: 0 });
       try {
