@@ -344,6 +344,31 @@ describe("a table's status circuit", () => {
     });
     expect(await statusOf(tableId, rowId)).toBe("checked");
   });
+  it("starts a new row in the first state, whichever it is", async () => {
+    const tableId = await newTable("Any first state");
+    const states = (...keys: string[]): CircuitDefinition => ({
+      name: "Any",
+      states: keys.map((key, index) => ({
+        key,
+        label: key,
+        initial: index === 0,
+        writable: true,
+        writableFields: null,
+        delete: true,
+        seal: false,
+      })),
+      steps: [],
+    });
+    const save = (circuit: CircuitDefinition) =>
+      owner.call().catalog.saveCircuit({ tableId, circuit });
+    await save(states("todo", "draft", "done"));
+    expect(await statusOf(tableId, await addRow(tableId, "A-1"))).toBe("todo");
+    // Another first state, then the shipped one again.
+    await save(states("done", "todo", "draft"));
+    expect(await statusOf(tableId, await addRow(tableId, "A-2"))).toBe("done");
+    await save(states("draft", "todo", "done"));
+    expect(await statusOf(tableId, await addRow(tableId, "A-3"))).toBe("draft");
+  });
   it("holds a state's writable fields, and lets a field's conversion through", async () => {
     const { id: tableId } = await owner.call().catalog.createTable({
       baseId,
