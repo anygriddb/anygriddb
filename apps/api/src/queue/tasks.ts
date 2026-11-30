@@ -377,7 +377,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     const events =
       "event" in parsed
         ? [parsed.event]
-        : await transactionEvents(deps.db, parsed.xact, parsed.depth);
+        : await transactionEvents(deps.db, parsed, parsed.depth);
     await fanOut(deps.db, events);
   };
   const consumer =

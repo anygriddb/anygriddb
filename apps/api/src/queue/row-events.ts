@@ -88,18 +88,25 @@ export function eventOf(entry: AuditEntry, depth: number): RowEvent {
   };
 }
 
-/** The row events of one committed transaction, in the order they happened. */
+/**
+ * The row events of one committed transaction, in the order they happened:
+ * the entries that have its number and the moment it began, which is when
+ * each says it occurred. The number alone also names the entries of a
+ * transaction of the cluster the database was restored from.
+ */
 export async function transactionEvents(
   db: Database,
-  xact: string,
+  transaction: { xact: string; at?: string | undefined },
   depth: number,
 ): Promise<RowEvent[]> {
+  const { xact, at } = transaction;
   // Raw SQL, read without the camelCase mapping: the columns keep their names.
   const { rows } = await sql<AuditEntry>`
     select id, occurred_at, user_id, action, table_id, record_id,
       old_value, new_value, source
     from audit_events
     where xact_id = ${xact}::xid8
+      and (${at ?? null}::timestamptz is null or occurred_at = ${at ?? null}::timestamptz)
       and table_id is not null
       and record_id is not null
       and action::text in (${sql.join(

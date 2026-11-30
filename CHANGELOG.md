@@ -28,6 +28,16 @@ after it removes what was kept past its days.
 
 ### Fixed
 
+- After a database is restored into another cluster (another machine, or
+  `scripts/upgrade-postgres.sh`), a write sends its own events and no
+  other. The new cluster counts its transactions again, and a write that
+  took the number of one from before also sent that one's events to
+  webhooks, automations and notifications, or sent none when a job of
+  that number was still queued. A transaction is now known by its number
+  and the moment it began. A restore into the same cluster was not
+  concerned. **On an instance already moved this way,** look in the
+  delivery journal and the automations' runs for rows nobody had just
+  changed. Take this version before such a move, or right after it.
 - Purging a link of many rows to many, or a field, a table or a base
   that has one, works again (migration 0170). Since 0.10.0 it always
   failed: the trash never removed them, and what a failed copy or import

@@ -35,6 +35,8 @@ type QueuedJob = { task_identifier: string; payload: unknown; key: string };
 
 describe("row events in graphile-worker", () => {
   let database: Database;
+  /** The trail's owner, who keeps what it writes, as a restore does. */
+  let ownerDb: Database;
   let close: (() => Promise<void>) | undefined;
   let url = "";
   let pool: pg.Pool;
@@ -58,6 +60,7 @@ describe("row events in graphile-worker", () => {
     const created = await createTestDatabase("events");
     url = created.url;
     database = created.db;
+    ownerDb = created.owner.db;
     close = created.close;
     pool = new pg.Pool({ connectionString: url, max: 4 });
     pool.on("error", () => undefined);
@@ -256,6 +259,74 @@ describe("row events in graphile-worker", () => {
     ]);
     expect(left[0]?.payload).toMatchObject({
       event: { tableId, event: "insert" },
+    });
+  });
+
+  describe("on a cluster that counts its transactions again", () => {
+    /** A write, and the number of the transaction it ran in. */
+    const write = async (title: string) => {
+      await pool.query("delete from graphile_worker._private_jobs");
+      const [rowId] = await createRows(
+        { db: database, bus, log: () => undefined },
+        await scope(),
+        [{ values: { title } }],
+        { source: "web" },
+      );
+      const { rows } = await sql<{ xact: string }>`
+        select xact_id::text as xact from audit_events
+         where record_id = ${rowId}
+      `.execute(database);
+      return { rowId, xact: rows[0]?.xact ?? "" };
+    };
+    const delivered = async () =>
+      (
+        await sql<{ row: string }>`
+          select payload ->> 'rowId' as row from deliveries
+        `.execute(database)
+      ).rows.map((delivery) => delivery.row);
+
+    it("sends no event a restore brought with the same transaction's number", async () => {
+      // A row of before the restore, whose own event went out long ago.
+      const before = await write("before the restore");
+      await work();
+      const sent = await delivered();
+      expect(sent).toContain(before.rowId);
+
+      const after = await write("after the restore");
+      await sql`
+        insert into audit_events
+          (user_id, action, table_id, record_id, old_value, new_value, source, occurred_at, xact_id)
+        values (${owner}, 'update', ${tableId}, ${before.rowId},
+          '{"title": "a"}', '{"title": "b"}', 'web',
+          now() - interval '200 days', ${after.xact}::xid8)
+      `.execute(ownerDb);
+      await work();
+      const now = await delivered();
+      expect(now.filter((row) => row === after.rowId)).toHaveLength(1);
+      expect(now.filter((row) => row === before.rowId)).toHaveLength(
+        sent.filter((row) => row === before.rowId).length,
+      );
+    });
+
+    it("queues its events beside a job a restore brought under the same number", async () => {
+      await pool.query("delete from graphile_worker._private_jobs");
+      const { table } = await scope();
+      await withAudit(
+        database,
+        { userId: owner, tableId, source: "web", events: { depth: 0 } },
+        async (tx) => {
+          await sql`
+            select graphile_worker.add_job(${TASKS.rowEvents}::text,
+              '{"xact": "1", "depth": 0}'::json,
+              job_key => 'row_events:' || pg_current_xact_id()::text)
+          `.execute(tx);
+          await sql`
+            insert into ${sql.table(table.physicalName)} (title) values ('kept')
+          `.execute(tx);
+        },
+      );
+      expect(await queued(TASKS.rowEvents)).toHaveLength(2);
+      await pool.query("delete from graphile_worker._private_jobs");
     });
   });
 });
