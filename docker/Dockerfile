@@ -5,7 +5,7 @@
 
 # The base is pinned by digest: what is built is what was tested, and a
 # moved tag cannot change it. The weekly dependency update moves the pin.
-FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS base
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS base
 ENV TURBO_TELEMETRY_DISABLED=1
 # Node 25 and later ship without Corepack: pnpm comes from npm.
 RUN npm install --global --ignore-scripts pnpm@11.28.8
@@ -47,7 +47,7 @@ RUN pnpm install --frozen-lockfile --prod --filter @anygriddb/api \
     && find node_modules apps/api/node_modules \( -type l -name typescript \
          -o -path '*/.bin/tsc' -o -path '*/.bin/tsserver' \) -delete
 
-FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
 ENV NODE_ENV=production
 # Debian's updates, which the pinned base carries only from its next
 # digest: what an operator runs has the fixes Debian had published when it
