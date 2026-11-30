@@ -47,6 +47,14 @@ addresses", right after upgrading, if it does (see Breaking).
 
 ### Security
 
+- Every function of the database now looks the session's temporary
+  tables up last (migration 0174). Some looked there first: whoever had
+  the application's own account on PostgreSQL could change a signed row,
+  write with no event on the change trail, and act with the rights of
+  the role that owns the tables, all of which that account is kept from
+  (ADR 0119). Nothing to do but upgrade. If that account's password may
+  have been known to others, change it, and do not rely on the change
+  trail alone for that time.
 - An account manager can no longer give an account an address
   `ADMIN_EMAILS` lists, which made it an administrator at the next start
   (ADR 0165). **If `ADMIN_EMAILS` is set and you have an account manager,

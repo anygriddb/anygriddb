@@ -287,6 +287,137 @@ describe("the role the application signs in as", () => {
     });
   });
 
+  // A name a function leaves unqualified is looked up among the session's
+  // temporary tables first, even before PostgreSQL's own, unless its path
+  // names them: every function of the instance looks there last.
+  describe("with temporary tables named as the instance's", () => {
+    /** Runs as the role, in one transaction that is then undone. */
+    const undone = async <T>(run: (client: pg.PoolClient) => Promise<T>) => {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        await client.query(
+          `select set_config('anygrid.user_id', $1, true),
+                  set_config('anygrid.table_id', $2, true)`,
+          [userId, tableId],
+        );
+        return await run(client);
+      } finally {
+        await client.query("rollback").catch(() => undefined);
+        client.release();
+      }
+    };
+
+    it("cannot change a signed row under rules of its own", async () => {
+      await expect(
+        undone(async (client) => {
+          for (const name of ["status_circuits", "status_states"]) {
+            await client.query(
+              `create temp table ${name} as select * from public.${name}`,
+            );
+          }
+          await client.query(
+            `update pg_temp.status_states
+                set row_writable = true, seal = false, allow_delete = true`,
+          );
+          await client.query(
+            `update public."${table}" set amount = 31337 where id = $1`,
+            [rowId],
+          );
+        }),
+      ).rejects.toThrow(/Row locked/);
+      expect(await held()).toEqual({ amount: "10", status: "signed" });
+    });
+
+    it("cannot keep a row's event from the trail", async () => {
+      const events = await undone(async (client) => {
+        await client.query(
+          "create temp table audit_events (like public.audit_events including defaults)",
+        );
+        const added = await client.query<{ id: string }>(
+          `insert into public."${table}" (amount) values (5) returning id`,
+        );
+        const { rows } = await client.query<{ n: number }>(
+          "select count(*)::int as n from public.audit_events where record_id = $1",
+          [added.rows[0]?.id],
+        );
+        return rows[0]?.n;
+      });
+      expect(events).toBe(1);
+    });
+
+    it("cannot pass for the owner of the trail", async () => {
+      await expect(
+        undone(async (client) => {
+          await client.query(
+            `create temp table pg_class as
+               select 'public.audit_events'::regclass::oid as oid,
+                      (select r.oid from pg_catalog.pg_roles r
+                        where r.rolname = current_user) as relowner`,
+          );
+          await client.query(
+            `select set_config('anygrid.migrate', 'on', true),
+                    set_config('anygrid.user_id', '', true)`,
+          );
+          await client.query(
+            "insert into public.bases (name) values ('Hidden')",
+          );
+        }),
+      ).rejects.toThrow(/Audit context required/);
+    });
+
+    // What a foreign key deletes goes as the owner of the table, and so do
+    // the triggers of the rows deleted.
+    it("cannot have a trigger of its own run as the owner", async () => {
+      await undone(async (client) => {
+        await client.query(
+          "create temp table audit_events (like public.audit_events including defaults)",
+        );
+        await client.query(
+          `create function pg_temp.ran() returns trigger language plpgsql as $$
+             begin
+               if current_user <> session_user then
+                 raise exception 'ran as another role';
+               end if;
+               return new;
+             end $$`,
+        );
+        await client.query(
+          `create trigger ran before insert on pg_temp.audit_events
+             for each row execute function pg_temp.ran()`,
+        );
+        const base = await client.query<{ id: string }>(
+          "insert into public.bases (name) values ('Cascade') returning id",
+        );
+        await client.query(
+          `insert into public.data_tables (base_id, name, physical_name)
+             values ($1, 'Cascade', $2)`,
+          [base.rows[0]?.id, `t_${randomBytes(16).toString("hex")}`],
+        );
+        await client.query("delete from public.bases where id = $1", [
+          base.rows[0]?.id,
+        ]);
+        const { rows } = await client.query<{ n: number }>(
+          "select count(*)::int as n from pg_temp.audit_events",
+        );
+        expect(rows[0]?.n).toBe(0);
+      });
+    });
+
+    it("has no function that looks there before the end of its path", async () => {
+      const { rows } = await ownerPool.query<{ name: string }>(
+        `select p.oid::regprocedure::text as name
+           from pg_proc p
+          where p.pronamespace = 'public'::regnamespace
+            and not exists (
+              select 1 from unnest(p.proconfig) as setting
+               where setting ~ '^search_path=.+, pg_temp$')
+          order by 1`,
+      );
+      expect(rows.map((row) => row.name)).toEqual([]);
+    });
+  });
+
   it.each([
     ["disable its triggers", `alter table "${table}" disable trigger user`],
     [
