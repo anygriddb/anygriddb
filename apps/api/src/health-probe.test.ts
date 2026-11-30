@@ -10,11 +10,12 @@ import { healthAuthorities, probeHealth, publicHost } from "./health-probe.js";
 import { issueAuthority, issueServer } from "./tls/certificate.js";
 
 /** An authority for `names`, and a server certificate it signs for them. */
-function certificates(names: readonly string[]) {
+function certificates(names: readonly string[], days?: number) {
   const authority = issueAuthority({ commonName: "AnyGridDB test", names });
   const cert = new X509Certificate(authority.cert);
   const server = issueServer({
     names,
+    ...(days === undefined ? {} : { days }),
     authority: {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
@@ -69,6 +70,38 @@ describe("probeHealth", () => {
     ).toBe(0);
   });
 
+  it("takes an operator's certificate whose private root its file leaves out", async () => {
+    // The file holds what a server sends: a company's own root stays on
+    // the workstations that trust it.
+    const operator = certificates(["grid.example.org"]);
+    const port = await serve(operator.server, "");
+    const host = "grid.example.org";
+    expect(await probeHealth({ port, host, ca: [operator.server.cert] })).toBe(
+      0,
+    );
+    // Another certificate for the same name is not the one in the file.
+    const other = certificates(["grid.example.org"]).server.cert;
+    const said: string[] = [];
+    const say = (reason: string) => {
+      said.push(reason);
+    };
+    expect(await probeHealth({ port, host, ca: [other], say })).toBe(1);
+    expect(said).toEqual([expect.stringContaining("/health not reached: ")]);
+    // Nor is the file's own enough once it has lapsed, or for another name.
+    const lapsed = certificates(["grid.example.org"], -1);
+    const late = await serve(lapsed.server, "");
+    expect(
+      await probeHealth({ port: late, host, ca: [lapsed.server.cert] }),
+    ).toBe(1);
+    expect(
+      await probeHealth({
+        port,
+        host: "other.example",
+        ca: [operator.server.cert],
+      }),
+    ).toBe(1);
+  });
+
   it("answers 1 for an unknown authority, another name, or a failing API", async () => {
     const own = certificates(["grid.lan", "127.0.0.1"]);
     const port = await serve(own.server, own.authority);
@@ -80,9 +113,18 @@ describe("probeHealth", () => {
       await probeHealth({ port, host: "other.example", ca: [own.authority] }),
     ).toBe(1);
     const down = await serve(own.server, own.authority, 503);
+    const said: string[] = [];
     expect(
-      await probeHealth({ port: down, host: "grid.lan", ca: [own.authority] }),
+      await probeHealth({
+        port: down,
+        host: "grid.lan",
+        ca: [own.authority],
+        say: (reason) => {
+          said.push(reason);
+        },
+      }),
     ).toBe(1);
+    expect(said).toEqual(["/health answered 503"]);
   });
 });
 

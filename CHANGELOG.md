@@ -23,6 +23,13 @@ Nothing to do before or after upgrading.
 
 ### Fixed
 
+- A container given an operator's certificate from a company's own
+  authority is healthy when the file holds no root, as a server sends
+  none: it answered, yet read as unhealthy for good, so that
+  `docker compose up --wait` failed and an orchestrator could restart it
+  in a loop. A certificate that lapsed, or for another name than
+  `PUBLIC_URL`'s, still reads as unhealthy, and the container's health
+  log now says why (`docker inspect`), where it held nothing.
 - One item of the trash that cannot be removed no longer keeps the rest.
   A table that a view made outside AnyGridDB reads, or whose source is
   away, stopped the nightly purge where it stood: the tables after it,
