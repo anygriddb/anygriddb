@@ -73,10 +73,7 @@ describe("cutIdleUpload", () => {
   });
 
   it("has nothing to watch on a request made in-process", () => {
-    const received = cutIdleUpload(
-      { socket: {} as Socket },
-      { writableEnded: false },
-    );
+    const received = cutIdleUpload({ socket: {} }, { writableEnded: false });
     expect(received).not.toThrow();
   });
 

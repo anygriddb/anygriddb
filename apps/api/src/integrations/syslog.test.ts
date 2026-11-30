@@ -4,10 +4,10 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:tls";
-import type { Database } from "@anygriddb/db";
 import { afterEach, describe, expect, it } from "vitest";
 import { readSyslogCollector } from "../env.js";
 import { issueAuthority, issueServer } from "../tls/certificate.js";
+import { unaskedDatabase } from "../unasked-database.test-helpers.js";
 import { collectorPayload, type CollectorPayload } from "./siem.js";
 import {
   assertCollectorAllowed,
@@ -213,7 +213,7 @@ describe("sending to the collector", () => {
 
   it("throws for the queue to try again when the environment's collector is away", async () => {
     // The environment names the collector: the database is not asked.
-    const unasked = null as unknown as Database;
+    const unasked = unaskedDatabase();
     const { createServer: createPlain } = await import("node:net");
     const closed = createPlain();
     await new Promise<void>((resolve) =>

@@ -1,5 +1,5 @@
-import type { Database } from "@anygriddb/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { unaskedDatabase } from "./unasked-database.test-helpers.js";
 
 const settings = vi.hoisted(() => {
   const limits: Record<string, number> = {};
@@ -12,7 +12,7 @@ vi.mock("./settings.js", () => ({
 
 const { exportCeiling, importCeiling } = await import("./row-ceilings.js");
 
-const db = {} as Database;
+const db = unaskedDatabase();
 
 describe("the rows of a file", () => {
   beforeEach(() => {

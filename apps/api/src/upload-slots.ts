@@ -1,4 +1,4 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
 import { Socket } from "node:net";
 
 /**
@@ -55,7 +55,7 @@ const UPLOAD_IDLE_MS = 15_000;
  * (storing the file) sends nothing and must not count as silence.
  */
 export function cutIdleUpload(
-  request: Pick<IncomingMessage, "socket">,
+  request: { socket: unknown },
   response: Pick<ServerResponse, "writableEnded">,
   idleMs: number = UPLOAD_IDLE_MS,
 ): () => void {

@@ -1,7 +1,7 @@
 import { AppError, type EngineCatalog } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
-import type { Database } from "@anygriddb/db";
 import { saveAutomation, stepError, templateValues } from "./automations.js";
+import { unaskedDatabase } from "./unasked-database.test-helpers.js";
 
 const engine = {
   table: {
@@ -74,9 +74,9 @@ describe("automation step errors", () => {
 });
 
 describe("saveAutomation", () => {
-  // The check comes before anything is read or written: no database.
+  // The check comes before anything is read or written.
   const save = (actions: unknown) =>
-    saveAutomation({} as Database, {
+    saveAutomation(unaskedDatabase(), {
       tableId: "00000000-0000-4000-8000-000000000001",
       createdBy: "00000000-0000-4000-8000-000000000002",
       name: "Notify",

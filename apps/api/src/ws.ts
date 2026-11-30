@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { JOB_KINDS, JOB_STATUSES, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import type { WebSocket } from "ws";
+import type { WebSocket } from "@fastify/websocket";
 import { z } from "zod";
 import { type Declaration, runDeclared } from "./access/declaration.js";
 import type { ChannelHearing } from "./auth/access.js";

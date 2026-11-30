@@ -1,6 +1,6 @@
-import type { Database } from "@anygriddb/db";
 import { describe, expect, it } from "vitest";
 import { EN, FR } from "../mail.test-helpers.js";
+import { unaskedDatabase } from "../unasked-database.test-helpers.js";
 import { findSignupRequest, signupLinkUrl } from "./signup-requests.js";
 import {
   accountExistsMailBody,
@@ -16,11 +16,7 @@ describe("sign-up links", () => {
   });
 
   it("refuses a malformed token without asking the database", async () => {
-    const db = new Proxy({} as Database, {
-      get() {
-        throw new Error("the database was asked");
-      },
-    });
+    const db = unaskedDatabase();
     for (const token of ["", "short", `${"a".repeat(43)}/x`, "a".repeat(44)]) {
       expect(await findSignupRequest(db, token)).toBeNull();
     }
