@@ -428,7 +428,10 @@ Adds trail entries only; idempotent; skips locked/signed since.
 
 Compose: `POSTGRES_USER` owns tables — only `prepare` uses it. App signs
 in as `anygriddb_app` (password on `service_certs`, no table ownership).
-That role cannot rewrite trails or locked/signed values.
+That role cannot rewrite trails or locked/signed values. It is given
+rights on what `POSTGRES_USER` owns, at each start: what someone else makes
+beside it (a view for a report, a table, an extension) stays theirs, and
+stops no start.
 
 Stolen app credentials can still forge events/signatures, unlock, drop
 tables, erase accounts, or purge past a year — each leaves an irremovable

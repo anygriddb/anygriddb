@@ -30,6 +30,36 @@ const RECORDS = ["bindings_before_union"] as const;
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 
 /**
+ * The grants on what the `public` schema holds of the role that runs them,
+ * as its own or a member of its owner's. Someone else may make things
+ * beside it (a view for a report, what an extension brings): whose they
+ * are says who reads them, and a grant on "all tables" fails at the first
+ * of them. The names are quoted by the server.
+ */
+const GRANTS_ON_ITS_OWN = `
+  select format('grant %s on %s %s to ', g.rights, g.kind, g.names) as text
+    from (
+      select 'select, insert, update, delete' as rights, 'table' as kind,
+             string_agg(format('%I.%I', n.nspname, c.relname), ', ') as names
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+         and pg_has_role(c.relowner, 'USAGE')
+      union all
+      select 'usage, select', 'sequence',
+             string_agg(format('%I.%I', n.nspname, c.relname), ', ')
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'S'
+         and pg_has_role(c.relowner, 'USAGE')
+      union all
+      select 'execute', 'function',
+             string_agg(p.oid::regprocedure::text, ', ')
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.prokind <> 'p'
+         and pg_has_role(p.proowner, 'USAGE')
+    ) g
+   where g.names is not null`;
+
+/**
  * What the role the application signs in as may do (ADR 0119). It owns no
  * table: it reads and writes rows, adds to the trails, and changes a
  * table's structure only through the owner's functions. Run by the owner
@@ -50,11 +80,10 @@ export async function grantRuntimeRole(
     );
   }
   const who = `"${role}"`;
+  const own = await client.query<{ text: string }>(GRANTS_ON_ITS_OWN);
   const statements = [
     `grant usage on schema public to ${who}`,
-    `grant select, insert, update, delete on all tables in schema public to ${who}`,
-    `grant usage, select on all sequences in schema public to ${who}`,
-    `grant execute on all functions in schema public to ${who}`,
+    ...own.rows.map((grant) => grant.text + who),
     `alter default privileges in schema public grant select, insert, update, delete on tables to ${who}`,
     `alter default privileges in schema public grant usage, select on sequences to ${who}`,
     ...TRAILS.map(
