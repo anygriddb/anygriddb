@@ -19,8 +19,8 @@ const PEOPLE_FILE_MAX_BASES = ceilingOf("people.file_bases");
 
 /**
  * Why a line adds nobody. The first five are read off the file; the
- * others need the instance: an address an account has, a base no live
- * base answers to, a name several bases share, an address outside the
+ * others need the instance: an address an account has, one that would
+ * make an administrator (`ADMIN_EMAILS`), a base no live base answers to, a name several bases share, an address outside the
  * domains invitations are limited to.
  */
 export type PeopleFileProblem =
@@ -30,6 +30,7 @@ export type PeopleFileProblem =
   | "invalid_bases"
   | "too_many_bases"
   | "account_exists"
+  | "administrator_address"
   | "unknown_base"
   | "ambiguous_base"
   | "domain_not_allowed";

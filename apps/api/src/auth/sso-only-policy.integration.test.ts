@@ -366,22 +366,22 @@ describe("single sign-on only", () => {
         await giveInstanceRole(db, other.id, "administrator", false);
       }
       await writeSettings(db, adminId, { ssoOnly: true });
-      expect(await refusal(setUserAdmin(db, ssoAdmin, adminId, false))).toBe(
-        "sso_last_password_admin",
-      );
+      expect(
+        await refusal(setUserAdmin(db, ssoAdmin, adminId, false, undefined)),
+      ).toBe("sso_last_password_admin");
       expect(await refusal(setUserDisabled(db, ssoAdmin, adminId, true))).toBe(
         "sso_last_password_admin",
       );
       await writeSettings(db, adminId, { ssoOnly: false });
-      await setUserAdmin(db, ssoAdmin, adminId, false);
-      await setUserAdmin(db, ssoAdmin, adminId, true);
+      await setUserAdmin(db, ssoAdmin, adminId, false, undefined);
+      await setUserAdmin(db, ssoAdmin, adminId, true, undefined);
       expect((await readSettings(db)).ssoOnly).toBe(false);
     });
 
     it("lets one of two administrators with a password go", async () => {
       const second = await person("second-admin", true);
       await writeSettings(db, adminId, { ssoOnly: true });
-      await setUserAdmin(db, adminId, second.id, false);
+      await setUserAdmin(db, adminId, second.id, false, undefined);
       const row = await db
         .selectFrom("users")
         .select(isAdminOf("users.id").as("isAdmin"))

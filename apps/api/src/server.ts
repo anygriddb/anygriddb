@@ -501,6 +501,7 @@ export async function createApp(deps: {
   registerScim(app, {
     db: deps.db,
     publicUrl: deps.env.PUBLIC_URL,
+    adminEmails: deps.env.ADMIN_EMAILS,
   });
   registerOauth(app, { db: deps.db, publicUrl: deps.env.PUBLIC_URL });
   registerAdminApi(app, {

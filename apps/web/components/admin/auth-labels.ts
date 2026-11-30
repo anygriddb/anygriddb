@@ -50,6 +50,7 @@ export function useAuthLabels() {
     admin_token: t`Administration token`,
     scim: "SCIM",
     command: t`Command line`,
+    environment: t`Environment`,
   };
   return {
     action: (value: string) => actions[value] ?? value,

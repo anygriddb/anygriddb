@@ -49,5 +49,5 @@ export function adminBench(name: string, password: string) {
       .executeTakeFirstOrThrow();
     return { db: created.db, close: created.close, admin, adminId };
   }
-  return { suffix, browser, account, start };
+  return { suffix, env, browser, account, start };
 }

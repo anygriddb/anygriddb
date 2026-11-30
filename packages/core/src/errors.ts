@@ -54,6 +54,8 @@ export const ERRORS = {
   account_already_exists: [409, "Account already exists"],
   invalid_account: [BAD, "Invalid account"],
   account_out_of_reach: [403, "Account out of reach"],
+  /** `ADMIN_EMAILS` lists it, and the caller may not make an administrator. */
+  administrator_address: [403, "This address makes an administrator"],
   invalid_invitation: [BAD, "Invalid invitation"],
   invalid_origin: [BAD, "Invalid origin"],
   invalid_totp_secret: [BAD, "Invalid totp secret"],
