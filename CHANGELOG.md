@@ -8,7 +8,10 @@ first.
 
 ## Unreleased
 
-Nothing to do before or after upgrading.
+## 0.18.1 - 2026-12-01
+
+**Nothing to do before or after upgrading. Upgrade soon** (see
+Security).
 
 ### Security
 
