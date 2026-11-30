@@ -73,6 +73,7 @@ describe("single sign-on, end to end", () => {
     SAML_CERT: "",
     SAML_CALLBACK_URL: ACS,
     SAML_TRUST_ADDRESSES: false,
+    OIDC_TRUST_ADDRESSES: false,
   } as unknown as Env;
 
   beforeAll(async () => {
@@ -119,6 +120,8 @@ describe("single sign-on, end to end", () => {
     oidc.reset();
     env.SAML_CERT = current.cert;
     env.SAML_TRUST_ADDRESSES = false;
+    env.OIDC_TRUST_ADDRESSES = false;
+    delete env.ADMIN_EMAILS;
     clearSamlCache(db);
   });
 
@@ -301,6 +304,44 @@ describe("single sign-on, end to end", () => {
       expect(await idOf(fresh)).toBeUndefined();
     });
 
+    it("makes no account for an address nobody says is verified", async () => {
+      const oidcAddress = address("unsaid-oidc");
+      const samlAddress = address("unsaid-saml");
+      env.ADMIN_EMAILS = `${oidcAddress}, ${samlAddress}`;
+      const { back } = await oidcSignIn({
+        sub: `unsaid-${randomBytes(4).toString("hex")}`,
+        email: oidcAddress,
+      });
+      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      const saml = await samlSignIn({
+        nameId: `unsaid-${randomBytes(4).toString("hex")}`,
+        email: samlAddress,
+      });
+      expect(saml.back.headers.location).toBe("/login?refused=sso_refused");
+      expect(await idOf(oidcAddress)).toBeUndefined();
+      expect(await idOf(samlAddress)).toBeUndefined();
+    });
+
+    it("takes what an OIDC provider leaves unsaid as verified once it is trusted", async () => {
+      env.OIDC_TRUST_ADDRESSES = true;
+      const fresh = address("trusted-oidc");
+      const made = await oidcSignIn({
+        sub: `trusted-${randomBytes(4).toString("hex")}`,
+        email: fresh,
+      });
+      expect(opened(made.back)).not.toBeNull();
+      expect(await idOf(fresh)).toBeDefined();
+      // What it does say stands.
+      const denied = address("denied-oidc");
+      const { back } = await oidcSignIn({
+        sub: `denied-${randomBytes(4).toString("hex")}`,
+        email: denied,
+        email_verified: false,
+      });
+      expect(opened(back)).toBeNull();
+      expect(await idOf(denied)).toBeUndefined();
+    });
+
     it("binds a first SAML sign-in when the provider is trusted", async () => {
       env.SAML_TRUST_ADDRESSES = true;
       clearSamlCache(db);
@@ -475,6 +516,11 @@ describe("single sign-on, end to end", () => {
   });
 
   describe("a SAML assertion's own limits", () => {
+    // Its people are new here: their addresses have to be vouched for.
+    beforeEach(() => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+    });
     const signIn = (input: Partial<AssertionInput> = {}) =>
       samlSignIn({
         nameId: `limits-${randomBytes(4).toString("hex")}`,
@@ -544,6 +590,11 @@ describe("single sign-on, end to end", () => {
   });
 
   describe("a certificate's rotation", () => {
+    // Its people are new here: their addresses have to be vouched for.
+    beforeEach(() => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+    });
     const signedBy = (identity: SamlIdentity) =>
       samlSignIn({
         identity,

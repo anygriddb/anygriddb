@@ -11,7 +11,10 @@ first.
 **Before upgrading, have everyone with a role of Administration (support,
 auditor, account manager, source manager) set up an authenticator app or
 a passkey in their account's settings** (see Breaking). After it, they
-are asked for one before they go on.
+are asked for one before they go on. **If people sign in through SAML, or
+through an OIDC provider that does not send `email_verified`,** nobody new
+can join through it until you turn on "This identity provider verifies
+addresses", right after upgrading, if it does (see Breaking).
 
 ### Breaking
 
@@ -25,9 +28,23 @@ are asked for one before they go on.
   (`mfa_enrollment_required`). Nothing changes for anyone without a role.
   Before, these roles opened Administration with no second factor unless
   the policy asked one of them as of anyone.
+- A first sign-in through a provider makes an account, or reaches one,
+  only with a proved address (ADR 0164): an OIDC provider sends
+  `email_verified: true`, or sends nothing and an administrator turned on
+  "This identity provider verifies addresses" (`OIDC_TRUST_ADDRESSES`,
+  new, off by default, migration 0173). For SAML, that choice
+  (`SAML_TRUST_ADDRESSES`) now decides for new accounts too. Turn it on
+  only if people cannot change their address at the provider without
+  proving it. `email_verified: false` is always refused, and an account
+  already bound to the provider signs in as before.
 
 ### Security
 
+- An address no provider vouches for no longer makes an account, and so
+  takes no invitation sent to it and no administration from
+  `ADMIN_EMAILS` (ADR 0164). **Look at the accounts that came by single
+  sign-on** (Administration › People › Accounts), the administrators
+  first: nothing tells one made this way from the others.
 - A code by email chosen before holding a role of Administration, an
   administrator's included, is still asked at sign-in until the person
   has an authenticator app or a passkey (ADR 0163). It was no longer

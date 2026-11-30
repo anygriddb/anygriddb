@@ -75,6 +75,8 @@ describe("the token the first account is made with", () => {
           },
           first.email,
           "Fay First",
+          undefined,
+          { proved: true },
         ),
       ),
     ).toBe("install_token_required");

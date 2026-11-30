@@ -26,6 +26,7 @@ type OidcRow = {
   clientId: string;
   clientSecretCiphertext: Buffer;
   clientSecretNonce: Buffer;
+  trustsAddresses: boolean;
   updatedAt: Date;
   updatedBy: string | null;
 };
@@ -38,6 +39,8 @@ type PublicOidc = {
   redirectUrl: string | null;
   /** Where the provider posts a sign-out. */
   logoutUrl: string | null;
+  /** Whether an address it says nothing of is taken as verified. */
+  trustsAddresses: boolean;
   updatedAt: string | null;
 };
 
@@ -46,6 +49,8 @@ export type OidcConfig = {
   OIDC_CLIENT_ID: string;
   OIDC_CLIENT_SECRET: string;
   OIDC_REDIRECT_URL: string;
+  /** Whether an address the provider says nothing of is verified. */
+  OIDC_TRUST_ADDRESSES: boolean;
 };
 
 type OidcSource = "database" | "env" | "none";
@@ -56,6 +61,8 @@ export const oidcUpdateSchema = z
     clientId: z.string().trim().min(1).max(512),
     /** Omitted keeps the stored secret. Required on first save. */
     clientSecret: z.string().min(1).max(2048).optional(),
+    /** Omitted keeps the choice, off for a new provider. */
+    trustsAddresses: z.boolean().optional(),
   })
   .strict();
 
@@ -100,6 +107,7 @@ export function publicOidc(row: OidcRow | null, publicUrl: string): PublicOidc {
       hasClientSecret: false,
       redirectUrl: null,
       logoutUrl: null,
+      trustsAddresses: false,
       updatedAt: null,
     };
   }
@@ -110,6 +118,7 @@ export function publicOidc(row: OidcRow | null, publicUrl: string): PublicOidc {
     hasClientSecret: true,
     redirectUrl: oidcRedirectUrl(publicUrl),
     logoutUrl: oidcLogoutUrl(publicUrl),
+    trustsAddresses: row.trustsAddresses,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -119,6 +128,7 @@ function envOidc(env: {
   OIDC_CLIENT_ID?: string;
   OIDC_CLIENT_SECRET?: string;
   OIDC_REDIRECT_URL?: string;
+  OIDC_TRUST_ADDRESSES?: boolean;
 }): OidcConfig | null {
   if (
     !env.OIDC_ISSUER ||
@@ -133,6 +143,7 @@ function envOidc(env: {
     OIDC_CLIENT_ID: env.OIDC_CLIENT_ID,
     OIDC_CLIENT_SECRET: env.OIDC_CLIENT_SECRET,
     OIDC_REDIRECT_URL: env.OIDC_REDIRECT_URL,
+    OIDC_TRUST_ADDRESSES: env.OIDC_TRUST_ADDRESSES === true,
   };
 }
 
@@ -145,6 +156,7 @@ export async function resolveOidc(
     OIDC_CLIENT_ID?: string;
     OIDC_CLIENT_SECRET?: string;
     OIDC_REDIRECT_URL?: string;
+    OIDC_TRUST_ADDRESSES?: boolean;
   },
 ): Promise<{ config: OidcConfig | null; source: OidcSource }> {
   // The environment first: its operator set it (ADR 0083).
@@ -163,6 +175,7 @@ export async function resolveOidc(
           "oidc",
         ),
         OIDC_REDIRECT_URL: oidcRedirectUrl(env.PUBLIC_URL),
+        OIDC_TRUST_ADDRESSES: row.trustsAddresses,
       },
       source: "database",
     };
@@ -186,6 +199,7 @@ export function environmentOidc(
     hasClientSecret: true,
     redirectUrl: config.OIDC_REDIRECT_URL,
     logoutUrl: oidcLogoutUrl(new URL(config.OIDC_REDIRECT_URL).origin),
+    trustsAddresses: config.OIDC_TRUST_ADDRESSES,
     updatedAt: null,
   };
 }
@@ -325,6 +339,8 @@ export async function saveOidc(
     clientId: input.clientId,
     clientSecretCiphertext: ciphertext,
     clientSecretNonce: nonce,
+    trustsAddresses:
+      input.trustsAddresses ?? existing?.trustsAddresses ?? false,
     updatedBy: userId,
     updatedAt: new Date(),
   };
@@ -338,6 +354,7 @@ export async function saveOidc(
         clientId: row.clientId,
         clientSecretCiphertext: row.clientSecretCiphertext,
         clientSecretNonce: row.clientSecretNonce,
+        trustsAddresses: row.trustsAddresses,
         updatedBy: row.updatedBy,
         updatedAt: row.updatedAt,
       }),

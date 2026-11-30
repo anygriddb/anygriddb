@@ -79,7 +79,7 @@ describe("a SAML provider's addresses", () => {
         "Someone",
         undefined,
         {
-          linkExisting: false,
+          proved: false,
         },
       ),
     ).rejects.toMatchObject({ code: "invalid_credentials" });
@@ -103,7 +103,7 @@ describe("a SAML provider's addresses", () => {
           "Person",
           undefined,
           {
-            linkExisting: true,
+            proved: true,
           },
         )
       ).userId,
@@ -117,30 +117,36 @@ describe("a SAML provider's addresses", () => {
           "Person",
           undefined,
           {
-            linkExisting: false,
+            proved: false,
           },
         )
       ).userId,
     ).toBe(person.id);
   });
 
-  it("still makes a new account for a new address", async () => {
+  it("makes no account for a new address it does not verify, and one once trusted", async () => {
     const email = `new-${suffix}@example.org`;
-    const { userId: id } = await userForIdentity(
-      db,
-      identity(`n-${suffix}`),
-      email,
-      "New",
-      undefined,
-      {
-        linkExisting: false,
-      },
-    );
-    const row = await db
-      .selectFrom("users")
-      .select("email")
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
-    expect(row.email).toBe(email);
+    const signOn = (proved: boolean) =>
+      userForIdentity(
+        db,
+        identity(`n-${suffix}`),
+        email,
+        "New",
+        // Listed by the operator: administration would follow.
+        email,
+        { proved },
+      );
+    const made = () =>
+      db
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", email)
+        .executeTakeFirst();
+    await expect(signOn(false)).rejects.toMatchObject({
+      code: "invalid_credentials",
+    });
+    expect(await made()).toBeUndefined();
+    const { userId } = await signOn(true);
+    expect((await made())?.id).toBe(userId);
   });
 });
