@@ -418,6 +418,121 @@ describe("the role the application signs in as", () => {
     });
   });
 
+  // The row trigger's rules and its event are the written table's own
+  // (ADR 0166), whatever table the session names.
+  describe("which table is written", () => {
+    const loose = `t_${randomBytes(16).toString("hex")}`;
+    const looseId = randomUUID();
+    const contextOf = (named: string, action = "") =>
+      `select set_config('anygrid.user_id', '${userId}', true),
+              set_config('anygrid.table_id', '${named}', true),
+              set_config('anygrid.action', '${action}', true)`;
+
+    beforeAll(async () => {
+      // A table of the role's own making, whose signed state is writable:
+      // it may, as no row of it is signed.
+      const shipped = (await listCircuitTemplates(db)).find(
+        (circuit) => circuit.key === "compliance",
+      );
+      if (!shipped) throw new Error("no compliance template");
+      const circuit = definitionOf(shipped);
+      for (const state of circuit.states) {
+        if (state.key === "signed") {
+          state.seal = false;
+          state.writable = true;
+          state.delete = true;
+        }
+      }
+      for (const statement of buildCreateTable({ table: loose, columns })) {
+        await pool.query(statement.text, [...statement.values]);
+      }
+      await withAudit(db, { userId, tableId: looseId }, async (tx) => {
+        const base = await tx
+          .insertInto("bases")
+          .values({ name: "Loose" })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await tx
+          .insertInto("dataTables")
+          .values({
+            id: looseId,
+            baseId: base.id,
+            name: "Loose",
+            physicalName: loose,
+          })
+          .execute();
+        await sql`select ag_save_status_circuit(
+          ${looseId}::uuid, ${JSON.stringify(circuit)}::jsonb, '{}'::jsonb
+        )`.execute(tx);
+      });
+    });
+
+    it.each([
+      ["change", `update "${table}" set amount = 31337`],
+      ["delete", `delete from "${table}"`],
+    ])(
+      "cannot %s a signed row under another table's rules",
+      async (_what, statement) => {
+        for (const named of [looseId, randomUUID()]) {
+          await expect(
+            inTransaction(
+              contextOf(named),
+              `${statement} where id = '${rowId}'`,
+            ),
+          ).rejects.toThrow(/Row locked|Audit context required/);
+        }
+        expect(await held()).toEqual({ amount: "10", status: "signed" });
+      },
+    );
+
+    it("cannot put a row's event under another table", async () => {
+      await expect(
+        inTransaction(
+          contextOf(looseId),
+          `insert into "${table}" (amount) values (5)`,
+        ),
+      ).rejects.toThrow(/Audit context required/);
+    });
+
+    it.each([
+      [
+        "rename it",
+        `update data_tables set physical_name = 't_${"0".repeat(32)}'`,
+      ],
+      ["give it another id", "update data_tables set id = gen_random_uuid()"],
+      ["say it is a client's", "update data_tables set storage = 'external'"],
+      ["forget it", "delete from data_tables"],
+    ])("cannot %s in the catalog while it exists", async (_what, statement) => {
+      await expect(
+        inTransaction(
+          contextOf(tableId),
+          `${statement} where id = '${tableId}'`,
+        ),
+      ).rejects.toThrow(/Table identity/);
+    });
+
+    it("cannot forget it with its base", async () => {
+      await expect(
+        inTransaction(
+          contextOf(tableId),
+          `delete from bases where id =
+             (select base_id from data_tables where id = '${tableId}')`,
+        ),
+      ).rejects.toThrow(/Table identity/);
+    });
+
+    it("cannot give its name to another table's line", async () => {
+      await expect(
+        inTransaction(
+          contextOf(looseId),
+          `insert into data_tables (base_id, name, physical_name)
+             select base_id, 'Twin', '${table}' from data_tables
+              where id = '${looseId}'`,
+        ),
+      ).rejects.toThrow(/duplicate key/);
+    });
+  });
+
   it.each([
     ["disable its triggers", `alter table "${table}" disable trigger user`],
     [
