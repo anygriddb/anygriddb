@@ -1268,11 +1268,17 @@ describe("the security policy", () => {
         name: `Alone ${suffix}-${String(n)}`,
       });
       await setUserDisabled(db, adminId, person.id, true);
-      await eraseOtherAccount(db, adminId, {
-        userId: person.id,
-        email: person.email,
-        successorEmail: `admin-${suffix}@example.org`,
-      });
+      const take = (reason?: string) =>
+        eraseOtherAccount(db, adminId, {
+          userId: person.id,
+          email: person.email,
+          successorEmail: `admin-${suffix}@example.org`,
+          reason,
+        });
+      // As for any role they give themselves, and nothing goes before it.
+      expect(await code(take())).toBe("reason_required");
+      expect(await soleOwnerBases(db, person.id)).toHaveLength(1);
+      await take("Nobody else knows this base.");
       expect(
         await db
           .selectFrom("attributions")

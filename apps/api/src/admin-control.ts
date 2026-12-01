@@ -20,7 +20,11 @@ import {
 } from "./auth/instance-roles.js";
 import { withAudit } from "./data/audit-context.js";
 import type { DeliveryOrigin } from "./outbound/deliveries.js";
-import { eraseAccount, ERASED_USER_ID } from "./data/erasure.js";
+import {
+  eraseAccount,
+  ERASED_USER_ID,
+  type TakenBases,
+} from "./data/erasure.js";
 import { soleOwnerBases } from "./data/members.js";
 import type { Env } from "./env.js";
 import type { FileStore } from "./files/index.js";
@@ -434,6 +438,8 @@ export const adminEraseInputSchema = z
     email: z.email().max(254),
     /** Who takes the bases this account alone owns, when it has any. */
     successorEmail: z.email().max(254).optional(),
+    /** Why, when the administrator takes them themselves (ADR 0074). */
+    reason: z.string().trim().min(1).max(500).optional(),
   })
   .strict();
 
@@ -482,12 +488,13 @@ export async function eraseOtherAccount(
   db: Database,
   actorId: string,
   input: AdminEraseInput,
-): Promise<void> {
+): Promise<TakenBases | null> {
   await otherAccount(db, actorId, input.userId);
-  await eraseAccount(db, input.userId, {
+  return eraseAccount(db, input.userId, {
     actorId,
     email: input.email,
     successorEmail: input.successorEmail,
+    reason: input.reason,
   });
 }
 

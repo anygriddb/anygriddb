@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   Input,
   Label,
+  Textarea,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
@@ -130,7 +131,13 @@ export function useAccountActions({
     soleOwnerBases: Array<{ id: string; name: string }>;
     typed: string;
     successor: string;
+    reason: string;
   } | null>(null);
+  // An owner's role an administrator gives themselves asks why (ADR 0074).
+  const takesBases =
+    erase !== null &&
+    erase.soleOwnerBases.length > 0 &&
+    erase.successor.trim().toLowerCase() === session.data?.email.toLowerCase();
 
   const label = (action: AccountAction, target: AccountTarget): string =>
     ({
@@ -269,6 +276,7 @@ export function useAccountActions({
           soleOwnerBases: info.soleOwnerBases,
           typed: "",
           successor: "",
+          reason: "",
         });
       } catch (cause) {
         toast.error(errorText(cause));
@@ -426,10 +434,14 @@ export function useAccountActions({
         if (handsOver && erase.successor.trim() === "") {
           throw new Refused(t`Type the new owner's email`);
         }
+        if (takesBases && erase.reason.trim() === "") {
+          throw new Refused(t`Say why you take these bases`);
+        }
         await trpc.admin.erase.mutate({
           userId,
           email: erase.typed.trim(),
           successorEmail: handsOver ? erase.successor.trim() : undefined,
+          reason: takesBases ? erase.reason.trim() : undefined,
         });
         toast.success(t`Account deleted`);
         break;
@@ -637,6 +649,25 @@ export function useAccountActions({
                       setErase({ ...erase, successor: event.target.value })
                     }
                   />
+                  {takesBases ? (
+                    <>
+                      <Label htmlFor="account-delete-reason">
+                        {t`Why you take these bases`}
+                      </Label>
+                      <Textarea
+                        id="account-delete-reason"
+                        rows={2}
+                        maxLength={500}
+                        value={erase.reason}
+                        onChange={(event) =>
+                          setErase({ ...erase, reason: event.target.value })
+                        }
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {t`It is kept on the change trail and sent to those who run the bases.`}
+                      </p>
+                    </>
+                  ) : null}
                 </>
               ) : null}
               <Label htmlFor="account-delete-email">

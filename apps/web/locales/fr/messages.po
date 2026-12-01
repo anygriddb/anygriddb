@@ -7975,6 +7975,11 @@ msgstr "Elle part à la corbeille pour {days} jours avec ses données, où ses p
 msgid "It has not been read yet."
 msgstr "Elle n’a pas encore été lue."
 
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "It is kept on the change trail and sent to those who run the bases."
+msgstr "Elle est gardée dans le journal des modifications et envoyée aux personnes qui gèrent les bases."
+
 #: components/reviews/review-lines.tsx
 msgid "It is taken away at once, on the change trail under your name, with the review as its reason."
 msgstr "Il est retiré tout de suite, au journal des modifications sous votre nom, avec la revue pour motif."
@@ -12472,6 +12477,10 @@ msgstr "Dites ce à quoi la signature vous engage"
 #: components/admin/account-page.tsx
 msgid "Say why you act as them: they are told."
 msgstr "Dites pourquoi vous agissez en son nom : la personne en est informée."
+
+#: components/admin/account-actions.tsx
+msgid "Say why you take these bases"
+msgstr "Dites pourquoi vous reprenez ces bases"
 
 #: components/views/timeline-view.tsx
 msgid "Scale"
@@ -17147,6 +17156,11 @@ msgstr "Qui les propriétaires peuvent inviter"
 #: components/settings/table-rules-panel.tsx
 msgid "Whose permissions are set"
 msgstr "Personne ou groupe dont les droits sont réglés"
+
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "Why you take these bases"
+msgstr "Pourquoi vous reprenez ces bases"
 
 #: lib/errors.ts
 msgid "Widget not found"

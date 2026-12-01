@@ -1560,7 +1560,14 @@ test("an administrator hands a leaving person's base to someone who stays", asyn
     expect(await accessibilityViolations(page)).toEqual([]);
     await dialog.getByLabel("Who takes over").fill("Staying Admin");
     await dialog.getByRole("option", { name: new RegExp(email) }).click();
-    await dialog.getByRole("button", { name: "Hand over" }).click();
+    // Taking the bases themselves, the administrator says why first.
+    const handOver = dialog.getByRole("button", { name: "Hand over" });
+    await expect(handOver).toBeDisabled();
+    const reason = dialog.getByLabel("Why you take these bases");
+    await expect(reason).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await reason.fill("Lea leaves the lab");
+    await handOver.click();
     // A change made in Administration asks for the proof (ADR 0073).
     await proveItIsYou(page);
     const done = page.getByRole("dialog", {

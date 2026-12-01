@@ -1,6 +1,6 @@
 # 0074 — An administrator's way into a base is told to its owners
 
-- Status: Accepted
+- Status: Accepted; amended by 0177
 - Date: 2026-11-14
 - Relates to: 0057 (an administrator gives roles on any base)
 

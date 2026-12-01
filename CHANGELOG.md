@@ -31,6 +31,16 @@ first.
   composition `prepare` reaches no channel, and the event still waits for
   the application's next start.
 
+### Security
+
+- An administrator who takes the bases of someone whose work they hand
+  over, or whose account they delete, says why: the reason is on the
+  change trail, and those who run the bases are told in the app and by
+  mail, as for any role an administrator gives themselves (ADR 0177).
+  Nobody was told. When someone else takes them, those who run the bases
+  are told in the app. **Look at the change trail for bases an
+  administrator took this way.**
+
 ## 0.20.2 - 2026-12-04
 
 **Nothing to do before or after upgrading.** With an S3 store, a large

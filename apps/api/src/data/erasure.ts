@@ -32,6 +32,14 @@ type AdminErasure = {
   actorId: string;
   email: string;
   successorEmail?: string;
+  /** Why, when the administrator takes the bases themselves (ADR 0074). */
+  reason?: string;
+};
+
+/** The bases an erased account alone owned, and who has them now. */
+export type TakenBases = {
+  toUserId: string;
+  bases: { id: string; name: string }[];
 };
 
 /**
@@ -71,15 +79,17 @@ async function successorOf(
  * takes them. An administrator may erase an enabled account: the same
  * transaction disables it first (sessions end), then erases, when no
  * identity provider still manages it. The sign-in trail records it.
+ * Answers the bases that changed hands, for those who run them to be told.
  */
 export async function eraseAccount(
   db: Database,
   userId: string,
   admin?: AdminErasure,
-): Promise<void> {
+): Promise<TakenBases | null> {
   if (userId === ERASED_USER_ID) throw new AppError("invalid_account");
-  await withTransactionRetry(() =>
+  return withTransactionRetry(() =>
     db.transaction().execute(async (tx) => {
+      let taken: TakenBases | null = null;
       const account = await tx
         .selectFrom("users")
         .select([
@@ -148,16 +158,20 @@ export async function eraseAccount(
             owned.map((base) => base.name).join(", "),
           );
         }
+        const own = successorId === admin.actorId;
+        if (own && !admin.reason) throw new AppError("reason_required");
         // The hand-over is the administrator's act in the bases' audit.
         await sql`
           select
             set_config('anygrid.user_id', ${admin.actorId}, true),
+            set_config('anygrid.reason', ${(own ? admin.reason : "") ?? ""}, true),
             set_config('anygrid.source', 'web', true)
         `.execute(tx);
         for (const base of owned) {
           await bindRole(tx, successorId, "owner", base.id);
         }
         await sql`select set_config('anygrid.source', '', true)`.execute(tx);
+        taken = { toUserId: successorId, bases: owned };
       }
       await sql`select set_config('anygrid.user_id', ${ERASED_USER_ID}, true)`.execute(
         tx,
@@ -205,6 +219,7 @@ export async function eraseAccount(
       // The trails move to the erased account with the account's deletion,
       // in one step of their owner (ADR 0119).
       await sql`select ag_erase_account(${userId}::uuid)`.execute(tx);
+      return taken;
     }),
   );
 }

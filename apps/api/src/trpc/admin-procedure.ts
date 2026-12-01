@@ -15,7 +15,7 @@ import {
 import { assertEnrolled } from "../auth/access.js";
 import { requireStepUp } from "../auth/step-up.js";
 import type { Context } from "./context.js";
-import { type RoleNoticeDeps } from "../data/role-notices.js";
+import { type AccessNoticeDeps } from "../data/emergency-access.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import {
   currentDeclaration,
@@ -131,8 +131,11 @@ export async function requireInstance(ctx: Context) {
   return user;
 }
 
-/** What telling a base's owners of a role given needs: the app and mail. */
-export async function roleNoticeDeps(ctx: Context): Promise<RoleNoticeDeps> {
+/**
+ * What telling a base's owners needs, of a role given or of an
+ * administrator's own way in: the app, and mail when it is set up.
+ */
+export async function roleNoticeDeps(ctx: Context): Promise<AccessNoticeDeps> {
   const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
   return {
     db: ctx.db,

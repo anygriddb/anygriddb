@@ -324,4 +324,107 @@ describe("handing a leaving person's work over", () => {
       tokens: 0,
     });
   });
+
+  describe("to the administrator who does it", () => {
+    const REASON = "Mia left, and nobody else knows the base.";
+    const notices = (userId: string) =>
+      db
+        .selectFrom("notifications")
+        .select(["kind", "actorId", "data"])
+        .where("userId", "=", userId)
+        .orderBy("createdAt", "asc")
+        .execute();
+    /** Why each role of owner was given on a base, as its trail says. */
+    const reasonsOn = async (baseId: string) =>
+      (
+        await db
+          .selectFrom("auditEvents")
+          .select(["reason", "newValue"])
+          .where("catalogTable", "=", "attributions")
+          .where("userId", "=", adminId)
+          .orderBy("id")
+          .execute()
+      )
+        .filter(
+          (event) =>
+            (event.newValue as { scope_id?: string } | null)?.scope_id ===
+            baseId,
+        )
+        .map((event) => event.reason);
+    const leaver = async (name: string) => {
+      const page = browser();
+      const id = await signUpProved(page, db, {
+        email: at(name),
+        displayName: name,
+        password: PASSWORD,
+      });
+      await enrollTotp(page);
+      const { baseId } = await baseWithTable(page, `Base of ${name}`);
+      return { id, baseId, base: `Base of ${name}` };
+    };
+
+    it("asks why, keeps it on the trail, and tells who owned the base", async () => {
+      const mia = await leaver("mia");
+      const take = (reason?: string) =>
+        admin.call().admin.handOver({
+          fromUserId: mia.id,
+          toUserId: adminId,
+          ...(reason ? { reason } : {}),
+        });
+      expect(await code(take())).toBe("reason_required");
+      expect(await ownersOf(mia.baseId)).toEqual([mia.id]);
+      expect(await notices(mia.id)).toEqual([]);
+
+      expect((await take(REASON)).bases).toBe(1);
+      expect(await ownersOf(mia.baseId)).toEqual([adminId, mia.id].sort());
+      expect(await reasonsOn(mia.baseId)).toEqual([REASON]);
+      expect(await notices(mia.id)).toEqual([
+        {
+          kind: "admin_access",
+          actorId: adminId,
+          data: {
+            baseId: mia.baseId,
+            base: mia.base,
+            reason: REASON,
+            role: "owner",
+          },
+        },
+      ]);
+    });
+
+    it("asks why when it deletes the account whose bases it takes", async () => {
+      const nia = await leaver("nia");
+      const erase = (reason?: string) =>
+        admin.call().admin.erase({
+          userId: nia.id,
+          email: at("nia"),
+          successorEmail: at("admin"),
+          ...(reason ? { reason } : {}),
+        });
+      expect(await code(erase())).toBe("reason_required");
+      expect(await ownersOf(nia.baseId)).toEqual([nia.id]);
+      await erase(REASON);
+      expect(await ownersOf(nia.baseId)).toEqual([adminId]);
+      expect(await reasonsOn(nia.baseId)).toContain(REASON);
+    });
+
+    it("asks nothing for someone else, whom the owner is told of", async () => {
+      const ola = await leaver("ola");
+      const result = await admin
+        .call()
+        .admin.handOver({ fromUserId: ola.id, toUserId: samId });
+      expect(result.bases).toBe(1);
+      expect(await notices(ola.id)).toEqual([
+        {
+          kind: "owner_named",
+          actorId: adminId,
+          data: {
+            baseId: ola.baseId,
+            base: ola.base,
+            name: "Sam Staying",
+          },
+        },
+      ]);
+    });
+  });
 });

@@ -7975,6 +7975,11 @@ msgstr "It goes to the trash for {days} days with its data, where its owners and
 msgid "It has not been read yet."
 msgstr "It has not been read yet."
 
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "It is kept on the change trail and sent to those who run the bases."
+msgstr "It is kept on the change trail and sent to those who run the bases."
+
 #: components/reviews/review-lines.tsx
 msgid "It is taken away at once, on the change trail under your name, with the review as its reason."
 msgstr "It is taken away at once, on the change trail under your name, with the review as its reason."
@@ -12472,6 +12477,10 @@ msgstr "Say what the signature commits you to"
 #: components/admin/account-page.tsx
 msgid "Say why you act as them: they are told."
 msgstr "Say why you act as them: they are told."
+
+#: components/admin/account-actions.tsx
+msgid "Say why you take these bases"
+msgstr "Say why you take these bases"
 
 #: components/views/timeline-view.tsx
 msgid "Scale"
@@ -17147,6 +17156,11 @@ msgstr "Whom owners can invite"
 #: components/settings/table-rules-panel.tsx
 msgid "Whose permissions are set"
 msgstr "Whose permissions are set"
+
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "Why you take these bases"
+msgstr "Why you take these bases"
 
 #: lib/errors.ts
 msgid "Widget not found"
