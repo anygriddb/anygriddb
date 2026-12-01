@@ -33,7 +33,7 @@ import {
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import { runStatement, type Database } from "@anygriddb/db";
-import { runRows, withAudit } from "./audit-context.js";
+import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import {
   circuitToCopy,
   type CircuitCopy,
@@ -574,8 +574,8 @@ export async function duplicateTable(
   input: {
     name: string;
     withData: boolean;
-    /** Learns the copy's id as soon as it exists, to clean up after a failure. */
-    onCreated?: (tableId: string) => void;
+    /** In the transaction that makes the copy: its job notes it. */
+    onCreated?: (tx: AuditTx, id: string) => Promise<void>;
     /** Called after each page of copied rows. */
     onProgress?: (done: number, total: number | null) => Promise<void>;
   },
@@ -618,8 +618,8 @@ export async function duplicateTable(
     name: input.name,
     description: source.description ?? undefined,
     columns: stored.map(definitionOf),
+    ...(input.onCreated ? { onCreated: input.onCreated } : {}),
   });
-  input.onCreated?.(created.id);
   const circuit = await startCircuitCopy(db, {
     userId,
     tableId: created.id,

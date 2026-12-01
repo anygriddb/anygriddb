@@ -8,6 +8,21 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A copy, a restore or an import that makes a base, or a table's copy,
+  leaves nothing half made when the instance stops in the middle of it.
+  What it had made stayed, and looked finished; trying again made another
+  beside it. **Look for bases and tables made by a task that says it was
+  interrupted:** those an earlier version left stay.
+- A task whose process was thought dead and wakes up changes nothing any
+  more (ADR 0168). An import tried again meanwhile had its lines added
+  twice, and any task could end, or be kept running, by the one it had
+  replaced. An import into a client's table may still end the batch it
+  was writing.
+- The Airtable token of an import leaves its task when the instance
+  stops in the middle of it, as when it ends.
+
 ## 0.18.2 - 2026-12-01
 
 **Nothing to do before upgrading. Upgrade soon** (see Security). **After

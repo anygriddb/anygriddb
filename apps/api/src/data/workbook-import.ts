@@ -22,6 +22,7 @@ import { localFolder } from "../files/local-folder.js";
 import type { SheetShape, WorkbookSheet } from "../import-file.js";
 import { readImportFileIsolated } from "../import-isolated.js";
 import { findLiveTable } from "../services/rows.js";
+import type { AuditTx } from "./audit-context.js";
 import { loadEngine } from "./engine.js";
 import {
   IMPORT_BATCH,
@@ -202,7 +203,7 @@ export async function importWorkbook(
     name: string;
     sheets: readonly number[];
     eventKey: string;
-    onCreated?: (baseId: string) => void;
+    onCreated?: (tx: AuditTx, id: string) => Promise<void>;
     onProgress?: (done: number, total: number) => Promise<void>;
   },
 ): Promise<{ baseId: string; report: { sheets: SheetReport[] } }> {
@@ -214,8 +215,12 @@ export async function importWorkbook(
   const total = chosen.reduce((sum, sheet) => sum + sheet.total, 0);
   if (total > deps.maxRows) throw new AppError("import_too_large");
 
-  const base = await insertBase(db, input.userId, { name: input.name });
-  input.onCreated?.(base.id);
+  const base = await insertBase(
+    db,
+    input.userId,
+    { name: input.name },
+    input.onCreated,
+  );
   const report: SheetReport[] = [];
   let done = 0;
   const folder = await localFolder("import");

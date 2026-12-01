@@ -21,7 +21,7 @@ import { localFolder } from "../files/local-folder.js";
 import { listGroupRoles, setGroupRole } from "../scim/groups.js";
 import { readSettings } from "../settings.js";
 import { importBaseSnapshot, writeBaseSnapshot } from "./base-snapshot.js";
-import { withAudit } from "./audit-context.js";
+import { withAudit, type AuditTx } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { recordExport } from "./export-audit.js";
 import { liveBase } from "./live.js";
@@ -243,7 +243,7 @@ export async function restoreFromPoint(
     userId: string;
     restorePointId: string;
     name?: string;
-    onCreated?: (baseId: string) => void;
+    onCreated?: (tx: AuditTx, id: string) => Promise<void>;
     onProgress?: (done: number, total: number | null) => Promise<void>;
   },
 ) {

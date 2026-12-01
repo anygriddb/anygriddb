@@ -17,6 +17,7 @@ import { insertBase, insertTable } from "./data/schema-ops.js";
 import { DiskStore } from "./files/index.js";
 import { jobRunners } from "./job-runners.js";
 import { jobCanRetry, JobStoppedAfter } from "./jobs.js";
+import { unnoted } from "./jobs.test-helpers.js";
 import { createTestDatabase } from "./test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -102,6 +103,7 @@ describe("an import job taken up where it stood", () => {
     const stopped = await runners
       .import({
         job,
+        making: unnoted,
         progress: async (done) => {
           if (done >= 1_000) throw new Error("the instance stopped");
         },
@@ -157,6 +159,7 @@ describe("an import job taken up where it stood", () => {
 
     const outcome = await runners.import({
       job: after,
+      making: unnoted,
       progress: async () => undefined,
     });
     expect(outcome.result).toMatchObject({ inserted: LINES, failed: 0 });
@@ -173,6 +176,7 @@ describe("an import job taken up where it stood", () => {
 
     const outcome = await runners.import({
       job: after,
+      making: unnoted,
       progress: async () => undefined,
     });
     expect(outcome.result).toMatchObject({ inserted: 200, updated: 1_000 });

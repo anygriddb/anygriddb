@@ -23,6 +23,7 @@ import { insertBase, insertTable } from "./data/schema-ops.js";
 import { DiskStore, readFile } from "./files/index.js";
 import { jobRunners } from "./job-runners.js";
 import { jobFileReadableBy, presentJob, type JobRow } from "./jobs.js";
+import { unnoted } from "./jobs.test-helpers.js";
 import { createTestDatabase } from "./test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -143,6 +144,7 @@ describe("duplicating a base", () => {
     const steps: Array<[number, number | null]> = [];
     const outcome = await runners.duplicate_base({
       job: job(owner),
+      making: unnoted,
       progress: async (done, total) => {
         steps.push([done, total ?? null]);
       },
@@ -203,7 +205,11 @@ describe("duplicating a base", () => {
 
   it("refuses an author who does not manage the base", async () => {
     await expect(
-      runners.duplicate_base({ job: job(viewer), progress: async () => {} }),
+      runners.duplicate_base({
+        job: job(viewer),
+        making: unnoted,
+        progress: async () => {},
+      }),
     ).rejects.toThrow();
   });
 });
@@ -281,6 +287,7 @@ describe("an export job", () => {
     const seen: Array<[number, number | null | undefined]> = [];
     const done = await runners.export({
       job: exportJob("csv"),
+      making: unnoted,
       progress: async (count, total) => {
         seen.push([count, total]);
       },
@@ -316,7 +323,11 @@ describe("an export job", () => {
       rowsFixed: { EXPORT_MAX_ROWS: 2_000 },
     });
     await expect(
-      runners.export({ job: exportJob("json"), progress: async () => {} }),
+      runners.export({
+        job: exportJob("json"),
+        making: unnoted,
+        progress: async () => {},
+      }),
     ).rejects.toMatchObject({ code: "export_too_large" });
   });
 });
@@ -369,7 +380,11 @@ describe("the file of an export, against the rules of today", () => {
       status: "done",
       input: { tableId, format: "csv" },
     } as unknown as JobRow;
-    const done = await runners.export({ job, progress: async () => {} });
+    const done = await runners.export({
+      job,
+      making: unnoted,
+      progress: async () => {},
+    });
     return { ...job, result: done.result ?? null };
   }
 

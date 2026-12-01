@@ -13,10 +13,11 @@ import {
   recoverJobs,
   retryJob,
   runJob,
-  type QueueDeps,
+  type RunDeps,
 } from "./jobs.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import { writeSettings } from "./settings.js";
+import { noFiles } from "./jobs.test-helpers.js";
 import { createTestDatabase } from "./test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -25,7 +26,7 @@ const TABLE = "00000000-0000-4000-8000-000000000001";
 describe("a job retried by its author", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
-  let deps: QueueDeps;
+  let deps: RunDeps;
   let author = "";
   let other = "";
 
@@ -33,7 +34,12 @@ describe("a job retried by its author", () => {
     const created = await createTestDatabase("job_retry");
     db = created.db;
     close = created.close;
-    deps = { db, bus: recordingBus().bus, log: vi.fn() };
+    deps = {
+      db,
+      bus: recordingBus().bus,
+      files: noFiles,
+      log: vi.fn(),
+    };
     const people = await db
       .insertInto("users")
       .values([

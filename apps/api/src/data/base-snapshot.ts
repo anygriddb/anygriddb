@@ -85,7 +85,7 @@ import {
   loadAttachmentMeta,
   storeAttachment,
 } from "../attachments.js";
-import { runRows, withAudit } from "./audit-context.js";
+import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import {
   circuitToCopy,
   type CircuitCopy,
@@ -1824,7 +1824,7 @@ async function restoreComments(
 /** What an import is given beside its snapshot. */
 type ImportOptions = {
   name?: string;
-  onCreated?: (baseId: string) => void;
+  onCreated?: (tx: AuditTx, id: string) => Promise<void>;
   onProgress?: (done: number, total: number | null) => Promise<void>;
   /**
    * Gives members with an account here their role back, and their own
@@ -1914,11 +1914,15 @@ export async function importBaseSnapshot(
     throw new AppError("invalid_snapshot");
   }
 
-  const created = await insertBase(db, userId, {
-    name: input.name ?? parsed.base.name,
-    description: parsed.base.description,
-  });
-  input.onCreated?.(created.id);
+  const created = await insertBase(
+    db,
+    userId,
+    {
+      name: input.name ?? parsed.base.name,
+      description: parsed.base.description,
+    },
+    input.onCreated,
+  );
 
   const linkedRows = lines
     ? parsed.links.reduce(

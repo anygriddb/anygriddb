@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
 import type { JobRow } from "../jobs.js";
+import { unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { ERASED_USER_ID, eraseAccount } from "./erasure.js";
 import { importBaseSnapshot } from "./base-snapshot.js";
@@ -217,6 +218,7 @@ describe("the comments of a base's rows in its copies", () => {
         userId: owner,
         input: { baseId, name: "Ward (copy)", withData: true },
       } as unknown as JobRow,
+      making: unnoted,
       progress: async () => undefined,
     });
     const copy = await tableOf(outcome.result?.baseId as string);
