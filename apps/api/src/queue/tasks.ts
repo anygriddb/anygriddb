@@ -30,7 +30,7 @@ import {
   purgeJobs,
   recoverJobs,
   runQueuedJob,
-  type QueueDeps,
+  type RunDeps,
 } from "../jobs.js";
 import {
   assignmentNotifies,
@@ -356,9 +356,10 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         rowIds,
       ),
   };
-  const queueDeps: QueueDeps = {
+  const queueDeps: RunDeps = {
     db: deps.db,
     bus: deps.bus,
+    files: deps.files,
     log: deps.log,
     key: deps.env.AUTH_ENCRYPTION_KEY,
   };

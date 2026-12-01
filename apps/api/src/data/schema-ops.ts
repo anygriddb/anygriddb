@@ -254,6 +254,8 @@ export async function insertBase(
   db: Database,
   userId: string,
   input: { name: string; description?: string },
+  /** In the transaction that makes it: a job notes what it is making. */
+  onCreated?: (tx: AuditTx, id: string) => Promise<void>,
 ): Promise<{ id: string }> {
   return withAudit(db, { userId, source: "web" }, async (tx) => {
     const inserted = await tx
@@ -275,6 +277,7 @@ export async function insertBase(
         givenBy: userId,
       })
       .execute();
+    await onCreated?.(tx, id);
     return { id };
   });
 }
@@ -338,6 +341,8 @@ export async function insertTable(
     columns: readonly ColumnDefinition[];
     /** The first view's name, in the asker's language; English otherwise. */
     viewName?: string;
+    /** In the transaction that makes it: a job notes what it is making. */
+    onCreated?: (tx: AuditTx, id: string) => Promise<void>;
   },
 ): Promise<{ id: string }> {
   const planned: PlannedColumn[] = [];
@@ -402,6 +407,7 @@ export async function insertTable(
         primaryIndex,
         sourceId: home.homeSourceId,
         schema: home.homeSchema,
+        ...(input.onCreated ? { onCreated: input.onCreated } : {}),
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -472,6 +478,7 @@ export async function insertTable(
         await runRows(tx, statement);
       }
       await createPhysicalColumns(tx, table, planned);
+      await input.onCreated?.(tx, table.id);
       return { id: table.id };
     });
   } catch (error) {

@@ -13,6 +13,7 @@ import { keyRing } from "../auth/key-ring.js";
 import { encryptSecret } from "../auth/crypto.js";
 import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
+import { unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { loadEngine } from "./engine.js";
 import { readPage } from "./rows.js";
@@ -185,6 +186,7 @@ describe("an Airtable base imported", () => {
     });
     const outcome = await runners.import_airtable({
       job,
+      making: unnoted,
       progress: (done, total) => {
         progress.push([done, total ?? null]);
         return Promise.resolve();

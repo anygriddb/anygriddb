@@ -143,6 +143,7 @@ export async function createHostedTable(
     viewName?: string;
     sourceId: string;
     schema: string;
+    onCreated?: (tx: AuditTx, id: string) => Promise<void>;
   },
 ): Promise<{ id: string }> {
   const dialect = await homeDialect(db, input.sourceId);
@@ -224,6 +225,7 @@ export async function createHostedTable(
           position: 0,
         })
         .execute();
+      await input.onCreated?.(tx, table.id);
       return { id: table.id };
     });
   } catch (error) {

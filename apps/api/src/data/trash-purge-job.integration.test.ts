@@ -114,7 +114,7 @@ describe("a purge of the trash with an item that cannot go", () => {
     };
     const runners = jobRunners({ db, bus, files, log });
     return runJob(
-      { db, bus, log },
+      { db, bus, files, log },
       job,
       runners.trash_purge,
       new AbortController().signal,

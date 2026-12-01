@@ -50,6 +50,7 @@ import { withAudit } from "../data/audit-context.js";
 import { setMemberRole } from "../data/members.js";
 import { DiskStore } from "../files/index.js";
 import { JOB_ASKS, jobRunners } from "../job-runners.js";
+import { unnoted } from "../jobs.test-helpers.js";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import {
   enrollTotp,
@@ -817,6 +818,7 @@ describe("every way in refuses whom its declared permission is missing", () => {
                 tableId: world.tableId,
                 input,
               } as never,
+              making: unnoted,
               progress: async () => undefined,
             }),
           ),

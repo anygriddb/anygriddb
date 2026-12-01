@@ -35,6 +35,7 @@ import {
 } from "../jobs.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { findLiveTable } from "../services/rows.js";
+import { noFiles, unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -118,7 +119,7 @@ describe("a field converted", () => {
       files: new DiskStore(tmpdir()),
       log: () => undefined,
     });
-    queue = { db, bus, log: () => undefined };
+    queue = { db, bus, files: noFiles, log: () => undefined };
   }, 120_000);
 
   afterAll(async () => {
@@ -1129,6 +1130,7 @@ describe("a field converted", () => {
       await expect(
         runners.convert_column({
           job: claimed as JobRow,
+          making: unnoted,
           progress: () => {
             calls += 1;
             return calls >= 2

@@ -1,6 +1,6 @@
 # 0149 — An import taken up where it stopped
 
-- Status: Accepted
+- Status: Accepted; amended by 0168
 - Date: 2026-11-28
 - Relates to: 0064 (imports written as the file is read), 0008 (one
   event for an import)
