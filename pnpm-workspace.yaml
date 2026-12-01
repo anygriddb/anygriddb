@@ -22,7 +22,7 @@ savePrefix: ""
 # compromised releases are caught and pulled within that window. Minutes.
 minimumReleaseAge: 10080
 
-# Versions under a moderate advisory, wherever they come from, are lifted
+# Versions under an advisory, wherever they come from, are lifted
 # to the first fixed line, whose API is the same:
 # - glob 9 to 14.0.5 (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c), asked by
 #   @fastify/static and, through testcontainers, archiver-utils 5;
@@ -33,7 +33,8 @@ minimumReleaseAge: 10080
 #   `buffers`, a package that states no license; 0.12 reads archives
 #   without either (OPEN_SOURCE_POLICY.md, rule 6);
 # - @hono/node-server 2.0 to 2.1.5 (GHSA-jpvv-r467-5p4w, GHSA-qv5m-9pm6-hqp3),
-#   asked by the MCP transport, which converts /mcp's requests with it.
+#   asked by the MCP transport, which converts /mcp's requests with it;
+# - ws 8 to 8.22 (GHSA-37g9-w4hg-h9qr), asked by @fastify/websocket.
 # Older lines outside the advisories (glob 7, minimatch 3 and 5) stay.
 overrides:
   "glob@>=9.0.0 <14.0.6": "14.0.6"
@@ -41,6 +42,7 @@ overrides:
   "exceljs>uuid": "11.1.1"
   "exceljs>unzipper": "0.12.5"
   "@hono/node-server@>=2.0.0 <2.1.6": "2.1.6"
+  "ws@>=8.0.0 <8.23.0": "8.23.0"
 
 # exceljs reads an XLSX import as a stream: unzipper ends it before the last
 # parts are read when a sheet is parked in a temporary file first, and the
