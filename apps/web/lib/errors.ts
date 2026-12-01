@@ -152,6 +152,8 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   row_locked: msg`Row locked`,
   row_outside_rule: msg`This change would put the row outside what you can reach`,
   four_eyes: msg`Someone other than whoever took the last step must take this one`,
+  circuit_changed: msg`The table's status circuit changed while it was being copied. Try again`,
+  four_eyes_copied: msg`This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again`,
   meaning_required: msg`Say what the signature commits you to`,
   signature_in_app: msg`Sign this step in the application: a token cannot sign`,
   copy_under_rules: msg`Your field or row rules on this table hide part of it: copy it without its rows`,

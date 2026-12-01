@@ -9,7 +9,7 @@ import {
   buildDuplicateComments,
   buildDuplicateRows,
   buildDuplicateSelfLinks,
-  buildDuplicateStatus,
+  buildDuplicateStates,
   buildSequenceAfter,
   DUPLICATE_CHUNK,
   type CellValue,
@@ -34,6 +34,13 @@ import {
 import { demand } from "../access/declaration.js";
 import { runStatement, type Database } from "@anygriddb/db";
 import { runRows, withAudit } from "./audit-context.js";
+import {
+  circuitToCopy,
+  type CircuitCopy,
+  endCircuitCopy,
+  placeCopiedRows,
+  startCircuitCopy,
+} from "./circuit-copy.js";
 import { insertComputed } from "./computed.js";
 import {
   loadEngine,
@@ -371,6 +378,7 @@ async function copyRows(
     source: TableRow;
     engine: EngineCatalog;
     copyId: string;
+    circuit: CircuitCopy;
     /** The source's link fields, by the name each has in the copy. */
     links: ReadonlyMap<string, string>;
     total: number | null;
@@ -500,26 +508,33 @@ async function copyRows(
       }
     }
   }
-  // Each row's status last: a locked row takes no link. A signed row comes
-  // back locked, its signature staying with what was signed (ADR 0117).
+  // Each row's state last: a locked row takes no link.
   let signed = 0;
-  const statusAudit = { userId, tableId: input.copyId, source: "duplicate" };
-  const take = (step: "submit" | "lock", range: (typeof ranges)[number]) =>
-    withAudit(db, { ...statusAudit, action: step }, (tx) =>
-      runRows(
-        tx,
-        buildDuplicateStatus({
-          from: input.source.physicalName,
-          to: physical.physicalName,
-          step,
-          ...range,
-        }),
-      ),
+  let placed = "0";
+  for (;;) {
+    const states = await runStatement(
+      db,
+      buildDuplicateStates({
+        from: input.source.physicalName,
+        to: physical.physicalName,
+        first: input.circuit.opened.first,
+        after: placed,
+        upto: after,
+        limit: PAGE,
+      }),
     );
-  for (const range of ranges) {
-    await take("submit", range);
-    const [locked] = await take("lock", range);
-    signed += Number(locked?.signed ?? 0);
+    const last = states.at(-1);
+    if (!last) break;
+    placed = String(last.seq);
+    const { signed: without } = await placeCopiedRows(
+      db,
+      input.circuit,
+      states.map((row) => ({
+        seq: String(row.seq),
+        status: String(row.status),
+      })),
+    );
+    signed += without;
   }
   return signed;
 }
@@ -545,11 +560,11 @@ export function assertMayCopyRows(
 
 /**
  * Copies a table into the same base: stored and system columns, formulas,
- * outgoing links, and the lookups and rollups over them, plus the first
- * view's settings. With `withData`, rows and their links come too, audited
- * as inserts with source `duplicate`, with their dates, authors, and status:
- * a locked row is as locked in the copy, and a signed one comes locked,
- * without its signature. Attachment cells are left empty: a file belongs to
+ * outgoing links, and the lookups and rollups over them, its status
+ * circuit, plus the first view's settings. With `withData`, rows and their
+ * links come too, audited as inserts with source `duplicate`, with their
+ * dates, authors, and status: a row is as closed in the copy, and comes
+ * without its signature (ADR 0167). Attachment cells are left empty: a file belongs to
  * exactly one table.
  */
 export async function duplicateTable(
@@ -605,6 +620,12 @@ export async function duplicateTable(
     columns: stored.map(definitionOf),
   });
   input.onCreated?.(created.id);
+  const circuit = await startCircuitCopy(db, {
+    userId,
+    tableId: created.id,
+    source: "duplicate",
+    circuit: (await circuitToCopy(db, source.id)).given,
+  });
   // The copy lands beside its source, at the end of the same folder.
   if (source.folderId) {
     await moveTableToFolder(db, userId, {
@@ -704,18 +725,22 @@ export async function duplicateTable(
     );
   }
 
-  if (input.withData) {
-    const signaturesLeft = await copyRows(db, userId, {
-      source,
-      engine,
-      copyId: created.id,
-      links,
-      total,
-      onProgress: input.onProgress,
-    });
-    if (signaturesLeft > 0) return { id: created.id, signaturesLeft };
-  }
-  return { id: created.id };
+  const signaturesLeft = input.withData
+    ? await copyRows(db, userId, {
+        source,
+        engine,
+        copyId: created.id,
+        circuit,
+        links,
+        total,
+        onProgress: input.onProgress,
+      })
+    : 0;
+  await endCircuitCopy(db, circuit);
+  return {
+    id: created.id,
+    ...(signaturesLeft > 0 ? { signaturesLeft } : {}),
+  };
 }
 
 /**

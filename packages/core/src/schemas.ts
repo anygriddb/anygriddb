@@ -437,7 +437,7 @@ export const getTableCircuitInputSchema = z.object({
 export const listCircuitTemplatesInputSchema = z.object({});
 
 /** A key a circuit's state or step is stored under. */
-const circuitKeySchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
+export const circuitKeySchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 
 /**
  * A table's circuit as its editor saves it (ADR 0124, ADR 0130): its

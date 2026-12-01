@@ -182,6 +182,16 @@ export const ERRORS = {
     409,
     "Someone other than who took the last step must take this one",
   ],
+  /** A row is in a state the circuit read for its copy does not have. */
+  circuit_changed: [
+    409,
+    "The status circuit changed while its table was copied: try again",
+  ],
+  /** In a copy, who took the last step in the table copied is not known. */
+  four_eyes_copied: [
+    409,
+    "This row was copied, which does not say who took its last step",
+  ],
   /** A signature says what it commits its signer to. */
   meaning_required: [BAD, "A signature needs its meaning"],
   /** A signed step asks its signer's proof, which no token gives. */

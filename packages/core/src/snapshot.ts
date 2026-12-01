@@ -11,6 +11,8 @@ import { rollupFnSchema, settingsFromBefore } from "./field-config";
 import { filterGroupSchema } from "./filter";
 import { columnNameSchema, labelSchema } from "./names";
 import {
+  circuitDefinitionSchema,
+  circuitKeySchema,
   columnDefinitionSchema,
   descriptionSchema,
   importIdSchema,
@@ -28,8 +30,9 @@ import { trimRuns } from "./plain-text";
  * written and read one at a time, so a snapshot holds as many rows as the
  * instance's export and import ceilings allow. Versions 1 and 2 still
  * import. Version 4 (ADR 0117) is version 3 with each row's dates, authors,
- * and status: only what an instance writes for itself, a restore point or a
- * base's copy. It never leaves the instance, and is refused from a file.
+ * and status, and each table's circuit (ADR 0167): only what an instance
+ * writes for itself, a restore point or a base's copy. It never leaves the
+ * instance, and is refused from a file.
  */
 export const SNAPSHOT_KIND = "anygriddb.base" as const;
 export const SNAPSHOT_VERSION = 3 as const;
@@ -192,6 +195,12 @@ const snapshotTableSchema = z
      * only for a table whose rows have some.
      */
     comments: z.int().min(1).max(MAX_SNAPSHOT_COMMENTS).optional(),
+    /**
+     * Version 4: the table's status circuit, its made roles by their ids
+     * (ADR 0167). Written only when it is not the one a new table has, so
+     * that the version before reads the others.
+     */
+    circuit: circuitDefinitionSchema.optional(),
   })
   .strict();
 
@@ -322,11 +331,14 @@ export const baseSnapshotSchema = z
   })
   .strict()
   .superRefine((snapshot, context) => {
-    // Groups are an instance's own: only its own copy names them.
+    // Groups are an instance's own, and so are the roles a circuit's steps
+    // name: only its own copy has them.
     if (
       snapshot.version !== SNAPSHOT_KEPT_VERSION &&
       (snapshot.groups !== undefined ||
-        snapshot.tables.some((table) => table.groups !== undefined))
+        snapshot.tables.some(
+          (table) => table.groups !== undefined || table.circuit !== undefined,
+        ))
     ) {
       context.addIssue({ code: "custom", message: "Invalid snapshot" });
     }
@@ -469,7 +481,7 @@ const rowAuthorSchema = z
 /** What a row was when an instance copied it for itself (version 4). */
 export const snapshotRowStateSchema = z
   .object({
-    status: z.enum(["draft", "submitted", "locked", "signed"]),
+    status: circuitKeySchema,
     createdAt: rowInstantSchema,
     updatedAt: rowInstantSchema,
     createdBy: rowAuthorSchema,

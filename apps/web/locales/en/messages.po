@@ -543,8 +543,8 @@ msgstr "{0, plural, one {# row} other {# rows}}"
 
 #. placeholder {0}: report.signaturesLeft ?? 0
 #: lib/snapshot-report.ts
-msgid "{0, plural, one {# signed row came back locked, without its signature} other {# signed rows came back locked, without their signature}}"
-msgstr "{0, plural, one {# signed row came back locked, without its signature} other {# signed rows came back locked, without their signature}}"
+msgid "{0, plural, one {# signed row came without its signature} other {# signed rows came without their signature}}"
+msgstr "{0, plural, one {# signed row came without its signature} other {# signed rows came without their signature}}"
 
 #. placeholder {0}: plaintextSources.length
 #: components/admin/sources-tab.tsx
@@ -14165,8 +14165,8 @@ msgid "The base and its tables go to the trash: you can restore it from the home
 msgstr "The base and its tables go to the trash: you can restore it from the home page for {days} days. The schema {schema} stays in the external source."
 
 #: components/settings/restore-points.tsx
-msgid "The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, and members, kept on this instance for {days} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back locked, without its signature."
-msgstr "The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, and members, kept on this instance for {days} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back locked, without its signature."
+msgid "The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, status circuits, and members, kept on this instance for {days} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back without its signature, and stays as closed to changes as it was."
+msgstr "The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, status circuits, and members, kept on this instance for {days} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back without its signature, and stays as closed to changes as it was."
 
 #: components/settings/restore-points.tsx
 msgid "The base as it was on {date} can no longer be restored. The base itself is not changed."
@@ -14952,6 +14952,10 @@ msgstr "The table is read from its copy: it can no longer be changed in AnyGridD
 msgid "The table, its views, and the links to it go to the base's trash for {days} days."
 msgstr "The table, its views, and the links to it go to the base's trash for {days} days."
 
+#: lib/errors.ts
+msgid "The table's status circuit changed while it was being copied. Try again"
+msgstr "The table's status circuit changed while it was being copied. Try again"
+
 #: components/fields/formula-docs.ts
 msgid "The text in lower case."
 msgstr "The text in lower case."
@@ -15663,6 +15667,10 @@ msgstr "This row was changed outside AnyGridDB since it was sealed: take it back
 #: components/record/row-status.tsx
 msgid "This row was changed outside AnyGridDB since it was sealed."
 msgstr "This row was changed outside AnyGridDB since it was sealed."
+
+#: lib/errors.ts
+msgid "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
+msgstr "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
 
 #: lib/errors.ts
 msgid "This server version is not supported: PostgreSQL 13, MySQL 8.0.16, MariaDB 10.6, SQL Server 2017, Oracle 19c, or later"

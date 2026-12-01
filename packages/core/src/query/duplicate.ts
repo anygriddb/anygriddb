@@ -4,11 +4,12 @@
  * numbers at a time, without leaving it. A copied row keeps its sequence
  * number, which pairs it with its source row: the links between the
  * copied rows are found through it. It keeps its dates and authors, and
- * takes its status back by the recorded steps (ADR 0117).
+ * takes its state back by a recorded step (ADR 0117, 0167).
  */
 import { AppError } from "../errors";
 import { ownerCall } from "./ddl";
 import { assertIdentifier, quoteIdent, type ParameterizedSql } from "./params";
+import { MAX_READ_LIMIT } from "./read";
 
 /** Rows one statement copies: each is a transaction of its own. */
 export const DUPLICATE_CHUNK = 5_000;
@@ -22,16 +23,6 @@ const KEPT_STAMPS = [
   "ag_created_by",
   "ag_updated_by",
 ] as const;
-
-/** A step of a row's status, and the source rows that took it. */
-const STATUS_STEPS = {
-  submit: {
-    from: "draft",
-    to: "submitted",
-    reached: ["submitted", "locked", "signed"],
-  },
-  lock: { from: "submitted", to: "locked", reached: ["locked", "signed"] },
-} as const;
 
 function assertSeq(value: string): void {
   if (!SEQ.test(value)) throw new AppError("invalid_body");
@@ -123,26 +114,33 @@ export function buildSequenceAfter(input: {
 }
 
 /**
- * Moves the copied rows in (`after`, `upto`] one step toward the status of
- * their source row, under the transition the transaction asks for. A signed
- * row stops at locked: its signature stays with what was signed. Says how
- * many of those moved were signed.
+ * The next copied rows past `after`, up to `upto`, whose source row is no
+ * longer in the first state, with the state it is in (ADR 0167). A source
+ * row written since it was copied is left out: its state is that of other
+ * values.
  */
-export function buildDuplicateStatus(input: {
+export function buildDuplicateStates(input: {
   from: string;
   to: string;
-  step: keyof typeof STATUS_STEPS;
+  first: string;
   after: string;
   upto: string;
+  limit: number;
 }): ParameterizedSql {
   assertIdentifier(input.from, "table name");
   assertIdentifier(input.to, "table name");
   assertSeq(input.after);
   assertSeq(input.upto);
-  const step = STATUS_STEPS[input.step];
+  if (
+    !Number.isInteger(input.limit) ||
+    input.limit < 1 ||
+    input.limit > MAX_READ_LIMIT
+  ) {
+    throw new AppError("invalid_limit");
+  }
   return {
-    text: `with moved as (update ${quoteIdent(input.to)} d set "ag_status" = $1 from ${quoteIdent(input.from)} s where s."ag_seq" = d."ag_seq" and d."ag_seq" > $2::bigint and d."ag_seq" <= $3::bigint and d."ag_status" = $4 and s."ag_status" = any($5::text[]) returning s."ag_status" = 'signed' as "signed") select (count(*) filter (where "signed"))::int as "signed" from moved`,
-    values: [step.to, input.after, input.upto, step.from, [...step.reached]],
+    text: `select s."ag_seq"::text as "seq", s."ag_status" as "status" from ${quoteIdent(input.from)} s join ${quoteIdent(input.to)} d on d."ag_seq" = s."ag_seq" where s."ag_seq" > $1::bigint and s."ag_seq" <= $2::bigint and s."ag_status" <> $3 and d."ag_updated_at" = s."ag_updated_at" order by s."ag_seq" limit $4`,
+    values: [input.after, input.upto, input.first, input.limit],
   };
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCopiedStatus,
   buildPlacesInRange,
   buildPositionsAfter,
   buildRowIdsBySeq,
@@ -7,7 +8,6 @@ import {
   buildSnapshotForeignKeys,
   buildSnapshotJunction,
   buildSnapshotKeys,
-  buildSnapshotStatus,
   MAX_SNAPSHOT_LINK_PAIRS,
 } from "./snapshot-rows";
 
@@ -152,48 +152,26 @@ describe("a snapshot's rows, by sequence number", () => {
     expect(statement.text).toContain(`"ag_updated_by"::text as "updatedBy"`);
   });
 
-  it("moves rows one step of their status, and refuses any other step", () => {
-    const statement = buildSnapshotStatus({
+  it("takes copied rows from their first state to another", () => {
+    const move = {
       table: "t_tasks",
       seqs: ["1", "2"],
       from: "draft",
-      to: "submitted",
-    });
+      to: "approved",
+    };
+    const statement = buildCopiedStatus(move);
     expect(statement.text).toBe(
       `with moved as (update "t_tasks" set "ag_status" = $1 where "ag_seq" = any($2::bigint[]) and "ag_status" = $3 returning 1) select count(*)::int as "count" from moved`,
     );
-    expect(statement.values).toEqual(["submitted", ["1", "2"], "draft"]);
-    expect(
-      buildSnapshotStatus({
-        table: "t_tasks",
-        seqs: ["1"],
-        from: "submitted",
-        to: "locked",
-      }).values,
-    ).toEqual(["locked", ["1"], "submitted"]);
-    for (const [from, to] of [
-      ["draft", "locked"],
-      ["submitted", "submitted"],
-    ] as const) {
-      expect(() =>
-        buildSnapshotStatus({ table: "t_tasks", seqs: ["1"], from, to }),
-      ).toThrow();
+    expect(statement.values).toEqual(["approved", ["1", "2"], "draft"]);
+    for (const wrong of [
+      { to: "draft" },
+      { seqs: [] },
+      { seqs: ["x"] },
+      { seqs: Array.from({ length: MAX_SNAPSHOT_LINK_PAIRS + 1 }, () => "1") },
+      { table: 'x"; drop' },
+    ]) {
+      expect(() => buildCopiedStatus({ ...move, ...wrong })).toThrow();
     }
-    expect(() =>
-      buildSnapshotStatus({
-        table: "t_tasks",
-        seqs: [],
-        from: "draft",
-        to: "submitted",
-      }),
-    ).toThrow();
-    expect(() =>
-      buildSnapshotStatus({
-        table: "t_tasks",
-        seqs: ["x"],
-        from: "draft",
-        to: "submitted",
-      }),
-    ).toThrow();
   });
 });

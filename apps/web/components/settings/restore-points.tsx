@@ -116,7 +116,7 @@ export function RestorePoints({
       title={t`Restore points`}
       description={
         listed.data
-          ? t`The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, and members, kept on this instance for ${{ days: listed.data.keepDays }} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back locked, without its signature.`
+          ? t`The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, status circuits, and members, kept on this instance for ${{ days: listed.data.keepDays }} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back without its signature, and stays as closed to changes as it was.`
           : undefined
       }
     >
