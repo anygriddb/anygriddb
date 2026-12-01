@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+## 0.18.3 - 2026-12-01
+
+**Nothing to do before or after upgrading.** Two things to look for are
+below: what an interrupted task left, and imports that were tried again.
+
 ### Fixed
 
 - A copy, a restore or an import that makes a base, or a table's copy,
