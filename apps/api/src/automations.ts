@@ -1037,6 +1037,11 @@ export async function runAutomation(
     row = page.rows[0] ?? null;
     if (!row) return log("skipped", [], "No row");
   }
+  // A row rule is held to the table's rows, and this one has left it:
+  // nothing says whether its author could read it.
+  if (context.deleted && own.engine.access?.rowFilter(own.table.id)) {
+    return log("skipped", [], "No row");
+  }
   const collaborators = await listCollaborators(deps.db, own.table.baseId);
   const people = new Map(
     collaborators.map((person) => [person.id, person.displayName]),
@@ -1442,7 +1447,9 @@ export async function runAutomation(
 
 /**
  * A deleted row's values as the trail kept them (`old_value`), by field,
- * as text: a row of AnyGridDB's own tables. A client's row gives none.
+ * as text: a row of AnyGridDB's own tables. A client's row gives none. The
+ * trail holds every field: one hidden from the engine's reader, or shown
+ * to them on some rows only (ADR 0144), gives nothing.
  */
 async function deletedValues(
   db: Database,
@@ -1459,8 +1466,15 @@ async function deletedValues(
   if (!old || typeof old !== "object") return {};
   const before = old as Record<string, unknown>;
   const values: Record<string, string> = {};
+  const { access } = engine;
   for (const column of engine.table.columns) {
     if (!(column.name in before)) continue;
+    if (
+      access?.hidden(engine.table.id, column.name) ||
+      access?.shownOn?.(engine.table.id, column.name)
+    ) {
+      continue;
+    }
     const value = before[column.name];
     // The trail holds a document as the object or the list it is.
     values[column.name] =

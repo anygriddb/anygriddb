@@ -40,6 +40,11 @@ first.
   Nobody was told. When someone else takes them, those who run the bases
   are told in the app. **Look at the change trail for bases an
   administrator took this way.**
+- An automation that runs when a row is deleted gives nothing its author
+  could not read: not a field hidden from them, or shown to them on some
+  rows only. It does nothing for an author held to some rows, since a
+  deleted row can no longer be compared with their rule. **Look at what
+  such automations of people with field or row rules wrote or sent.**
 
 ## 0.20.2 - 2026-12-04
 
