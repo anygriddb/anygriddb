@@ -20,6 +20,14 @@ first.
   twice, and any task could end, or be kept running, by the one it had
   replaced. An import into a client's table may still end the batch it
   was writing.
+- "Try again" finishes an import that stopped, for as long as its task is
+  listed. Two hours after it was sent, its file was gone: dropping it
+  again, as the message said to, added twice the lines already in. The
+  file is now kept while it may be read, a week by default instead of
+  two hours for an import that may be tried again (ADR 0169), and no
+  longer for the others. An import that waits or runs for more than two
+  hours no longer loses its file. Once it is gone, the message says to
+  leave out the lines already added.
 - The Airtable token of an import leaves its task when the instance
   stops in the middle of it, as when it ends.
 

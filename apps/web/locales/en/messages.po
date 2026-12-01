@@ -14375,6 +14375,10 @@ msgstr "The field's menu: move it, set its width, sort"
 msgid "The fields were up to date"
 msgstr "The fields were up to date"
 
+#: lib/errors.ts
+msgid "The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any"
+msgstr "The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any"
+
 #: components/fields/field-editor.tsx
 msgid "The filter of these views will no longer apply, and they will show no rows until it is corrected: {views}."
 msgstr "The filter of these views will no longer apply, and they will show no rows until it is corrected: {views}."

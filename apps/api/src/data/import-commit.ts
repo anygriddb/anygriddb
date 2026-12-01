@@ -41,6 +41,7 @@ import {
   dropStagedUpload,
   keepStagedUpload,
   stageUploadFile,
+  stillKept,
 } from "./staged-uploads.js";
 
 const IMPORT_TTL_SECONDS = ceilingOf("retention.staged_import_seconds");
@@ -111,7 +112,7 @@ export async function loadStagedImport(
         .where("id", "=", id)
         .where("userId", "=", userId)
         .where("kind", "=", "import")
-        .where("expiresAt", ">", new Date())
+        .where(stillKept())
         .executeTakeFirst()
     : undefined;
   const shape = shapeSchema.safeParse(row?.meta);

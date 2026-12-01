@@ -13,6 +13,7 @@ import type { Database, JobRow } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { stageImport } from "./data/import-commit.js";
+import { dropStagedUpload, purgeStagedUploads } from "./data/staged-uploads.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { DiskStore } from "./files/index.js";
 import { jobRunners } from "./job-runners.js";
@@ -166,6 +167,86 @@ describe("an import job taken up where it stood", () => {
     const kept = await rowsOf(physical);
     expect(kept).toHaveLength(LINES);
     expect(new Set(kept).size).toBe(LINES);
+  });
+
+  /** Hours after its file was sent: its deadline is past. */
+  const hoursLater = (job: JobRow) =>
+    db
+      .updateTable("stagedUploads")
+      .set({ expiresAt: new Date(Date.now() - 3_600_000) })
+      .where("id", "=", (job.input as { importId: string }).importId)
+      .execute();
+  const fail = (job: JobRow) =>
+    db
+      .updateTable("jobs")
+      .set({ status: "failed" })
+      .where("id", "=", job.id)
+      .execute();
+  const rerun = async (job: JobRow) =>
+    runners.import({
+      job: await db
+        .updateTable("jobs")
+        .set((eb) => ({
+          status: "running",
+          attempts: eb("attempts", "+", 1),
+        }))
+        .where("id", "=", job.id)
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+      making: unnoted,
+      progress: async () => undefined,
+    });
+
+  it("still has its file hours later, whatever was purged meanwhile", async () => {
+    const { job, physical } = await importOf("Later", titles(), false);
+    await stopAfterTwo(job);
+    await fail(job);
+    await hoursLater(job);
+    await purgeStagedUploads(db, files, () => undefined);
+
+    const outcome = await rerun(job);
+    expect(outcome.result).toMatchObject({ inserted: LINES, failed: 0 });
+    const kept = await rowsOf(physical);
+    expect(kept).toHaveLength(LINES);
+    expect(new Set(kept).size).toBe(LINES);
+  });
+
+  it.each([
+    ["Gone", (id: string) => dropStagedUpload(db, files, id)],
+    [
+      "Lost",
+      // Its line is there, and the store has lost the file.
+      async (id: string) => {
+        const { fileKey } = await db
+          .selectFrom("stagedUploads")
+          .select("fileKey")
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow();
+        await files.delete(fileKey);
+      },
+    ],
+  ])("says what to leave out once its file is %s", async (name, lose) => {
+    const { job, physical } = await importOf(name, titles(), false);
+    await stopAfterTwo(job);
+    await fail(job);
+    await lose((job.input as { importId: string }).importId);
+
+    // It kept what it had: the failure says so, with what it was.
+    const failure = await rerun(job).catch((error: unknown) => error);
+    expect(
+      failure instanceof JobStoppedAfter ? failure.failure : failure,
+    ).toMatchObject({ code: "import_file_gone" });
+    expect(await rowsOf(physical)).toHaveLength(1_000);
+    const after = await db
+      .selectFrom("jobs")
+      .selectAll()
+      .where("id", "=", job.id)
+      .executeTakeFirstOrThrow();
+    expect(after.checkpoint).toMatchObject({
+      resumable: false,
+      lines: { inserted: 1_000 },
+    });
+    expect(jobCanRetry({ ...after, status: "failed" })).toBe(false);
   });
 
   it("by key, starts over, and each line finds the row it wrote", async () => {

@@ -274,7 +274,23 @@ const runImport =
       await noteRun(tx, job, checkpoint);
     };
     await note(checkpoint, deps.db);
-    const staged = await loadStagedImport(deps.db, input.importId, userId);
+    // Taken up again, "drop the file again" would add its lines twice.
+    const fileGone = async (error: unknown): Promise<never> => {
+      if (
+        saved &&
+        error instanceof AppError &&
+        error.code === "unknown_import"
+      ) {
+        await note({ ...checkpoint, resumable: false }, deps.db);
+        throw new AppError("import_file_gone", { cause: error });
+      }
+      throw error;
+    };
+    const staged = await loadStagedImport(
+      deps.db,
+      input.importId,
+      userId,
+    ).catch(fileGone);
     // Field and row rules may have changed since the job was queued.
     const { engine } = await readerEngine(deps.db, table.id, {
       userId,
@@ -295,7 +311,7 @@ const runImport =
     try {
       // The file is read from local disk as rows are written (ADR 0064).
       const path = join(folder.path, "upload");
-      await copyStagedImport(deps.db, deps.files, staged, path);
+      await copyStagedImport(deps.db, deps.files, staged, path).catch(fileGone);
       const maxRows = await importCeiling(deps.db, deps.rowsFixed);
       const source: ImportSource = {
         headers: staged.shape.headers,
