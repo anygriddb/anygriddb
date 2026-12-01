@@ -63,6 +63,7 @@ import type { ReadBudget } from "../read-budget.js";
 import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
 import { updateExternalRows } from "../sources/writes.js";
 import { addColumn, insertTable, setPrimaryColumn } from "./schema-ops.js";
+import { closedStates } from "./status-circuits.js";
 import { createView } from "./views.js";
 
 /**
@@ -750,8 +751,8 @@ export async function duplicateTable(
 
 /**
  * Adds a copy of a stored or formula column right after it. Stored values
- * are copied with audited updates; locked and signed rows keep an empty
- * cell and are counted in `skipped`.
+ * are copied with audited updates; rows in a state that does not take the
+ * new field keep an empty cell and are counted in `skipped`.
  */
 export async function duplicateColumn(
   db: Database,
@@ -811,13 +812,14 @@ export async function duplicateColumn(
     return { name: created.name, skipped };
   }
   const target = await loadEngine(db, table.id, () => true);
+  const closed = await closedStates(db, table.id, { fields: [created.name] });
   await readAll(db, engine, [column.name], async (page) => {
     const updates = page.flatMap((row) => {
       const cell = toCell(row[column.name]);
       if (cell === null || (Array.isArray(cell) && cell.length === 0)) {
         return [];
       }
-      if (row.ag_status === "locked" || row.ag_status === "signed") {
+      if (closed.has(String(row.ag_status))) {
         skipped += 1;
         return [];
       }

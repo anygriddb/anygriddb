@@ -26,13 +26,14 @@ import { sql as sqlTag } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import { liveTable } from "./live.js";
 import {
-  assertWritable,
+  assertOpen,
   changeJunctionSide,
   changeKeySide,
   leaveParents,
   linkMapOf,
   type LinkWriter,
 } from "./row-links.js";
+import { closedStates } from "./status-circuits.js";
 import {
   assertOwnRowsStayInRule,
   guardingLongJoins,
@@ -252,22 +253,30 @@ export async function addRelation(
   }
 }
 
-async function assertDraft(
+/**
+ * Locks the row whose field changes and refuses it in a state that closes
+ * that field. A row just made is linked in its first state.
+ */
+async function assertTakesLinks(
   tx: AuditTx,
-  physicalName: string,
-  rowId: string,
+  input: {
+    tableId: string;
+    physicalName: string;
+    rowId: string;
+    field: string;
+    born: boolean;
+  },
 ): Promise<void> {
   const rows = await runRows(
     tx,
-    buildReadStatus({ table: physicalName, id: rowId }),
+    buildReadStatus({ table: input.physicalName, id: input.rowId }),
   );
   const status = rows[0]?.ag_status;
   if (typeof status !== "string") {
     throw new AppError("no_row");
   }
-  if (status === "locked" || status === "signed") {
-    throw new AppError("row_locked");
-  }
+  const act = { fields: [input.field] };
+  assertOpen(status, await closedStates(tx, input.tableId, act, input.born));
 }
 
 /** The list a row's links become once `change` is applied to them. */
@@ -287,8 +296,8 @@ type LinkDelta = { add: readonly string[]; remove: readonly string[] };
  * foreign keys of the other rows, so their audit trail and locks apply;
  * many-to-many rewrites the junction and audits the change by hand, since
  * a junction has no row trigger. A row on the other side that shows a link
- * added or removed is asked too: refused when locked or signed, and the
- * change is written in its history, as a delete does (`row-links.ts`).
+ * added or removed is asked too: refused in a state that closes the
+ * field there, and the change is written in its history, as a delete does (`row-links.ts`).
  */
 export async function setLinks(
   db: Database,
@@ -359,7 +368,13 @@ export async function setLinks(
               throw new AppError("unknown_row");
             }
           }
-          await assertDraft(tx, input.physicalName, input.rowId);
+          await assertTakesLinks(tx, {
+            tableId: input.tableId,
+            physicalName: input.physicalName,
+            rowId: input.rowId,
+            field: input.column.name,
+            born: input.deferRule === true,
+          });
           if (relation.kind === "one_to_many") {
             if (!relation.fkColumn) {
               throw new AppError("invalid_relation");
@@ -456,8 +471,11 @@ export async function setLinks(
                 }),
               );
               const leaving = new Map<string, string[]>();
+              const closed = await closedStates(tx, target.id, {
+                fields: [relation.fkColumn],
+              });
               for (const row of moving) {
-                assertWritable(row.ag_status);
+                assertOpen(row.ag_status, closed);
                 if (typeof row.key === "string" && row.key !== input.rowId) {
                   leaving.set(row.key, [
                     ...(leaving.get(row.key) ?? []),

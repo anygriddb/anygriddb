@@ -48,6 +48,13 @@ first.
   Nobody was told. When someone else takes them, those who run the bases
   are told in the app. **Look at the change trail for bases an
   administrator took this way.**
+- The links of a row follow its table's own status circuit, as its
+  values do. A many-to-many link of a row whose state takes no change
+  could be added or removed, from either side, unless that state was
+  Locked or Signed; and a row linked to one could be deleted, which took
+  the link away. Deleting it is refused, and restoring one leaves such a
+  link out and counts it. **Look at the history of rows in a sealed state
+  of a circuit of your own.**
 - An automation that runs when a row is deleted gives nothing its author
   could not read: not a field hidden from them, or shown to them on some
   rows only. It does nothing for an author held to some rows, since a

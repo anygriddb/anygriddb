@@ -21,6 +21,7 @@ import {
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { runRows, type AuditTx } from "./audit-context.js";
+import { closedStates, type ClosedStates } from "./status-circuits.js";
 
 /** Marker of a post-delete event: the many-to-many links of the row. */
 const JUNCTIONS_KEPT = "__ag_m2m";
@@ -104,8 +105,9 @@ export function isLinkMarker(value: unknown): boolean {
   );
 }
 
-export function assertWritable(status: unknown): void {
-  if (status === "locked" || status === "signed") {
+/** Refuses a row in a state its table's circuit closes (`closedStates`). */
+export function assertOpen(status: unknown, closed: ClosedStates): void {
+  if (typeof status === "string" && closed.has(status)) {
     throw new AppError("row_locked");
   }
 }
@@ -272,8 +274,8 @@ async function recordLinkChanges(
 
 /**
  * A link of `rowId` in a junction about to be added or removed, as the rows
- * on the other side show it. Refused when one of them is locked or signed;
- * otherwise written in their own history. A row that shows nothing of the
+ * on the other side show it. Refused when one of them is in a state that
+ * closes that field; otherwise written in their own history. A row that shows nothing of the
  * link (the target of a one-way link) is not asked.
  */
 export async function changeJunctionSide(
@@ -290,7 +292,10 @@ export async function changeJunctionSide(
   );
   if (others.length === 0) return;
   const statuses = await lockedStatuses(tx, junction.other, others);
-  for (const status of statuses.values()) assertWritable(status);
+  const closed = await closedStates(tx, junction.otherTableId, {
+    fields: [junction.otherField],
+  });
+  for (const status of statuses.values()) assertOpen(status, closed);
   const lists = await junctionLists(tx, junction, others);
   const adding = new Set(added);
   await recordLinkChanges(
@@ -329,7 +334,10 @@ export async function changeKeySide(
   );
   if (parents.length === 0) return;
   const statuses = await lockedStatuses(tx, key.physical, parents);
-  for (const status of statuses.values()) assertWritable(status);
+  const closed = await closedStates(tx, key.tableId, {
+    fields: [key.inverseField],
+  });
+  for (const status of statuses.values()) assertOpen(status, closed);
   for (const parent of parents) {
     const siblings = await runRows(
       tx,
@@ -368,7 +376,10 @@ export async function leaveParents(
   const ids = [...leaving.keys()];
   if (ids.length === 0) return;
   const statuses = await lockedStatuses(tx, parents.physical, ids);
-  for (const status of statuses.values()) assertWritable(status);
+  const closed = await closedStates(tx, parents.tableId, {
+    fields: [parents.field],
+  });
+  for (const status of statuses.values()) assertOpen(status, closed);
   for (const [parent, moved] of leaving) {
     const siblings = await runRows(
       tx,
@@ -392,7 +403,7 @@ export async function leaveParents(
 /**
  * Takes a row about to be deleted out of the rows linked to it, in the
  * delete's transaction. Refused while one of them that shows the link is
- * locked or signed: its content would change. A row that shows nothing of
+ * in a state that closes it: its content would change. A row that shows nothing of
  * the link (the target of a one-way link) is not asked.
  */
 export async function detachLinks(
@@ -415,7 +426,10 @@ export async function detachLinks(
     );
     const others = rows.filter((row) => String(row.id) !== rowId);
     if (others.length === 0) continue;
-    for (const row of others) assertWritable(row.ag_status);
+    const closed = await closedStates(tx, holder.tableId, {
+      fields: [holder.column],
+    });
+    for (const row of others) assertOpen(row.ag_status, closed);
     const ids = others.map((row) => String(row.id));
     await underTable(tx, holder.tableId, who.tableId, () =>
       runRows(
@@ -720,8 +734,11 @@ export async function planOwnKeys(
         for (const row of found) open.add(String(row.id));
       } else {
         const statuses = await lockedStatuses(tx, key.physical, asked);
+        const refusing = await closedStates(tx, key.tableId, {
+          fields: [key.inverseField],
+        });
         for (const [id, status] of statuses) {
-          (status === "locked" || status === "signed" ? closed : open).add(id);
+          (refusing.has(status) ? closed : open).add(id);
         }
       }
     }
@@ -801,9 +818,10 @@ export async function reattachLinks(
       ),
     );
     const empty = rows.filter((row) => row.key === null);
-    const free = empty.filter(
-      (row) => row.ag_status !== "locked" && row.ag_status !== "signed",
-    );
+    const refusing = await closedStates(tx, holder.tableId, {
+      fields: [holder.column],
+    });
+    const free = empty.filter((row) => !refusing.has(String(row.ag_status)));
     refused += empty.length - free.length;
     if (free.length === 0) continue;
     await underTable(tx, holder.tableId, who.tableId, () =>
@@ -836,10 +854,13 @@ export async function reattachLinks(
       present = new Set(alive);
     } else {
       const statuses = await lockedStatuses(tx, junction.other, saved.ids);
+      const refusing = await closedStates(tx, junction.otherTableId, {
+        fields: [junction.otherField],
+      });
       present = new Set(statuses.keys());
       alive = [];
       for (const [id, status] of statuses) {
-        if (id !== rowId && (status === "locked" || status === "signed")) {
+        if (id !== rowId && refusing.has(status)) {
           refused += 1;
         } else {
           alive.push(id);

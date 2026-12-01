@@ -28,7 +28,6 @@ import {
 import { withAudit } from "./audit-context.js";
 import { loadEngine } from "./engine.js";
 import {
-  deleteRows,
   insertRows,
   restoreRows,
   updateRows,
@@ -463,6 +462,25 @@ describe("an upgrade of an instance whose row numbers ran out", () => {
     }
   }
 
+  /**
+   * Deletes a row as that version did, under the trail's trigger: today's
+   * service reads what the catalog of that version does not have.
+   */
+  const remove = (
+    db: Database,
+    table: { id: string; physicalName: string; context: WriteContext },
+    rowId: string,
+  ) =>
+    withAudit(
+      db,
+      { userId: table.context.userId, tableId: table.id },
+      async (tx) => {
+        await sql`delete from ${sql.table(table.physicalName)} where "id" = ${rowId}`.execute(
+          tx,
+        );
+      },
+    );
+
   /** Everything a table holds, and whether anything rewrote its rows. */
   async function fingerprint(db: Database, physical: string) {
     const { rows } = await sql<{ print: string }>`
@@ -501,7 +519,7 @@ describe("an upgrade of an instance whose row numbers ran out", () => {
         "gone",
         "second",
       ]);
-      await deleteRows(db, hit.context, [gone ?? ""]);
+      await remove(db, hit, gone ?? "");
       // One far row deleted: it comes back from the trail after the repair.
       const farGone = await withAudit(
         db,
@@ -534,7 +552,7 @@ describe("an upgrade of an instance whose row numbers ran out", () => {
         "lock",
         "sign",
       ]);
-      await deleteRows(db, hit.context, [farGone ?? ""]);
+      await remove(db, hit, farGone ?? "");
       await sql`select setval(pg_get_serial_sequence(${`"${hit.physicalName}"`}, 'ag_seq'), ${FAR}::bigint)`.execute(
         db,
       );

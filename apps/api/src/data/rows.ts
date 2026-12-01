@@ -63,10 +63,14 @@ import {
   type AuditContext,
   type AuditTx,
 } from "./audit-context.js";
-import { CIRCUIT_SOURCE, loadTableCircuit } from "./status-circuits.js";
+import {
+  CIRCUIT_SOURCE,
+  closedStates,
+  loadTableCircuit,
+} from "./status-circuits.js";
 import { sourcePools } from "../sources/pools.js";
 import {
-  assertWritable,
+  assertOpen,
   detachLinks,
   hasLinks,
   isLinkMarker,
@@ -1309,12 +1313,13 @@ export async function updateRows(
       context.physicalName,
       statements.map((item) => item.rowId),
     );
+    const closed = await closedStates(tx, context.tableId, { fields: [] });
     for (const item of statements) {
       const status = statuses.get(item.rowId.toLowerCase());
       if (status === undefined) {
         throw new AppError("no_row");
       }
-      assertWritable(status);
+      assertOpen(status, closed);
     }
     await assertStoredNow(tx, engine, context.physicalName, updates);
     await assertAsSeen(tx, engine, updates);
@@ -1410,12 +1415,13 @@ export async function moveRows(
       rowIds.length,
     );
     const statuses = await lockRows(tx, context.physicalName, rowIds);
+    const closed = await closedStates(tx, context.tableId, { fields: [] });
     for (const rowId of rowIds) {
       const status = statuses.get(rowId.toLowerCase());
       if (status === undefined) {
         throw new AppError("no_row");
       }
-      assertWritable(status);
+      assertOpen(status, closed);
     }
     const moved = await runRows(
       tx,
@@ -1427,7 +1433,7 @@ export async function moveRows(
 
 /**
  * Deletes rows. What they were linked to is changed here, under each linked
- * row's own table and refused when one is locked or signed (`row-links.ts`),
+ * row's own table and refused in a state that closes it (`row-links.ts`),
  * and kept in the same transaction for a restore.
  */
 export async function deleteRows(
@@ -1441,8 +1447,9 @@ export async function deleteRows(
     auditContext(context),
     async (tx) => {
       const touched = new Set<string>();
+      const closed = await closedStates(tx, context.tableId, { delete: true });
       for (const rowId of rowIds) {
-        assertWritable(await lockRow(tx, context.physicalName, rowId));
+        assertOpen(await lockRow(tx, context.physicalName, rowId), closed);
         const detached = await detachLinks(tx, context, map, rowId);
         for (const id of detached.touched) touched.add(id);
         readId(
