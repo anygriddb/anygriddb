@@ -8,8 +8,11 @@ first.
 
 ## Unreleased
 
-**Nothing to do before or after upgrading. Upgrade soon** (see
-Security).
+## 0.18.2 - 2026-12-01
+
+**Nothing to do before upgrading. Upgrade soon** (see Security). **After
+it, make a restore point of each base that has a table with its own
+status circuit** (see Fixed).
 
 ### Security
 
@@ -22,8 +25,8 @@ Security).
 
 - A base with a table that has its own status circuit can be copied, and
   a restore point made of it. Both failed as soon as one row was in a
-  state the Compliance circuit does not have: **if a base has such a
-  circuit, look at when its last restore point was made, and make one.**
+  state the Compliance circuit does not have: **look at when the last
+  restore point of such a base was made.**
 - A table's copy, a base's copy, and a restore point keep each table's
   status circuit, and each row in its state (ADR 0167). A table copied
   with its rows followed the Compliance circuit, and its rows in any
