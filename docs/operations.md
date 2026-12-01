@@ -399,6 +399,11 @@ away a role, an invitation, and the members' list ask a person.
 | A table copied with its rows                                          | `schema.manage`, `data.export`, and no field or row rule there          |
 | A base copied, or a restore point read back as a new base             | `base.manage`, `data.export`                                            |
 
+Each reads through the roles that give the export, and no other: what
+someone reads through another role stays in the application (ADR 0179).
+For a token, that covers files, comments, row counts, a base's activity
+and the trash as well as rows; for an automation, its conditions.
+
 Within the reader's own reach on purpose: the grid's copy, a printed row, a
 field copied with its values (hidden under column rules until opened), the
 application's API console, dashboards, a notification's mail.

@@ -36,6 +36,7 @@ import {
   guardBase,
   handle,
 } from "./guard.js";
+import { readingBindings } from "../auth/access.js";
 import { asking, t } from "./init.js";
 import type { Context } from "./context.js";
 
@@ -252,7 +253,7 @@ export const dashboardsRouter = t.router({
           {
             widget,
             userId: user.id,
-            bindings,
+            bindings: readingBindings(ctx.tokenScope, bindings),
             timeZone:
               typeof ctx.req.headers["x-timezone"] === "string"
                 ? ctx.req.headers["x-timezone"]

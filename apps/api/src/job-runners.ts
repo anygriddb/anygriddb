@@ -26,6 +26,7 @@ import {
   roleFor,
   roleGrants,
   trashPurgeJobInputSchema,
+  takingOut,
 } from "@anygriddb/core";
 import {
   type Declaration,
@@ -402,7 +403,7 @@ const runExport =
     // the file rather than serving what it now hides.
     const rulesPrint = await readerRulesPrint(
       deps.db,
-      { userId, bindings },
+      { userId, bindings: takingOut(bindings) },
       table.id,
     );
     // Written to a local file as the rows are read, then streamed to the

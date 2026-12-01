@@ -1,7 +1,7 @@
 # 0129 — Rows leave a base by an export, and a token by its own permission
 
 - Status: Accepted; superseded in part by 0131 (a role without a token's
-  way in takes nothing away)
+  way in takes nothing away); amended by 0179
 - Date: 2026-11-25
 - Amends: 0127 (its permissions gain `api.access`), 0128 (what a role
   without the export still took out)

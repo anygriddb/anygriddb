@@ -14,6 +14,7 @@ import {
   roleFor,
   type ViewConfig,
   withRequiredFormFields,
+  takingOut,
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -63,10 +64,11 @@ export async function openShare(
   ) {
     throw new AppError("unknown_share");
   }
-  // A share shows what its creator may read, under their field and row rules.
+  // A share shows what its creator may take out, under their field and
+  // row rules; a form's shows no row.
   const loaded = await readerEngine(deps.db, resolved.table.id, {
     userId: resolved.share.createdBy,
-    bindings,
+    bindings: kind === "form" ? bindings : takingOut(bindings),
   });
   const engine = loaded.engine;
   const names = engine.table.columns

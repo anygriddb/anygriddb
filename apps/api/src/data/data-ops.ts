@@ -30,6 +30,7 @@ import {
   ROLLUP_FNS,
   type RollupFn,
   ceilingOf,
+  takingOut,
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import { runStatement, type Database } from "@anygriddb/db";
@@ -547,8 +548,9 @@ async function copyRows(
 /**
  * Whether someone may copy a table with its rows. Copying them takes them
  * out of the table, an export; and the copy carries no field or row rule,
- * so it is refused to whom such rules apply there. Asked when the copy is
- * asked for, and again when the job runs.
+ * so it is refused to whom such rules apply there, in the roles that let
+ * them export. Asked when the copy is asked for, and again when the job
+ * runs.
  */
 export function assertMayCopyRows(
   reader: { userId: string; bindings: readonly Binding[] },
@@ -558,7 +560,8 @@ export function assertMayCopyRows(
     effectiveTableRole(reader.bindings, table.id, table.baseId),
     "data.export",
   );
-  if (tableRules(reader.bindings, table.id, table.baseId)?.narrows) {
+  const out = takingOut(reader.bindings);
+  if (tableRules(out, table.id, table.baseId)?.narrows) {
     throw new AppError("copy_under_rules");
   }
 }

@@ -15,6 +15,18 @@ first.
   does is answered `access_denied`: do it from the table's screens. What
   such tokens made still runs: **look at your tables' automations and
   webhooks.** The REST API and MCP are not concerned.
+- **Files, prints, links, calendars, webhooks, automations and tokens
+  hold only what a role with the export lets out** (ADR 0179). For
+  someone who reads more through another role, they held all of it. A
+  file made before for someone in that case is no longer served: export
+  it again. A script is refused a table its author may not export, and
+  a table's rows are not copied for someone whose exporting roles show
+  only part of them. A token reads files, comments, the trash, a base's
+  activity and row counts the same way, and an automation's conditions
+  read no more than it may take out.
+  **Look at the public links, calendars and webhooks of people who hold
+  a role without the export beside one with it.** Nothing changes for
+  someone whose roles all export.
 
 ### Fixed
 

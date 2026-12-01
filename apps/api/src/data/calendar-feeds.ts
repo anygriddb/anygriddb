@@ -20,6 +20,7 @@ import {
   normalizeViewConfig,
   viewFilter,
   ceilingOf,
+  takingOut,
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -196,7 +197,7 @@ export async function calendarFeedDocument(
   }
   const { engine } = await readerEngine(db, view.tableId, {
     userId: feed.userId,
-    bindings: view.bindings,
+    bindings: takingOut(view.bindings),
   });
   const config = normalizeViewConfig(view.config, "calendar");
   const kinds = new Map(

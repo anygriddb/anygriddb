@@ -32,6 +32,7 @@ import {
   writeTeamsMessage,
   jsonCellText,
   ceilingOf,
+  takingOut,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
 import type { AutomationRow, Database, DB } from "@anygriddb/db";
@@ -44,6 +45,7 @@ import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import type { KeyRing } from "./auth/key-ring.js";
 import { type ScriptSecret, scriptHost } from "./automation-scripts/host.js";
 import { ScriptFailure, ScriptRunner } from "./automation-scripts/sandbox.js";
+import { readerEngine } from "./data/acl.js";
 import { withAudit, type AuditTx } from "./data/audit-context.js";
 import { loadEngine, type TableRow } from "./data/engine.js";
 import { loadTableCircuit } from "./data/status-circuits.js";
@@ -778,6 +780,22 @@ async function creatorEngine(
 }
 
 /**
+ * What reads a table's values for an automation that takes values out:
+ * its author's roles that let rows out, and no other (ADR 0129). One
+ * whose values stay where they are reads as its author does.
+ */
+async function valuesEngine(
+  db: Database,
+  userId: string,
+  scope: RowScope,
+  out: boolean,
+): Promise<EngineCatalog> {
+  if (!out) return scope.engine;
+  const bindings = takingOut(await authorBindings(db, userId));
+  return (await readerEngine(db, scope.table.id, { userId, bindings })).engine;
+}
+
+/**
  * The automation's author as the public API's operations take a caller:
  * their roles as they are now, and nothing of Administration, whoever
  * they are.
@@ -1017,20 +1035,17 @@ export async function runAutomation(
   const creatorId = automation.createdBy;
   const own = await creatorEngine(deps.db, creatorId, automation.tableId);
   if (!own) return log("failed", [], "Access denied");
-  if (
-    !(await authorExports(
-      deps.db,
-      creatorId,
-      tablesTakenOut(parsed.actions, automation.tableId),
-    ))
-  ) {
+  const takenOut = tablesTakenOut(parsed.actions, automation.tableId);
+  if (!(await authorExports(deps.db, creatorId, takenOut))) {
     return log("failed", [], "Access denied");
   }
+  const out = takenOut.length > 0;
+  const readEngine = await valuesEngine(deps.db, creatorId, own, out);
   let row: RowRecord | null = null;
   if (context.rowId && !context.deleted) {
     const page = await readPage(
       deps.db,
-      own.engine,
+      readEngine,
       { rowIds: [context.rowId], limit: 1, timeZone: "UTC", me: creatorId },
       { total: false },
     );
@@ -1039,7 +1054,7 @@ export async function runAutomation(
   }
   // A row rule is held to the table's rows, and this one has left it:
   // nothing says whether its author could read it.
-  if (context.deleted && own.engine.access?.rowFilter(own.table.id)) {
+  if (context.deleted && readEngine.access?.rowFilter(own.table.id)) {
     return log("skipped", [], "No row");
   }
   const collaborators = await listCollaborators(deps.db, own.table.baseId);
@@ -1053,7 +1068,7 @@ export async function runAutomation(
     )?.id;
   };
   const values = {
-    ...templateValues(own.engine, row, people, {
+    ...templateValues(readEngine, row, people, {
       table: own.table.name,
       recordUrl: `${deps.webOrigin}/b/${own.table.baseId}/t/${own.table.id}?row=${context.rowId ?? ""}`,
     }),
@@ -1062,7 +1077,7 @@ export async function runAutomation(
           record_id: context.rowId ?? "",
           ...(await deletedValues(
             deps.db,
-            own.engine,
+            readEngine,
             context.deleted.auditId,
           )),
         }
@@ -1352,7 +1367,7 @@ export async function runAutomation(
           if (!row) throw new AppError("no_row");
           const page = await readPage(
             deps.db,
-            own.engine,
+            readEngine,
             {
               rowIds: [row.id],
               filter: action.when,
@@ -1380,15 +1395,17 @@ export async function runAutomation(
       }
       if (action.type === "for_each") {
         let target: RowScope | null;
+        let reading: EngineCatalog;
         let rows: RowRecord[];
         try {
           target = await creatorEngine(deps.db, creatorId, action.tableId);
           if (!target || target.table.baseId !== own.table.baseId) {
             throw new AppError("access_denied");
           }
+          reading = await valuesEngine(deps.db, creatorId, target, out);
           const page = await readPage(
             deps.db,
-            target.engine,
+            reading,
             {
               ...(action.filter
                 ? { filter: action.filter, filterCheck: "rule" as const }
@@ -1417,7 +1434,7 @@ export async function runAutomation(
             row: item,
             values: {
               ...values,
-              ...templateValues(scope.engine, item, people, {
+              ...templateValues(reading, item, people, {
                 table: scope.table.name,
                 recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
               }),
@@ -1493,6 +1510,7 @@ async function rowMatches(
   deps: AutomationDeps,
   automation: AutomationRow,
   trigger: Extract<AutomationTrigger, { type: "enters_filter" }>,
+  actions: readonly AutomationAction[],
   rowId: string,
 ): Promise<boolean> {
   if (!automation.createdBy) return false;
@@ -1502,10 +1520,17 @@ async function rowMatches(
     automation.tableId,
   );
   if (!own) return false;
+  // Whether a run starts says what the filter read. One whose author no
+  // longer exports is still started: it is refused, and says so.
+  const takenOut = tablesTakenOut(actions, automation.tableId);
+  const out =
+    takenOut.length > 0 &&
+    (await authorExports(deps.db, automation.createdBy, takenOut));
+  const engine = await valuesEngine(deps.db, automation.createdBy, own, out);
   try {
     const page = await readPage(
       deps.db,
-      own.engine,
+      engine,
       {
         rowIds: [rowId],
         filter: trigger.filter,
@@ -1783,7 +1808,13 @@ async function matchAutomations(
           break;
         }
         if (!["insert", "update", "status"].includes(event.event)) break;
-        const inside = await rowMatches(deps, automation, trigger, event.rowId);
+        const inside = await rowMatches(
+          deps,
+          automation,
+          trigger,
+          parsed.actions,
+          event.rowId,
+        );
         if (!inside) {
           await tx
             .deleteFrom("automationMatches")

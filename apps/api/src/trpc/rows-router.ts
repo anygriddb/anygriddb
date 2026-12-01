@@ -35,6 +35,7 @@ import {
   updateCommentInputSchema,
   updateRowsInputSchema,
   viewFilter,
+  takingOut,
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import {
@@ -403,7 +404,10 @@ export const rowsRouter = t.router({
       handle(ctx, async () => {
         const access = await guardTable(ctx, input.tableId, "rows.read");
         assertGrants(access.role, "data.export");
-        const { engine } = await engineFor(ctx, access);
+        const { engine } = await engineFor(ctx, {
+          ...access,
+          bindings: takingOut(access.bindings),
+        });
         const printed = await readViewPrint(
           ctx.db,
           engine,
@@ -522,35 +526,45 @@ export const rowsRouter = t.router({
         return { ids };
       }),
     ),
-  trash: asking({ asks: ["rows.delete"] })
+  trash: asking({ asks: ["rows.delete"], also: ["data.export"] })
     .input(trashInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        const access = await guardTable(ctx, input.tableId, "rows.delete");
+        const access = await guardTableRows(ctx, input.tableId, "rows.delete");
         const { engine } = await engineFor(ctx, access);
         const deletedBy = trashScope({
           actorId: access.user.id,
           table: access.table,
           engine,
         });
+        // A deleted row is compared with no rule any more: a token held to
+        // some rows is given no name, its author's own deletions included.
+        const named = <T extends { rowId: string; label: string }>(
+          rows: T[],
+        ) =>
+          ctx.tokenScope && engine.access?.rowFilter(access.table.id)
+            ? rows.map((row) => ({ ...row, label: row.rowId }))
+            : rows;
         // A client's rows: those deleted through AnyGridDB (ADR 0007).
         if (access.table.storage === "external") {
           return {
             own: false,
-            rows: await listExternalTrash(ctx.db, engine, input.limit),
+            rows: named(await listExternalTrash(ctx.db, engine, input.limit)),
           };
         }
         return {
           own: deletedBy !== undefined,
-          rows: await listTrash(
-            ctx.db,
-            engine,
-            {
-              tableId: access.table.id,
-              physicalName: access.table.physicalName,
-            },
-            input.limit,
-            deletedBy,
+          rows: named(
+            await listTrash(
+              ctx.db,
+              engine,
+              {
+                tableId: access.table.id,
+                physicalName: access.table.physicalName,
+              },
+              input.limit,
+              deletedBy,
+            ),
           ),
         };
       }),
@@ -858,11 +872,11 @@ export const rowsRouter = t.router({
         return { jobId: job.id, tableId: access.table.id };
       }),
     ),
-  comments: asking({ asks: ["rows.read"] })
+  comments: asking({ asks: ["rows.read"], also: ["data.export"] })
     .input(listCommentsInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        const access = await guardTable(ctx, input.tableId, "rows.read");
+        const access = await guardTableRows(ctx, input.tableId);
         const { engine } = await engineFor(ctx, access);
         await assertRowsInScope(ctx.db, engine, [input.rowId], "rows.read");
         return {

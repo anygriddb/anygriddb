@@ -28,7 +28,7 @@ import type { Database } from "@anygriddb/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
-import { requestActor } from "./auth/access.js";
+import { readingBindings, requestActor } from "./auth/access.js";
 import { SESSION_COOKIE } from "./auth/session.js";
 import { type FileStore } from "./files/index.js";
 import { localFolder } from "./files/local-folder.js";
@@ -650,10 +650,19 @@ export async function registerAttachmentRoutes(
       !(await tableAccess(deps.db, actor.bindings, meta.tableId, "rows.read"))
     )
       return deny(reply, 404);
+    // A file is part of its row: a token takes it out.
+    if (
+      actor.scope &&
+      !(await tableAccess(deps.db, actor.bindings, meta.tableId, "data.export"))
+    )
+      return deny(reply, 404);
     if (
       !(await visibleToReader(
         deps,
-        { userId: actor.user.id, bindings: actor.bindings },
+        {
+          userId: actor.user.id,
+          bindings: readingBindings(actor.scope, actor.bindings),
+        },
         meta.tableId,
         meta.key,
       ))
@@ -696,12 +705,12 @@ export async function registerAttachmentRoutes(
 
   app.get(
     "/api/attachments/:key",
-    declaredRoute({ asks: ["rows.read"] }),
+    declaredRoute({ asks: ["rows.read"], also: ["data.export"] }),
     (request, reply) => serve(request, reply, false),
   );
   app.get(
     "/api/attachments/:key/thumb",
-    declaredRoute({ asks: ["rows.read"] }),
+    declaredRoute({ asks: ["rows.read"], also: ["data.export"] }),
     (request, reply) => serve(request, reply, true),
   );
 }

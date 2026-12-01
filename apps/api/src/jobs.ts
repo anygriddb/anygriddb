@@ -17,6 +17,7 @@ import {
   type PublicError,
   publicError,
   roleFor,
+  takingOut,
 } from "@anygriddb/core";
 import { granted, runDeclared } from "./access/declaration.js";
 import { JOB_ASKS } from "./job-runners.js";
@@ -853,7 +854,7 @@ export async function jobFileReadableBy(
   const today = job.tableId
     ? await readerRulesPrint(
         db,
-        { userId: actor.user.id, bindings: actor.bindings },
+        { userId: actor.user.id, bindings: takingOut(actor.bindings) },
         job.tableId,
       )
     : null;

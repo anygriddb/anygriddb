@@ -23,6 +23,7 @@ import {
   snapshotSummary,
   toCsv,
   toCsvRows,
+  takingOut,
 } from "@anygriddb/core";
 import { granted, holds } from "./access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -448,7 +449,10 @@ export async function exportTable(
     onProgress?: (done: number, total: number | null) => Promise<void>;
   },
 ): Promise<{ rows: number; size: number }> {
-  const { engine } = await readerEngine(deps.db, table.id, actor);
+  const { engine } = await readerEngine(deps.db, table.id, {
+    userId: actor.userId,
+    bindings: takingOut(actor.bindings),
+  });
   const { spec, columns } = await viewReading(
     deps.db,
     engine,

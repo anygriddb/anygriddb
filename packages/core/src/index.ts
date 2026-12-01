@@ -398,6 +398,7 @@ export {
   rolePermissions,
   roleRank,
   tableRules,
+  takingOut,
   type Binding,
   type Given,
   type Grant,

@@ -416,6 +416,18 @@ function bindingGrants(
   );
 }
 
+/**
+ * The roles through which rows leave a base: those that give the export
+ * (ADR 0129). Roles add up, and each lets out what it reads itself: what
+ * someone reads through another stays in the application. Every way out
+ * reads through these alone.
+ */
+export function takingOut<B extends Pick<Binding, "role" | "entrusted">>(
+  bindings: readonly B[],
+): B[] {
+  return bindings.filter((binding) => bindingGrants(binding, "data.export"));
+}
+
 /** The four of a rank, by it; the other shipped roles are on no rank. */
 const ROLE_RANK: Partial<Record<Role, number>> = {
   viewer: 1,

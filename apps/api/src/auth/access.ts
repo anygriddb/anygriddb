@@ -6,6 +6,7 @@ import {
   effectiveTableRole,
   enrollmentGate,
   tableRules,
+  takingOut,
   tokenGiven,
   roleFor,
 } from "@anygriddb/core";
@@ -482,6 +483,17 @@ export async function scopeBindings(
     list = list.map((binding) => ({ ...binding, entrusted }));
   }
   return list;
+}
+
+/**
+ * The roles rows are read through: a token takes out what it reads, and
+ * reads through those that let rows out, no other (ADR 0179).
+ */
+export function readingBindings(
+  scope: TokenScope | undefined,
+  bindings: Binding[],
+): Binding[] {
+  return scope ? takingOut(bindings) : bindings;
 }
 
 /** Who a request acts as: a session may, an API token never does (ADR 0091). */
