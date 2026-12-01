@@ -269,6 +269,11 @@ export const ERRORS = {
   invalid_import: [BAD, "Invalid import"],
   invalid_mapping: [BAD, "Invalid mapping"],
   unknown_import: [BAD, "Unknown import"],
+  /** An import tried again whose file went: what it had added is in. */
+  import_file_gone: [
+    BAD,
+    "The import's file is no longer kept: what it had added stays",
+  ],
   invalid_snapshot: [BAD, "Invalid snapshot"],
   unknown_snapshot: [BAD, "Unknown snapshot"],
   too_large_snapshot: [BAD, "Too large snapshot"],

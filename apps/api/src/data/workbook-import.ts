@@ -35,6 +35,7 @@ import {
   dropStagedUpload,
   keepStagedUpload,
   stageUploadFile,
+  stillKept,
 } from "./staged-uploads.js";
 
 /** A workbook waits half an hour for its sheets to be chosen. */
@@ -135,7 +136,7 @@ export async function loadStagedWorkbook(
         .where("id", "=", id)
         .where("userId", "=", userId)
         .where("kind", "=", "workbook")
-        .where("expiresAt", ">", new Date())
+        .where(stillKept())
         .executeTakeFirst()
     : undefined;
   const meta = metaSchema.safeParse(row?.meta);

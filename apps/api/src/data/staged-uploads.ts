@@ -1,15 +1,33 @@
 /**
  * Uploads waiting for their job: the bytes in the file store, the owner
  * and the deadline in `staged_uploads`. Only the person who uploaded a
- * file can read it back.
+ * file can read it back. It is kept to its deadline, and past it for as
+ * long as a job may still read it.
  */
 import { createReadStream, createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { deleteFiles, type FileStore } from "../files/index.js";
 import { newStagedKey } from "../storage.js";
 
 type StagedKind = "import" | "snapshot" | "workbook";
+
+/**
+ * Whether a job may still read an upload: one that waits or runs, however
+ * long it takes, or an import that stopped and may be taken up again (ADR
+ * 0149), for as long as it is listed.
+ */
+const awaited = sql<boolean>`exists (
+  select 1 from jobs j
+   where staged_uploads.id::text in (j.input ->> 'importId', j.input ->> 'snapshotId')
+     and (j.status in ('queued', 'running')
+          or (j.status = 'failed' and j.kind = 'import'
+              and j.checkpoint -> 'resumable' = 'true'::jsonb)))`;
+
+/** An upload that is still kept: what any read of one asks. */
+export const stillKept = () =>
+  sql<boolean>`(staged_uploads.expires_at > ${new Date()} or ${awaited})`;
 
 /** Keeps a local file, streamed to the store: an archive too large to hold. */
 export async function stageUploadFile(
@@ -71,7 +89,7 @@ export async function copyStagedUpload(
     .where("id", "=", input.id)
     .where("userId", "=", input.userId)
     .where("kind", "=", input.kind)
-    .where("expiresAt", ">", new Date())
+    .where(stillKept())
     .executeTakeFirst();
   if (!row) return undefined;
   const file = await files.open(row.fileKey);
@@ -113,7 +131,7 @@ export async function dropStagedUpload(
   if (row) await files.delete(row.fileKey);
 }
 
-/** Removes uploads past their deadline, rows and files. */
+/** Removes uploads past their deadline that no job waits for, rows and files. */
 export async function purgeStagedUploads(
   db: Database,
   files: FileStore,
@@ -121,7 +139,7 @@ export async function purgeStagedUploads(
 ): Promise<number> {
   const expired = await db
     .deleteFrom("stagedUploads")
-    .where("expiresAt", "<", new Date())
+    .where(sql<boolean>`not ${stillKept()}`)
     .returning("fileKey")
     .execute();
   await deleteFiles(

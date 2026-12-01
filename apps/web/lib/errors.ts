@@ -200,6 +200,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_import: msg`Unreadable file: use a CSV, TSV, JSON, or Excel file with a header row`,
   invalid_mapping: msg`Invalid column mapping`,
   unknown_import: msg`Import expired: drop the file again`,
+  import_file_gone: msg`The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any`,
   invalid_snapshot: msg`Unreadable base file`,
   unknown_snapshot: msg`Unknown import`,
   too_large_snapshot: msg`File too large (2 GiB at most)`,
