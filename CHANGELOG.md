@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+**Nothing to do before or after upgrading. Upgrade soon** (see
+Security).
+
+### Security
+
+- The library behind live updates, `ws`, is updated past a published
+  denial of service (GHSA-37g9-w4hg-h9qr, high). `glob`, which lists the
+  app's files at start, is updated past another that nobody could reach
+  (GHSA-qxr8-q827-836c).
+
 ### Fixed
 
 - A base with a table that has its own status circuit can be copied, and
