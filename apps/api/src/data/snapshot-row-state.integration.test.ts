@@ -1,7 +1,7 @@
 /**
  * What a base's copies keep of its rows (ADR 0117), against a real database:
  * a restore point and a copy made by the instance bring back each row's
- * dates, authors, and status, through the trail's own transitions. A file
+ * dates, authors, and status, through a transition on the trail. A file
  * that comes from outside is believed on none of it, and is read whole
  * before a base is made of it.
  */
@@ -403,7 +403,7 @@ describe("what a base's copies keep of its rows", () => {
     );
     expect(linked).toEqual([{ patient: lockedPatient?.id, seen: "1" }]);
 
-    // Each status came back through the trail's own transitions.
+    // One event says where the row was put (ADR 0167).
     const trail = await db
       .selectFrom("auditEvents")
       .select(["action", "source"])
@@ -414,8 +414,7 @@ describe("what a base's copies keep of its rows", () => {
       .execute();
     expect(trail).toEqual([
       { action: "insert", source: "snapshot" },
-      { action: "submit", source: "snapshot" },
-      { action: "lock", source: "snapshot" },
+      { action: "transition", source: "snapshot" },
     ]);
   }, 60_000);
 

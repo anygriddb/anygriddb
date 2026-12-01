@@ -8,11 +8,11 @@ import {
   buildSnapshotForeignKeys,
   buildSnapshotJunction,
   buildSnapshotKeys,
-  buildSnapshotStatus,
   DEFAULT_ATTACHMENT_MAX_BYTES,
   type BaseSnapshot,
   baseSnapshotSchema,
   type CellValue,
+  type CircuitDefinition,
   type ColumnDefinition,
   CREATABLE_TYPES,
   dashboardWidgetConfigSchema,
@@ -86,6 +86,15 @@ import {
   storeAttachment,
 } from "../attachments.js";
 import { runRows, withAudit } from "./audit-context.js";
+import {
+  circuitToCopy,
+  type CircuitCopy,
+  endCircuitCopy,
+  hasState,
+  placeCopiedRows,
+  type RowState,
+  startCircuitCopy,
+} from "./circuit-copy.js";
 import { insertComputed } from "./computed.js";
 import { createDashboard, listDashboards, upsertWidget } from "./dashboards.js";
 import { ERASED_USER_ID } from "./erasure.js";
@@ -702,16 +711,16 @@ async function seqsOf(
 /**
  * A table's rows as the lines of its entry, read a range of sequence
  * numbers at a time: each row's cells, its number and place, and the
- * numbers of the rows its links name and, with `keepState`, what the row
- * is. A row added or removed while it reads is written once or not at all,
- * never twice.
+ * numbers of the rows its links name and, given the table's circuit, what
+ * the row is. A row added or removed while it reads is written once or not
+ * at all, never twice.
  */
 async function* tableLines(
   db: Database,
   table: SourceTable,
   attachments: SnapshotAttachments,
   onRows: (count: number) => Promise<void>,
-  keepState: boolean,
+  circuit: CircuitDefinition | undefined,
 ): AsyncGenerator<string> {
   const fields = [...table.writable, ...table.links.map((link) => link.name)];
   let after = "0";
@@ -722,7 +731,7 @@ async function* tableLines(
         table: table.physicalName,
         after,
         limit: SNAPSHOT_PAGE,
-        state: keepState,
+        state: circuit !== undefined,
       }),
     );
     const last = keys.at(-1);
@@ -750,6 +759,9 @@ async function* tableLines(
       const source = byId.get(String(key.id));
       // Removed between the two reads.
       if (!source) continue;
+      if (circuit && !hasState(circuit, String(key.status))) {
+        throw new AppError("circuit_changed");
+      }
       const cells: Record<string, CellValue | string | undefined> = {};
       for (const name of table.writable) cells[name] = toCell(source[name]);
       rows.push({
@@ -757,7 +769,7 @@ async function* tableLines(
         seq: String(key.seq),
         position: String(key.position),
         cells,
-        ...(keepState
+        ...(circuit
           ? {
               state: snapshotRowStateSchema.parse({
                 status: key.status,
@@ -932,8 +944,9 @@ export type WrittenSnapshot = {
  * Nothing but a page of rows is held in memory: a snapshot holds as many
  * rows as `maxRows` allows. `embedFiles: false` leaves the files out, for a
  * copy made inside the instance, which reads them from its store.
- * `keepRowState` writes version 4 (ADR 0117), each row with its dates,
- * authors, and status: for a copy that stays on this instance.
+ * `keepRowState` writes version 4 (ADR 0117, 0167), each row with its
+ * dates, authors, and status, and each table's circuit: for a copy that
+ * stays on this instance.
  */
 export async function writeBaseSnapshot(
   db: Database,
@@ -950,10 +963,21 @@ export async function writeBaseSnapshot(
   },
 ): Promise<WrittenSnapshot> {
   const described = await describeBase(db, baseId);
-  const keepState = input.withData && input.keepRowState === true;
+  const own = input.keepRowState === true;
+  const keepState = input.withData && own;
+  // Read before the rows: one in a state it lacks stops the writing, as
+  // the copy could not be read back.
+  const circuits = new Map<string, CircuitDefinition>();
+  if (own) {
+    for (const table of described.tables) {
+      const { circuit, given } = await circuitToCopy(db, table.id);
+      circuits.set(table.id, circuit);
+      if (given) table.snapshot.circuit = given;
+    }
+  }
   const head = {
     kind: SNAPSHOT_KIND,
-    version: keepState ? SNAPSHOT_KEPT_VERSION : SNAPSHOT_VERSION,
+    version: own ? SNAPSHOT_KEPT_VERSION : SNAPSHOT_VERSION,
     exportedAt: new Date().toISOString(),
     base: {
       name: described.base.name,
@@ -1036,7 +1060,7 @@ export async function writeBaseSnapshot(
             }
             await input.onProgress?.(Math.min(written, total), total);
           },
-          keepState,
+          keepState ? circuits.get(table.id) : undefined,
         ),
       );
       // The instance's own copy brings its rows' comments along.
@@ -1654,17 +1678,13 @@ function stampOf(line: SnapshotLine): KeptRowStamp {
 }
 
 /**
- * Gives one table's rows their status back, its lines read again a batch
- * at a time: each row takes the steps that lead there, through the
- * transitions the trail records. A signed row stops at locked: its
- * signature stays with what was signed. Answers how many did.
+ * Puts one table's rows in their states, its lines read again a batch at
+ * a time, and answers how many came without their signature.
  */
-async function restoreStatuses(
+async function restoreStates(
   db: Database,
-  userId: string,
+  copy: CircuitCopy,
   input: {
-    tableId: string;
-    physicalName: string;
     lines: AsyncIterable<SnapshotLine>;
     /** The numbers of the rows that took a new one. */
     seqs: ReadonlyMap<string, string>;
@@ -1672,46 +1692,19 @@ async function restoreStatuses(
   },
 ): Promise<number> {
   let signed = 0;
-  let seen = 0;
-  let submit: string[] = [];
-  let lock: string[] = [];
-  const move = async (
-    seqs: readonly string[],
-    from: "draft" | "submitted",
-    to: "submitted" | "locked",
-    action: "submit" | "lock",
-  ) => {
-    if (seqs.length === 0) return;
-    await withAudit(
-      db,
-      { userId, tableId: input.tableId, action, source: "snapshot" },
-      async (tx) => {
-        const [moved] = await runRows(
-          tx,
-          buildSnapshotStatus({ table: input.physicalName, seqs, from, to }),
-        );
-        if (Number(moved?.count) !== seqs.length) {
-          throw new AppError("invalid_snapshot");
-        }
-      },
-    );
-  };
+  let rows: RowState[] = [];
   const flush = async () => {
-    await move(submit, "draft", "submitted", "submit");
-    await move(lock, "submitted", "locked", "lock");
-    await input.onRows(seen);
-    submit = [];
-    lock = [];
-    seen = 0;
+    const placed = await placeCopiedRows(db, copy, rows);
+    if (placed.moved !== placed.asked) throw new AppError("invalid_snapshot");
+    signed += placed.signed;
+    await input.onRows(rows.length);
+    rows = [];
   };
   for await (const line of input.lines) {
-    seen += 1;
     const { status } = rowStateOf(line);
-    const seq = input.seqs.get(line.__seq) ?? line.__seq;
-    if (status === "signed") signed += 1;
-    if (status !== "draft") submit.push(seq);
-    if (status === "locked" || status === "signed") lock.push(seq);
-    if (seen >= SNAPSHOT_PAGE) await flush();
+    if (!hasState(copy.circuit, status)) throw new AppError("invalid_snapshot");
+    rows.push({ seq: input.seqs.get(line.__seq) ?? line.__seq, status });
+    if (rows.length >= SNAPSHOT_PAGE) await flush();
   }
   await flush();
   return signed;
@@ -1877,6 +1870,8 @@ type ImportRun = {
   /** An instance's own copy: each row's state comes with it. */
   keepState: boolean;
   ids: Map<string, string>;
+  /** By table, its circuit in an instance's own copy. */
+  circuits: Map<string, CircuitCopy>;
   rowMaps: Map<string, Map<string, string>>;
   /**
    * By table, the rows of an instance's own copy whose number nothing
@@ -1964,6 +1959,7 @@ export async function importBaseSnapshot(
     lines,
     keepState,
     ids: new Map(),
+    circuits: new Map(),
     rowMaps: new Map(),
     renumbered: new Map(),
     report,
@@ -2013,8 +2009,8 @@ export async function importBaseSnapshot(
     await addFormulas(run, formulas);
     const viewIds = await importViews(run);
     await importDashboards(run, viewIds);
-    // Each row's status last: a locked row takes no link or other write.
-    if (keepState && readLines) await importStatuses(run, readLines);
+    // The rows' states last: a locked row takes no link or other write.
+    await importStates(run);
 
     await input.onProgress?.(total, total);
     return { baseId: created.id, report };
@@ -2061,6 +2057,17 @@ async function makeTables(
       viewName: names.grid,
     });
     run.ids.set(table.key, made.id);
+    if (run.keepState) {
+      run.circuits.set(
+        table.key,
+        await startCircuitCopy(db, {
+          userId,
+          tableId: made.id,
+          source: "snapshot",
+          circuit: table.circuit,
+        }),
+      );
+    }
     await run.step();
   }
   return formulas;
@@ -2485,28 +2492,25 @@ async function importDashboards(
   }
 }
 
-/** An instance's own copy: each row's status, through the circuit's steps. */
-async function importStatuses(
-  run: ImportRun,
-  readLines: (key: string) => AsyncIterable<SnapshotLine>,
-): Promise<void> {
-  const { db, userId } = run;
+/**
+ * An instance's own copy: each row in its state, and each table in the
+ * circuit it keeps.
+ */
+async function importStates(run: ImportRun): Promise<void> {
+  const { db } = run;
+  const { readLines } = run.input;
   let signed = 0;
   for (const table of run.parsed.tables) {
-    const tableId = run.ids.get(table.key);
-    if (!tableId || !table.rowCount) continue;
-    const { physicalName } = await db
-      .selectFrom("dataTables")
-      .select("physicalName")
-      .where("id", "=", tableId)
-      .executeTakeFirstOrThrow();
-    signed += await restoreStatuses(db, userId, {
-      tableId,
-      physicalName,
-      lines: readLines(table.key),
-      seqs: renumberedIn(run, table.key),
-      onRows: (count) => run.step(count),
-    });
+    const copy = run.circuits.get(table.key);
+    if (!copy) continue;
+    if (table.rowCount && readLines) {
+      signed += await restoreStates(db, copy, {
+        lines: readLines(table.key),
+        seqs: renumberedIn(run, table.key),
+        onRows: (count) => run.step(count),
+      });
+    }
+    await endCircuitCopy(db, copy);
   }
   if (signed > 0) run.report.signaturesLeft = signed;
 }

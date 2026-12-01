@@ -430,6 +430,7 @@ export {
   type StatusTransition,
   type TransitionSignature,
 } from "./status-circuit";
+export { copiedState, openedCircuit } from "./circuit-copy";
 
 export {
   CREATABLE_TYPES,
@@ -688,7 +689,7 @@ export {
   buildDuplicateComments,
   buildDuplicateRows,
   buildDuplicateSelfLinks,
-  buildDuplicateStatus,
+  buildDuplicateStates,
   buildSequenceAfter,
   DUPLICATE_CHUNK,
 } from "./query/duplicate";
@@ -700,7 +701,7 @@ export {
   buildSnapshotJunction,
   buildSnapshotKeys,
   buildPlacesInRange,
-  buildSnapshotStatus,
+  buildCopiedStatus,
   FAR_ROW_NUMBER,
   MAX_SNAPSHOT_LINK_PAIRS,
 } from "./query/snapshot-rows";

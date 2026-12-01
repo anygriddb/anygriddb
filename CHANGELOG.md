@@ -8,6 +8,22 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A base with a table that has its own status circuit can be copied, and
+  a restore point made of it. Both failed as soon as one row was in a
+  state the Compliance circuit does not have: **if a base has such a
+  circuit, look at when its last restore point was made, and make one.**
+- A table's copy, a base's copy, and a restore point keep each table's
+  status circuit, and each row in its state (ADR 0167). A table copied
+  with its rows followed the Compliance circuit, and its rows in any
+  other state were drafts: an approved row could be changed in the copy.
+  **Look at the copies of such tables made since 0.10.0.** A signed row
+  still comes without its signature, as closed to changes as it was. In a
+  copy, a step that must be taken by someone else than the last one is
+  refused until a step has been taken there. A restore point that holds
+  a circuit cannot be read by an earlier version.
+
 ## 0.18.1 - 2026-12-01
 
 **Nothing to do before or after upgrading. Upgrade soon** (see

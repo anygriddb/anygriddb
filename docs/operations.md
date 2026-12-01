@@ -329,8 +329,10 @@ value and offers no field.
 
 Imported snapshot history is not trusted: rows come back as drafts; claimed
 status/date refused. Restore points / base&table copies keep dates, authors,
-status, comments (ADR 0122); downloaded files do not. Signed rows restore
-locked without signature. Points before 0.5.0 → drafts.
+status, comments (ADR 0122), and each table's status circuit (ADR 0167);
+downloaded files do not. A signed row restores without its signature, as
+closed as it was: locked, in the compliance circuit. Points before 0.5.0 →
+drafts.
 
 ### Scripts in automations
 

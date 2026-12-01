@@ -4,7 +4,7 @@ import {
   buildDuplicateJunction,
   buildDuplicateRows,
   buildDuplicateSelfLinks,
-  buildDuplicateStatus,
+  buildDuplicateStates,
   buildSequenceAfter,
 } from "./duplicate";
 
@@ -87,47 +87,30 @@ describe("copying a table's rows in SQL", () => {
     expect(statement.text).toContain(
       `("id", "ag_seq", "ag_position", "ag_created_at", "ag_updated_at", "ag_created_by", "ag_updated_by", "title") select ag_uuidv7(), s."ag_seq", s."ag_position", s."ag_created_at", s."ag_updated_at", s."ag_created_by", s."ag_updated_by", s."title"`,
     );
-    const status = buildDuplicateStatus({
+  });
+
+  it("reads the state of each copied row that left the first one", () => {
+    const read = {
       from: "t_tasks",
       to: "t_copy",
-      step: "lock",
+      first: "draft",
       after: "0",
       upto: "10",
+      limit: 1000,
+    };
+    expect(buildDuplicateStates(read)).toEqual({
+      text: `select s."ag_seq"::text as "seq", s."ag_status" as "status" from "t_tasks" s join "t_copy" d on d."ag_seq" = s."ag_seq" where s."ag_seq" > $1::bigint and s."ag_seq" <= $2::bigint and s."ag_status" <> $3 and d."ag_updated_at" = s."ag_updated_at" order by s."ag_seq" limit $4`,
+      values: ["0", "10", "draft", 1000],
     });
-    expect(status.text).toContain(
-      `update "t_copy" d set "ag_status" = $1 from "t_tasks" s where s."ag_seq" = d."ag_seq" and d."ag_seq" > $2::bigint and d."ag_seq" <= $3::bigint and d."ag_status" = $4 and s."ag_status" = any($5::text[])`,
-    );
-    expect(status.values).toEqual([
-      "locked",
-      "0",
-      "10",
-      "submitted",
-      ["locked", "signed"],
-    ]);
-    expect(
-      buildDuplicateStatus({
-        from: "t_tasks",
-        to: "t_copy",
-        step: "submit",
-        after: "0",
-        upto: "10",
-      }).values,
-    ).toEqual([
-      "submitted",
-      "0",
-      "10",
-      "draft",
-      ["submitted", "locked", "signed"],
-    ]);
-    expect(() =>
-      buildDuplicateStatus({
-        from: "t_tasks",
-        to: "t_copy",
-        step: "lock",
-        after: "x",
-        upto: "10",
-      }),
-    ).toThrow();
+    for (const wrong of [
+      { after: "x" },
+      { upto: "-1" },
+      { limit: 0 },
+      { limit: 1001 },
+      { to: 't"; drop table x; --' },
+    ]) {
+      expect(() => buildDuplicateStates({ ...read, ...wrong })).toThrow();
+    }
   });
 
   it("refuses names that are not identifiers and numbers that are not sequence numbers", () => {

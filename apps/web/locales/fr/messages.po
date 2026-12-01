@@ -543,8 +543,8 @@ msgstr "{0, plural, one {# ligne} other {# lignes}}"
 
 #. placeholder {0}: report.signaturesLeft ?? 0
 #: lib/snapshot-report.ts
-msgid "{0, plural, one {# signed row came back locked, without its signature} other {# signed rows came back locked, without their signature}}"
-msgstr "{0, plural, one {# ligne signée est revenue verrouillée, sans sa signature} other {# lignes signées sont revenues verrouillées, sans leur signature}}"
+msgid "{0, plural, one {# signed row came without its signature} other {# signed rows came without their signature}}"
+msgstr "{0, plural, one {# ligne signée est revenue sans sa signature} other {# lignes signées sont revenues sans leur signature}}"
 
 #. placeholder {0}: plaintextSources.length
 #: components/admin/sources-tab.tsx
@@ -14165,8 +14165,8 @@ msgid "The base and its tables go to the trash: you can restore it from the home
 msgstr "La base et ses tables vont dans la corbeille : vous pourrez la restaurer depuis l’accueil pendant {days} jours. Le schéma {schema} reste dans la source externe."
 
 #: components/settings/restore-points.tsx
-msgid "The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, and members, kept on this instance for {days} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back locked, without its signature."
-msgstr "Chaque point garde la base telle qu’elle est, ses lignes avec leurs dates, auteurs et statuts, ses fichiers, vues, tableaux de bord et membres, sur cette instance pendant {days} jours. En restaurer un crée une nouvelle base à côté de celle-ci : cette base ne change pas. Une ligne signée revient verrouillée, sans sa signature."
+msgid "The base as it is now, its rows with their dates, authors, and statuses, its files, views, dashboards, status circuits, and members, kept on this instance for {days} days. Restoring one makes a new base beside this one: this base is not changed. A signed row comes back without its signature, and stays as closed to changes as it was."
+msgstr "Chaque point garde la base telle qu’elle est, ses lignes avec leurs dates, auteurs et statuts, ses fichiers, vues, tableaux de bord, circuits d’état et membres, sur cette instance pendant {days} jours. En restaurer un crée une nouvelle base à côté de celle-ci : cette base ne change pas. Une ligne signée revient sans sa signature, et reste aussi fermée aux modifications qu’elle l’était."
 
 #: components/settings/restore-points.tsx
 msgid "The base as it was on {date} can no longer be restored. The base itself is not changed."
@@ -14952,6 +14952,10 @@ msgstr "La table est lue dans sa copie : elle n’est plus modifiable dans AnyG
 msgid "The table, its views, and the links to it go to the base's trash for {days} days."
 msgstr "La table, ses vues et les liens vers elle vont dans la corbeille de la base pendant {days} jours."
 
+#: lib/errors.ts
+msgid "The table's status circuit changed while it was being copied. Try again"
+msgstr "Le circuit d’état de la table a changé pendant sa copie. Réessayez"
+
 #: components/fields/formula-docs.ts
 msgid "The text in lower case."
 msgstr "Le texte en minuscules."
@@ -15663,6 +15667,10 @@ msgstr "Cette ligne a été modifiée hors d’AnyGridDB depuis son scellement 
 #: components/record/row-status.tsx
 msgid "This row was changed outside AnyGridDB since it was sealed."
 msgstr "Cette ligne a été modifiée hors d’AnyGridDB depuis son scellement."
+
+#: lib/errors.ts
+msgid "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
+msgstr "Cette ligne a été copiée, et la copie ne dit pas qui a franchi sa dernière étape. Ramenez-la en arrière, puis faites-lui franchir à nouveau ses étapes"
 
 #: lib/errors.ts
 msgid "This server version is not supported: PostgreSQL 13, MySQL 8.0.16, MariaDB 10.6, SQL Server 2017, Oracle 19c, or later"

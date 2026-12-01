@@ -270,10 +270,10 @@ describe("a table copied with its rows", () => {
       .orderBy("occurredAt")
       .orderBy("id")
       .execute();
+    // One event says where the row was put: no step is said taken (ADR 0167).
     expect(trail.map((event) => event.action)).toEqual([
       "insert",
-      "submit",
-      "lock",
+      "transition",
     ]);
   }, 60_000);
 

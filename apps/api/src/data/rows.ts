@@ -1798,6 +1798,13 @@ export async function setRowStatus(
   });
 }
 
+/**
+ * Where a row's last step comes from when a copy put it in its state: it
+ * names whoever made the copy, not who took the step in the table copied
+ * (ADR 0167).
+ */
+const COPY_SOURCES: ReadonlySet<string> = new Set(["snapshot", "duplicate"]);
+
 export async function transitionRow(
   db: Database,
   input: {
@@ -1865,7 +1872,7 @@ export async function transitionRow(
       if (transition.fourEyes) {
         const previous = await tx
           .selectFrom("auditEvents")
-          .select("userId")
+          .select(["userId", "source"])
           .where("tableId", "=", input.table.id)
           .where("recordId", "=", input.rowId)
           .where("action", "in", [
@@ -1877,6 +1884,9 @@ export async function transitionRow(
           ])
           .orderBy("id", "desc")
           .executeTakeFirst();
+        if (previous?.source && COPY_SOURCES.has(previous.source)) {
+          throw new AppError("four_eyes_copied");
+        }
         if (previous && previous.userId === input.userId) {
           throw new AppError("four_eyes");
         }

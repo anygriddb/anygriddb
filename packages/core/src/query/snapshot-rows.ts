@@ -76,21 +76,18 @@ export function buildSnapshotKeys(input: {
 }
 
 /**
- * Moves rows one step of their status, by sequence number, and says how
- * many moved. The table's trigger holds the step to the transition the
- * transaction asks for, and records it.
+ * Takes copied rows from their first state to another, by sequence number,
+ * and says how many it took (ADR 0167). The table's trigger holds it to
+ * the step the transaction asks for, and records it.
  */
-export function buildSnapshotStatus(input: {
+export function buildCopiedStatus(input: {
   table: string;
   seqs: readonly string[];
-  from: "draft" | "submitted";
-  to: "submitted" | "locked";
+  from: string;
+  to: string;
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
-  const step =
-    (input.from === "draft" && input.to === "submitted") ||
-    (input.from === "submitted" && input.to === "locked");
-  if (!step) throw new AppError("invalid_status");
+  if (input.from === input.to) throw new AppError("invalid_status");
   if (input.seqs.length === 0 || input.seqs.length > MAX_SNAPSHOT_LINK_PAIRS) {
     throw new AppError("invalid_limit");
   }

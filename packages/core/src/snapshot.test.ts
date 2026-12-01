@@ -551,14 +551,48 @@ describe("version 4: an instance's own copy of its rows", () => {
   it("reads a row's dates, authors, and status", () => {
     expect(own(state)).toBe(true);
     expect(own({ ...state, status: "signed", updatedBy: id })).toBe(true);
+    // A state of the table's own circuit (ADR 0167).
+    expect(own({ ...state, status: "approved" })).toBe(true);
   });
 
   it("refuses a state it cannot write back as it was", () => {
-    expect(own({ ...state, status: "archived" })).toBe(false);
+    expect(own({ ...state, status: "Not a key" })).toBe(false);
+    expect(own({ ...state, status: "" })).toBe(false);
     expect(own({ ...state, createdAt: "yesterday" })).toBe(false);
     expect(own({ ...state, updatedAt: "2026-03-02T09:00:00Z" })).toBe(false);
     expect(own({ ...state, createdBy: "someone" })).toBe(false);
     expect(own({ ...state, extra: true })).toBe(false);
+  });
+
+  it("alone has its tables' circuits, whole or refused", () => {
+    const table = minimal.tables[0];
+    if (!table) throw new Error("no table");
+    const { rows: _rows, ...schema } = table;
+    const circuit = {
+      name: "Review",
+      states: [
+        {
+          key: "draft",
+          label: "Draft",
+          initial: true,
+          writable: true,
+          writableFields: null,
+          delete: true,
+          seal: false,
+        },
+      ],
+      steps: [],
+    };
+    const read = (version: number, given: unknown) =>
+      baseSnapshotSchema.safeParse({
+        ...minimal,
+        version,
+        tables: [{ ...schema, circuit: given }],
+      }).success;
+    expect(read(SNAPSHOT_KEPT_VERSION, circuit)).toBe(true);
+    expect(read(SNAPSHOT_KEPT_VERSION, { ...circuit, states: [] })).toBe(false);
+    // A file names no circuit: its steps name this instance's roles.
+    expect(read(SNAPSHOT_VERSION, circuit)).toBe(false);
   });
 
   it("holds its rows in entries, as version 3 does", () => {
