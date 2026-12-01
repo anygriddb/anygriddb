@@ -78,7 +78,6 @@ import {
   purgeRestorePoints,
   restoreFromPoint,
 } from "./data/restore-points.js";
-import { removeBase, removeTable } from "./data/tables.js";
 import { dropStagedWorkbook, importWorkbook } from "./data/workbook-import.js";
 import {
   baseTrashItems,
@@ -90,7 +89,12 @@ import {
 } from "./data/trash.js";
 import { recordExport } from "./data/export-audit.js";
 import { EXPORT_MIME, exportTable } from "./data-transfer.js";
-import { type JobRow, type JobRunner, JobStoppedAfter } from "./jobs.js";
+import {
+  type JobRow,
+  type JobRunner,
+  JobStoppedAfter,
+  noteRun,
+} from "./jobs.js";
 import { publishCatalog } from "./realtime/channels.js";
 import { type FileStore, readFile as readStoredFile } from "./files/index.js";
 import { localFolder } from "./files/local-folder.js";
@@ -267,11 +271,7 @@ const runImport =
     let checkpoint: ImportJobCheckpoint = { ...saved?.data, resumable };
     const note = async (next: ImportJobCheckpoint, tx: AuditTx | Database) => {
       checkpoint = next;
-      await tx
-        .updateTable("jobs")
-        .set({ checkpoint })
-        .where("id", "=", job.id)
-        .execute();
+      await noteRun(tx, job, checkpoint);
     };
     await note(checkpoint, deps.db);
     const staged = await loadStagedImport(deps.db, input.importId, userId);
@@ -329,12 +329,10 @@ const runImport =
           ),
         onUnkeyed: () => note({ ...checkpoint, resumable: false }, deps.db),
         ...(byLine && checkpoint.lines ? { resume: checkpoint.lines } : {}),
-        ...(byLine
-          ? {
-              checkpoint: (tx: AuditTx, lines: ImportCheckpoint) =>
-                note({ ...checkpoint, lines }, tx),
-            }
-          : {}),
+        // One by key, or into a client's table, notes no line: it only
+        // makes sure that this run still has the job.
+        checkpoint: (tx, lines: ImportCheckpoint) =>
+          note(byLine ? { ...checkpoint, lines } : checkpoint, tx),
         ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),
         ...(input.dayOrder ? { dayOrder: input.dayOrder } : {}),
         ...(input.timeZone ? { timeZone: input.timeZone } : {}),
@@ -441,7 +439,7 @@ const runExport =
 
 const runDuplicate =
   (deps: RunnerDeps): JobRunner =>
-  async ({ job, progress }) => {
+  async ({ job, progress, making }) => {
     const input = duplicateJobInputSchema.parse(job.input);
     const { userId, table, bindings } = await authorTable(
       deps.db,
@@ -453,38 +451,22 @@ const runDuplicate =
     if (input.withData) {
       assertMayCopyRows({ userId, bindings }, table);
     }
-    let copyId: string | undefined;
-    try {
-      const created = await duplicateTable(deps.db, userId, table, {
-        name: input.name,
-        withData: input.withData,
-        onCreated: (id) => {
-          copyId = id;
-        },
-        onProgress: progress,
-      });
-      await catalogChanged(deps, table.baseId);
-      return {
-        result: {
-          tableId: created.id,
-          baseId: table.baseId,
-          ...(created.signaturesLeft
-            ? { report: { signaturesLeft: created.signaturesLeft } }
-            : {}),
-        },
-      };
-    } catch (error) {
-      // A half-made copy would only confuse: it goes away with the job.
-      if (copyId) {
-        await removeTable(deps.db, deps.files, userId, copyId, (cause) =>
-          deps.log(cause, "attachment delete failed"),
-        ).catch((cause: unknown) =>
-          deps.log(cause, "partial copy cleanup failed"),
-        );
-        await catalogChanged(deps, table.baseId);
-      }
-      throw error;
-    }
+    const created = await duplicateTable(deps.db, userId, table, {
+      name: input.name,
+      withData: input.withData,
+      onCreated: making("table"),
+      onProgress: progress,
+    });
+    await catalogChanged(deps, table.baseId);
+    return {
+      result: {
+        tableId: created.id,
+        baseId: table.baseId,
+        ...(created.signaturesLeft
+          ? { report: { signaturesLeft: created.signaturesLeft } }
+          : {}),
+      },
+    };
   };
 
 /**
@@ -598,7 +580,7 @@ const runRestorePoint =
  */
 const runRestoreBase =
   (deps: RunnerDeps): JobRunner =>
-  async ({ job, progress }) => {
+  async ({ job, progress, making }) => {
     const input = restoreBaseJobInputSchema.parse(job.input);
     const { userId, bindings } = await activeAuthor(deps.db, job);
     const point = await findRestorePoint(deps.db, input.restorePointId);
@@ -610,38 +592,24 @@ const runRestoreBase =
     ) {
       throw new AppError("access_denied");
     }
-    let baseId: string | undefined;
-    try {
-      const created = await restoreFromPoint(
-        {
-          db: deps.db,
-          files: deps.files,
-          maxRows: await importCeiling(deps.db, deps.rowsFixed),
-          maxFileBytes: await attachmentCeiling(deps),
-          names: await madeNamesFor(deps.db),
-        },
-        {
-          userId,
-          restorePointId: input.restorePointId,
-          ...(input.name ? { name: input.name } : {}),
-          onCreated: (id) => {
-            baseId = id;
-          },
-          onProgress: progress,
-        },
-      );
-      await catalogChanged(deps, created.baseId);
-      return { result: { baseId: created.baseId, report: created.report } };
-    } catch (error) {
-      if (baseId) {
-        await removeBase(deps.db, deps.files, userId, baseId, (cause) =>
-          deps.log(cause, "restore cleanup failed"),
-        ).catch((cause: unknown) =>
-          deps.log(cause, "partial restore cleanup failed"),
-        );
-      }
-      throw error;
-    }
+    const created = await restoreFromPoint(
+      {
+        db: deps.db,
+        files: deps.files,
+        maxRows: await importCeiling(deps.db, deps.rowsFixed),
+        maxFileBytes: await attachmentCeiling(deps),
+        names: await madeNamesFor(deps.db),
+      },
+      {
+        userId,
+        restorePointId: input.restorePointId,
+        ...(input.name ? { name: input.name } : {}),
+        onCreated: making("base"),
+        onProgress: progress,
+      },
+    );
+    await catalogChanged(deps, created.baseId);
+    return { result: { baseId: created.baseId, report: created.report } };
   };
 
 const runExportSnapshot =
@@ -717,7 +685,7 @@ const runExportSnapshot =
 
 const runImportSnapshot =
   (deps: RunnerDeps): JobRunner =>
-  async ({ job, progress }) => {
+  async ({ job, progress, making }) => {
     const input = importSnapshotJobInputSchema.parse(job.input);
     const { userId } = await activeAuthor(deps.db, job);
     await assertMayMakeBase(deps.db, userId);
@@ -728,7 +696,6 @@ const runImportSnapshot =
       userId,
     );
     await keepStagedSnapshot(deps.db, input.snapshotId);
-    let baseId: string | undefined;
     try {
       // The whole file first: a damaged one makes no base at all.
       await opened.verify(() => progress(0, null));
@@ -739,9 +706,7 @@ const runImportSnapshot =
         opened.snapshot,
         {
           name: input.name,
-          onCreated: (id) => {
-            baseId = id;
-          },
+          onCreated: making("base"),
           onProgress: progress,
           restoreMembers: input.restoreMembers,
           readFile: opened.readFile,
@@ -753,15 +718,6 @@ const runImportSnapshot =
       );
       await catalogChanged(deps, created.baseId);
       return { result: { baseId: created.baseId, report: created.report } };
-    } catch (error) {
-      if (baseId) {
-        await removeBase(deps.db, deps.files, userId, baseId, (cause) =>
-          deps.log(cause, "snapshot cleanup failed"),
-        ).catch((cause: unknown) =>
-          deps.log(cause, "partial snapshot cleanup failed"),
-        );
-      }
-      throw error;
     } finally {
       await opened.close();
       await dropStagedSnapshot(deps.db, deps.files, input.snapshotId);
@@ -775,11 +731,10 @@ const runImportSnapshot =
  */
 const runImportWorkbook =
   (deps: RunnerDeps): JobRunner =>
-  async ({ job, progress }) => {
+  async ({ job, progress, making }) => {
     const input = importWorkbookJobInputSchema.parse(job.input);
     const { userId } = await activeAuthor(deps.db, job);
     await assertMayMakeBase(deps.db, userId);
-    let baseId: string | undefined;
     try {
       const made = await importWorkbook(
         {
@@ -794,23 +749,12 @@ const runImportWorkbook =
           name: input.name,
           sheets: input.sheets,
           eventKey: `job:${job.id}`,
-          onCreated: (id) => {
-            baseId = id;
-          },
+          onCreated: making("base"),
           onProgress: progress,
         },
       );
       await catalogChanged(deps, made.baseId);
       return { result: { baseId: made.baseId, report: made.report } };
-    } catch (error) {
-      if (baseId) {
-        await removeBase(deps.db, deps.files, userId, baseId, (cause) =>
-          deps.log(cause, "workbook cleanup failed"),
-        ).catch((cause: unknown) =>
-          deps.log(cause, "partial workbook cleanup failed"),
-        );
-      }
-      throw error;
     } finally {
       await dropStagedWorkbook(deps.db, deps.files, input.importId);
     }
@@ -824,7 +768,7 @@ const runImportWorkbook =
  */
 const runImportAirtable =
   (deps: RunnerDeps): JobRunner =>
-  async ({ job, progress }) => {
+  async ({ job, progress, making }) => {
     const input = importAirtableJobInputSchema.parse(job.input);
     try {
       const { userId } = await activeAuthor(deps.db, job);
@@ -855,45 +799,31 @@ const runImportAirtable =
         records: airtable.records,
         names,
       });
-      let baseId: string | undefined;
-      try {
-        const created = await importBaseSnapshot(
-          deps.db,
-          deps.files,
-          userId,
-          snapshot,
-          {
-            ...(input.name ? { name: input.name } : {}),
-            onCreated: (id) => {
-              baseId = id;
-            },
-            onProgress: (done, total) => share(500, done, total),
-            maxRows: await importCeiling(deps.db, deps.rowsFixed),
-            names,
-          },
-        );
-        await catalogChanged(deps, created.baseId);
-        return {
-          result: {
-            baseId: created.baseId,
-            tables: snapshot.tables.length,
-            rows: snapshot.tables.reduce(
-              (sum, table) => sum + (table.rows?.length ?? 0),
-              0,
-            ),
-            report: report.slice(0, 500),
-          },
-        };
-      } catch (error) {
-        if (baseId) {
-          await removeBase(deps.db, deps.files, userId, baseId, (cause) =>
-            deps.log(cause, "airtable cleanup failed"),
-          ).catch((cause: unknown) =>
-            deps.log(cause, "partial airtable cleanup failed"),
-          );
-        }
-        throw error;
-      }
+      const created = await importBaseSnapshot(
+        deps.db,
+        deps.files,
+        userId,
+        snapshot,
+        {
+          ...(input.name ? { name: input.name } : {}),
+          onCreated: making("base"),
+          onProgress: (done, total) => share(500, done, total),
+          maxRows: await importCeiling(deps.db, deps.rowsFixed),
+          names,
+        },
+      );
+      await catalogChanged(deps, created.baseId);
+      return {
+        result: {
+          baseId: created.baseId,
+          tables: snapshot.tables.length,
+          rows: snapshot.tables.reduce(
+            (sum, table) => sum + (table.rows?.length ?? 0),
+            0,
+          ),
+          report: report.slice(0, 500),
+        },
+      };
     } finally {
       await deps.db
         .updateTable("jobs")
@@ -916,7 +846,7 @@ const DUPLICATE_SCALE = 1_000;
  */
 const runDuplicateBase =
   (deps: RunnerDeps): JobRunner =>
-  async ({ job, progress }) => {
+  async ({ job, progress, making }) => {
     const input = duplicateBaseJobInputSchema.parse(job.input);
     const { userId, bindings } = await activeAuthor(deps.db, job);
     // A copy with its rows is the base's and an export, as its snapshot is.
@@ -952,7 +882,6 @@ const runDuplicateBase =
       await importCeiling(deps.db, deps.rowsFixed),
     );
     const folder = await localFolder("snapshot");
-    let baseId: string | undefined;
     try {
       const written = await writeBaseSnapshot(
         deps.db,
@@ -981,9 +910,7 @@ const runDuplicateBase =
         written.snapshot,
         {
           name: input.name,
-          onCreated: (id) => {
-            baseId = id;
-          },
+          onCreated: making("base"),
           onProgress: half(DUPLICATE_SCALE / 2),
           ...(archive
             ? {
@@ -1004,15 +931,6 @@ const runDuplicateBase =
       );
       await catalogChanged(deps, created.baseId);
       return { result: { baseId: created.baseId, report: created.report } };
-    } catch (error) {
-      if (baseId) {
-        await removeBase(deps.db, deps.files, userId, baseId, (cause) =>
-          deps.log(cause, "duplicate cleanup failed"),
-        ).catch((cause: unknown) =>
-          deps.log(cause, "partial duplicate cleanup failed"),
-        );
-      }
-      throw error;
     } finally {
       await folder.remove();
     }

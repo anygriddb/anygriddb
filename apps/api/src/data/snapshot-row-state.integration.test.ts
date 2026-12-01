@@ -18,6 +18,7 @@ import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
 import type { JobRow } from "../jobs.js";
 import { writeSettings } from "../settings.js";
+import { unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
 import { importBaseSnapshot } from "./base-snapshot.js";
@@ -193,6 +194,7 @@ describe("what a base's copies keep of its rows", () => {
         userId: owner,
         input: { snapshotId, restoreMembers: false },
       } as unknown as JobRow,
+      making: unnoted,
       progress: async () => undefined,
     });
   }
@@ -457,6 +459,7 @@ describe("what a base's copies keep of its rows", () => {
         userId: owner,
         input: { baseId, name: "Essais (copy)", withData: true },
       } as unknown as JobRow,
+      making: unnoted,
       progress: async () => undefined,
     });
     const copy = await tableOf(outcome.result?.baseId as string, "Patients");

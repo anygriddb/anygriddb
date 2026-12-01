@@ -1,5 +1,6 @@
 import { actingUserId } from "./data/acting-context.js";
 import { abandonConversion } from "./data/conversion-job.js";
+import { removeBase, removeTable } from "./data/tables.js";
 import { readerRulesPrint } from "./data/acl.js";
 import {
   accountExportJobInputSchema,
@@ -19,12 +20,13 @@ import {
 } from "@anygriddb/core";
 import { granted, runDeclared } from "./access/declaration.js";
 import { JOB_ASKS } from "./job-runners.js";
-import type { Database, JobRow } from "@anygriddb/db";
+import { z } from "zod";
+import type { Database, JobRow, Tx } from "@anygriddb/db";
 import type { KeyRing } from "./auth/key-ring.js";
 import type { TokenScope } from "./auth/tokens.js";
 import { sql as sqlTag } from "kysely";
 import type { Bus } from "./realtime/bus.js";
-import { gridChannel } from "./realtime/channels.js";
+import { gridChannel, publishCatalog } from "./realtime/channels.js";
 import { deleteFiles, type FileStore } from "./files/index.js";
 import { notifyJobOutcome } from "./notify/dispatch.js";
 import { addJob, TASKS, type SqlExecutor } from "./queue/jobs.js";
@@ -47,10 +49,26 @@ export class JobCancelled extends AppError {
 
 type JobProgress = (done: number, total?: number | null) => Promise<void>;
 
+/**
+ * What a job makes whole or not at all: a base, or a table. It is noted on
+ * the job until it ends, with the run that made it.
+ */
+const madeSchema = z.object({
+  kind: z.enum(["base", "table"]),
+  id: z.uuid(),
+  run: z.int().min(1),
+});
+type Made = z.infer<typeof madeSchema>;
+
+/** Notes what was just made, in the transaction that makes it. */
+export type NoteMade = (tx: Tx, id: string) => Promise<void>;
+
 type JobRun = {
   job: JobRow;
   /** Records progress; throws `JobCancelled` when the job should stop. */
   progress: JobProgress;
+  /** For a job that makes a base or a table: goes with it unless it ends. */
+  making: (kind: Made["kind"]) => NoteMade;
 };
 
 type JobOutcome = {
@@ -102,6 +120,9 @@ export type QueueDeps = {
   /** The API token the request came by: the job acts by it when it runs. */
   tokenId?: string;
 };
+
+/** What running a job takes: what one was making is removed, files too. */
+export type RunDeps = QueueDeps & { files: FileStore };
 
 /**
  * Queued or running jobs one person may have at once, as Administration
@@ -270,7 +291,7 @@ export async function claimJob(
 
 /** The task behind every product job: claims it, then runs it to its end. */
 export async function runQueuedJob(
-  deps: QueueDeps,
+  deps: RunDeps,
   jobId: string,
   runners: Partial<Record<JobKind, JobRunner>>,
   stopping: AbortSignal,
@@ -290,9 +311,90 @@ async function fileHours(db: Database): Promise<number> {
   return limitIn("export.file_hours", (await readGateSettings(db)).limits);
 }
 
+/** One run of a job: another, later, has the job's id and not its number. */
+type Run = Pick<JobRow, "id" | "attempts">;
+
+/**
+ * Notes where a run stands, in the transaction whose work it tells. A run
+ * that lost its job (its lease lapsed, and it was failed or run again)
+ * notes nothing, and that work goes back with it.
+ */
+export async function noteRun(
+  executor: Database | Tx,
+  run: Run,
+  checkpoint: Record<string, unknown>,
+): Promise<void> {
+  const noted = await executor
+    .updateTable("jobs")
+    .set({ checkpoint })
+    .where("id", "=", run.id)
+    .where("status", "=", "running")
+    .where("attempts", "=", run.attempts)
+    .returning("id")
+    .executeTakeFirst();
+  if (!noted) throw new JobCancelled();
+}
+
+/**
+ * Takes away what a job was making, up to this run of it: one that ended
+ * without finishing it, however it ended. What a later run makes is not
+ * its own to take. The note goes once the thing has gone, so that what
+ * cannot go now is taken by the next recovery.
+ */
+async function discardMade(
+  deps: RunDeps,
+  job: Run & Pick<JobRow, "userId">,
+): Promise<void> {
+  const row = await deps.db
+    .selectFrom("jobs")
+    .select("checkpoint")
+    .where("id", "=", job.id)
+    .executeTakeFirst();
+  const made = madeSchema.safeParse(row?.checkpoint?.making);
+  if (!made.success || made.data.run > job.attempts || !job.userId) return;
+  const { kind, id } = made.data;
+  const onFile = (error: unknown) =>
+    deps.log(error, "attachment delete failed");
+  let baseId: string | undefined = id;
+  if (kind === "base") {
+    await removeBase(deps.db, deps.files, job.userId, id, onFile);
+  } else {
+    const table = await deps.db
+      .selectFrom("dataTables")
+      .select("baseId")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    baseId = table?.baseId;
+    if (table) {
+      await removeTable(deps.db, deps.files, job.userId, id, onFile);
+    }
+  }
+  if (baseId) {
+    await publishCatalog(deps.bus, baseId, (error) =>
+      deps.log(error, "realtime publish failed"),
+    );
+  }
+  await deps.db
+    .updateTable("jobs")
+    .set({ checkpoint: sqlTag`checkpoint - 'making'` })
+    .where("id", "=", job.id)
+    .where(sqlTag<boolean>`checkpoint -> 'making' ->> 'id' = ${id}`)
+    .execute();
+}
+
+/** The same, where a failure is logged: what it ends with matters more. */
+async function tryDiscardMade(
+  deps: RunDeps,
+  job: Run & Pick<JobRow, "userId">,
+): Promise<void> {
+  await discardMade(deps, job).catch((error: unknown) =>
+    deps.log(error, "unfinished work not removed"),
+  );
+}
+
 async function finishJob(
   db: Database,
-  id: string,
+  run: Run,
   patch: {
     status: Extract<JobStatus, "done" | "failed" | "cancelled">;
     result?: Record<string, unknown> | null;
@@ -318,9 +420,14 @@ async function finishJob(
       ...(patch.progressDone === undefined
         ? {}
         : { progressDone: patch.progressDone }),
+      // Done, what it made is its author's.
+      ...(patch.status === "done"
+        ? { checkpoint: sqlTag`checkpoint - 'making'` }
+        : {}),
     })
-    .where("id", "=", id)
+    .where("id", "=", run.id)
     .where("status", "=", "running")
+    .where("attempts", "=", run.attempts)
     .returningAll()
     .executeTakeFirst();
 }
@@ -347,10 +454,13 @@ const INTERRUPTED = publicError(new AppError("interrupted"));
 
 /**
  * Runs one claimed job to its end. The lease is renewed on a timer and
- * with every progress write, which also reads the cancel flag.
+ * with every progress write, which also reads the cancel flag. A run that
+ * has lost its job stops at its next progress, and ends nothing. What an
+ * earlier run left goes before this one starts, and what this one made
+ * goes before it is said to have failed.
  */
 export async function runJob(
-  deps: QueueDeps,
+  deps: RunDeps,
   job: JobRow,
   runner: JobRunner | undefined,
   stopping: AbortSignal,
@@ -359,16 +469,20 @@ export async function runJob(
   let done = job.progressDone;
   let total = job.progressTotal;
   let cancelled = false;
-  // Read through a call: the heartbeat sets `cancelled` while the job awaits.
+  let lost = false;
+  // Read through a call: the heartbeat sets these while the job awaits.
   const isCancelled = (): boolean => cancelled;
+  const isLost = (): boolean => lost;
   const renew = async () => {
     const row = await deps.db
       .updateTable("jobs")
       .set({ leaseUntil: lease(), progressDone: done, progressTotal: total })
       .where("id", "=", job.id)
       .where("status", "=", "running")
+      .where("attempts", "=", job.attempts)
       .returning("cancelRequested as cancel")
       .executeTakeFirst();
+    if (!row) lost = true;
     if (row?.cancel) cancelled = true;
   };
   const heartbeat = setInterval(() => {
@@ -378,11 +492,12 @@ export async function runJob(
   const progress: JobProgress = async (nextDone, nextTotal) => {
     done = nextDone;
     if (nextTotal !== undefined) total = nextTotal;
-    if (isCancelled() || stopping.aborted) throw new JobCancelled();
+    if (isCancelled() || isLost() || stopping.aborted) throw new JobCancelled();
     const now = Date.now();
     if (!progressDue(last, now, done, total)) return;
     last = now;
     await renew();
+    if (isLost()) throw new JobCancelled();
     await publishJob(
       deps.bus,
       { ...job, progressDone: done, progressTotal: total },
@@ -390,11 +505,18 @@ export async function runJob(
     );
     if (isCancelled()) throw new JobCancelled();
   };
+  const making =
+    (kind: Made["kind"]): NoteMade =>
+    (tx, id) =>
+      noteRun(tx, job, {
+        making: { kind, id, run: job.attempts } satisfies Made,
+      });
   let finished: JobRow | undefined;
   try {
     if (!runner) throw new AppError("invalid_job");
-    const outcome = await runner({ job, progress });
-    finished = await finishJob(deps.db, job.id, {
+    await discardMade(deps, job);
+    const outcome = await runner({ job, progress, making });
+    finished = await finishJob(deps.db, job, {
       status: "done",
       result: outcome.result ?? null,
       fileKey: outcome.fileKey ?? null,
@@ -404,8 +526,9 @@ export async function runJob(
     // What a job kept before it stopped, cancelled or interrupted too.
     const stopped = error instanceof JobStoppedAfter ? error : undefined;
     const cause = stopped ? stopped.failure : error;
+    await tryDiscardMade(deps, job);
     if (cause instanceof JobCancelled) {
-      finished = await finishJob(deps.db, job.id, {
+      finished = await finishJob(deps.db, job, {
         status: isCancelled() ? "cancelled" : "failed",
         error: isCancelled() ? null : INTERRUPTED,
         result: stopped?.result ?? null,
@@ -414,7 +537,7 @@ export async function runJob(
     } else {
       const failure = jobError(cause);
       if (failure.code === "internal_error") deps.log(cause, "job failed");
-      finished = await finishJob(deps.db, job.id, {
+      finished = await finishJob(deps.db, job, {
         status: "failed",
         error: failure,
         result: stopped?.result ?? null,
@@ -443,8 +566,16 @@ export async function runJob(
   return finished;
 }
 
-/** Fails running jobs whose worker stopped renewing their lease. */
-export async function recoverJobs(deps: QueueDeps): Promise<number> {
+/** Jobs whose leftovers one recovery takes away. */
+const LEFTOVERS_AT_ONCE = 20;
+
+/**
+ * Fails running jobs whose worker stopped renewing their lease, and takes
+ * away what they were making, with what earlier ones left: something may
+ * have kept it then. A token one carried (Airtable) goes with it, as when
+ * it ends by itself.
+ */
+export async function recoverJobs(deps: RunDeps): Promise<number> {
   const lapsed = await deps.db
     .updateTable("jobs")
     .set({
@@ -453,11 +584,21 @@ export async function recoverJobs(deps: QueueDeps): Promise<number> {
       errorCode: INTERRUPTED.code,
       finishedAt: new Date(),
       leaseUntil: null,
+      input: sqlTag`input - 'token'`,
     })
     .where("status", "=", "running")
     .where("leaseUntil", "<", new Date())
     .returningAll()
     .execute();
+  const left = await deps.db
+    .selectFrom("jobs")
+    .select(["id", "attempts", "userId"])
+    .where("status", "in", ["failed", "cancelled"])
+    .where(sqlTag<boolean>`checkpoint -> 'making' is not null`)
+    .orderBy("finishedAt", "desc")
+    .limit(LEFTOVERS_AT_ONCE)
+    .execute();
+  for (const job of left) await tryDiscardMade(deps, job);
   for (const job of lapsed) {
     // Its table is read-only for no one now: what it had begun goes away.
     if (job.kind === "convert_column") {

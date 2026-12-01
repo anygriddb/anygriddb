@@ -20,6 +20,7 @@ import { DiskStore } from "../files/index.js";
 import { localFolder } from "../files/local-folder.js";
 import { jobRunners } from "../job-runners.js";
 import type { JobRow } from "../jobs.js";
+import { unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { writeBaseSnapshot } from "./base-snapshot.js";
 import { duplicateTable } from "./data-ops.js";
@@ -224,6 +225,7 @@ describe("what a table's copies keep of its status circuit", () => {
         userId: owner,
         input: { baseId, name: "Copied", withData },
       } as unknown as JobRow,
+      making: unnoted,
       progress: async () => undefined,
     });
     const copied = result as {

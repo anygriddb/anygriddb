@@ -21,6 +21,7 @@ import { DiskStore } from "../files/index.js";
 import { sweepOrphanFiles } from "../files/sweep.js";
 import { exportKey } from "../storage.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
+import { noFiles } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { runRows, withAudit } from "./audit-context.js";
 import {
@@ -105,7 +106,7 @@ describe("jobs, trash, and authors", () => {
       const job = await runningJob();
       const { bus, published } = recordingBus();
       const finished = await runJob(
-        { db, bus, log: vi.fn() },
+        { db, bus, files: noFiles, log: vi.fn() },
         job,
         async ({ progress }) => {
           await progress(0, 2);
@@ -132,7 +133,12 @@ describe("jobs, trash, and authors", () => {
       const stopping = new AbortController();
       stopping.abort();
       const finished = await runJob(
-        { db, bus: recordingBus().bus, log: vi.fn() },
+        {
+          db,
+          bus: recordingBus().bus,
+          files: noFiles,
+          log: vi.fn(),
+        },
         job,
         async ({ progress }) => {
           try {
@@ -160,7 +166,7 @@ describe("jobs, trash, and authors", () => {
         .execute();
       const { bus } = recordingBus();
       const finished = await runJob(
-        { db, bus, log: vi.fn() },
+        { db, bus, files: noFiles, log: vi.fn() },
         job,
         async ({ progress }) => {
           await progress(1, 10);
@@ -175,7 +181,7 @@ describe("jobs, trash, and authors", () => {
       const log = vi.fn();
       const { bus } = recordingBus();
       const first = await runJob(
-        { db, bus, log },
+        { db, bus, files: noFiles, log },
         await runningJob(),
         () => Promise.reject(new AppError("too_many_rows")),
         live,
@@ -187,7 +193,7 @@ describe("jobs, trash, and authors", () => {
       });
       expect(log).not.toHaveBeenCalled();
       const second = await runJob(
-        { db, bus, log },
+        { db, bus, files: noFiles, log },
         await runningJob(),
         () => Promise.reject(new Error("connect ECONNREFUSED 10.0.0.3:5432")),
         live,
@@ -204,7 +210,7 @@ describe("jobs, trash, and authors", () => {
       stopping.abort();
       const { bus } = recordingBus();
       const finished = await runJob(
-        { db, bus, log: vi.fn() },
+        { db, bus, files: noFiles, log: vi.fn() },
         await runningJob(),
         async ({ progress }) => {
           await progress(1, 5);
@@ -221,7 +227,7 @@ describe("jobs, trash, and authors", () => {
     it("refuses a kind without a runner", async () => {
       const { bus } = recordingBus();
       const finished = await runJob(
-        { db, bus, log: vi.fn() },
+        { db, bus, files: noFiles, log: vi.fn() },
         await runningJob(),
         undefined,
         live,

@@ -17,6 +17,7 @@ import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
 import type { JobRow } from "../jobs.js";
 import { insertNativeBatch } from "../services/rows.js";
+import { unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { addComment } from "./comments.js";
 import { loadEngine } from "./engine.js";
@@ -220,6 +221,7 @@ describe("an account's data export", () => {
     } as JobRow;
     const done = await runners.account_export({
       job,
+      making: unnoted,
       progress: async () => {},
     });
     expect(done.fileKey).toBeTruthy();

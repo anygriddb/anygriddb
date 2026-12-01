@@ -478,10 +478,16 @@ export async function importIntoTable(
      */
     resume?: ImportCheckpoint;
     /**
-     * Notes where such an import stands, in the transaction of each write:
-     * what it says is exactly what was kept.
+     * Notes where an import stands, in the transaction of each write to
+     * AnyGridDB's table: what it says is exactly what was kept. It throws
+     * once another run has the import's job, and the write goes back with
+     * it (ADR 0168). A client's table is written elsewhere: there it is
+     * called before each batch.
      */
-    checkpoint?: (tx: AuditTx, state: ImportCheckpoint) => Promise<void>;
+    checkpoint?: (
+      tx: AuditTx | Database,
+      state: ImportCheckpoint,
+    ) => Promise<void>;
     /** Called after each batch with the lines read so far. */
     onProgress?: (done: number, total: number) => Promise<void>;
     /** Called once rows are committed, with how many so far. */
@@ -962,7 +968,10 @@ export async function importIntoTable(
       await input.onUnkeyed?.();
     }
     let ids: Array<string | undefined>;
+    const noted = input.checkpoint;
+    const lastLine = batch.at(-1)?.line ?? 0;
     if (external) {
+      await noted?.(db, stateAt(lastLine, inserted));
       const written = await importIntoClientTable(db, {
         context: {
           userId: input.userId,
@@ -994,7 +1003,6 @@ export async function importIntoTable(
       updated += written.updated;
       ids = written.ids;
     } else {
-      const lastLine = batch.at(-1)?.line ?? 0;
       ids = await writeWithinRule(
         inserts,
         async (part) => {
@@ -1003,13 +1011,12 @@ export async function importIntoTable(
           const end = part.at(-1);
           const line = !end || end === inserts.at(-1) ? lastLine : end.line;
           const kept = inserted + part.length;
-          const noted = input.checkpoint;
           const written = await insertNativeBatch(
             db,
             writer,
             {
               ...batchContext(inserted + updated + part.length),
-              ...(byLine && noted
+              ...(noted
                 ? { also: (tx: AuditTx) => noted(tx, stateAt(line, kept)) }
                 : {}),
             },
@@ -1027,7 +1034,15 @@ export async function importIntoTable(
           const written = await updateNativeBatch(
             db,
             writer,
-            batchContext(inserted + updated + part.length),
+            {
+              ...batchContext(inserted + updated + part.length),
+              ...(noted
+                ? {
+                    also: (tx: AuditTx) =>
+                      noted(tx, stateAt(lastLine, inserted)),
+                  }
+                : {}),
+            },
             part.map(({ rowId, values }) => ({ rowId, values })),
           );
           updated += written.length;

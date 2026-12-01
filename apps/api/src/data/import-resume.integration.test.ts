@@ -39,7 +39,10 @@ describe("an import taken up where it stopped", () => {
 
   const run = (options: {
     resume?: ImportCheckpoint;
-    checkpoint: (tx: AuditTx, state: ImportCheckpoint) => Promise<void>;
+    checkpoint: (
+      tx: AuditTx | Database,
+      state: ImportCheckpoint,
+    ) => Promise<void>;
   }) =>
     importIntoTable(db, {
       userId: owner,
@@ -55,7 +58,7 @@ describe("an import taken up where it stopped", () => {
       ...options,
     });
   /** What the runner does: the note in the batch's own transaction. */
-  const note = async (tx: AuditTx, lines: ImportCheckpoint) => {
+  const note = async (tx: AuditTx | Database, lines: ImportCheckpoint) => {
     await tx
       .updateTable("jobs")
       .set({ checkpoint: { resumable: true, lines } })
