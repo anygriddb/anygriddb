@@ -686,4 +686,9 @@ describe("what a token may do (ADR 0151)", () => {
   it("never decides who reaches a base", () => {
     expect(tokenMay("members.manage")).toBe(false);
   });
+
+  it("never makes what would outlive it (ADR 0178)", () => {
+    expect(tokenMay("automations.manage")).toBe(false);
+    expect(tokenMay("webhooks.manage")).toBe(false);
+  });
 });

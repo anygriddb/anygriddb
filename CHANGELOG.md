@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Breaking
+
+- **An API token no longer makes, changes, lists or runs automations or
+  webhooks** (ADR 0178): they went on once it was revoked. A script that
+  does is answered `access_denied`: do it from the table's screens. What
+  such tokens made still runs: **look at your tables' automations and
+  webhooks.** The REST API and MCP are not concerned.
+
 ### Fixed
 
 - The container's health check, `anygriddb health`, loads its probe

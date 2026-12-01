@@ -204,11 +204,17 @@ export function tokenGiven(given: Given): boolean {
 }
 
 /**
- * What only a person does, never through a token, whatever its role
- * (ADR 0151): deciding who reaches a base. A token acts on the rows and
- * the tables its author's role lets it reach, and changes nobody's access.
+ * What only a person does, never through a token, whatever its role:
+ * deciding who reaches a base (ADR 0151), and making what goes on acting
+ * in their name once the token is revoked (ADR 0178). A token acts on the
+ * rows and the tables its author's role lets it reach, for as long as it
+ * lives.
  */
-export const PERSON_ONLY: readonly Permission[] = ["members.manage"];
+export const PERSON_ONLY: readonly Permission[] = [
+  "members.manage",
+  "automations.manage",
+  "webhooks.manage",
+];
 
 /** Whether a token may act with this permission, if its role gives it. */
 export function tokenMay(permission: Permission): boolean {

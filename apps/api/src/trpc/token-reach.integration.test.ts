@@ -313,6 +313,60 @@ describe("what a token reaches", () => {
     }
   });
 
+  it("no token makes a webhook or an automation, which would outlive it", async () => {
+    const signedIn = browser();
+    signedIn.jar[SESSION_COOKIE] = (await createSession(db, ada)).token;
+    const hook = {
+      tableId: tableA,
+      kind: "smtp" as const,
+      target: `ada-${suffix}@example.org`,
+      events: ["insert" as const],
+    };
+    const inbound = {
+      tableId: tableA,
+      name: "Inbound",
+      enabled: true,
+      trigger: { type: "webhook" as const },
+      actions: [
+        {
+          type: "send_email" as const,
+          to: `ada-${suffix}@example.org`,
+          subject: "In",
+          body: "In",
+        },
+      ],
+    };
+    // What a person made there, which a token would change.
+    const { id: webhookId } = await signedIn.call().catalog.createWebhook(hook);
+    const made = await signedIn.call().automations.create(inbound);
+    for (const scope of [{}, { baseIds: [baseA] }]) {
+      const bearer = as(await token(scope));
+      const refused = [
+        () => bearer.catalog.createWebhook(hook),
+        () => bearer.catalog.updateWebhook({ webhookId, includeValues: true }),
+        () => bearer.catalog.webhooks({ tableId: tableA }),
+        () => bearer.automations.create(inbound),
+        () =>
+          bearer.automations.update({
+            ...inbound,
+            automationId: made.id,
+            name: "Changed",
+          }),
+        () => bearer.automations.renewWebhook({ automationId: made.id }),
+        () => bearer.automations.list({ tableId: tableA }),
+      ];
+      for (const call of refused) {
+        expect(await errorCode(call())).toBe("access_denied");
+      }
+    }
+    expect(
+      (await signedIn.call().catalog.webhooks({ tableId: tableA })).webhooks,
+    ).toMatchObject([{ id: webhookId, target: hook.target }]);
+    expect(
+      (await signedIn.call().automations.list({ tableId: tableA })).automations,
+    ).toMatchObject([{ id: made.id, name: "Inbound" }]);
+  });
+
   it("a token limited to a base sees the jobs of that base alone", async () => {
     const limited = as(await token({ baseIds: [baseA] }));
     const { jobs } = await limited.jobs.list({ limit: 50 });

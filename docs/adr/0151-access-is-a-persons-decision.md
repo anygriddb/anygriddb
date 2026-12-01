@@ -1,6 +1,6 @@
 # 0151 — Who reaches a base is a person's decision
 
-- Status: Accepted
+- Status: Accepted; amended by 0178
 - Date: 2026-11-28
 - Relates to: 0043 and 0094 (tokens, applications), 0086 (the
   administration API), 0128 (who gives which role), 0131 (attributions),
