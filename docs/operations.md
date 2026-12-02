@@ -204,6 +204,9 @@ S3 object encryption optional: `S3_SERVER_SIDE_ENCRYPTION=AES256` or
 4. `docker compose exec app anygriddb keys rotate` then `keys status`
 5. When status shows only the new key, drop the old from
    `AUTH_ENCRYPTION_PREVIOUS_KEYS` but keep it with backups made under it.
+   If the change trail goes to a collector, its batches already sent keep
+   the key that signed them (status counts them): keep the old key there
+   as long as `anygriddb trail verify` must check them.
 
 Backup codes are hashes: tell people to remake them (Account > Security)
 before removing the previous key.
@@ -727,8 +730,11 @@ tables. Admin shows last batch / waiting count (caps at 100k).
 docker compose exec -T app anygriddb trail verify < trail.jsonl
 ```
 
-Exit 0 = intact; 1 = tampered/missing/duplicate contents. Keep previous keys
-in `AUTH_ENCRYPTION_PREVIOUS_KEYS` for older batches. ~24 B/event in memory.
+Exit 0 = intact; 1 = tampered/missing/duplicate contents. A batch keeps
+the key that signed it, which no rotation changes: keep previous keys in
+`AUTH_ENCRYPTION_PREVIOUS_KEYS` while older batches are checked; without
+its key a batch is reported as made with a key this instance no longer
+holds. ~24 B/event in memory.
 
 ## Metrics and traces
 

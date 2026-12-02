@@ -526,6 +526,11 @@ async function keys(write: boolean): Promise<number> {
       process.stdout.write(
         "Nothing is left under an earlier key. Backup codes made before the change stop working once AUTH_ENCRYPTION_PREVIOUS_KEYS is emptied.\n",
       );
+      if (report.trailBatches > 0) {
+        process.stdout.write(
+          `The ${String(report.trailBatches)} batches of the change trail already sent were signed with the key of their day: keep earlier keys in AUTH_ENCRYPTION_PREVIOUS_KEYS while anygriddb trail verify must check them.\n`,
+        );
+      }
     }
     return 0;
   } finally {

@@ -115,6 +115,12 @@ export type KeyRotation = {
    * than the one asking: neither counted nor rewritten.
    */
   forbidden: string[];
+  /**
+   * Batches of the change trail already sent to the collectors (ADR 0120):
+   * each was signed with the key of its day, which no rotation changes, and
+   * `anygriddb trail verify` needs that key to check it.
+   */
+  trailBatches: number;
 };
 
 function count(report: KeyRotation, keyId: string | null): void {
@@ -185,6 +191,22 @@ async function rotateColumn(
   }
 }
 
+/** Batches of the change trail sent so far; none on a catalog without its copy. */
+async function trailBatches(db: Database): Promise<number> {
+  const {
+    rows: [table],
+  } = await sql<{
+    there: boolean;
+  }>`select to_regclass('trail_shipping') is not null as there`.execute(db);
+  if (!table?.there) return 0;
+  const {
+    rows: [state],
+  } = await sql<{
+    batch: string;
+  }>`select batch::text as batch from trail_shipping where id`.execute(db);
+  return Number(state?.batch ?? 0);
+}
+
 /**
  * Counts every sealed value by the key that sealed it and, with `write`,
  * seals again under the current key what an earlier one sealed. Safe to
@@ -200,6 +222,7 @@ export async function rotateKeys(
     rewritten: 0,
     unreadable: [],
     forbidden: [],
+    trailBatches: await trailBatches(db),
   };
   for (const column of SEALED_COLUMNS) {
     await rotateColumn(db, ring, column, options.write, report);

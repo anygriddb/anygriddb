@@ -150,6 +150,7 @@ describe("the encryption key changed", () => {
       rewritten: 0,
       unreadable: [],
       forbidden: [],
+      trailBatches: 0,
     });
     expect(await readTotpSecret(db, ada, before)).toBe("JBSWY3DPEHPK3PXP");
   });
@@ -194,6 +195,7 @@ describe("the encryption key changed", () => {
       rewritten: 6,
       unreadable: [],
       forbidden: [],
+      trailBatches: 0,
     });
     // The earlier key can go: the new one alone opens everything.
     expect(await readTotpSecret(db, ada, after)).toBe("JBSWY3DPEHPK3PXP");
@@ -234,6 +236,7 @@ describe("the encryption key changed", () => {
       rewritten: 0,
       unreadable: [],
       forbidden: [],
+      trailBatches: 0,
     });
   });
 
@@ -282,6 +285,30 @@ describe("the encryption key changed", () => {
       ).toEqual([]);
     },
   );
+
+  it("counts the change trail's batches already sent, which keep their key", async () => {
+    const batches = async () =>
+      (await rotateKeys(db, during, { write: false })).trailBatches;
+    expect(await batches()).toBe(0);
+    await sql`insert into trail_shipping (shipped_order, batch) values (0, 3)
+      on conflict (id) do update set batch = 3`.execute(ownerDb);
+    try {
+      expect(await batches()).toBe(3);
+      // A catalog from before the trail's copy has sent none.
+      await sql`alter table trail_shipping rename to trail_shipping_later`.execute(
+        ownerDb,
+      );
+      try {
+        expect(await batches()).toBe(0);
+      } finally {
+        await sql`alter table trail_shipping_later rename to trail_shipping`.execute(
+          ownerDb,
+        );
+      }
+    } finally {
+      await sql`delete from trail_shipping`.execute(ownerDb);
+    }
+  });
 
   it("reads a database whose earlier version lacks a sealed column", async () => {
     const whole = await rotateKeys(db, during, { write: false });

@@ -79,6 +79,12 @@ first.
   did not know the shape of. It now refuses to start, as the owner's
   `prepare` does, naming the migrations it does not know; and both refuse
   a database whose migration changed after it ran.
+- The guide said to drop the earlier encryption key once `keys status`
+  showed only the new one, while the change trail's batches already sent
+  to a collector stay signed with it, and `trail verify` then reported
+  them made with a key the instance no longer holds. `keys status` now
+  counts those batches and says to keep the earlier key while they are
+  checked; the guide says so too.
 
 ## 0.18.3 - 2026-12-01
 
