@@ -20,6 +20,7 @@ import type { Env } from "../env.js";
 import { clearOidc, clearOidcCache } from "../integrations/oidc.js";
 import { clearSaml, clearSamlCache } from "../integrations/saml.js";
 import { saveInstanceSettings } from "../instance-settings.js";
+import { deleteScimUser, patchScimUserById } from "../scim/store.js";
 import { readSettings, writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -376,6 +377,86 @@ describe("single sign-on only", () => {
       await setUserAdmin(db, ssoAdmin, adminId, false, undefined);
       await setUserAdmin(db, ssoAdmin, adminId, true, undefined);
       expect((await readSettings(db)).ssoOnly).toBe(false);
+    });
+
+    it("turns on only with an administrator who has a password, and keeps them from the provider", async () => {
+      // Another administrator signs in through the provider only: the
+      // instance is not left without one, it is left without a way in.
+      const ssoAdmin = await db
+        .insertInto("users")
+        .values({ email: address("provided-admin"), displayName: "Provided" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await giveInstanceRole(db, ssoAdmin.id, "administrator");
+      const others = await db
+        .selectFrom("users as u")
+        .innerJoin("passwordHashes as p", "p.userId", "u.id")
+        .select("u.id")
+        .where(isAdminOf("u.id"))
+        .where("u.id", "<>", adminId)
+        .execute();
+      for (const other of others) {
+        await giveInstanceRole(db, other.id, "administrator", false);
+      }
+      const { hash } = await db
+        .selectFrom("passwordHashes")
+        .select("hash")
+        .where("userId", "=", adminId)
+        .executeTakeFirstOrThrow();
+      await db
+        .deleteFrom("passwordHashes")
+        .where("userId", "=", adminId)
+        .execute();
+      const none = await refusal(
+        saveInstanceSettings(deps(), actor(), { ssoOnly: true }),
+      );
+      await db
+        .insertInto("passwordHashes")
+        .values({ userId: adminId, hash })
+        .execute();
+      await saveInstanceSettings(deps(), actor(), { ssoOnly: true });
+      const provider = {
+        db,
+        actorId: adminId,
+        baseUrl: "https://grid.example.org/scim/v2",
+        adminEmails: undefined,
+      };
+      const scimType = (call: Promise<unknown>) =>
+        call.then(
+          () => "accepted",
+          (error: unknown) => (error as { scimType?: string }).scimType,
+        );
+      const deactivated = await scimType(
+        patchScimUserById(provider, adminId, [
+          { op: "replace", path: "active", value: false },
+        ]),
+      );
+      const removed = await scimType(deleteScimUser(provider, adminId));
+      const left = await db
+        .selectFrom("users")
+        .select(["disabledAt", "deprovisionedAt"])
+        .where("id", "=", adminId)
+        .executeTakeFirstOrThrow();
+      // Once on, saved again (a script that applies a whole
+      // configuration), it is not asked again.
+      await db
+        .deleteFrom("passwordHashes")
+        .where("userId", "=", adminId)
+        .execute();
+      const again = await refusal(
+        saveInstanceSettings(deps(), actor(), { ssoOnly: true }),
+      );
+      await db
+        .insertInto("passwordHashes")
+        .values({ userId: adminId, hash })
+        .execute();
+      expect({ none, deactivated, removed, left, again }).toEqual({
+        none: "sso_password_admin_required",
+        deactivated: "mutability",
+        removed: "mutability",
+        left: { disabledAt: null, deprovisionedAt: null },
+        again: "accepted",
+      });
     });
 
     it("lets one of two administrators with a password go", async () => {

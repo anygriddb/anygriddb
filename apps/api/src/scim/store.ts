@@ -3,6 +3,7 @@
  * runs as the token's administrator, audited with the source `scim`.
  */
 import { isAdminOf } from "../auth/instance-roles.js";
+import { isLastPasswordAdmin } from "../auth/sso-only.js";
 import { dropAccountTokens } from "../auth/tokens.js";
 import {
   NO_ENTERPRISE,
@@ -242,8 +243,9 @@ export async function getScimUser(context: ScimContext, id: string) {
 }
 
 /**
- * Keeps at least one active administrator: a provider cannot lock the
- * instance out by deactivating the last one.
+ * Keeps at least one active administrator, and under SSO-only one with a
+ * password (ADR 0053): a provider cannot lock the instance out, nor take
+ * away the way in if it fails.
  */
 async function assertNotLastAdmin(tx: AuditTx, account: Account) {
   if (!account.isAdmin || account.disabledAt) return;
@@ -259,6 +261,13 @@ async function assertNotLastAdmin(tx: AuditTx, account: Account) {
     throw new ScimError(
       400,
       "The last active administrator cannot be deactivated",
+      "mutability",
+    );
+  }
+  if (await isLastPasswordAdmin(tx, account.id)) {
+    throw new ScimError(
+      400,
+      "The last administrator with a password stays while sign-in is single sign-on only",
       "mutability",
     );
   }

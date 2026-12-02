@@ -181,7 +181,9 @@ or OIDC back-channel logout URL under Connections. Sign-out here leaves the
 IdP session for other apps.
 
 **SSO-only** offers to end password sessions and revoke non-admin API tokens.
-Last provider and last admin with a password cannot be removed while on.
+It turns on only while an active admin has a password. Last provider and last
+admin with a password cannot be removed while on, by Administration or by
+SCIM.
 
 **SAML cert rotation:** paste new PEM beside old, switch, remove old. OIDC
 must sign ID tokens with a published key.

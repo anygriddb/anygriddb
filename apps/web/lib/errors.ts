@@ -236,6 +236,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   sso_required: msg`Turn on single sign-on (OIDC or SAML) before requiring it for everyone`,
   sso_last_provider: msg`Single sign-on only is on: keep this identity provider, or turn that setting off first`,
   sso_last_password_admin: msg`Single sign-on only is on: this is the last administrator who can sign in with a password if the provider fails`,
+  sso_password_admin_required: msg`Single sign-on only leaves administrators their password, the way in if the provider fails: first give an active administrator a password`,
   set_by_environment: msg`The instance's environment sets this: its operator changes it where the instance is installed`,
   sign_in_address_left_out: msg`This list leaves out the address you are saving it from, and would refuse your next sign-in. Add it, or check the trusted proxies if it is not yours`,
   sign_in_address_denied: msg`Sign-in is not allowed from this network address`,
