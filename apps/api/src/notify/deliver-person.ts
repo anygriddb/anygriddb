@@ -63,12 +63,14 @@ export type DeliverDeps = {
 
 /**
  * Applies preferences, mutes, then delivers. Callers that deal with a
- * table must already have dropped people who cannot read it.
+ * table must already have dropped people who cannot read it. A disabled
+ * account is told nothing, as its digest sends it nothing.
  */
 export async function deliverPersonNotices(
   deps: DeliverDeps,
-  notices: readonly PersonNotice[],
+  told: readonly PersonNotice[],
 ): Promise<number> {
+  const notices = await enabledOnly(deps.db, told);
   if (notices.length === 0) return 0;
   const byEvent = new Map<PersonEvent, PersonNotice[]>();
   for (const notice of notices) {
@@ -246,6 +248,21 @@ export async function deliverPersonNotices(
     );
   }
   return accepted.length;
+}
+
+async function enabledOnly(
+  db: Database,
+  notices: readonly PersonNotice[],
+): Promise<readonly PersonNotice[]> {
+  if (notices.length === 0) return notices;
+  const enabled = await db
+    .selectFrom("users")
+    .select("id")
+    .where("id", "in", [...new Set(notices.map((notice) => notice.userId))])
+    .where("disabledAt", "is", null)
+    .execute();
+  const ids = new Set(enabled.map((row) => row.id));
+  return notices.filter((notice) => ids.has(notice.userId));
 }
 
 function unsubscribeLine(locale: "en" | "fr", url: string): string {

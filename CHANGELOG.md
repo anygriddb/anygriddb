@@ -71,6 +71,10 @@ first.
   their account erased without handing the base over. A disabled owner
   no longer counts, and their own role can still be taken away while
   someone else owns the base.
+- A disabled account was still told what happened: a mail at once, as
+  its preferences said, and the bell. Its digests already sent nothing. A
+  disabled account is now told nothing, by any channel, until it is
+  enabled again.
 - A client's table watched for other applications' changes: a row
   AnyGridDB added was told again as another application's addition, so
   an automation that adds a row when one is added could start itself
