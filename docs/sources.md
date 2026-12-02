@@ -69,11 +69,16 @@ returns NULL, a rule that does instead nothing) refuses the write,
 Admin-only. PostgreSQL / MySQL / MariaDB / SQL Server. Not Oracle, not copy
 stores. Schema name fixed (`ag` + base id fragment).
 
-| Engine         | Extra rights                                  |
-| -------------- | --------------------------------------------- |
-| PostgreSQL     | `CREATE` on the database                      |
-| MySQL, MariaDB | ``GRANT ALL ON `ag%`.*`` (not a global grant) |
-| SQL Server     | `CREATE SCHEMA` + `CREATE TABLE`              |
+| Engine         | Extra rights                                                           |
+| -------------- | ---------------------------------------------------------------------- |
+| PostgreSQL     | `CREATE` on the database                                               |
+| MySQL, MariaDB | ``GRANT ALL ON `ag__________________________`.*`` (not a global grant) |
+| SQL Server     | `CREATE SCHEMA` + `CREATE TABLE`                                       |
+
+On MySQL and MariaDB the grant names `ag` and 26 `_`: each `_` stands for
+one character, so it reaches the names AnyGridDB gives, `ag` and 26
+characters, and none of the server's whose name only starts with `ag`
+(`ag%` would give `agenda` too).
 
 Failure creates neither base nor schema. Stored fields are columns; formula /
 button stay in AnyGridDB. Multiple select, duration, collaborator,

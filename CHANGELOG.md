@@ -131,6 +131,11 @@ first.
   its ten decimals on MySQL, MariaDB, SQL Server and Oracle. A number
   with more whole digits than its column declares is refused before it
   is sent, naming its field.
+- The guide's grant for a base held in a MySQL or MariaDB source,
+  ``GRANT ALL ON `ag%`.*``, gave the account every database whose name
+  starts with `ag`, the client's own included. **If you gave it:** give
+  ``GRANT ALL ON `ag__________________________`.*`` instead (`ag` and 26 `_`, each one
+  character: the names AnyGridDB gives), then revoke the first.
 - An instance whose application signs in as a role of its own started on
   a database a newer version had brought further, and wrote to tables it
   did not know the shape of. It now refuses to start, as the owner's

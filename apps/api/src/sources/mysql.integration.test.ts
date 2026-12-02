@@ -577,14 +577,25 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
   it("holds a base's tables in a database of its own, then drops what it made", async () => {
     // The account reads the client's database, and may create its own
     // beside it: a global CREATE would be refused as an administrator's.
+    // The grant the guide gives: "ag" and 26 characters, a base's own
+    // database, and not the client's others that start with "ag".
+    const own = `ag${"_".repeat(26)}`;
     const granted = await server?.exec([
       flavor.client,
       "-uroot",
       "-prootpass",
       "-e",
-      "create user 'holder'@'%' identified by 'holderpass'; grant select on erp.customers to 'holder'@'%'; grant all on `ag%`.* to 'holder'@'%'",
+      `create user 'holder'@'%' identified by 'holderpass'; grant select on erp.customers to 'holder'@'%'; grant all on \`${own}\`.* to 'holder'@'%'`,
     ]);
     expect(granted?.exitCode, granted?.output).toBe(0);
+    const agenda = await server?.exec([
+      flavor.client,
+      "-uholder",
+      "-pholderpass",
+      "-e",
+      "create database agenda",
+    ]);
+    expect(agenda?.exitCode).not.toBe(0);
     const deps = { db, key, settings };
     pools ??= new SourcePools({ db, key, settings, log: () => undefined });
     setSourcePools(pools);
