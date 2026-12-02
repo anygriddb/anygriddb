@@ -106,6 +106,14 @@ first.
   rows only. It does nothing for an author held to some rows, since a
   deleted row can no longer be compared with their rule. **Look at what
   such automations of people with field or row rules wrote or sent.**
+- A client's row is shown sealed only on values a step sealed. A state
+  of a client's table that held rows could be made to seal, rows could
+  be moved into a state that seals, and the first state could seal:
+  those rows were shown sealed with nothing to compare, and a change
+  made to them elsewhere was never told. Saving such a circuit is now
+  refused (`state_holds_rows`); a state holding only rows left so before
+  may stop sealing, for a step to seal them. **Look for client rows shown
+  sealed whose history has no step that sealed them.**
 
 ## 0.20.2 - 2026-12-04
 

@@ -68,6 +68,9 @@ describe("PostgreSQL errors", () => {
     expect(thrownBy(new Error("Row locked"))).toMatchObject({
       code: "row_locked",
     });
+    expect(thrownBy(new Error("State holds rows"))).toMatchObject({
+      code: "state_holds_rows",
+    });
   });
 
   it("makes a unique violation public by its constraint, never its value", () => {

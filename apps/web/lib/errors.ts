@@ -156,6 +156,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   unknown_row: msg`No row`,
   no_row: msg`Row not found`,
   row_locked: msg`Row locked`,
+  state_holds_rows: msg`Rows of this client table would be shown sealed with no seal: a state that holds them cannot start to seal, nor can they be moved into one, and the first state cannot seal. Move them through a step that seals them`,
   row_outside_rule: msg`This change would put the row outside what you can reach`,
   four_eyes: msg`Someone other than whoever took the last step must take this one`,
   circuit_changed: msg`The table's status circuit changed while it was being copied. Try again`,

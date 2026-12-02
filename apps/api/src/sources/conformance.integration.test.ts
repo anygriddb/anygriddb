@@ -3832,6 +3832,34 @@ describe("conformance of formulas across engines", () => {
           remap,
         );
       expect(await save(), engine).toBe("ok");
+      /** Saves the circuit with some of its states changed. */
+      const reshaped = (
+        changes: Record<string, Partial<(typeof circuit.states)[number]>>,
+        remap: Record<string, string> = {},
+      ) =>
+        codeOf(
+          saveTableCircuit(db, {
+            userId: actorId,
+            tableId,
+            physicalName: table.physicalName,
+            storage: "external",
+            keyed: true,
+            circuit: {
+              ...circuit,
+              states: circuit.states.map((item) => ({
+                ...item,
+                ...changes[item.key],
+              })),
+            },
+            remap,
+          }),
+        );
+      const sealing = {
+        seal: true,
+        writable: false,
+        writableFields: null,
+        delete: false,
+      };
       const services = { db, bus: recordingBus().bus, log: () => undefined };
       // Read again: deletes were turned on after the table was exposed.
       const owner = {
@@ -3940,14 +3968,44 @@ describe("conformance of formulas across engines", () => {
       trace.push(await take("1", "reopen"), (await entry()) ?? null);
       trace.push(await write({ [field("amount")]: 1 }));
       // A state that goes has its rows moved where they are told.
+      // No row is shown sealed on values no step sealed: a state that
+      // holds one does not start to seal, none is moved into one, and the
+      // first state, which every row with no entry is in, does not seal.
       trace.push(
         await take("1", "send"),
+        await reshaped({ review: sealing }),
+        await save("review", { review: "approved" }),
+        await reshaped({ draft: sealing }),
         await save("review", { review: "draft" }),
       );
       trace.push(
         (await entry())?.status,
         await write({ [field("amount")]: 2 }),
       );
+      // A row an earlier version left in a state that seals, with no seal:
+      // the circuit is still saved, and that state may stop sealing, for a
+      // step to seal the row.
+      await db
+        .deleteFrom("externalStatuses")
+        .where("tableId", "=", tableId)
+        .where("rowId", "=", "2")
+        .execute();
+      await db
+        .insertInto("externalStatuses")
+        .values({ tableId, rowId: "2", status: "approved", updatedBy: actorId })
+        .execute();
+      trace.push(
+        await save(),
+        await reshaped({
+          approved: { seal: false, writable: true, delete: true },
+        }),
+      );
+      // Its entry goes again: the circuit is saved back as it was below.
+      await db
+        .deleteFrom("externalStatuses")
+        .where("tableId", "=", tableId)
+        .where("rowId", "=", "2")
+        .execute();
       // A move by the circuit is no one's step: the reviewer sent the row,
       // the owner moved it to a check of its own, and may then take the
       // step that asks two people.
@@ -4016,8 +4074,13 @@ describe("conformance of formulas across engines", () => {
         null,
         "ok",
         "ok",
+        "state_holds_rows",
+        "state_holds_rows",
+        "state_holds_rows",
         "ok",
         "draft",
+        "ok",
+        "ok",
         "ok",
         "ok",
         "ok",

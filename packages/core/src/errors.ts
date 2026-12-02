@@ -186,6 +186,7 @@ export const ERRORS = {
   unknown_row: [BAD, "Unknown row"],
   no_row: [BAD, "No row"],
   row_locked: [409, "Row locked"],
+  state_holds_rows: [409, "A state that seals would hold rows no step sealed"],
   row_outside_rule: [403, "This would put the row outside what you can reach"],
   /** A step with four eyes is taken by someone else than the last one. */
   four_eyes: [
