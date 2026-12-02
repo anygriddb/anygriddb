@@ -43,7 +43,11 @@ async function tableIds(db: Database, baseId: string): Promise<string[]> {
   return rows.map((row) => row.id);
 }
 
-/** Who owns the base, by their own role or a group's. */
+/**
+ * Who owns the base, by their own role or a group's, and can still sign
+ * in: an owner whose account is disabled runs it for nobody, and a base
+ * that had someone to run it keeps them.
+ */
 export async function ownerIds(
   db: Pick<Database, "selectFrom">,
   baseId: string,
@@ -51,20 +55,24 @@ export async function ownerIds(
   const rows = await db
     .selectFrom("attributions as a")
     .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
-    .select(sql<string | null>`coalesce(a.user_id, gm.user_id)`.as("userId"))
+    .innerJoin("users as u", (join) =>
+      join.on(sql<boolean>`u.id = coalesce(a.user_id, gm.user_id)`),
+    )
+    .select("u.id")
+    .distinct()
     .where("a.scope", "=", "base")
     .where("a.scopeId", "=", baseId)
     .where("a.role", "=", "owner")
+    .where("u.disabledAt", "is", null)
     .where(liveAttribution)
     .execute();
-  return [
-    ...new Set(
-      rows.flatMap((row) => (row.userId === null ? [] : [row.userId])),
-    ),
-  ];
+  return rows.map((row) => row.id);
 }
 
-/** Live bases this account alone owns, by its own role. */
+/**
+ * Live bases this account owns by its own role, and nobody else who can
+ * still sign in owns: those its erasure or its hand-over gives on.
+ */
 export async function soleOwnerBases(
   db: Database,
   userId: string,
@@ -86,13 +94,15 @@ export async function soleOwnerBases(
           eb
             .selectFrom("attributions as other")
             .leftJoin("groupMembers as gm", "gm.groupId", "other.groupId")
+            .innerJoin("users as u", (join) =>
+              join.on(sql<boolean>`u.id = coalesce(other.user_id, gm.user_id)`),
+            )
             .select("other.id")
             .whereRef("other.scopeId", "=", "b.id")
             .where("other.scope", "=", "base")
             .where("other.role", "=", "owner")
-            .where(
-              sql<boolean>`coalesce(other.user_id, gm.user_id) <> ${userId}`,
-            ),
+            .where("u.disabledAt", "is", null)
+            .where("u.id", "<>", userId),
         ),
       ),
     )

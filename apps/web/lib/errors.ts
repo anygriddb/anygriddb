@@ -106,7 +106,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_default: msg`Invalid default value`,
   invalid_option: msg`Invalid option`,
   invalid_order: msg`Invalid order`,
-  invalid_owner: msg`A base must keep at least one owner`,
+  invalid_owner: msg`A base must keep at least one owner whose account is not disabled`,
   unknown_role: msg`This role no longer exists`,
   role_name_taken: msg`A role already has this name`,
   role_in_use: msg`Someone holds this role, or an invitation waits with it: give them another role first`,

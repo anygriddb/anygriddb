@@ -1441,8 +1441,8 @@ msgid "A base keeps {count} restore points at most: delete one to make another."
 msgstr "Une base garde au plus {count} points de restauration : supprimez-en un pour en créer un autre."
 
 #: lib/errors.ts
-msgid "A base must keep at least one owner"
-msgstr "Une base doit garder au moins un propriétaire"
+msgid "A base must keep at least one owner whose account is not disabled"
+msgstr "Une base doit garder au moins un propriétaire dont le compte n’est pas désactivé"
 
 #: lib/errors.ts
 msgid "A base of more than 100 tables cannot be copied or exported"

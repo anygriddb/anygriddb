@@ -2,14 +2,19 @@
  * A base keeps an owner through a group's changes too: a member taken
  * out, the group's role changed or taken back, the group deleted, each is
  * refused when it would leave a base that had an owner with none, and
- * done when someone else still owns it.
+ * done when someone else still owns it. An owner whose account is
+ * disabled owns it for nobody.
  */
 import { holdersOf } from "../data/attributions.js";
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
-import { setMemberRole } from "../data/members.js";
+import {
+  revokeMember,
+  setMemberRole,
+  soleOwnerBases,
+} from "../data/members.js";
 import { insertBase } from "../data/schema-ops.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
@@ -109,6 +114,64 @@ describe("a base's last owner, through a group", () => {
     await removeLocalGroupMember(db, adminId, { groupId, userId: personId });
     await setGroupRole(db, adminId, { baseId, groupId, role: "editor" });
     await deleteLocalGroup(db, adminId, groupId);
+    expect(await owners()).toEqual([adminId]);
+  });
+
+  it("counts no disabled account as an owner, by its own role or a group's", async () => {
+    const refused = { code: "invalid_owner" };
+    const disabled = (when: Date | null) =>
+      db
+        .updateTable("users")
+        .set({ disabledAt: when, disabledReason: when ? "admin" : null })
+        .where("id", "=", personId)
+        .execute();
+    // Bea owns the base beside Ada, then leaves: her account is disabled.
+    await setMemberRole(db, adminId, {
+      baseId,
+      userId: personId,
+      role: "owner",
+    });
+    await disabled(new Date());
+    // Ada is the only owner who can still sign in: she cannot step down,
+    // and her account's erasure would hand the base over.
+    await expect(
+      setMemberRole(db, adminId, { baseId, userId: adminId, role: "editor" }),
+    ).rejects.toMatchObject(refused);
+    expect((await soleOwnerBases(db, adminId)).map((base) => base.id)).toEqual([
+      baseId,
+    ]);
+    // Nor through a group: Ada owning the base by a group alone, once Bea
+    // has left, the group cannot let her go.
+    await disabled(null);
+    const stewards = (
+      await createLocalGroup(db, adminId, {
+        displayName: `Stewards ${suffix}`,
+        description: null,
+      })
+    ).id;
+    await setGroupRole(db, adminId, {
+      baseId,
+      groupId: stewards,
+      role: "owner",
+    });
+    await addLocalGroupMember(db, adminId, {
+      groupId: stewards,
+      userId: adminId,
+    });
+    await setMemberRole(db, adminId, {
+      baseId,
+      userId: adminId,
+      role: "editor",
+    });
+    await disabled(new Date());
+    await expect(
+      removeLocalGroupMember(db, adminId, {
+        groupId: stewards,
+        userId: adminId,
+      }),
+    ).rejects.toMatchObject(refused);
+    // A disabled owner's role goes while someone else owns the base.
+    await revokeMember(db, adminId, { baseId, userId: personId });
     expect(await owners()).toEqual([adminId]);
   });
 });

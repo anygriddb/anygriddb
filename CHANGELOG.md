@@ -65,6 +65,12 @@ first.
   each connection; an operator no longer needs `postgres -c jit=off` in
   Compose.
 
+- A base could be left with no owner able to sign in: an owner whose
+  account was disabled still counted as one. Beside such an owner, the
+  other could step down, leave the group that made them owner, or have
+  their account erased without handing the base over. A disabled owner
+  no longer counts, and their own role can still be taken away while
+  someone else owns the base.
 - A client's table watched for other applications' changes: a row
   AnyGridDB added was told again as another application's addition, so
   an automation that adds a row when one is added could start itself
