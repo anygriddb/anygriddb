@@ -73,5 +73,11 @@ describe("splitRowFields", () => {
       },
     } as EngineCatalog;
     expect(() => splitRowFields(withFormula, { total: "1" })).toThrow(AppError);
+    try {
+      splitRowFields(withFormula, { total: "1" });
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe("formula_column_is_computed");
+    }
   });
 });

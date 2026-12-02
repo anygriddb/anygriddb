@@ -105,7 +105,7 @@ describe("a field of the row's state", () => {
   });
 
   it("takes no write: a state changes by a step only", async () => {
-    // As a created time: a field the system keeps is none a write names.
+    // As a created time: a field the system keeps is refused as computed.
     expect(
       await errorCode(
         owner.call().rows.updateMany({
@@ -113,7 +113,7 @@ describe("a field of the row's state", () => {
           updates: [{ rowId: rowIds.kept ?? "", values: { state: "signed" } }],
         }),
       ),
-    ).toBe("unknown_column");
+    ).toBe("formula_column_is_computed");
     const { rows } = await read({
       filter: {
         conjunction: "and",

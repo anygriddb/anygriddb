@@ -108,7 +108,7 @@ describe("a row id field", () => {
           ],
         }),
       ),
-    ).toBe("unknown_column");
+    ).toBe("formula_column_is_computed");
     expect(
       await errorCode(
         owner.call().rows.insertMany({
@@ -116,6 +116,6 @@ describe("a row id field", () => {
           rows: [{ title: "C", [field]: "x" }],
         }),
       ),
-    ).toBe("unknown_column");
+    ).toBe("formula_column_is_computed");
   });
 });
