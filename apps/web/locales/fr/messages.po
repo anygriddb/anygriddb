@@ -16379,6 +16379,10 @@ msgstr "Saisissez {email} pour confirmer"
 msgid "Type a name or an address"
 msgstr "Saisissez un nom ou une adresse"
 
+#: components/admin/sources-tab.tsx
+msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
+msgstr "Saisissez-le à nouveau : un mot de passe enregistré ne va qu’à l’adresse, au moteur et au chiffrement pour lesquels il a été donné."
+
 #: components/table/import-dialog.tsx
 msgid "Type of {name}"
 msgstr "Type de {name}"
@@ -16390,6 +16394,10 @@ msgstr "Saisissez l’e-mail du compte pour confirmer"
 #: components/admin/account-actions.tsx
 msgid "Type the new owner's email"
 msgstr "Saisissez l’e-mail du nouveau propriétaire"
+
+#: lib/errors.ts
+msgid "Type the password again: a saved password goes only to the address, the engine and the encryption it was given for"
+msgstr "Saisissez à nouveau le mot de passe : un mot de passe enregistré ne va qu’à l’adresse, au moteur et au chiffrement pour lesquels il a été donné"
 
 #: lib/errors.ts
 msgid "Type the value of a new secret, and of one sent to another host"

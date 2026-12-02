@@ -287,8 +287,43 @@ export async function createSource(
 }
 
 /**
+ * A stored password goes only where it went before: to another engine,
+ * host or port, or in clear, it is typed again, and a replica's when its
+ * own address changes. Whoever manages a source never reads its password,
+ * and would otherwise send it to an address of theirs.
+ */
+function assertPasswordStaysWhereItWent(
+  row: SourceRow,
+  next: SourceInput,
+  patch: SourceUpdate,
+): void {
+  const protocol =
+    next.engine !== row.engine || (next.allowPlaintext && !row.allowPlaintext);
+  if (
+    (protocol || next.host !== row.host || next.port !== row.port) &&
+    !patch.password
+  ) {
+    throw new AppError("source_password_required");
+  }
+  const replicaMoved =
+    Boolean(next.replicaHost) &&
+    (protocol ||
+      next.replicaHost !== row.replicaHost ||
+      (next.replicaPort ?? null) !== row.replicaPort);
+  // Its password: its own, typed, or the primary's typed when it has none.
+  if (
+    replicaMoved &&
+    !patch.replicaPassword &&
+    (row.replicaPasswordCiphertext !== null || !patch.password)
+  ) {
+    throw new AppError("source_password_required");
+  }
+}
+
+/**
  * Changes a source. Its connection is checked again with the new values;
- * a password left out stays the stored one, and is replaced only whole.
+ * a password left out stays the stored one, and is replaced only whole. A
+ * new address takes it typed again.
  */
 export async function updateSource(
   deps: SourceDeps,
@@ -349,6 +384,7 @@ export async function updateSource(
         : patch.replicaUsername,
     replicaPassword,
   };
+  assertPasswordStaysWhereItWent(row, next, patch);
   if ((next.sideSchema ?? null) !== row.sideSchema) {
     await assertSideSchemaFree(deps.db, row.id);
   }

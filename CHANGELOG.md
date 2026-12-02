@@ -154,6 +154,12 @@ first.
   for a day. Such a file now counts once its answer claims it, and the
   answer is refused, its files kept waiting, when the base or the
   author has no room left for them.
+- Whoever manages a client's source, who never reads its password, could
+  have it sent elsewhere: a source moved to another host the instance
+  allows, another port or engine, a connection in clear, or a read
+  replica added at a new address took the saved password there. Such a
+  change now takes the password typed again (`source_password_required`),
+  and the screen says so before saving.
 
 ## 0.20.2 - 2026-12-04
 

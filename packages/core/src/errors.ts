@@ -409,6 +409,7 @@ export const ERRORS = {
   /** The account signs in, and is refused an act it needs: `detail` names it. */
   source_permission_missing: [BAD, "Source account lacks a permission"],
   source_in_use: [409, "Source in use"],
+  source_password_required: [BAD, "Source password required at its address"],
   source_schema_changed: [BAD, "Source table changed"],
   source_query_failed: [BAD, "Source query failed"],
   source_query_too_complex: [BAD, "Source query too complex"],

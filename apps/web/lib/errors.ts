@@ -291,6 +291,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   source_admin_account: msg`This account is an administrator: create an account dedicated to AnyGridDB`,
 
   source_in_use: msg`Tables of this source are in a base, or in its trash: delete them first`,
+  source_password_required: msg`Type the password again: a saved password goes only to the address, the engine and the encryption it was given for`,
   source_schema_changed: msg`The client's table changed: refresh its fields`,
   source_query_failed: msg`The client's database refused the query`,
   source_query_too_complex: msg`SQL Server finds this read too complex: the table has too many computed fields for one query. This is a SQL Server limit.`,

@@ -481,6 +481,14 @@ function SourceForm(props: {
   // A store read from a copy (ADR 0088): no field of AnyGridDB's is kept
   // there, no replica is read, and its dates carry their zone.
   const copyOnly = isCopySourceEngine(engine);
+  // A saved password goes only where it went: a new address, engine, or
+  // a connection in clear takes it typed again.
+  const retype =
+    existing !== undefined &&
+    (engine !== existing.engine ||
+      host.trim() !== existing.host ||
+      Number(port) !== existing.port ||
+      (allowPlaintext && !existing.allowPlaintext));
 
   function input(): SourceInput {
     const primaryPort = Number(port);
@@ -525,7 +533,7 @@ function SourceForm(props: {
 
   async function test() {
     await run(async () => {
-      if (existing && !password) {
+      if (existing && !password && !retype) {
         const result = await trpc.admin.sources.check.mutate({
           id: existing.id,
         });
@@ -585,7 +593,7 @@ function SourceForm(props: {
     database.trim() &&
     host.trim() &&
     username.trim() &&
-    (password || existing);
+    (password || (existing && !retype));
   const databaseField = sourceDatabaseField(engine);
   return (
     <form onSubmit={submit} className="grid grid-cols-2 gap-3">
@@ -682,10 +690,19 @@ function SourceForm(props: {
           id="source-password"
           type="password"
           autoComplete="new-password"
-          placeholder={existing ? t`Unchanged` : undefined}
+          placeholder={existing && !retype ? t`Unchanged` : undefined}
+          aria-describedby={retype ? "source-password-help" : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        {retype ? (
+          <p
+            id="source-password-help"
+            className="text-xs text-muted-foreground"
+          >
+            {t`Type it again: a saved password goes only to the address, the engine and the encryption it was given for.`}
+          </p>
+        ) : null}
       </div>
       <div className="col-span-2 flex flex-col gap-2 rounded-md border border-border p-3">
         <label className="flex items-start gap-2 text-sm">
