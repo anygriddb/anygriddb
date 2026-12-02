@@ -4541,6 +4541,15 @@ describe("conformance of formulas across engines", () => {
       // SQL Server's fixture has no trigger: the application moves it.
       const touch =
         engine === "sqlserver" ? ", changed = sysutcdatetime()" : "";
+      // The column's clock, moved by some seconds.
+      const shifted = (seconds: number) =>
+        ({
+          postgres: `clock_timestamp() + interval '${String(seconds)} seconds'`,
+          mysql: `current_timestamp(3) + interval ${String(seconds)} second`,
+          mariadb: `current_timestamp(3) + interval ${String(seconds)} second`,
+          sqlserver: `dateadd(second, ${String(seconds)}, sysutcdatetime())`,
+          oracle: `sys_extract_utc(systimestamp) + numtodsinterval(${String(seconds)}, 'SECOND')`,
+        })[engine];
       await outside(
         engine,
         `insert into watched (id, label) values (40, ${text("p")})`,
@@ -4571,7 +4580,7 @@ describe("conformance of formulas across engines", () => {
         const page = await readPage(
           db,
           catalog,
-          { rowIds: ["40", "41"], limit: 2, timeZone: "UTC" },
+          { rowIds: ["40", "41", "42", "43"], limit: 4, timeZone: "UTC" },
           { total: false },
         );
         return page.rows
@@ -4600,6 +4609,51 @@ describe("conformance of formulas across engines", () => {
       await outside(engine, "delete from watched where id = 40");
       trace.push(await runSync(syncDeps, tableId), await copy());
       trace.push(await runSync(syncDeps, tableId), await copy(), await state());
+      // A row dated ahead of the engine's clock is copied, and hides no
+      // change made after it.
+      await outside(
+        engine,
+        `insert into watched (id, label, changed) values (42, ${text("s")}, ${shifted(7200)})`,
+      );
+      trace.push(await runSync(syncDeps, tableId), await copy(), await state());
+      await outside(
+        engine,
+        `update watched set label = ${text("t")}${touch} where id = 41`,
+      );
+      // A transaction that committed late lands behind the mark.
+      await outside(
+        engine,
+        `insert into watched (id, label, changed) values (43, ${text("u")}, ${shifted(-60)})`,
+      );
+      trace.push(await runSync(syncDeps, tableId), await copy(), await state());
+      // A mark an earlier version took past the clock hides nothing: the
+      // table is copied whole at once.
+      const { watermark } = await db
+        .selectFrom("externalSyncs")
+        .select("watermark")
+        .where("tableId", "=", tableId)
+        .executeTakeFirstOrThrow();
+      const past = JSON.parse(watermark ?? "{}") as { value: string };
+      await db
+        .updateTable("externalSyncs")
+        .set({
+          refreshCount: 1,
+          watermark: JSON.stringify({
+            value: `2099${past.value.slice(4)}`,
+            key: null,
+          }),
+        })
+        .where("tableId", "=", tableId)
+        .execute();
+      await outside(
+        engine,
+        `update watched set label = ${text("v")}${touch} where id = 41`,
+      );
+      trace.push(await runSync(syncDeps, tableId), await copy(), await state());
+      // The mark that copy took is behind the clock, and knows the row
+      // dated ahead: the next pass finds nothing to copy.
+      trace.push(await runSync(syncDeps, tableId), await state());
+      await outside(engine, "delete from watched where id in (42, 43)");
       await outside(engine, "delete from watched where id = 41");
       await setTableSync(db, actorId, { tableId, intervalMinutes: null });
       traces.set(engine, trace);
@@ -4623,6 +4677,28 @@ describe("conformance of formulas across engines", () => {
       900,
       [["41", "r"]],
       { changes: 1, refreshCount: 0, errorCode: null },
+      900,
+      [
+        ["41", "r"],
+        ["42", "s"],
+      ],
+      { changes: 1, refreshCount: 1, errorCode: null },
+      900,
+      [
+        ["41", "t"],
+        ["42", "s"],
+        ["43", "u"],
+      ],
+      { changes: 2, refreshCount: 2, errorCode: null },
+      900,
+      [
+        ["41", "v"],
+        ["42", "s"],
+        ["43", "u"],
+      ],
+      { changes: 1, refreshCount: 0, errorCode: null },
+      900,
+      { changes: 0, refreshCount: 1, errorCode: null },
     ]);
     for (const engine of ["mysql", "mariadb", "sqlserver", "oracle"] as const) {
       expect(asRead(engine, traces.get(engine)), engine).toEqual(
