@@ -21,7 +21,12 @@
  * `keys rotate` need DATABASE_URL and the encryption keys.
  */
 import { parseArgs } from "node:util";
-import { createDb, grantRuntimeRole, PostgresTooOld } from "@anygriddb/db";
+import {
+  createDb,
+  DatabaseNewer,
+  grantRuntimeRole,
+  PostgresTooOld,
+} from "@anygriddb/db";
 import type { RecoveryChange, RecoveryRefusal } from "./auth/admin-recovery.js";
 import { rotateKeys, type KeyRotation } from "./auth/key-rotation.js";
 import { mintInstallToken } from "./auth/installation-token.js";
@@ -254,7 +259,8 @@ async function databasePrepare(args: string[]): Promise<number> {
         debug: () => undefined,
       });
     } catch (error) {
-      if (error instanceof PostgresTooOld) {
+      // Nothing was changed, and nothing failed half-way: said, not told.
+      if (error instanceof PostgresTooOld || error instanceof DatabaseNewer) {
         process.stderr.write(`${error.message}\n`);
       } else {
         const hint = databasePasswordHint(url, error);

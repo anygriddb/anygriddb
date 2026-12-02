@@ -133,6 +133,38 @@ export class PostgresTooOld extends Error {
   }
 }
 
+/** A database a newer version brought further than this one goes. */
+export class DatabaseNewer extends Error {
+  constructor(readonly unknown: readonly string[]) {
+    super(
+      `The database has migrations this version does not know: ${unknown.join(", ")}. A newer version of AnyGridDB was started on it, and nothing was changed: start that version again, or restore the backup taken before it.`,
+    );
+    this.name = "DatabaseNewer";
+  }
+}
+
+/**
+ * Refuses a database whose recorded migrations this version cannot stand
+ * on, whoever signs in: one a newer version brought further, or one whose
+ * migration changed after it ran. `applied` maps each name to its checksum.
+ */
+export function assertKnownMigrations(
+  known: ReadonlyArray<Pick<Migration, "name" | "checksum">>,
+  applied: ReadonlyMap<string, string>,
+): void {
+  const names = new Set(known.map((migration) => migration.name));
+  const unknown = [...applied.keys()].filter((name) => !names.has(name));
+  if (unknown.length > 0) throw new DatabaseNewer(unknown);
+  for (const migration of known) {
+    const checksum = applied.get(migration.name);
+    if (checksum !== undefined && checksum !== migration.checksum) {
+      throw new Error(
+        `Migration ${migration.name} changed after it was applied`,
+      );
+    }
+  }
+}
+
 async function assertSupportedServer(client: pg.PoolClient): Promise<void> {
   const answer = await client.query<{ version: string }>(
     `select current_setting('server_version_num') as version`,
@@ -222,8 +254,15 @@ async function adoptDrizzle(
 
 /** The migration names this process knows, in the order it applies them. */
 export async function migrationNames(): Promise<string[]> {
+  return (await knownMigrations()).map((file) => file.name);
+}
+
+/** The migrations this process knows, each with its checksum. */
+export async function knownMigrations(): Promise<
+  Array<Pick<Migration, "name" | "checksum">>
+> {
   const files = await readMigrations(migrationsFolder());
-  return files.map((file) => file.name);
+  return files.map(({ name, checksum }) => ({ name, checksum }));
 }
 
 /** Applies the pending migrations; returns the names it applied. */
@@ -263,24 +302,10 @@ export async function migrateDb(
         )
       ).rows.map((row) => [row.name, row.checksum]),
     );
-    const known = new Set(migrations.map((migration) => migration.name));
-    const unknown = [...applied.keys()].filter((name) => !known.has(name));
-    if (unknown.length > 0) {
-      throw new Error(
-        `The database has migrations this version does not know: ${unknown.join(", ")}`,
-      );
-    }
-    const pending: Migration[] = [];
-    for (const migration of migrations) {
-      const checksum = applied.get(migration.name);
-      if (checksum === undefined) {
-        pending.push(migration);
-      } else if (checksum !== migration.checksum) {
-        throw new Error(
-          `Migration ${migration.name} changed after it was applied`,
-        );
-      }
-    }
+    assertKnownMigrations(migrations, applied);
+    const pending = migrations.filter(
+      (migration) => !applied.has(migration.name),
+    );
     // A database that holds nothing has nothing a check could refuse,
     // and none of the tables a check reads.
     if (applied.size > 0) await askChecks(client, pending, accept);

@@ -74,6 +74,11 @@ first.
   its ten decimals on MySQL, MariaDB, SQL Server and Oracle. A number
   with more whole digits than its column declares is refused before it
   is sent, naming its field.
+- An instance whose application signs in as a role of its own started on
+  a database a newer version had brought further, and wrote to tables it
+  did not know the shape of. It now refuses to start, as the owner's
+  `prepare` does, naming the migrations it does not know; and both refuse
+  a database whose migration changed after it ran.
 
 ## 0.18.3 - 2026-12-01
 
