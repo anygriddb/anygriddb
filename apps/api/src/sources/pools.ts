@@ -46,7 +46,7 @@ import { plaintextColumn } from "../relaxations.js";
 export type Statement = { text: string; values: readonly unknown[] };
 export type Run = (statement: Statement) => Promise<Record<string, unknown>[]>;
 /** A statement that changes rows: what it returned, and how many it changed. */
-type Change = (
+export type Change = (
   statement: Statement,
 ) => Promise<{ rows: Record<string, unknown>[]; affected: number }>;
 export type WriteBody<T> = (run: Run, change: Change) => Promise<T>;
@@ -594,9 +594,11 @@ function sqlServerBackend(
       };
       let broken = false;
       try {
+        // Each statement counts the rows it changed, whatever the server's
+        // default: a write that changed none is refused (`changeRow`).
         await sqlServerExecute(
           connection,
-          `set lock_timeout ${String(Math.min(row.queryTimeoutMs, LOCK_WAIT_MS))}`,
+          `set nocount off; set lock_timeout ${String(Math.min(row.queryTimeoutMs, LOCK_WAIT_MS))}`,
         );
         await transaction(connection, "begin");
         return await inWrite(

@@ -56,7 +56,9 @@ grant select, insert on erp.customers to anygriddb;
 
 Imports use the same path (keyed updates). DB refusals reported per line.
 Writes are compare-and-set under row lock, three-step trail (intent /
-applied / confirmed). External app changes are not in that history.
+applied / confirmed). A statement that changes no row (a trigger that
+returns NULL, a rule that does instead nothing) refuses the write,
+`source_write_ignored`. External app changes are not in that history.
 
 ## A base held in a SQL source
 

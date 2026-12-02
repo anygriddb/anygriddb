@@ -14261,6 +14261,10 @@ msgid "The client's database does not give the new row's key: fill it in"
 msgstr "The client's database does not give the new row's key: fill it in"
 
 #: lib/errors.ts
+msgid "The client's database kept this row as it was: a rule or a trigger there set the change aside, so nothing was changed"
+msgstr "The client's database kept this row as it was: a rule or a trigger there set the change aside, so nothing was changed"
+
+#: lib/errors.ts
 msgid "The client's database refused the change"
 msgstr "The client's database refused the change"
 
