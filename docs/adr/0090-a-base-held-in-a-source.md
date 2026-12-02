@@ -54,6 +54,7 @@ grid, the members and the history stay here.
 
 - The account declared on the source must be allowed to create that
   schema and the tables in it: on MySQL and MariaDB, its own databases
-  (`ag%`), never a global grant. If it cannot, neither the base nor the
+  (`ag__________________________`: `ag` and 26 characters, not `ag%`, which also gives the
+  server's databases that start with `ag`), never a global grant. If it cannot, neither the base nor the
   schema remains.
 - The schema outlives the base until an administrator types its name.
