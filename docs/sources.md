@@ -93,7 +93,9 @@ Source page → Lecture → **Copie dans AnyGridDB** + interval (ADR 0034).
   add/change/delete. No watch column needed. Read-only; live until first
   copy; cap 1M rows. Link to a still-live table shows empty — copy both.
 - **Incremental**: change column (`updated_at` / SQL Server `rowversion`);
-  full copy every N refreshes (default 24) to catch deletes.
+  full copy every N refreshes (default 24) to catch deletes. As a watch: a
+  pass stops at the engine's clock, copies rows dated ahead without moving
+  its mark, and reads again the 2 min behind it for late commits.
 
 ## Stores that speak no SQL
 
