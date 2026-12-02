@@ -113,6 +113,11 @@ first.
   history then confirmed it by reading the row as it stayed. A new row
   set aside so is refused with that code too, rather than for a key it
   could not read.
+- An administrator acting as someone (ADR 0091) was named alone on an
+  open of a table and on a print: the trail did not say whose rights were
+  used, as it does for every change. Both now name the person, and an
+  open of the administrator's own within the hour no longer stands for
+  one made as someone else.
 - A number written to a client's column with more decimals than the
   column keeps, `7.505` into a `numeric(10,2)`, is refused,
   `source_value_invalid`: the client's database rounded it without a
