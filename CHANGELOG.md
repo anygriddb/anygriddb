@@ -148,6 +148,12 @@ first.
   see there: a field one role shows on some rows and another hides on the
   rest (ADR 0144) gave its files on every row the reader reads. A file now
   opens, with its thumbnail, only on a row that shows its field.
+- A file sent to a public form counted against the quotas of its base
+  and of the form's author while it waited for an answer: anyone with
+  the link could fill them, and the base's members could send no file
+  for a day. Such a file now counts once its answer claims it, and the
+  answer is refused, its files kept waiting, when the base or the
+  author has no room left for them.
 
 ## 0.20.2 - 2026-12-04
 
