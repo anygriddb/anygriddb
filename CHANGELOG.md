@@ -122,6 +122,11 @@ first.
   **each sealed client row gets one `resealed` entry in its trail after
   the upgrade**, on every engine. A synced table's seal reads its copy,
   which holds the day only.
+- An automation deleted rows for an author whose role may write rows
+  and manage automations, but not delete rows. Whoever deletes now holds
+  the right to delete on the table, by hand, through the API or through
+  an automation they made: such an automation's run fails at its delete
+  step, and says so in its history.
 
 ## 0.20.2 - 2026-12-04
 

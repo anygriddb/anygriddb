@@ -25,6 +25,7 @@ import {
   saveAutomation,
   setAutomationEnabled,
 } from "./automations.js";
+import { createMadeRole } from "./data/made-roles.js";
 import { setMemberRole } from "./data/members.js";
 import { readPage } from "./data/rows.js";
 import { narrowOn } from "./data/rules.test-helpers.js";
@@ -320,6 +321,53 @@ describe("automations run by the queue", () => {
     ]);
     await setAutomationEnabled(db, owner, remover.id, false);
     await setAutomationEnabled(db, owner, mourner.id, false);
+  });
+
+  it("deletes a row only for an author who may delete it", async () => {
+    const { baseId } = await db
+      .selectFrom("dataTables")
+      .select("baseId")
+      .where("id", "=", tasksId)
+      .executeTakeFirstOrThrow();
+    // A role that writes rows and makes automations, and deletes nothing.
+    const keeper = await createMadeRole(db, owner, {
+      name: `Keeper ${suffix}`,
+      permissions: ["rows.read", "rows.write", "automations.manage"],
+    });
+    const { id } = await db
+      .insertInto("users")
+      .values({ email: `keeper-${suffix}@example.com`, displayName: "Keeper" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await setMemberRole(db, owner, { baseId, userId: id, role: keeper });
+    const remover = await saveAutomation(db, {
+      tableId: tasksId,
+      createdBy: id,
+      name: "Clear it",
+      enabled: true,
+      trigger: { type: "row_created" },
+      actions: [
+        { type: "update_record", values: { note: "seen" } },
+        { type: "delete_record" },
+      ],
+    });
+    const [made] = await createRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      [{ values: { name: "Stays", status: "todo" } }],
+      meta,
+    );
+    await work();
+    // What the author may do is done; what they may not is refused.
+    const kept = (await rowsOf(tasksId)).find((row) => row.id === made);
+    expect(kept?.note).toBe("seen");
+    const [run] = await stepsOf(remover.id);
+    expect(run?.status).toBe("failed");
+    expect(run?.steps).toEqual([
+      { type: "1.update_record", ok: true },
+      expect.objectContaining({ type: "2.delete_record", ok: false }),
+    ]);
+    await setAutomationEnabled(db, owner, remover.id, false);
   });
 
   it("gives of a deleted row only what its author could read", async () => {

@@ -82,8 +82,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Who writes, and the table as they see it. */
 export type RowScope = {
   actorId: string;
-  /** The actor's roles; links to other tables need them. */
-  bindings?: readonly Binding[];
+  /** The actor's roles: a delete and links to other tables ask them. */
+  bindings: readonly Binding[];
   table: TableRow;
   engine: EngineCatalog;
   catalog: CatalogRows;
@@ -300,14 +300,13 @@ async function assertLinkAllowed(
   const writesOther =
     relation.direction === "inverse" && relation.kind === "one_to_many";
   const targetTable = await findLiveTable(deps.db, relation.targetTableId);
-  const role =
-    targetTable && scope.bindings
-      ? effectiveTableRole(
-          [...scope.bindings],
-          targetTable.id,
-          targetTable.baseId,
-        )
-      : undefined;
+  const role = targetTable
+    ? effectiveTableRole(
+        [...scope.bindings],
+        targetTable.id,
+        targetTable.baseId,
+      )
+    : undefined;
   demand(role, writesOther ? "rows.write" : "rows.read");
   const target = scope.engine.tables.get(relation.targetTableId);
   if (target) {
@@ -561,7 +560,7 @@ async function writeInverseLinks(
   const targetTable = relation
     ? await findLiveTable(deps.db, relation.targetTableId)
     : undefined;
-  if (!relation?.fkColumn || !targetTable || !scope.bindings) {
+  if (!relation?.fkColumn || !targetTable) {
     throw new AppError("invalid_relation");
   }
   const target = await loadRowScope(
@@ -938,6 +937,12 @@ export async function deleteRows(
   // Here and nowhere else: every door a token has (REST, MCP, the app's
   // own API) deletes rows through this function.
   if (scope.noDelete) throw new AppError("token_cannot_delete");
+  // Whoever acts holds the right on the table: a role that may write and
+  // not delete deletes nothing, by hand or through an automation it made.
+  demand(
+    effectiveTableRole([...scope.bindings], scope.table.id, scope.table.baseId),
+    "rows.delete",
+  );
   await assertRowsInScope(deps.db, scope.engine, rowIds, "rows.delete");
   const reason = resolveReason(scope, "all", meta);
   if (isExternal(scope)) {
