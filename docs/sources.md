@@ -6,9 +6,10 @@ Stores without SQL: [from a copy](#stores-that-speak-no-sql).
 **Before declaring a source**
 
 1. **Dedicated non-admin account.** Refused: PostgreSQL superuser; MySQL /
-   MariaDB global grants beyond rows; SQL Server sysadmin / CONTROL SERVER;
-   Oracle DBA / SYSDBA. Catalog lists only what the account may read (cap
-   2,000 tables, 1,000 for copy stores; search reaches the rest).
+   MariaDB any grant on `*.*` but `USAGE` (grant it database by database);
+   SQL Server sysadmin / CONTROL SERVER, and `db_owner` / CONTROL of the
+   database; Oracle DBA / SYSDBA. Catalog lists only what the account may
+   read (cap 2,000 tables, 1,000 for copy stores; search reaches the rest).
 2. **Verifiable TLS by default.** System-trusted CA, or paste server CA /
    self-signed cert naming the host as AnyGridDB reaches it. A source may
    connect in clear once an administrator of the instance confirms the risk

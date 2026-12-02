@@ -8,6 +8,19 @@ first.
 
 ## Unreleased
 
+### Breaking
+
+- A source's account that administers its server or its database is
+  refused, as ADR 0026 says, now in full: on MySQL and MariaDB, any grant
+  on `*.*` but `USAGE` (a global `SELECT` reads the server's accounts and
+  their password hashes, a global `UPDATE` rewrites its grants); on SQL
+  Server, a member of `db_owner` or an account with `CONTROL` of the
+  database. Such a source stops connecting after the upgrade
+  (`source_admin_account`). **Before upgrading,** grant the account what
+  it reads and writes database by database (``GRANT SELECT ON `erp`.*``,
+  or per table) and revoke the global grant; on SQL Server, take it out
+  of `db_owner` and grant it the tables or the schema it reads.
+
 ### Fixed
 
 - A job taken by a process that then stopped (killed, out of memory, a

@@ -10,26 +10,11 @@ import type { SourceCheck, SourceConnection } from "./types.js";
 const MINIMUM = { mysql: [8, 0, 16], mariadb: [10, 6, 0] } as const;
 
 /**
- * Global privileges a dedicated account may hold on `*.*`: reading and
- * writing rows, and nothing that administers the server (ADR 0026).
- */
-const ROW_PRIVILEGES = new Set([
-  "USAGE",
-  "SELECT",
-  "INSERT",
-  "UPDATE",
-  "DELETE",
-  "SHOW VIEW",
-  "SHOW DATABASES",
-  "EXECUTE",
-  "LOCK TABLES",
-  "CREATE TEMPORARY TABLES",
-]);
-
-/**
- * True when grants make an account an administrator: a global grant with
- * the grant option, or of anything beyond rows (ALL, SUPER, CREATE USER,
- * FILE, PROCESS, a `*_ADMIN` privilege, DDL on every schema, …).
+ * True when grants make an account an administrator (ADR 0026): anything
+ * on `*.*` but `USAGE`. Rows of every database are the server's own too:
+ * a global SELECT reads its accounts' password hashes, a global UPDATE
+ * rewrites its grants. A dedicated account is granted database by
+ * database.
  */
 export function isAdministrator(grants: readonly string[]): boolean {
   for (const grant of grants) {
@@ -45,7 +30,7 @@ export function isAdministrator(grants: readonly string[]): boolean {
         privilege.endsWith(")") ? cutAt(privilege, "(").trimEnd() : privilege
       ).toUpperCase();
     });
-    if (privileges.some((item) => !ROW_PRIVILEGES.has(item))) return true;
+    if (privileges.some((item) => item !== "USAGE")) return true;
   }
   return false;
 }

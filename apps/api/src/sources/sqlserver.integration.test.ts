@@ -172,6 +172,29 @@ describe("SQL Server sources", () => {
     expect(await refused({ username: "sa", password: SA_PASSWORD })).toBe(
       "source_admin_account",
     );
+    // The database's own administrators are too: its owners' role, and
+    // whoever was granted CONTROL of it.
+    const owner = await server?.exec([
+      "/opt/mssql-tools18/bin/sqlcmd",
+      "-S",
+      "localhost",
+      "-U",
+      "sa",
+      "-P",
+      SA_PASSWORD,
+      "-C",
+      "-b",
+      "-d",
+      "erp",
+      "-Q",
+      `create login keeper with password = '${READER_PASSWORD}', check_policy = off; create user keeper for login keeper; alter role db_owner add member keeper; create login master with password = '${READER_PASSWORD}', check_policy = off; create user master for login master; grant control on database::erp to master`,
+    ]);
+    expect(owner?.exitCode, owner?.output).toBe(0);
+    for (const username of ["keeper", "master"]) {
+      expect(await refused({ username, password: READER_PASSWORD })).toBe(
+        "source_admin_account",
+      );
+    }
     expect(await refused({ password: "wrong" })).toBe("source_auth_failed");
     expect(await refused({ database: "missing" })).toBe(
       "source_unknown_database",
