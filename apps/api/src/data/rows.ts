@@ -158,7 +158,9 @@ export async function readTransaction<T>(
   const external = engine.table.external;
   // A synced table's copy is in AnyGridDB's database (ADR 0034).
   if (external && !external.synced) {
-    return sourcePools().read(external.sourceId, body);
+    return sourcePools().read(external.sourceId, body, {
+      primary: engine.primary === true,
+    });
   }
   return readWithin(db, READ_TIMEOUT, body).catch((error: unknown) => {
     // Stopped by its time limit: said as such, with a code a client can

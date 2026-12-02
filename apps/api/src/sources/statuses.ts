@@ -281,13 +281,26 @@ async function readState(
     .executeTakeFirst();
 }
 
+/**
+ * The table as a seal reads it: from the client's primary, since what a
+ * seal holds, and what it is compared with, is what the client holds now,
+ * which a replica may not have yet.
+ */
+function sealEngine(
+  db: Database,
+  tableId: string,
+  options: { live?: boolean } = {},
+): ReturnType<typeof loadEngine> {
+  return loadEngine(db, tableId, () => true, { ...options, primary: true });
+}
+
 /** The row's sealed values as the client's database holds them now, or null. */
 async function readSealed(
   db: Database,
   tableId: string,
   rowId: string,
 ): Promise<Record<string, unknown> | null> {
-  const { engine } = await loadEngine(db, tableId, () => true);
+  const { engine } = await sealEngine(db, tableId);
   const fields = sealedFields(engine.table).map((column) => column.name);
   const [row] = await readByIds(db, engine, [rowId], "UTC", fields);
   return row ? sealRow(engine.table, row) : null;
@@ -338,11 +351,7 @@ async function readFirstFormat(
   tableId: string,
   rowIds: readonly string[],
 ): Promise<FirstFormat> {
-  const { engine: stored, rows: catalog } = await loadEngine(
-    db,
-    tableId,
-    () => true,
-  );
+  const { engine: stored, rows: catalog } = await sealEngine(db, tableId);
   const fields = sealedFields(stored.table).map((column) => column.name);
   const readAll = async (engine: EngineCatalog, format: SealFormat) => {
     const found: Reading = new Map();
@@ -370,7 +379,7 @@ async function readFirstFormat(
     };
   }
   const live = stored.table.external?.synced
-    ? (await loadEngine(db, tableId, () => true, { live: true })).engine
+    ? (await sealEngine(db, tableId, { live: true })).engine
     : stored;
   // Read before and after: a change between the two readings is no seal's.
   const before = await readAll(live, SEAL_FORMAT);
@@ -596,7 +605,7 @@ async function assertRowHolds(
   input: StepInput,
   fields: readonly string[],
 ): Promise<void> {
-  const { engine } = await loadEngine(db, input.table.id, () => true);
+  const { engine } = await sealEngine(db, input.table.id);
   const [row] = await readByIds(db, engine, [input.rowId], "UTC", fields);
   if (!row) throw new AppError("source_row_missing");
   const blank = fields.find((field) => isBlankCell(row[field]));
@@ -975,7 +984,7 @@ export async function checkSeals(
     let current: Map<string, Record<string, unknown>>;
     let firstFormat: FirstFormat | undefined;
     try {
-      const { engine } = await loadEngine(deps.db, tableId, () => true);
+      const { engine } = await sealEngine(deps.db, tableId);
       const fields = sealedFields(engine.table).map((column) => column.name);
       current = new Map();
       for (const chunk of chunks(sealedNow.map((row) => row.rowId))) {

@@ -840,8 +840,15 @@ export class SourcePools {
     return entry;
   }
 
-  /** Runs `body` against the source in one read-only transaction. */
-  async read<T>(sourceId: string, body: (run: Run) => Promise<T>): Promise<T> {
+  /**
+   * Runs `body` against the source in one read-only transaction: on its
+   * replica when it has one, unless the read asks for the primary.
+   */
+  async read<T>(
+    sourceId: string,
+    body: (run: Run) => Promise<T>,
+    options: { primary?: boolean } = {},
+  ): Promise<T> {
     const { backend, replica, engine } = await this.entry(sourceId);
     const runRead = (target: Backend) =>
       measureSource({ id: sourceId, engine }, "read", () =>
@@ -849,7 +856,7 @@ export class SourcePools {
           this.deps.log(cause, "source read failed"),
         ),
       );
-    if (!replica) return runRead(backend);
+    if (!replica || options.primary) return runRead(backend);
     try {
       return await runRead(replica);
     } catch (error) {
