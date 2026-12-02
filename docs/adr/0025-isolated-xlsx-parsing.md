@@ -1,6 +1,6 @@
 # 0025 — XLSX files are parsed in an isolated worker
 
-- Status: Accepted
+- Status: Accepted; amended by 0183
 - Date: 2026-11-07
 - Amends: the exceljs row of [0020](0020-kept-as-is.md)
 
@@ -19,7 +19,9 @@ gigabytes (a zip bomb) or hold XML that takes a long time to parse.
   - `resourceLimits` on its heap;
   - a time limit, after which the job terminates the worker and fails;
   - a cap on each zip entry's uncompressed size and on the total, checked
-    from the archive's directory before anything is inflated.
+    from the archive's directory before anything is inflated. (Amended:
+    also counted as each entry inflates, and a process reads a few files
+    at once, ADR 0183.)
 - **exceljs stays**, behind the existing import and export interface.
 - **Before phase 1 moves imports onto graphile-worker**, maintained forks
   and alternatives are evaluated:

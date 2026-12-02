@@ -471,11 +471,14 @@ export function fileFailureStatus(error: unknown): {
 }
 
 /** Every upload slot is taken: try again in a moment. */
-export function denyBusy(reply: FastifyReply) {
+export function denyBusy(
+  reply: FastifyReply,
+  code: "uploads_busy" | "imports_busy" = "uploads_busy",
+) {
   return reply
     .header("Retry-After", "5")
     .code(503)
-    .send(publicErrorBody(503, "uploads_busy"));
+    .send(publicErrorBody(503, code));
 }
 
 const uploadQuery = z.object({ tableId: z.uuid() });

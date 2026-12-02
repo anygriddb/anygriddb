@@ -55,6 +55,7 @@ export const ERRORS = {
   storage_unavailable: [503, "File storage unavailable"],
   uploads_busy: [503, "Too many uploads at once"],
   reads_busy: [503, "Too many large reads at once"],
+  imports_busy: [503, "Too many files read at once"],
   /** The client went away during its read: nobody waits for an answer. */
   request_closed: [499, "Request closed by its client"],
   read_timeout: [503, "This request took too long"],

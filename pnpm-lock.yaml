@@ -13,8 +13,9 @@ overrides:
   ws@>=8.0.0 <8.23.0: 8.23.0
 
 patchedDependencies:
-  exceljs@4.4.0: 3ce29ab6225fcba6245e5c7ea5a73671e78cbe7753bc7b03d5a541a6722567cf
+  exceljs@4.4.0: a3080280d8972267b09144102c35519c78427b1e65918b58876443a6faf95094
   mysql2@3.24.6: 03b1c155bf3e17d2d0c7062b69bbe9fb23128b7050374bc0fe62391b5533f444
+  unzipper@0.12.5: d99e0a459f15e77f3d6114490428c2a51573d73097d88ba08def204034ec6325
 
 importers:
 
@@ -124,7 +125,7 @@ importers:
         version: 11.31.3(@types/ws@8.18.2)(fastify@5.12.8)(typescript@6.0.3)
       exceljs:
         specifier: 4.4.0
-        version: 4.4.0(patch_hash=3ce29ab6225fcba6245e5c7ea5a73671e78cbe7753bc7b03d5a541a6722567cf)
+        version: 4.4.0(patch_hash=a3080280d8972267b09144102c35519c78427b1e65918b58876443a6faf95094)
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -7812,7 +7813,7 @@ snapshots:
 
   events@3.3.0: {}
 
-  exceljs@4.4.0(patch_hash=3ce29ab6225fcba6245e5c7ea5a73671e78cbe7753bc7b03d5a541a6722567cf):
+  exceljs@4.4.0(patch_hash=a3080280d8972267b09144102c35519c78427b1e65918b58876443a6faf95094):
     dependencies:
       archiver: 5.3.2
       dayjs: 1.11.23
@@ -7821,7 +7822,7 @@ snapshots:
       readable-stream: 3.6.2
       saxes: 5.0.1
       tmp: 0.2.7
-      unzipper: 0.12.5
+      unzipper: 0.12.5(patch_hash=d99e0a459f15e77f3d6114490428c2a51573d73097d88ba08def204034ec6325)
       uuid: 11.1.1
 
   expect-type@1.4.0: {}
@@ -9244,7 +9245,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unzipper@0.12.5:
+  unzipper@0.12.5(patch_hash=d99e0a459f15e77f3d6114490428c2a51573d73097d88ba08def204034ec6325):
     dependencies:
       bluebird: 3.7.2
       duplexer2: 0.1.4

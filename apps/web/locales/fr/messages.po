@@ -6601,6 +6601,10 @@ msgid "Files of a snapshot"
 msgstr "Fichiers d’un instantané"
 
 #: components/admin/limits-tab.tsx
+msgid "Files read at once"
+msgstr "Fichiers lus en même temps"
+
+#: components/admin/limits-tab.tsx
 msgid "Files sent"
 msgstr "Fichiers envoyés"
 
@@ -16129,6 +16133,10 @@ msgstr "Trop de tentatives en même temps. Attendez un instant, puis réessayez.
 #: components/admin/admin-overview.tsx
 msgid "Too many failed sign-ins. They wait for the lock to end, or for you to unlock them."
 msgstr "Trop de connexions manquées. Ils attendent la fin du verrouillage, ou que vous les déverrouilliez."
+
+#: lib/errors.ts
+msgid "Too many files are being read right now. Try again in a moment."
+msgstr "Trop de fichiers sont en cours de lecture. Réessayez dans un instant."
 
 #: components/fields/cell-editor.tsx
 #: components/views/form-files.tsx

@@ -9,12 +9,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ExcelJS from "exceljs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SheetRow } from "./import-file.js";
 import { onDisk } from "./import-file.test-helpers.js";
 import {
   PARSE_LIMITS,
   purgeParseLeftovers,
+  READ_PLACES,
+  ReadPlaces,
   readImportFileIsolated,
   scanImportFileIsolated,
 } from "./import-isolated.js";
@@ -178,6 +180,39 @@ describe("isolated import reading", () => {
     ).toThrow("Invalid import");
   });
 
+  it(
+    "stops a workbook whose headers say less than it inflates to, as it inflates",
+    { timeout: 600_000 },
+    async () => {
+      // Each part declares a byte; the sheet inflates to some 60 KB.
+      const rows = Array.from({ length: 2000 }, (_, i) => [
+        `Firm ${i}`,
+        "Lyon",
+      ]);
+      const understated = declareSize(await workbook(rows), 1);
+      const small = {
+        ...FROM_SOURCE,
+        zip: { ...PARSE_LIMITS.zip, maxEntryBytes: 16_384 },
+      };
+      await onDisk(understated, async (path) => {
+        // Its directory passes: only what it inflates to can stop it.
+        await assertZipFileWithinLimits(path, small.zip);
+        await expect(
+          scanImportFileIsolated("xlsx", path, 10_000, "Field", small),
+        ).rejects.toThrow("Invalid import");
+        // Within what it may inflate to, the same file reads.
+        const read = await scanImportFileIsolated(
+          "xlsx",
+          path,
+          10_000,
+          "Field",
+          FROM_SOURCE,
+        );
+        expect(read.shape.total).toBe(1999);
+      });
+    },
+  );
+
   it("stops a pass that runs out of time", async () => {
     const big = "a,b\n" + "x,y\n".repeat(400_000);
     await onDisk(big, async (path) => {
@@ -201,6 +236,108 @@ describe("isolated import reading", () => {
         await expect(
           scanImportFileIsolated("json", path, 1_000, "Field", FROM_SOURCE),
         ).rejects.toThrow("Too many rows to import");
+      });
+    },
+  );
+});
+
+describe("files read at once", () => {
+  it("gives a place back once, to whoever waited first", async () => {
+    const places = new ReadPlaces(1);
+    const first = places.tryTake();
+    expect(first).toBeDefined();
+    expect(places.tryTake()).toBeUndefined();
+    const order: string[] = [];
+    const second = places.take().then((give) => {
+      order.push("second");
+      return give;
+    });
+    const third = places.take().then((give) => {
+      order.push("third");
+      return give;
+    });
+    first?.();
+    first?.();
+    (await second)();
+    (await third)();
+    expect(order).toEqual(["second", "third"]);
+    // Every place is back, and no more than the ceiling.
+    expect(places.tryTake()).toBeDefined();
+    expect(places.tryTake()).toBeUndefined();
+  });
+
+  it("keeps a place for a first pass while imports read", async () => {
+    const places = new ReadPlaces(3);
+    const imports = [await places.take(), await places.take()];
+    let third: (() => void) | undefined;
+    const waiting = places.take().then((give) => {
+      third = give;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The third import waits; a person's first pass still reads.
+    expect(third).toBeUndefined();
+    const pass = places.tryTake();
+    expect(pass).toBeDefined();
+    expect(places.tryTake()).toBeUndefined();
+    // A first pass done gives its place to nobody who waits.
+    pass?.();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(third).toBeUndefined();
+    // An import done lets the next in.
+    imports[0]?.();
+    await waiting;
+    expect(third).toBeDefined();
+    imports[1]?.();
+    third?.();
+    expect(places.tryTake()).toBeDefined();
+  });
+
+  it(
+    "refuses a first pass past them, and lets an import's reading wait",
+    { timeout: 600_000 },
+    async () => {
+      await onDisk("Name\nInitech\n", async (path) => {
+        const { shape } = await scanImportFileIsolated(
+          "csv",
+          path,
+          100,
+          "Field",
+          FROM_SOURCE,
+        );
+        const held: Array<() => void> = [];
+        for (let place = READ_PLACES.tryTake(); place;) {
+          held.push(place);
+          place = READ_PLACES.tryTake();
+        }
+        try {
+          await expect(
+            scanImportFileIsolated("csv", path, 100, "Field", FROM_SOURCE),
+          ).rejects.toThrow("Too many files read at once");
+          let read: SheetRow[] | undefined;
+          const reading = (async () => {
+            const rows: SheetRow[] = [];
+            for await (const batch of readImportFileIsolated(
+              shape,
+              path,
+              10,
+              100,
+              FROM_SOURCE,
+            )) {
+              rows.push(...batch);
+            }
+            read = rows;
+          })();
+          // It waits in line, its worker not started.
+          await vi.waitFor(() => {
+            expect(READ_PLACES.waiters).toBe(1);
+          });
+          expect(read).toBeUndefined();
+          held.pop()?.();
+          await reading;
+          expect(read).toEqual([{ line: 2, cells: ["Initech"] }]);
+        } finally {
+          for (const give of held) give();
+        }
       });
     },
   );

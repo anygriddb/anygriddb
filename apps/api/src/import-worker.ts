@@ -38,7 +38,12 @@ async function run(): Promise<void> {
   if (task.mode === "workbook") {
     post({
       kind: "workbook",
-      sheets: await scanWorkbook(task.path, task.maxRows, task.blank),
+      sheets: await scanWorkbook(
+        task.path,
+        task.maxRows,
+        task.blank,
+        task.inflated,
+      ),
     });
     return;
   }
@@ -48,6 +53,7 @@ async function run(): Promise<void> {
       task.path,
       task.maxRows,
       task.blank,
+      task.inflated,
     );
     post({ kind: "scan", shape, preview });
     return;
@@ -57,6 +63,7 @@ async function run(): Promise<void> {
     task.path,
     task.size,
     task.maxRows,
+    task.inflated,
   )) {
     post({ kind: "batch", rows });
     await asked();

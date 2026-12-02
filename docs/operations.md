@@ -223,7 +223,10 @@ before removing the previous key.
 ### Uploads
 
 Written to system temp, then to the files store — never whole in memory.
-`UPLOAD_CONCURRENCY` 1–64 (default 8); over → 503 + `Retry-After`. Public
+`UPLOAD_CONCURRENCY` 1–64 (default 8); over → 503 + `Retry-After`. Files
+read for an import: two at once per process, each in a worker of its own
+(`import.parse_heap_mb`); a preview past that → 503 `imports_busy`, an
+import waits (ADR 0183). Public
 forms: 30 files/min/address; unclaimed after a day purged hourly (ADR 0062).
 
 ### Where files are kept

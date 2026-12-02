@@ -49,6 +49,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   instance_storage_full: msg`The instance has no room left for files: nothing was saved. Tell its administrator.`,
   storage_unavailable: msg`The instance cannot reach its file storage right now. Try again in a moment.`,
   uploads_busy: msg`Too many files are being sent right now. Try again in a moment.`,
+  imports_busy: msg`Too many files are being read right now. Try again in a moment.`,
   read_timeout: msg`This request took too long. Try again in a moment.`,
   reads_busy: msg`Too much is being read right now. Try again in a moment.`,
   request_closed: msg`The request was stopped before its answer. Try again.`,

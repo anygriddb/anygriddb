@@ -562,15 +562,31 @@ export function excelText(value: unknown): string {
   return "";
 }
 
+/**
+ * What a workbook's archive may inflate to, one part and all of them,
+ * counted as it inflates: its headers may say less (ADR 0025).
+ */
+export type Inflation = { entryBytes: number; totalBytes: number };
+
+const INFLATION: Inflation = {
+  entryBytes: ceilingOf("import.zip_entry_bytes"),
+  totalBytes: ceilingOf("import.zip_total_bytes"),
+};
+
 /** A workbook read as it goes, its strings and styles kept for its cells. */
-function workbookReader(stream: Readable): ExcelJS.stream.xlsx.WorkbookReader {
+function workbookReader(
+  stream: Readable,
+  inflated: Inflation,
+): ExcelJS.stream.xlsx.WorkbookReader {
   return new ExcelJS.stream.xlsx.WorkbookReader(stream, {
     sharedStrings: "cache",
     styles: "cache",
     hyperlinks: "ignore",
     worksheets: "emit",
     entries: "emit",
-  });
+    // Passed by the patched reader to its archive's parser.
+    maxInflated: inflated,
+  } as ExcelJS.stream.xlsx.WorkbookStreamReaderOptions);
 }
 
 /** A cell that holds a formula, whose value is what an import takes. */
@@ -621,12 +637,13 @@ function aboutSheet(sheet: object): { name: string; hidden: boolean } {
  */
 async function* workbookRecords(
   path: string,
-  sheet = 0,
+  sheet: number,
+  inflated: Inflation,
 ): AsyncGenerator<RawRecord> {
   const stream = createReadStream(path);
   try {
     let index = 0;
-    for await (const worksheet of workbookReader(stream)) {
+    for await (const worksheet of workbookReader(stream, inflated)) {
       const records = sheetRecords(worksheet);
       if (index === sheet) {
         yield* records;
@@ -814,6 +831,7 @@ export async function scanImportFile(
   path: string,
   maxRows: number,
   blank: string,
+  inflated: Inflation = INFLATION,
 ): Promise<{ shape: SheetShape; preview: ImportPreview }> {
   const count = rowCounter(maxRows);
   switch (format) {
@@ -841,7 +859,11 @@ export async function scanImportFile(
     case "xlsx":
       return scanResult(
         format,
-        await scanSheet(workbookRecords(path), count, INFER_SAMPLE),
+        await scanSheet(
+          workbookRecords(path, 0, inflated),
+          count,
+          INFER_SAMPLE,
+        ),
         blank,
       );
     case "json": {
@@ -887,13 +909,14 @@ export async function scanWorkbook(
   path: string,
   maxRows: number,
   blank: string,
+  inflated: Inflation = INFLATION,
 ): Promise<WorkbookSheet[]> {
   const count = rowCounter(maxRows);
   const sheets: WorkbookSheet[] = [];
   const stream = createReadStream(path);
   try {
     let index = 0;
-    for await (const worksheet of workbookReader(stream)) {
+    for await (const worksheet of workbookReader(stream, inflated)) {
       const about = aboutSheet(worksheet);
       const guesses: FieldGuess[] = [];
       const found = await scanSheet(
@@ -948,6 +971,7 @@ export async function* readImportFile(
   path: string,
   size: number,
   maxRows: number,
+  inflated: Inflation = INFLATION,
 ): AsyncGenerator<SheetRow[]> {
   const width = shape.headers.length;
   let batch: SheetRow[] = [];
@@ -984,7 +1008,11 @@ export async function* readImportFile(
       }
       break;
     case "xlsx":
-      for await (const record of workbookRecords(path, shape.sheet ?? 0)) {
+      for await (const record of workbookRecords(
+        path,
+        shape.sheet ?? 0,
+        inflated,
+      )) {
         if (record.line <= shape.headerLine) continue;
         if (usedWidth(record.cells) > width) {
           throw new AppError("invalid_import");

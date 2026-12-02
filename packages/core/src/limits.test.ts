@@ -51,6 +51,7 @@ describe("the catalogue of limits", () => {
       "import.zip_entries": 2000,
       "import.zip_entry_bytes": 1_073_741_824,
       "import.zip_total_bytes": 2_147_483_648,
+      "import.reads_at_once": 2,
       "sync.max_rows": 1_000_000,
       "webhook.failures_before_off": 10,
       "channel.failures_before_pause": 5,
