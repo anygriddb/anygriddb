@@ -1,0 +1,224 @@
+/**
+ * The jobs a stopped process held: released within a minute or two of
+ * its stop, rather than four hours later (ADR 0170).
+ */
+import { randomBytes } from "node:crypto";
+import type { Database } from "@anygriddb/db";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withAudit } from "../data/audit-context.js";
+import { insertBase, insertTable } from "../data/schema-ops.js";
+import { createTestDatabase } from "../test-database.js";
+import { TASKS } from "./jobs.js";
+import { holdLiveness, LIVENESS_SPACE, type Liveness } from "./liveness.js";
+import { PROCESS_STOPPED, releaseStoppedWorkers } from "./release.js";
+import { migrateQueue, startQueue } from "./worker.js";
+
+const quiet = {
+  error: () => undefined,
+  warn: () => undefined,
+  info: () => undefined,
+  debug: () => undefined,
+};
+
+describe("the jobs of a stopped process", () => {
+  let db: Database;
+  let url = "";
+  let pool: pg.Pool;
+  let close: (() => Promise<void>) | undefined;
+  let owner = "";
+  let automationId = "";
+  const open: Liveness[] = [];
+
+  /** A job taken by `worker` `ago` before now, as the library takes one. */
+  const taken = async (
+    worker: string,
+    options: { task?: string; payload?: object; once?: boolean; ago?: string },
+  ): Promise<string> => {
+    const { rows } = await pool.query<{ id: string }>(
+      "select id::text as id from graphile_worker.add_job($1, $2::json, max_attempts => $3)",
+      [
+        options.task ?? TASKS.rowEvents,
+        JSON.stringify(options.payload ?? {}),
+        options.once ? 1 : 25,
+      ],
+    );
+    const id = rows[0]?.id ?? "";
+    await pool.query(
+      `update graphile_worker._private_jobs
+          set locked_by = $2, locked_at = now() - $3::interval,
+              attempts = attempts + 1
+        where id = $1`,
+      [id, worker, options.ago ?? "2 minutes"],
+    );
+    return id;
+  };
+
+  const job = async (id: string) => {
+    const { rows } = await pool.query<{
+      locked_by: string | null;
+      attempts: number;
+      max_attempts: number;
+      last_error: string | null;
+    }>(
+      "select locked_by, attempts, max_attempts, last_error from graphile_worker.jobs where id = $1",
+      [id],
+    );
+    return rows[0];
+  };
+
+  /** The locks this database's sessions hold in the workers' space. */
+  const heldLocks = async (): Promise<number> => {
+    const { rows } = await pool.query<{ held: string }>(
+      `select count(*)::text as held from pg_locks
+        where locktype = 'advisory' and objsubid = 2 and granted
+          and classid = hashtext($1)::oid
+          and database = (select oid from pg_database where datname = current_database())`,
+      [LIVENESS_SPACE],
+    );
+    return Number(rows[0]?.held ?? 0);
+  };
+
+  const living = async (...workers: string[]): Promise<Liveness> => {
+    const liveness = await holdLiveness(url, quiet);
+    open.push(liveness);
+    for (const worker of workers) liveness.hold(worker);
+    return liveness;
+  };
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("release");
+    db = created.db;
+    url = created.url;
+    close = created.close;
+    await migrateQueue(url, quiet);
+    pool = new pg.Pool({ connectionString: url, max: 4 });
+    pool.on("error", () => undefined);
+    const suffix = randomBytes(6).toString("hex");
+    const person = await db
+      .insertInto("users")
+      .values({ email: `owner-${suffix}@example.com`, displayName: "Owner" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    owner = person.id;
+    const baseId = (await insertBase(db, owner, { name: "Runs" })).id;
+    const tableId = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Tasks",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    automationId = await withAudit(
+      db,
+      { userId: owner, tableId, source: "web" },
+      async (tx) =>
+        (
+          await tx
+            .insertInto("automations")
+            .values({
+              tableId,
+              createdBy: owner,
+              name: "Mail",
+              trigger: { type: "row_created" },
+              actions: [],
+            } as never)
+            .returning("id")
+            .executeTakeFirstOrThrow()
+        ).id,
+    );
+  }, 60_000);
+
+  afterAll(async () => {
+    for (const liveness of open) await liveness.close();
+    await pool.end();
+    await close?.();
+  });
+
+  it("runs again what a stopped worker held, and says a run it cannot repeat stopped", async () => {
+    const stopped = await living("worker-stopped");
+    await living("worker-alive");
+    const event = await taken("worker-stopped", {});
+    const run = await taken("worker-stopped", {
+      task: TASKS.automationRun,
+      payload: {
+        automationId,
+        event: {
+          rowId: "aaaaaaaa-0000-4000-8000-000000000001",
+          actorId: owner,
+        },
+      },
+      once: true,
+    });
+    const alive = await taken("worker-alive", { once: true });
+    // A worker that has just taken a job may not have taken its lock yet.
+    const justTaken = await taken("worker-starting", { ago: "1 second" });
+    await expect.poll(heldLocks).toBe(2);
+    // Before its process stops, nothing of its is touched.
+    expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 0 });
+    await stopped.close();
+
+    expect(await releaseStoppedWorkers(db)).toEqual({ retried: 1, failed: 1 });
+    expect(await job(event)).toMatchObject({ locked_by: null, attempts: 1 });
+    expect(await job(run)).toMatchObject({
+      locked_by: null,
+      attempts: 1,
+      max_attempts: 1,
+      last_error: PROCESS_STOPPED,
+    });
+    expect(await job(alive)).toMatchObject({ locked_by: "worker-alive" });
+    expect(await job(justTaken)).toMatchObject({
+      locked_by: "worker-starting",
+    });
+    const runs = await db
+      .selectFrom("automationRuns")
+      .select(["status", "error", "trigger", "triggeredBy", "rowId"])
+      .where("automationId", "=", automationId)
+      .execute();
+    expect(runs).toEqual([
+      {
+        status: "failed",
+        error: PROCESS_STOPPED,
+        trigger: "row_created",
+        triggeredBy: owner,
+        rowId: "aaaaaaaa-0000-4000-8000-000000000001",
+      },
+    ]);
+    // Told once; and a worker that never took its lock is gone too, once
+    // its job is a minute old.
+    await pool.query(
+      "update graphile_worker._private_jobs set locked_at = now() - interval '2 minutes' where id = $1",
+      [justTaken],
+    );
+    expect(await releaseStoppedWorkers(db)).toEqual({ retried: 1, failed: 0 });
+    expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 0 });
+  });
+
+  it("takes its locks again when its connection is lost", async () => {
+    await living("worker-cut");
+    const cut = await taken("worker-cut", {});
+    await expect.poll(heldLocks).toBeGreaterThanOrEqual(1);
+    const before = await heldLocks();
+    await pool.query(
+      "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'anygriddb-worker-liveness' and datname = current_database()",
+    );
+    await expect.poll(heldLocks, { timeout: 10_000 }).toBe(before);
+    expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 0 });
+    expect(await job(cut)).toMatchObject({ locked_by: "worker-cut" });
+  });
+
+  it("holds a lock for each worker of the queue while it runs", async () => {
+    const before = await heldLocks();
+    const queue = await startQueue({
+      connectionString: url,
+      groups: [{ tasks: { nothing: async () => undefined }, concurrency: 3 }],
+      log: quiet,
+    });
+    try {
+      await expect.poll(heldLocks).toBe(before + 3);
+    } finally {
+      await queue.stop();
+    }
+    await expect.poll(heldLocks).toBe(before);
+  });
+});

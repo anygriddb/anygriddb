@@ -318,6 +318,9 @@ services:
   app:
     <<: *anygriddb-image
     restart: unless-stopped
+    # A stop lets the process end what it runs: it gives itself twenty
+    # seconds, and the ten Docker gives by default would kill it first.
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     # Nothing is written to the image: what the instance keeps is on its

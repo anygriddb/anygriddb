@@ -1,5 +1,7 @@
+import { EventEmitter } from "node:events";
 import { loggedFields, quietError } from "../logged-error.js";
 import { measureJob } from "../observability.js";
+import { holdLiveness } from "./liveness.js";
 import {
   Logger,
   parseCronItems,
@@ -9,6 +11,7 @@ import {
   type LogFunctionFactory,
   type Runner,
   type TaskList,
+  type WorkerEvents,
 } from "graphile-worker";
 import pg from "pg";
 
@@ -136,6 +139,13 @@ export async function startQueue(options: {
   // A connection the worker holds (to listen) reports its own errors.
   pool.on("connect", (client) => client.on("error", failed));
   const logger = queueLogger(options.log);
+  // Each worker holds a lock while it runs: when this process stops,
+  // another (or this one started again) releases what it held (ADR 0170).
+  const liveness = await holdLiveness(options.connectionString, options.log);
+  const events: WorkerEvents = new EventEmitter();
+  events.on("worker:create", ({ worker }) => {
+    liveness.hold(worker.workerId);
+  });
   const runners: Runner[] = [];
   try {
     for (const group of options.groups) {
@@ -147,18 +157,21 @@ export async function startQueue(options: {
           taskList: measured(group.tasks),
           concurrency: group.concurrency,
           noHandleSignals: true,
+          events,
           parsedCronItems: parseCronItems(group.cron ?? []),
         }),
       );
     }
   } catch (error) {
     await Promise.allSettled(runners.map((runner) => runner.stop()));
+    await liveness.close();
     await pool.end();
     throw error;
   }
   return {
     stop: async () => {
       await Promise.allSettled(runners.map((runner) => runner.stop()));
+      await liveness.close();
       await pool.end();
     },
   };

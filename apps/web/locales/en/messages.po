@@ -13681,6 +13681,10 @@ msgid "Stopped: automation loop"
 msgstr "Stopped: automation loop"
 
 #: lib/known-text.ts
+msgid "Stopped: the instance stopped while it ran, and it was not run again"
+msgstr "Stopped: the instance stopped while it ran, and it was not run again"
+
+#: lib/known-text.ts
 msgid "Stopped: too many runs a minute"
 msgstr "Stopped: too many runs a minute"
 

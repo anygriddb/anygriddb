@@ -13681,6 +13681,10 @@ msgid "Stopped: automation loop"
 msgstr "Arrêtée : boucle d’automatisations"
 
 #: lib/known-text.ts
+msgid "Stopped: the instance stopped while it ran, and it was not run again"
+msgstr "Arrêtée : l’instance s’est arrêtée pendant qu’elle tournait, et elle n’a pas été relancée"
+
+#: lib/known-text.ts
 msgid "Stopped: too many runs a minute"
 msgstr "Arrêtée : trop d’exécutions par minute"
 

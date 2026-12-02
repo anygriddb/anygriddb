@@ -151,6 +151,26 @@ export function automationRunPaced(outcome: "delayed" | "dropped"): void {
   automationRunsPaced.inc({ outcome });
 }
 
+const queueJobsReleasedTotal = new Counter({
+  name: "anygriddb_queue_jobs_released_total",
+  help: "Jobs held by a worker whose process stopped, released: run again, or failed when they had no attempt left (ADR 0170).",
+  labelNames: ["outcome"] as const,
+  registers: [registry],
+});
+
+/** What one sweep released of the jobs stopped processes held. */
+export function queueJobsReleased(released: {
+  retried: number;
+  failed: number;
+}): void {
+  if (released.retried > 0) {
+    queueJobsReleasedTotal.inc({ outcome: "retried" }, released.retried);
+  }
+  if (released.failed > 0) {
+    queueJobsReleasedTotal.inc({ outcome: "failed" }, released.failed);
+  }
+}
+
 /** How long a scrape waits for AnyGridDB's own database. */
 const SCRAPE_READ_MS = 2_000;
 

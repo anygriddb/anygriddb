@@ -1,6 +1,6 @@
 # 0008 — graphile-worker for events and jobs
 
-- Status: Accepted; amended by 0115
+- Status: Accepted; amended by 0115, 0170
 - Date: 2026-11-07
 
 ## Context
