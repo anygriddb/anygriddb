@@ -146,6 +146,27 @@ describe("external statements", () => {
     );
   });
 
+  it("keeps the time of day an Oracle DATE holds when a day changes", () => {
+    const due = column("due", "date", "date");
+    const oracle = table("oracle", ["id"], [id, due]);
+    expect(
+      buildExternalUpdate(oracle, "7", [{ column: due, value: "2026-03-05" }])
+        .text,
+    ).toBe(
+      `update "app"."lines" set "due" = to_date($1, 'YYYY-MM-DD') + nvl("due" - trunc("due"), 0) where "id" = cast($2 as integer)`,
+    );
+    // A new row has no time to keep; another engine's date holds none.
+    expect(
+      buildExternalInsert(oracle, [{ column: due, value: "2026-03-05" }]).text,
+    ).toContain(`values (to_date($1, 'YYYY-MM-DD'))`);
+    const pgDue = column("due", "date", "date");
+    expect(
+      buildExternalUpdate(table("postgres", ["id"], [id, pgDue]), "7", [
+        { column: pgDue, value: "2026-03-05" },
+      ]).text,
+    ).toBe(`update "app"."lines" set "due" = $1 where "id" = $2`);
+  });
+
   it("refuses a fraction in a whole-number column", () => {
     const qty = column("qty", "number", "int");
     expect(() =>

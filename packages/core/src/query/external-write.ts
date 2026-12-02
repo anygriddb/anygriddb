@@ -331,12 +331,16 @@ function decimalOf(column: StoredColumn, value: CellValue): string {
   return text;
 }
 
-/** A value in its column's type, bound: the inverse of the read. */
+/**
+ * A value in its column's type, bound: the inverse of the read. `held` is
+ * the column itself in an update, whose value a day keeps its time from.
+ */
 function writeValue(
   dialect: DialectName,
   column: StoredColumn,
   value: CellValue,
   params: SqlParams,
+  held?: string,
 ): string {
   if (value === null) return "null";
   const { physical } = column;
@@ -371,12 +375,17 @@ function writeValue(
       return dialect === "postgres"
         ? `cast(${params.bind(value)} as ${type === "json" ? "json" : "jsonb"})`
         : params.bind(value);
-    case "day":
+    case "day": {
       if (typeof value !== "string") throw new AppError("invalid_cell");
-      // Oracle reads a bound text by the session's format, which has a time.
-      return dialect === "oracle"
-        ? `to_date(${params.bind(value)}, 'YYYY-MM-DD')`
-        : params.bind(value);
+      if (dialect !== "oracle") return params.bind(value);
+      // Oracle reads a bound text by the session's format, which has a
+      // time; and its DATE keeps a time of day, which a field of days
+      // neither shows nor changes: an update keeps the one it had.
+      const day = `to_date(${params.bind(value)}, 'YYYY-MM-DD')`;
+      return held === undefined || type !== "date"
+        ? day
+        : `${day} + nvl(${held} - trunc(${held}), 0)`;
+    }
     case "instant": {
       if (typeof value !== "string") throw new AppError("invalid_cell");
       const utc = utcTimestamp(value);
@@ -463,12 +472,23 @@ function assignments(
   dialect: DialectName,
   values: readonly ExternalValue[],
   params: SqlParams,
+  /** An update's: each value may read the one it replaces. */
+  update = false,
 ): Array<{ name: string; sql: string }> {
   if (values.length > 200) throw new AppError("invalid_column_count");
-  return values.map(({ column, value }) => ({
-    name: quoteExternalIdent(column.physical.name),
-    sql: writeValue(dialect, column, value, params),
-  }));
+  return values.map(({ column, value }) => {
+    const name = quoteExternalIdent(column.physical.name);
+    return {
+      name,
+      sql: writeValue(
+        dialect,
+        column,
+        value,
+        params,
+        update ? name : undefined,
+      ),
+    };
+  });
 }
 
 export function buildExternalUpdate(
@@ -478,7 +498,7 @@ export function buildExternalUpdate(
 ): ParameterizedSql {
   const { dialect } = external(table);
   const params = new SqlParams();
-  const set = assignments(dialect, values, params);
+  const set = assignments(dialect, values, params, true);
   if (set.length === 0) throw new AppError("no_columns");
   const where = keyMatch(table, keyValues(table, id), params);
   return {
