@@ -10,6 +10,10 @@ first.
 
 ### Fixed
 
+- Dashboards of a base can be reordered from the list (move up /
+  move down). They already had a position; the API and the page now
+  write it.
+
 - A rollup or lookup filtered on a link of the linked table
   (`has_any_of` / `has_none_of` with a row id) is accepted again, and
   reading the table no longer fails with an internal error

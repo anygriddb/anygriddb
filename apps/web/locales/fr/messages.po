@@ -8971,6 +8971,14 @@ msgstr "Monter {field}"
 msgid "Move {name}"
 msgstr "Déplacer {name}"
 
+#: components/dashboards/dashboard-list.tsx
+msgid "Move {name} down"
+msgstr "Descendre {name}"
+
+#: components/dashboards/dashboard-list.tsx
+msgid "Move {name} up"
+msgstr "Monter {name}"
+
 #: components/fields/field-settings.tsx
 msgid "Move {option} down"
 msgstr "Descendre {option}"
@@ -8987,6 +8995,7 @@ msgstr "Changer de cellule"
 msgid "Move between cells. With Shift, or by dragging, select several."
 msgstr "Passer d’une cellule à l’autre. Avec Maj, ou en faisant glisser, en sélectionner plusieurs."
 
+#: components/dashboards/dashboard-list.tsx
 #: components/fields/field-settings.tsx
 #: components/shell/sidebar.tsx
 msgid "Move down"
@@ -9050,6 +9059,7 @@ msgstr "Déplacer vers {name}"
 msgid "Move to the trash"
 msgstr "Mettre à la corbeille"
 
+#: components/dashboards/dashboard-list.tsx
 #: components/fields/field-settings.tsx
 #: components/shell/sidebar.tsx
 msgid "Move up"

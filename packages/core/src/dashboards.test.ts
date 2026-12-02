@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createDashboardInputSchema,
+  reorderDashboardsInputSchema,
   dashboardWidgetConfigSchema,
   upsertWidgetInputSchema,
   widgetConfigForReader,
@@ -11,6 +12,17 @@ import {
 const id = "0b5c4f3e-8a5e-4c43-9f61-2d4b8d1c7a10";
 
 describe("dashboard schemas", () => {
+  it("takes a complete order of the base's dashboards", () => {
+    const other = "7d2f4b1a-3c5e-4f6a-8b9c-0d1e2f3a4b5c";
+    expect(
+      reorderDashboardsInputSchema.parse({ baseId: id, order: [id, other] })
+        .order,
+    ).toEqual([id, other]);
+    expect(
+      reorderDashboardsInputSchema.safeParse({ baseId: id, order: [] }).success,
+    ).toBe(false);
+  });
+
   it("accepts a named dashboard", () => {
     expect(
       createDashboardInputSchema.parse({ baseId: id, name: "Pilotage" }).name,

@@ -1,7 +1,8 @@
 /**
- * Three gestures the API takes: the order of a table's views, a
- * dashboard's name, and the place of its widgets. Each against a real
- * database: what it changes, what it refuses, and who may ask.
+ * Gestures the API takes: the order of a table's views, the order of a
+ * base's dashboards, a dashboard's name, and the place of its widgets.
+ * Each against a real database: what it changes, what it refuses, and
+ * who may ask.
  */
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -84,6 +85,60 @@ describe("orders and places the API takes", () => {
       ),
     ).toBe("access_denied");
     expect(await viewNames()).toEqual([...before].reverse());
+  });
+
+  it("puts a base's dashboards in the order given, and takes no foreign one", async () => {
+    const first = await owner
+      .call()
+      .dashboards.create({ baseId, name: "Alpha board" });
+    const second = await owner
+      .call()
+      .dashboards.create({ baseId, name: "Budget board" });
+    const listed = async () =>
+      (await owner.call().dashboards.list({ baseId })).dashboards;
+    const ours = (await listed()).filter(
+      (dashboard) => dashboard.id === first.id || dashboard.id === second.id,
+    );
+    expect(ours.map((dashboard) => dashboard.name)).toEqual([
+      "Alpha board",
+      "Budget board",
+    ]);
+    const rest = (await listed())
+      .map((dashboard) => dashboard.id)
+      .filter((id) => id !== first.id && id !== second.id);
+    await owner.call().dashboards.reorder({
+      baseId,
+      order: [...rest, second.id, first.id],
+    });
+    const after = await listed();
+    const oursAfter = after.filter(
+      (dashboard) => dashboard.id === first.id || dashboard.id === second.id,
+    );
+    expect(oursAfter.map((dashboard) => dashboard.name)).toEqual([
+      "Budget board",
+      "Alpha board",
+    ]);
+    expect(after.at(-2)?.id).toBe(second.id);
+    expect(after.at(-1)?.id).toBe(first.id);
+
+    const foreign = "00000000-0000-4000-8000-00000000dead";
+    expect(
+      await errorCode(
+        owner.call().dashboards.reorder({
+          baseId,
+          order: [...rest, first.id, foreign],
+        }),
+      ),
+    ).toBe("invalid_order");
+    expect(
+      await errorCode(
+        viewer.call().dashboards.reorder({
+          baseId,
+          order: [...rest, first.id, second.id],
+        }),
+      ),
+    ).toBe("access_denied");
+    expect((await listed()).at(-1)?.id).toBe(first.id);
   });
 
   it("puts a widget made with no place under the others, and leaves one changed with no place where it stands", async () => {
