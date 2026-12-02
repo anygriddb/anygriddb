@@ -60,7 +60,9 @@ import { loadEngine } from "../data/engine.js";
 import {
   sourcePools,
   wasRolledBack,
+  type Change,
   type Run,
+  type Statement,
   type WriteBody,
 } from "./pools.js";
 import { assertWritable, forgetStatuses } from "./statuses.js";
@@ -465,6 +467,21 @@ async function recordApplied(
 }
 
 /**
+ * Runs a statement that must change the row it names. A client's rule or
+ * trigger that keeps the row as it was (an `UPDATE 0`, a trigger that
+ * returns NULL) refuses the write: read again, the row as it stayed would
+ * be taken for the write done, and confirmed.
+ */
+async function changeRow(
+  change: Change,
+  statement: Statement,
+): ReturnType<Change> {
+  const done = await change(statement);
+  if (done.affected === 0) throw new AppError("source_write_ignored");
+  return done;
+}
+
+/**
  * Runs a write in the client's database, and settles its intents when it
  * failed: `abandoned` when the client rolled it back. A failure while it
  * committed leaves them open: only reading the rows again can tell.
@@ -573,12 +590,8 @@ export async function updateExternalRows(
   }
   const statements = patches.map(({ update, own, side }) => ({
     update,
-    sql: [
-      ...(own.length > 0
-        ? [buildExternalUpdate(table, update.rowId, own)]
-        : []),
-      ...(side.length > 0 ? [buildSideUpsert(table, update.rowId, side)] : []),
-    ],
+    own: own.length > 0 ? buildExternalUpdate(table, update.rowId, own) : null,
+    side: side.length > 0 ? buildSideUpsert(table, update.rowId, side) : null,
   }));
   const intents: Intent[] = [];
   const stored = await db.transaction().execute(async (tx) => {
@@ -653,8 +666,9 @@ export async function updateExternalRows(
             }
           }
           await plan(current);
-          for (const { sql } of statements) {
-            for (const statement of sql) await change(statement);
+          for (const { own, side } of statements) {
+            if (own) await changeRow(change, own);
+            if (side) await change(side);
           }
           await assertRowsStayInRule(run, context.engine, ids, fields);
           const after = await readRows(context, run, ids, fields);
@@ -754,6 +768,14 @@ export async function insertExternalRows(
       const ids: string[] = [];
       for (const statement of statements) {
         const added = await change(statement.sql);
+        // A row the client's database set aside gives no key back where
+        // the insert returns it, and is counted as none on MySQL, which
+        // reads the key apart (a block of Oracle's counts no row at all).
+        if (
+          statement.inserted ? added.affected === 0 : added.rows.length === 0
+        ) {
+          throw new AppError("source_write_ignored");
+        }
         const id = statement.inserted
           ? (await run(statement.inserted))[0]?.id
           : added.rows[0]?.id;
@@ -838,8 +860,8 @@ export async function deleteExternalRows(
     await recordIntents(db, context, sourceId, planned);
     intents.push(...planned);
     await assertWritable(db, context.table.id, ids, { delete: true });
-    for (const statement of statements) await change(statement);
-    // The side values of a deleted row go with it.
+    for (const statement of statements) await changeRow(change, statement);
+    // The side values of a deleted row go with it, if it had any.
     if (table.external?.side) {
       for (const id of ids) await change(buildSideDelete(table, id));
     }

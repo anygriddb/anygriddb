@@ -18,6 +18,12 @@ first.
   unverified. Pages, views and exports still read the replica. **Look
   at seals taken on such a source:** a check of their seals now compares
   them with the primary, and tells those that differ.
+- A change or a deletion that a client's database sets aside without an
+  error (a trigger that returns nothing, a rule that does instead
+  nothing) is refused, `source_write_ignored`: it was said done, and its
+  history then confirmed it by reading the row as it stayed. A new row
+  set aside so is refused with that code too, rather than for a key it
+  could not read.
 
 ## 0.18.3 - 2026-12-01
 
