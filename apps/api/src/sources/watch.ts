@@ -48,11 +48,11 @@ import type { SourceTable } from "./types.js";
 /** Rows a check reads past its cursor; more wait for the next check, soon. */
 const PAGE = 1_000;
 /** How far behind a date and time a check reads again, for late commits. */
-const LOOKBACK_SECONDS = 120;
+export const LOOKBACK_SECONDS = 120;
 /** Rows in that window a check compares; past it, the window is skipped. */
-const WINDOW_LIMIT = 2_000;
+export const WINDOW_LIMIT = 2_000;
 /** Rows dated past the engine's clock a check keeps apart, to tell them once. */
-const FUTURE_LIMIT = 2_000;
+export const FUTURE_LIMIT = 2_000;
 /** Row events one check sends; past it, one event per kind with a count. */
 const EVENT_LIMIT = 200;
 /** A check that left rows behind runs again after this. */
