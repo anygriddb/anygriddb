@@ -2041,9 +2041,17 @@ export async function readAudit(
     }));
 }
 
+/**
+ * Each row's last signature, whatever state its circuit names, while the
+ * row still holds the values it signed: a change since, of a value or a
+ * link, leaves it to the row's history. On AnyGridDB's own rows a change
+ * is an update in the trail written after the step that signed, by its
+ * write order where both have one; on a client's, a write AnyGridDB
+ * applied there since (a change made outside is the seal's to tell).
+ */
 export async function attachSignatures(
   db: Database,
-  tableId: string,
+  table: { id: string; external: boolean },
   rows: RowRecord[],
 ): Promise<
   Array<
@@ -2057,18 +2065,34 @@ export async function attachSignatures(
   >
 > {
   const ids = rows.map((row) => row.id);
-  const signed = rows
-    .filter((row) => row.ag_status === "signed")
-    .map((row) => row.id);
-  if (ids.length === 0 || signed.length === 0) {
-    return rows.map((row) => ({ ...row, ag_signature: null }));
-  }
+  if (ids.length === 0) return [];
+  const tableId = table.id;
+  // A signature's record is text, a client's key; a row of AnyGridDB's is
+  // named by its uuid on the trail.
+  const changedSince = table.external
+    ? sql<boolean>`exists (
+        select 1 from external_writes w
+          join external_write_steps a on a.write_id = w.id and a.step = 'applied'
+         where w.table_id = s.table_id and w.row_id = s.record_id
+           and a.at > s.signed_at)`
+    : sql<boolean>`exists (
+        select 1 from audit_events e
+         where e.table_id = s.table_id and e.record_id = s.record_id::uuid
+           and e.action = 'update'
+           and coalesce(
+             e.write_order > (
+               select max(g.write_order) from audit_events g
+                where g.table_id = s.table_id and g.record_id = s.record_id::uuid
+                  and g.action in ('submit', 'lock', 'unlock', 'sign', 'transition')
+                  and g.occurred_at = s.signed_at),
+             e.occurred_at > s.signed_at))`;
   const signatures = await db
-    .selectFrom("rowSignatures")
-    .select(["recordId", "displayName", "meaning", "signedAt"])
-    .where("tableId", "=", tableId)
-    .where("recordId", "in", signed)
-    .orderBy("signedAt", "desc")
+    .selectFrom("rowSignatures as s")
+    .select(["s.recordId", "s.displayName", "s.meaning", "s.signedAt"])
+    .where("s.tableId", "=", tableId)
+    .where("s.recordId", "in", ids)
+    .where(sql<boolean>`not ${changedSince}`)
+    .orderBy("s.signedAt", "desc")
     .execute();
   const latest = new Map<
     string,

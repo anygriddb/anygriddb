@@ -76,6 +76,13 @@ first.
   seal changes only with its step on the trail. **If that account may have
   been used by someone else, compare sealed rows' links and clients' seals
   with their history.**
+- A row shows its last signature whatever state its table's circuit
+  names, and only while it holds the values signed. It was shown in a
+  state named Signed alone, and there even when a value or a link had
+  changed since: a row brought back to that state by a step that signs
+  nothing showed someone's signature on values they never signed. A
+  signature in a state of another name was never shown. **Look at the
+  history of rows signed in a circuit of your own.**
 - A write to a client's table no longer holds a connection to AnyGridDB's
   database while the client's database works on it (ADR 0182). As many
   writes at once as the pool has connections stopped the instance for

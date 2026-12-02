@@ -49,6 +49,7 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { loadEngine } from "../data/engine.js";
 import {
   aggregateRows,
+  attachSignatures,
   readPage,
   readTransaction,
   visibleFields,
@@ -3185,6 +3186,49 @@ describe("conformance of formulas across engines", () => {
         trace.push(await locking, Date.now() - started >= 600);
         trace.push(await status("2", "draft"));
       }
+      // A signature shows while the row holds what it signed, in any
+      // state: a write AnyGridDB makes once the row is open hides it.
+      const shown = async () => {
+        const { rows } = await readPage(
+          db,
+          scope.engine,
+          { rowIds: ["2"], limit: 10, timeZone: "UTC" },
+          { total: false },
+        );
+        const [row] = await attachSignatures(
+          db,
+          { id: tableId, external: true },
+          rows,
+        );
+        return row?.ag_signature?.meaning ?? null;
+      };
+      expect(await status("2", "submitted"), engine).toBe("ok");
+      expect(await status("2", "locked"), engine).toBe("ok");
+      expect(
+        await failure(
+          transitionExternalRow(db, {
+            userId: actorId,
+            role: "owner",
+            table,
+            rowId: "2",
+            transitionKey: "sign",
+            meaning: "Vu",
+            source: "web",
+            depth: 0,
+          }),
+        ),
+        engine,
+      ).toBe("ok");
+      expect(await shown(), engine).toBe("Vu");
+      expect(await status("2", "draft"), engine).toBe("ok");
+      expect(await shown(), engine).toBe("Vu");
+      await updateRows(
+        services,
+        scope,
+        [{ rowId: "2", values: { [field("label")]: "2c" } }],
+        { source: "web" },
+      );
+      expect(await shown(), engine).toBeNull();
       traces.set(engine, trace);
       // Back for the next engine's run, should the suite be repeated.
       await outside(

@@ -272,7 +272,11 @@ async function withSignatures(
     rows,
   );
   const drifts = await attachExternalStatuses(ctx.db, engine, rows);
-  const signed = await attachSignatures(ctx.db, engine.table.id, rows);
+  const signed = await attachSignatures(
+    ctx.db,
+    { id: engine.table.id, external: engine.table.external !== undefined },
+    rows,
+  );
   return signed.map((row) =>
     Object.assign(row, {
       ag_drift: drifts.get(row.id) ?? (null as Drift | null),
