@@ -617,6 +617,7 @@ export async function duplicateTable(
     baseId: source.baseId,
     name: input.name,
     description: source.description ?? undefined,
+    trailReads: source.trailReads,
     columns: stored.map(definitionOf),
     ...(input.onCreated ? { onCreated: input.onCreated } : {}),
   });

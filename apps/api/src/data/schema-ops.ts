@@ -342,6 +342,8 @@ export async function insertTable(
     baseId: string;
     name: string;
     description?: string;
+    /** Its opens are on the trail from its first moment (ADR 0093). */
+    trailReads?: boolean;
     columns: readonly ColumnDefinition[];
     /** The first view's name, in the asker's language; English otherwise. */
     viewName?: string;
@@ -407,6 +409,7 @@ export async function insertTable(
           ? {}
           : { description: input.description }),
         ...(input.viewName === undefined ? {} : { viewName: input.viewName }),
+        trailReads: input.trailReads === true,
         fields: planned,
         primaryIndex,
         sourceId: home.homeSourceId,
@@ -436,6 +439,7 @@ export async function insertTable(
           name: input.name,
           physicalName,
           description: input.description ?? null,
+          trailReads: input.trailReads === true,
           position: counted?.count ?? 0,
           folderId: null,
         })

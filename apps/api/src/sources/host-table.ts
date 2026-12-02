@@ -138,6 +138,7 @@ export async function createHostedTable(
     baseId: string;
     name: string;
     description?: string;
+    trailReads: boolean;
     fields: readonly HostedField[];
     primaryIndex: number;
     viewName?: string;
@@ -172,6 +173,7 @@ export async function createHostedTable(
           baseId: input.baseId,
           name: input.name,
           description: input.description ?? null,
+          trailReads: input.trailReads,
           physicalName: homePhysicalName(randomBytes(16).toString("hex")),
           storage: "external",
           sourceId: input.sourceId,

@@ -585,6 +585,7 @@ async function describeBase(
         // A folder in the trash holds no table: its tables went back to
         // the root when it was deleted.
         folder: table.folderId ? folderName.get(table.folderId) : undefined,
+        ...(table.trailReads ? { trailReads: true as const } : {}),
         columns: stored.map(definitionOf),
         primary,
         views: shared.map((view) => ({
@@ -2048,6 +2049,7 @@ async function makeTables(
       baseId: run.baseId,
       name: table.name,
       description: table.description,
+      trailReads: table.trailReads === true,
       columns:
         stored.length > 0
           ? stored
