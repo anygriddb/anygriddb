@@ -10,6 +10,17 @@ first.
 
 ### Fixed
 
+- A rollup or lookup filtered on a link of the linked table
+  (`has_any_of` / `has_none_of` with a row id) is accepted again, and
+  reading the table no longer fails with an internal error
+  (PostgreSQL comparing uuid to text). The filter compiles the link as
+  the page does: JSON of id and label.
+- Reading a table with many lookups, rollups or formulas over them no
+  longer spends seconds in PostgreSQL's JIT for milliseconds of work,
+  past the app's read timeout. The application pool turns JIT off on
+  each connection; an operator no longer needs `postgres -c jit=off` in
+  Compose.
+
 - A client's table watched for other applications' changes: a row
   AnyGridDB added was told again as another application's addition, so
   an automation that adds a row when one is added could start itself
