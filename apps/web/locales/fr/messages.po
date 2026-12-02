@@ -14262,7 +14262,7 @@ msgstr "La base du client ne donne pas la clé de la nouvelle ligne : renseigne
 
 #: lib/errors.ts
 msgid "The client's database kept this row as it was: a rule or a trigger there set the change aside, so nothing was changed"
-msgstr "La base du client a gardé cette ligne telle quelle : une règle ou un déclencheur y a écarté le changement, donc rien n’a changé"
+msgstr "La base du client a gardé cette ligne telle quelle : une règle ou un déclencheur y a écarté le changement, donc rien n’a changé"
 
 #: lib/errors.ts
 msgid "The client's database refused the change"
