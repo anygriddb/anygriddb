@@ -10,6 +10,21 @@ first.
 
 ### Fixed
 
+- Dashboards of a base can be reordered from the list (move up /
+  move down). They already had a position; the API and the page now
+  write it.
+
+- A rollup or lookup filtered on a link of the linked table
+  (`has_any_of` / `has_none_of` with a row id) is accepted again, and
+  reading the table no longer fails with an internal error
+  (PostgreSQL comparing uuid to text). The filter compiles the link as
+  the page does: JSON of id and label.
+- Reading a table with many lookups, rollups or formulas over them no
+  longer spends seconds in PostgreSQL's JIT for milliseconds of work,
+  past the app's read timeout. The application pool turns JIT off on
+  each connection; an operator no longer needs `postgres -c jit=off` in
+  Compose.
+
 - A client's table watched for other applications' changes: a row
   AnyGridDB added was told again as another application's addition, so
   an automation that adds a row when one is added could start itself
@@ -18,11 +33,6 @@ first.
   column again before it commits, or, under SQL Server's Change
   Tracking, leaves its own context there: a check leaves out only the
   changes that carry it.
-- An instance whose application signs in as a role of its own started on
-  a database a newer version had brought further, and wrote to tables it
-  did not know the shape of. It now refuses to start, as the owner's
-  `prepare` does, naming the migrations it does not know; and both refuse
-  a database whose migration changed after it ran.
 - A table copied from a client's database by its change column: a row
   dated ahead of that database's clock took the copy's mark past it, and
   every change made after it was missed until the next full copy; so
@@ -53,6 +63,11 @@ first.
   its ten decimals on MySQL, MariaDB, SQL Server and Oracle. A number
   with more whole digits than its column declares is refused before it
   is sent, naming its field.
+- An instance whose application signs in as a role of its own started on
+  a database a newer version had brought further, and wrote to tables it
+  did not know the shape of. It now refuses to start, as the owner's
+  `prepare` does, naming the migrations it does not know; and both refuse
+  a database whose migration changed after it ran.
 
 ## 0.18.3 - 2026-12-01
 

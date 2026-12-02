@@ -274,6 +274,13 @@ export const listDashboardsInputSchema = z
   .object({ baseId: z.uuid() })
   .strict();
 
+export const reorderDashboardsInputSchema = z
+  .object({
+    baseId: z.uuid(),
+    order: z.array(z.uuid()).min(1).max(200),
+  })
+  .strict();
+
 export const getDashboardInputSchema = z
   .object({ dashboardId: z.uuid() })
   .strict();
@@ -360,4 +367,7 @@ export const widgetDataInputSchema = z
   .strict();
 
 export type CreateDashboardInput = z.infer<typeof createDashboardInputSchema>;
+export type ReorderDashboardsInput = z.infer<
+  typeof reorderDashboardsInputSchema
+>;
 export type UpsertWidgetInput = z.infer<typeof upsertWidgetInputSchema>;
