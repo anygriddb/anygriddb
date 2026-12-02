@@ -204,7 +204,10 @@ export async function exchangeAuthorizationCode(
  * Renews a grant: its secret and its refresh token are replaced by new
  * ones, in one transaction; the grant stays one access. Of two renewals
  * sent at once with one refresh token, one takes it and the other is
- * refused, as is a grant revoked since.
+ * refused, as is a grant revoked since. A grant lives what the instance
+ * gives a token from the person's consent, its renewals with it: a
+ * renewal ends there, and none is given past it, since no request would
+ * take its token.
  */
 export async function refreshAccessToken(
   db: Database,
@@ -215,8 +218,10 @@ export async function refreshAccessToken(
   },
 ): Promise<TokenResponse> {
   const client = await authenticClient(db, input);
-  const days = tokenDays(undefined, await readGateSettings(db));
+  const policy = await readGateSettings(db);
+  const days = tokenDays(undefined, policy);
   return db.transaction().execute(async (tx) => {
+    const now = Date.now();
     const taken = await tx
       .updateTable("oauthRefreshTokens")
       .set({ revokedAt: new Date() })
@@ -230,16 +235,20 @@ export async function refreshAccessToken(
     // Neither a new secret nor its end is a change of what was granted:
     // the change trail does not follow a renewal.
     const access = `ag_${randomBytes(32).toString("base64url")}`;
-    const endsAt = new Date(Date.now() + days * 86_400_000);
+    const longest = policy.tokenMaxDays * 86_400_000;
     const renewed = await tx
       .updateTable("delegatedAccesses as a")
-      .set({ secretHash: hashSecret(access), endsAt })
+      .set({
+        secretHash: hashSecret(access),
+        endsAt: sql<Date>`least(${new Date(now + days * 86_400_000)}, a.created_at + ${longest} * interval '1 millisecond')`,
+      })
       .where("a.id", "=", taken.accessId)
       .where("a.clientId", "=", client.id)
       .where("a.revokedAt", "is", null)
-      .returning("a.id")
+      .where("a.createdAt", ">", new Date(now - longest))
+      .returning(["a.id", "a.endsAt"])
       .executeTakeFirst();
-    if (!renewed) throw new AppError("invalid_input");
+    if (!renewed?.endsAt) throw new AppError("invalid_input");
     const refresh = `agr_${randomBytes(32).toString("base64url")}`;
     await tx
       .insertInto("oauthRefreshTokens")
@@ -254,7 +263,7 @@ export async function refreshAccessToken(
     return {
       access_token: access,
       token_type: "Bearer",
-      expires_in: days * 86_400,
+      expires_in: Math.floor((renewed.endsAt.getTime() - now) / 1_000),
       refresh_token: refresh,
     };
   });

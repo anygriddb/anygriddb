@@ -337,6 +337,39 @@ describe("oauth authorization code", () => {
     expect(await refusal(exchange(unused))).toBe("invalid_input");
   });
 
+  it("renews a grant within the life the instance gives a token, counted from the consent", async () => {
+    const day = 86_400_000;
+    /** A grant the person consented to `age` ago. */
+    const grantOf = async (age: number) => {
+      const tokens = await exchange((await consent()).code);
+      const found = await findApiToken(db, `Bearer ${tokens.access_token}`);
+      await db
+        .updateTable("delegatedAccesses")
+        .set({ createdAt: new Date(Date.now() - age) })
+        .where("id", "=", found?.scope.tokenId ?? "")
+        .execute();
+      return tokens;
+    };
+    const renew = (tokens: { refresh_token: string }) =>
+      refreshAccessToken(db, {
+        clientId,
+        clientSecret,
+        refreshToken: tokens.refresh_token,
+      });
+    // A day left of the 365 the instance gives: the renewal ends with it,
+    // and says so.
+    const near = await renew(await grantOf(364 * day));
+    expect(near.expires_in).toBeGreaterThan(day / 1_000 - 60);
+    expect(near.expires_in).toBeLessThanOrEqual(day / 1_000);
+    expect(
+      await findApiToken(db, `Bearer ${near.access_token}`),
+    ).not.toBeNull();
+    // Past them: no renewal, as no request would take the token it gave.
+    expect(await refusal(renew(await grantOf(366 * day)))).toBe(
+      "invalid_input",
+    );
+  });
+
   it("stops a revoked client: its tokens go, and it takes no new consent", async () => {
     const other = await registerOauthClient(db, admin, {
       name: "Short-lived",
