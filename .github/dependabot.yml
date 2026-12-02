@@ -4,8 +4,11 @@ updates:
   # Node 26 in devEngines, where pnpm warns, not in engines, where the
   # updater stops before resolving anything; mise.toml, CI and the image
   # pin Node 26 for everything that runs.
-  # cooldown: pnpm refuses a release younger than seven days
-  # (minimumReleaseAge in pnpm-workspace.yaml). Security updates skip it.
+  # cooldown: every ecosystem waits seven days after a release, as pnpm
+  # refuses a package younger than that (minimumReleaseAge in
+  # pnpm-workspace.yaml): an action, a base image or a service's image
+  # taken over the week it came out is as young as a package. Security
+  # updates skip it.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -42,6 +45,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     commit-message:
@@ -58,6 +63,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     commit-message:
@@ -71,6 +78,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     commit-message:
