@@ -1624,6 +1624,23 @@ function compare(
   if (left.kind === "boolean" && right.kind === "boolean") {
     return `(${left.sql} ${symbol} ${right.sql})`;
   }
+  // A lookup is a list: compared to a value of its elements, membership,
+  // not the joined text (ARRAY_JOIN({…}) = "true" was the workaround).
+  if (
+    (left.kind === "array" && right.kind === left.elem) ||
+    (right.kind === "array" && left.kind === right.elem)
+  ) {
+    if (op !== "eq" && op !== "neq") {
+      return ctx.d.cond(ctx.d.nullOf("boolean"));
+    }
+    const list = (left.kind === "array" ? left : right) as Extract<
+      Typed,
+      { kind: "array" }
+    >;
+    const item = left.kind === "array" ? right : left;
+    const holds = listHolds(ctx, list, item);
+    return op === "eq" ? holds : `(not ${holds})`;
+  }
   if (
     (left.kind === "number" && right.kind === "text") ||
     (left.kind === "text" && right.kind === "number")
@@ -1635,6 +1652,25 @@ function compare(
   return large && ctx.d.compareLarge
     ? ctx.d.compareLarge(a, symbol, b)
     : ctx.d.compareText(a, symbol, b);
+}
+
+/** True when `list` holds a value equal to `item` (same kind as its elem). */
+function listHolds(
+  ctx: ExprContext,
+  list: Extract<Typed, { kind: "array" }>,
+  item: Typed,
+): string {
+  const alias = nextAlias(ctx);
+  const raw = ctx.d.listValue(`${alias}.v`, list.elem);
+  const element: Typed = { sql: raw, kind: list.elem };
+  const match =
+    item.kind === list.elem &&
+    (list.elem === "boolean" || list.elem === "number" || list.elem === "date")
+      ? list.elem === "boolean" && ctx.d.name === "postgres"
+        ? `(${raw} is not distinct from ${item.sql})`
+        : `(${raw} = ${item.sql})`
+      : `(${asText(ctx, element)} = ${asText(ctx, item)})`;
+  return `exists (select 1 from ${ctx.d.listFrom(list.sql, alias)} where ${match})`;
 }
 
 function dateFunction(ctx: ExprContext, part: DatePart, arg: Typed): Typed {

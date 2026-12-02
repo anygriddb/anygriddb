@@ -71,6 +71,30 @@ export const WIDGET_SIZES: Record<
 };
 
 /** Where a widget sits on the dashboard's twelve columns, and its size. */
+
+/** First free place on the 12-column grid for a widget of size `w`×`h`. */
+export function firstFreeSpot(
+  occupied: readonly { x: number; y: number; w: number; h: number }[],
+  size: { w: number; h: number },
+): { x: number; y: number } {
+  const columns = 12;
+  const w = Math.min(Math.max(size.w, 1), columns);
+  const h = Math.max(size.h, 1);
+  const overlaps = (
+    a: { x: number; y: number; w: number; h: number },
+    b: { x: number; y: number; w: number; h: number },
+  ) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (let y = 0; y <= WIDGET_ROW_MAX; y += 1) {
+    for (let x = 0; x + w <= columns; x += 1) {
+      const candidate = { x, y, w, h };
+      if (!occupied.some((other) => overlaps(candidate, other))) {
+        return { x, y };
+      }
+    }
+  }
+  return { x: 0, y: 0 };
+}
+
 export const widgetPlace = {
   x: gridInt(11),
   y: gridInt(WIDGET_ROW_MAX),

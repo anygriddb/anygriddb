@@ -24,6 +24,7 @@ import {
   type UpsertWidgetInput,
   WIDGET_ROW_MAX,
   WIDGET_SIZES,
+  firstFreeSpot,
   widgetConfigForReader,
   ceilingOf,
 } from "@anygriddb/core";
@@ -319,26 +320,28 @@ export async function upsertWidget(
   }
 
   const created = await withAudit(db, { userId, source }, async (tx) => {
-    // A widget made with no place stands under the others, at the left,
-    // as the page puts one: at the corner it hid what stood there.
-    const under =
-      input.y === undefined
-        ? await tx
-            .selectFrom("dashboardWidgets")
-            .select((eb) =>
-              eb.fn.max<number | null>(eb("y", "+", eb.ref("h"))).as("bottom"),
-            )
-            .where("dashboardId", "=", input.dashboardId)
-            .executeTakeFirst()
+    // A widget made with no place takes the first free spot on the
+    // twelve-column grid (beside a figure, not always under it).
+    const size = WIDGET_SIZES[input.kind];
+    const spot =
+      input.x === undefined || input.y === undefined
+        ? firstFreeSpot(
+            await tx
+              .selectFrom("dashboardWidgets")
+              .select(["x", "y", "w", "h"])
+              .where("dashboardId", "=", input.dashboardId)
+              .execute(),
+            size,
+          )
         : undefined;
     const row = await tx
       .insertInto("dashboardWidgets")
       .values({
         dashboardId: input.dashboardId,
         ...fields,
-        ...WIDGET_SIZES[input.kind],
-        x: 0,
-        y: Math.min(under?.bottom ?? 0, WIDGET_ROW_MAX),
+        ...size,
+        x: spot?.x ?? 0,
+        y: spot?.y ?? 0,
         ...given,
       })
       .returningAll()
