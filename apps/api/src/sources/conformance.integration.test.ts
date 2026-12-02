@@ -1097,6 +1097,23 @@ describe("conformance of formulas across engines", () => {
     expect(done?.exitCode, done?.output).toBe(0);
   };
 
+  /** What the client's own account reads on Oracle: one value, as text. */
+  const oracleValue = async (query: string): Promise<unknown> => {
+    const erp = await oracledb.getConnection({
+      user: "erp",
+      password: "erppass",
+      connectString: `localhost:${String(oracle?.getMappedPort(1521))}/FREEPDB1`,
+    });
+    try {
+      const result = await erp.execute<unknown[]>(query, [], {
+        outFormat: oracledb.OUT_FORMAT_ARRAY,
+      });
+      return result.rows?.[0]?.[0];
+    } finally {
+      await erp.close();
+    }
+  };
+
   beforeAll(async () => {
     const [
       mysqlContainer,
@@ -1910,6 +1927,28 @@ describe("conformance of formulas across engines", () => {
         ),
         await read([added]),
       );
+
+      // An Oracle DATE holds a time of day that a field of days neither
+      // shows nor changes: writing the day keeps it.
+      if (engine === "oracle") {
+        await outside(
+          engine,
+          `update "ledger" set "due" = "due" + 15.5 / 24 where "id" = ${added}`,
+        );
+        for (const day of ["2026-03-04", "2026-03-01"]) {
+          await updateRows(
+            services,
+            scope,
+            [{ rowId: added, values: { [field("due")]: day } }],
+            meta,
+          );
+          expect(
+            await oracleValue(
+              `select to_char("due", 'YYYY-MM-DD HH24:MI') from "ledger" where "id" = ${added}`,
+            ),
+          ).toBe(`${day} 15:30`);
+        }
+      }
 
       // What the engine refuses, said plainly.
       const refused = async (

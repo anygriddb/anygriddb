@@ -18,6 +18,10 @@ first.
   column again before it commits, or, under SQL Server's Change
   Tracking, leaves its own context there: a check leaves out only the
   changes that carry it.
+- A day written to an Oracle `DATE` column cleared the time of day it
+  held, which AnyGridDB neither shows nor changes: another application
+  that read that time lost it. Writing the day now keeps it; a new row
+  still starts at midnight.
 - A client's source with a read replica: what decides a write, a seal or
   a write's outcome is read from its primary. A replica that had not
   caught up yet sealed a row on the values it held before, missed a
