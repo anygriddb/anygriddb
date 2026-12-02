@@ -1929,19 +1929,23 @@ describe("conformance of formulas across engines", () => {
       );
 
       // An Oracle DATE holds a time of day that a field of days neither
-      // shows nor changes: writing the day keeps it.
+      // shows nor changes: writing the day keeps it. The row ends on the
+      // day it had, on every engine.
       if (engine === "oracle") {
         await outside(
           engine,
           `update "ledger" set "due" = "due" + 15.5 / 24 where "id" = ${added}`,
         );
-        for (const day of ["2026-03-04", "2026-03-01"]) {
-          await updateRows(
-            services,
-            scope,
-            [{ rowId: added, values: { [field("due")]: day } }],
-            meta,
-          );
+      }
+      for (const day of ["2026-03-04", "2026-03-01"]) {
+        await updateRows(
+          services,
+          scope,
+          [{ rowId: added, values: { [field("due")]: day } }],
+          meta,
+        );
+        expect((await read([added]))[0]?.due, engine).toBe(day);
+        if (engine === "oracle") {
           expect(
             await oracleValue(
               `select to_char("due", 'YYYY-MM-DD HH24:MI') from "ledger" where "id" = ${added}`,
@@ -2158,6 +2162,9 @@ describe("conformance of formulas across engines", () => {
     const confirmed = ["applied", "confirmed"];
     expect(reference?.[15]).toEqual([
       ["ledger", "insert", confirmed],
+      ["ledger", "update", confirmed],
+      // The day written twice.
+      ["ledger", "update", confirmed],
       ["ledger", "update", confirmed],
       ["ledger", "update", ["abandoned"]],
       ["ledger", "update", ["abandoned"]],
