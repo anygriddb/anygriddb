@@ -5,7 +5,12 @@ import { DiskStore } from "../files/index.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { unaskedDatabase } from "../unasked-database.test-helpers.js";
 import { TASKS } from "./jobs.js";
-import { consumerTasks, eachStep, taskGroups } from "./tasks.js";
+import {
+  consumerTasks,
+  eachStep,
+  INSTANCE_TASKS,
+  taskGroups,
+} from "./tasks.js";
 
 const event: RowEvent = {
   tableId: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -90,15 +95,51 @@ describe("the steps of a task", () => {
   });
 });
 
+const groupsOf = () =>
+  taskGroups({
+    db: unaskedDatabase(),
+    bus: recordingBus().bus,
+    env: {} as never,
+    files: new DiskStore(tmpdir()),
+    log: () => undefined,
+  });
+
+describe("the lanes", () => {
+  it("keeps the instance's own tasks in a lane no base's work can fill", () => {
+    const groups = groupsOf();
+    const names = (index: number) => Object.keys(groups[index]?.tasks ?? {});
+    const all = groups.flatMap((_, index) => names(index));
+    expect(new Set(all).size, "a task in two lanes").toBe(all.length);
+    // Its alerts, and the copy of its trails to collectors, among them.
+    expect(names(1).sort()).toEqual([...INSTANCE_TASKS].sort());
+    for (const task of [TASKS.alerts, TASKS.trailShip, TASKS.siemEvent]) {
+      expect(names(0)).not.toContain(task);
+    }
+    // A base's automations, webhooks and copies stay out of it.
+    for (const task of [
+      TASKS.automationsEvent,
+      TASKS.automationRun,
+      TASKS.automationSchedules,
+      TASKS.webhooksEvent,
+      TASKS.externalSync,
+      TASKS.externalWatch,
+    ]) {
+      expect(names(0)).toContain(task);
+      expect(names(1)).not.toContain(task);
+    }
+    expect(names(2)).toEqual([TASKS.productJob]);
+    // Each schedule starts a task of its own lane.
+    groups.forEach((group, index) => {
+      for (const item of group.cron ?? []) {
+        expect(names(index), item.identifier).toContain(item.task);
+      }
+    });
+  });
+});
+
 describe("the schedules", () => {
   it("catch up what runs once a day or a week, and nothing else", () => {
-    const groups = taskGroups({
-      db: unaskedDatabase(),
-      bus: recordingBus().bus,
-      env: {} as never,
-      files: new DiskStore(tmpdir()),
-      log: () => undefined,
-    });
+    const groups = groupsOf();
     const schedules = groups.flatMap((group) => group.cron ?? []);
     expect(schedules.length).toBeGreaterThan(0);
     const day = 86_400_000;

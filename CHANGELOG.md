@@ -18,6 +18,13 @@ first.
   column again before it commits, or, under SQL Server's Change
   Tracking, leaves its own context there: a check leaves out only the
   changes that carry it.
+- The instance's own tasks (its alerts, the copy of its trails to a
+  collector, its purges, the mail it sends of its own) shared their
+  workers with every base's automations, webhooks and client tables: a
+  few long automations held them all, and an alert or a trail's copy
+  waited for them. They now run in a lane of their own, two at a time,
+  beside `WORKER_CONCURRENCY`; the worker pool opens three more
+  connections to PostgreSQL.
 - A client's source with a read replica: what decides a write, a seal or
   a write's outcome is read from its primary. A replica that had not
   caught up yet sealed a row on the values it held before, missed a
