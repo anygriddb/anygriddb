@@ -7,6 +7,7 @@ import {
   getDashboardInputSchema,
   layoutWidgetsInputSchema,
   listDashboardsInputSchema,
+  reorderDashboardsInputSchema,
   roleFor,
   roleGrants,
   updateDashboardInputSchema,
@@ -21,6 +22,7 @@ import {
   getDashboard,
   layoutWidgets,
   listDashboards,
+  reorderDashboards,
   loadDashboard,
   updateDashboard,
   upsertWidget,
@@ -122,6 +124,19 @@ export const dashboardsRouter = t.router({
           "dashboards.manage",
         );
         return createDashboard(ctx.db, user.id, input);
+      }),
+    ),
+  reorder: asking({ asks: ["dashboards.manage"] })
+    .input(reorderDashboardsInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { user } = await guardBase(
+          ctx,
+          input.baseId,
+          "dashboards.manage",
+        );
+        await reorderDashboards(ctx.db, user.id, input.baseId, input.order);
+        return { ok: true as const };
       }),
     ),
   update: asking({ asks: ["dashboards.manage"] })

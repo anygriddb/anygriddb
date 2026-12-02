@@ -10,6 +10,28 @@ first.
 
 ### Fixed
 
+- The instance's own tasks (its alerts, the copy of its trails to a
+  collector, its purges, the mail it sends of its own) shared their
+  workers with every base's automations, webhooks and client tables: a
+  few long automations held them all, and an alert or a trail's copy
+  waited for them. They now run in a lane of their own, two at a time,
+  beside `WORKER_CONCURRENCY`; the worker pool opens three more
+  connections to PostgreSQL.
+- Dashboards of a base can be reordered from the list (move up /
+  move down). They already had a position; the API and the page now
+  write it.
+
+- A rollup or lookup filtered on a link of the linked table
+  (`has_any_of` / `has_none_of` with a row id) is accepted again, and
+  reading the table no longer fails with an internal error
+  (PostgreSQL comparing uuid to text). The filter compiles the link as
+  the page does: JSON of id and label.
+- Reading a table with many lookups, rollups or formulas over them no
+  longer spends seconds in PostgreSQL's JIT for milliseconds of work,
+  past the app's read timeout. The application pool turns JIT off on
+  each connection; an operator no longer needs `postgres -c jit=off` in
+  Compose.
+
 - A client's table watched for other applications' changes: a row
   AnyGridDB added was told again as another application's addition, so
   an automation that adds a row when one is added could start itself
@@ -18,13 +40,14 @@ first.
   column again before it commits, or, under SQL Server's Change
   Tracking, leaves its own context there: a check leaves out only the
   changes that carry it.
-- The instance's own tasks (its alerts, the copy of its trails to a
-  collector, its purges, the mail it sends of its own) shared their
-  workers with every base's automations, webhooks and client tables: a
-  few long automations held them all, and an alert or a trail's copy
-  waited for them. They now run in a lane of their own, two at a time,
-  beside `WORKER_CONCURRENCY`; the worker pool opens three more
-  connections to PostgreSQL.
+- A table copied from a client's database by its change column: a row
+  dated ahead of that database's clock took the copy's mark past it, and
+  every change made after it was missed until the next full copy; so
+  was a row whose transaction committed after a pass had read past its
+  date. A pass now stops at the database's clock, copies the rows dated
+  ahead without moving its mark, and reads again the two minutes behind
+  it, as a watch's check does. A mark an earlier version took past the
+  clock starts the copy over whole.
 - A client's source with a read replica: what decides a write, a seal or
   a write's outcome is read from its primary. A replica that had not
   caught up yet sealed a row on the values it held before, missed a

@@ -210,6 +210,32 @@ export async function deleteDashboard(
   if (deleted.length === 0) throw new AppError("unknown_dashboard");
 }
 
+export async function reorderDashboards(
+  db: Database,
+  userId: string,
+  baseId: string,
+  order: readonly string[],
+): Promise<void> {
+  const rows = await db
+    .selectFrom("dashboards")
+    .select("id")
+    .where("baseId", "=", baseId)
+    .execute();
+  const ids = new Set(rows.map((row) => row.id));
+  if (order.length !== ids.size || order.some((id) => !ids.has(id))) {
+    throw new AppError("invalid_order");
+  }
+  await withAudit(db, { userId, source: "web" }, async (tx) => {
+    for (const [index, id] of order.entries()) {
+      await tx
+        .updateTable("dashboards")
+        .set({ position: index, updatedAt: new Date() })
+        .where("id", "=", id)
+        .execute();
+    }
+  });
+}
+
 async function assertTableInBase(
   db: Database,
   baseId: string,

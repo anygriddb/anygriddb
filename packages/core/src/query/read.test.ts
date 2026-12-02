@@ -583,6 +583,89 @@ describe("filters", () => {
     expect(sql.values).toContain('["vip"]');
   });
 
+  it("filters a rollup on a link of the linked table by row id", () => {
+    // A rollup's filter on a link used to compile that link as the label
+    // list a formula reads (text[]), then ask for id membership as if it
+    // were JSON of {id, label}: every read of the table then failed.
+    const categoriesId = "00000000-0000-4000-8000-000000000099";
+    const categoryId = "00000000-0000-4000-8000-0000000000aa";
+    const categories = {
+      id: categoriesId,
+      storage: "native" as const,
+      physicalName: "t_categories",
+      primaryColumn: "name",
+      columns: [
+        {
+          id: "g1",
+          name: "name",
+          label: "Name",
+          fieldType: "text" as const,
+          config: {},
+        },
+      ],
+    };
+    const clientsWithCategory = {
+      ...clients,
+      columns: [
+        ...clients.columns,
+        {
+          id: "c9",
+          name: "category",
+          label: "Category",
+          fieldType: "relation_one_to_many" as const,
+          config: {},
+          relation: {
+            kind: "one_to_many" as const,
+            direction: "forward" as const,
+            targetTableId: categoriesId,
+            fkColumn: "category",
+          },
+        },
+      ],
+    };
+    const rollup = {
+      id: "o99",
+      name: "named",
+      label: "Named",
+      fieldType: "rollup" as const,
+      config: {
+        relation: "client",
+        target: "name",
+        fn: "count" as const,
+        filter: {
+          conjunction: "and" as const,
+          conditions: [
+            {
+              column: "category",
+              op: "has_any_of" as const,
+              value: [categoryId],
+            },
+          ],
+        },
+      },
+    };
+    const statement = buildReadRows(
+      {
+        ...catalogFor(),
+        table: { ...orders, columns: [...orders.columns, rollup] },
+        tables: new Map([
+          [CLIENTS_ID, clientsWithCategory],
+          [categoriesId, categories],
+        ]),
+      },
+      { limit: 1, fields: ["named"] },
+    );
+    const sql =
+      statement.columns.find((column) => column.name === "named")?.sql ?? "";
+    // Same shape as a page filter on a link: JSON of id and label, then
+    // membership on the id as text.
+    expect(sql).toContain("jsonb_build_object('id'");
+    expect(sql).toContain("e->>'id' = any(");
+    expect(sql).not.toMatch(/jsonb_array_elements\(\s*array\s*\(/);
+    // Bound as a JSON list of texts, as a page filter on a link is.
+    expect(statement.values).toContain(JSON.stringify([categoryId]));
+  });
+
   it("keeps both ends of a range, leaves a blank end open, and refuses odd values", () => {
     const where = (conditions: unknown[]) =>
       buildReadRows(catalogFor(), {

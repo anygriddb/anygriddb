@@ -19,8 +19,11 @@ import {
   buildCopyUpsert,
   buildCopySwap,
   buildReadRows,
+  buildWatchClock,
+  buildWatchFuture,
   buildWatchPage,
   buildWatchStart,
+  buildWatchWindow,
   copyColumns,
   copyRow,
   copyStoredRow,
@@ -48,7 +51,12 @@ import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
 import type { Bus } from "../realtime/bus.js";
 import { publishCatalog, publishRows } from "../realtime/channels.js";
 import { sourcePools } from "./pools.js";
-import { keyOf } from "./watch.js";
+import {
+  FUTURE_LIMIT,
+  keyOf,
+  LOOKBACK_SECONDS,
+  WINDOW_LIMIT,
+} from "./watch.js";
 import { checkSeals, type SealDeps } from "./statuses.js";
 
 /** Rows read from the client's table at a time. */
@@ -365,18 +373,44 @@ async function dropNext(db: Database, tableId: string): Promise<void> {
  * read twice or not at all, and the next refresh sets it right.
  */
 
-/** Where an incremental refresh stands: the change column's mark. */
-type SyncMark = { value: string | null; key: readonly string[] | null };
+/**
+ * Where an incremental refresh stands: the change column's mark, and the
+ * rows it copied by their value, in the window behind the mark and dated
+ * past the engine's clock, as a watch's check keeps them (ADR 0031).
+ */
+type SyncMark = {
+  value: string | null;
+  key: readonly string[] | null;
+  seen: Readonly<Record<string, string>>;
+  future: Readonly<Record<string, string>>;
+};
+
+/** Rows by their id and the change column's value, as a mark keeps them. */
+function rowValues(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+}
 
 function parseMark(text: string | null): SyncMark | null {
   if (!text) return null;
   try {
     const parsed = JSON.parse(text) as unknown;
     if (parsed && typeof parsed === "object" && "value" in parsed) {
-      const { value, key } = parsed as { value: unknown; key?: unknown };
+      const { value, key, seen, future } = parsed as {
+        value: unknown;
+        key?: unknown;
+        seen?: unknown;
+        future?: unknown;
+      };
       return {
         value: typeof value === "string" ? value : null,
         key: Array.isArray(key) ? key.map(String) : null,
+        seen: rowValues(seen),
+        future: rowValues(future),
       };
     }
   } catch {
@@ -450,6 +484,52 @@ function changeColumnOf(
   return { name, type };
 }
 
+/** The rows a page, a window or the rows dated ahead read, by their value. */
+function byId(rows: ReadonlyArray<Record<string, unknown>>) {
+  return Object.fromEntries(rows.map((row) => [String(row.id), String(row.m)]));
+}
+
+/**
+ * Reads the change column of a live table as a watch's check does: its
+ * engine's clock, the window behind a mark where late commits land, and
+ * the rows dated past the clock. A date and time only: a rowversion stops
+ * short of open transactions, and is never ahead.
+ */
+function changeReader(table: EngineTable, column: WatchColumn) {
+  const sourceId = table.external?.sourceId;
+  if (!sourceId) throw new AppError("internal_error", "native table");
+  const timed = watchKind(table.external?.dialect ?? "postgres", column.type);
+  const read = (statement: ReturnType<typeof buildWatchPage>) =>
+    sourcePools().read(sourceId, (run) => run(statement));
+  return {
+    read,
+    /** The clock, and whether `at` is past it. */
+    clock: async (at: string | null) => {
+      if (timed !== "time") return { clock: null, ahead: false };
+      const [reading] = await read(buildWatchClock(table, column, at));
+      return {
+        clock: typeof reading?.clock === "string" ? reading.clock : null,
+        ahead: Number(reading?.ahead) === 1,
+      };
+    },
+    /** The rows behind `at`; null past the window's limit. */
+    window: async (at: string) => {
+      if (timed !== "time") return {};
+      const rows = await read(
+        buildWatchWindow(table, column, at, LOOKBACK_SECONDS, WINDOW_LIMIT + 1),
+      );
+      return rows.length > WINDOW_LIMIT ? null : byId(rows);
+    },
+    /** The rows dated past the clock, the nearest first. */
+    ahead: async (clock: string | null) =>
+      clock === null
+        ? {}
+        : byId(
+            await read(buildWatchFuture(table, column, clock, FUTURE_LIMIT)),
+          ),
+  };
+}
+
 /** The change column's mark now, before a full copy reads the table. */
 async function startMark(
   deps: SyncDeps,
@@ -457,20 +537,32 @@ async function startMark(
   changeColumn: string,
 ): Promise<string | null> {
   const { engine, declared } = await liveTable(deps, tableId);
-  const sourceId = engine.table.external?.sourceId;
-  if (!sourceId) return null;
+  if (!engine.table.external?.sourceId) return null;
   const column = changeColumnOf(engine.table, declared, changeColumn);
-  const [start] = await sourcePools().read(sourceId, (run) =>
-    run(buildWatchStart(engine.table, column)),
+  const reader = changeReader(engine.table, column);
+  // A row dated ahead does not take the mark past the clock.
+  const { clock } = await reader.clock(null);
+  const [start] = await reader.read(
+    buildWatchStart(engine.table, column, clock ?? undefined),
   );
   const value = typeof start?.m === "string" ? start.m : null;
-  return JSON.stringify({ value, key: null });
+  // The full copy reads what these hold now.
+  const mark: SyncMark = {
+    value,
+    key: null,
+    seen: (value === null ? null : await reader.window(value)) ?? {},
+    future: await reader.ahead(clock),
+  };
+  return JSON.stringify(mark);
 }
 
 /**
  * Upserts the rows whose change column moved past the mark, read live
  * with the builders that watch a client's table (ADR 0031): in the
- * column's order, then the key's, so rows sharing a value page right. A
+ * column's order, then the key's, so rows sharing a value page right. As
+ * a watch's check, a pass stops at the engine's clock, copies the rows
+ * dated past it without moving its mark there, and reads again the window
+ * behind its mark, where a transaction that committed late lands. A
  * delete is not seen: the periodic full copy finds it.
  */
 async function loadIncremental(
@@ -482,71 +574,100 @@ async function loadIncremental(
   ids: string[];
   watermark: string;
   events: RowEvent[];
-}> {
+} | null> {
   const mark = parseMark(sync.watermark);
   if (!sync.changeColumn || !mark) {
     throw new AppError("internal_error", "incremental without a mark");
   }
   const { engine, plain, declared } = await liveTable(deps, tableId);
-  const sourceId = engine.table.external?.sourceId;
-  if (!sourceId) throw new AppError("internal_error", "native table");
   const column = changeColumnOf(engine.table, declared, sync.changeColumn);
+  const reader = changeReader(engine.table, column);
   const columns = copyColumns(engine.table, declared);
   const fields = sealedFields(engine.table).map((item) => item.name);
   const keyed = (engine.table.external?.key.length ?? 0) > 0;
   const keySize = engine.table.external?.key.length ?? 0;
-  let at: SyncMark = mark;
   const changed: string[] = [];
-  for (;;) {
-    const page = await sourcePools().read(sourceId, (run) =>
-      run(
-        buildWatchPage(
-          engine.table,
-          column,
-          at.value === null ? null : { value: at.value, key: at.key },
-          PAGE,
-        ),
-      ),
-    );
-    if (page.length === 0) break;
-    const ids = page.map((row) => String(row.id));
-    const rows = await readTransaction(deps.db, plain, (run) =>
-      run(
-        buildReadRows(plain, {
-          fields,
-          rowIds: ids,
-          limit: ids.length,
-          timeZone: "UTC",
-        }),
-      ),
-    );
-    if (rows.length > 0) {
-      await runStatement(
-        deps.db,
-        buildCopyUpsert(
-          tableId,
-          columns,
-          rows.map((row) => {
-            const id = String(row.id);
-            return copyRow(
-              columns,
-              row,
-              keyed ? keyValues(engine.table, id) : [],
-            );
+  const copied = new Set<string>();
+  const copy = async (given: readonly string[]) => {
+    const ids = given.filter((id) => !copied.has(id));
+    for (const id of ids) copied.add(id);
+    for (let start = 0; start < ids.length; start += PAGE) {
+      const chunk = ids.slice(start, start + PAGE);
+      const rows = await readTransaction(deps.db, plain, (run) =>
+        run(
+          buildReadRows(plain, {
+            fields,
+            rowIds: chunk,
+            limit: chunk.length,
+            timeZone: "UTC",
           }),
         ),
       );
+      if (rows.length > 0) {
+        await runStatement(
+          deps.db,
+          buildCopyUpsert(
+            tableId,
+            columns,
+            rows.map((row) => {
+              const id = String(row.id);
+              return copyRow(
+                columns,
+                row,
+                keyed ? keyValues(engine.table, id) : [],
+              );
+            }),
+          ),
+        );
+      }
+      changed.push(...chunk);
+      if (changed.length > SYNC_ROW_LIMIT) {
+        throw new AppError("source_sync_too_large");
+      }
     }
-    changed.push(...ids);
+  };
+  // Not yet copied in this value: in neither the window nor the rows ahead.
+  const fresh = (rows: Readonly<Record<string, string>>) =>
+    Object.entries(rows)
+      .filter(
+        ([id, value]) => mark.seen[id] !== value && mark.future[id] !== value,
+      )
+      .map(([id]) => id);
+  // A mark an earlier version moved past the clock hid what lies behind
+  // it: the table is copied whole, which takes a mark below it.
+  const { clock, ahead } = await reader.clock(mark.value);
+  if (ahead) return null;
+  let at: SyncMark = mark;
+  // Late commits land behind the mark; past the window's limit, the
+  // rows already copied stay known, and the full copy finds the rest.
+  const late = at.value === null ? {} : await reader.window(at.value);
+  const seen: Record<string, string> = { ...(late ?? mark.seen) };
+  await copy(fresh(late ?? {}));
+  for (;;) {
+    const page = await reader.read(
+      buildWatchPage(
+        engine.table,
+        column,
+        at.value === null ? null : { value: at.value, key: at.key },
+        PAGE,
+        clock ?? undefined,
+      ),
+    );
+    if (page.length === 0) break;
+    Object.assign(seen, byId(page));
+    // A row copied while it was dated ahead, which the clock has reached.
+    await copy(fresh(byId(page)));
     const last = page.at(-1);
     if (last) {
-      at = { value: String(last.m), key: keyOf(last, keySize) };
+      at = { ...at, value: String(last.m), key: keyOf(last, keySize) };
     }
     if (page.length < PAGE) break;
-    if (changed.length > SYNC_ROW_LIMIT) {
-      throw new AppError("source_sync_too_large");
-    }
   }
+  // Rows dated past the clock: copied once in each value, the mark stays.
+  const future = await reader.ahead(clock);
+  await copy(fresh(future));
+  // The window behind the next mark holds the last rows read.
+  const kept = Object.entries(seen);
   const when = new Date().toISOString();
   const events: RowEvent[] =
     changed.length === 0
@@ -571,7 +692,12 @@ async function loadIncremental(
   return {
     changes: changed.length,
     ids: changed,
-    watermark: JSON.stringify(at),
+    watermark: JSON.stringify({
+      value: at.value,
+      key: at.key,
+      seen: Object.fromEntries(kept.slice(-WINDOW_LIMIT)),
+      future,
+    } satisfies SyncMark),
     events,
   };
 }
@@ -764,49 +890,53 @@ async function refresh(
         .execute();
       return Math.min(interval, RETRY_SECONDS);
     }
-    const moved = await deps.db.transaction().execute(async (tx) => {
-      const result = await tx
-        .updateTable("externalSyncs")
-        .set({
-          syncedAt: new Date(),
-          durationMs: Date.now() - started,
-          changes: incr.changes,
-          watermark: incr.watermark,
-          refreshCount: sync.refreshCount + 1,
-          errorCode: null,
-          errorAt: null,
-          version: sync.version + 1,
-        })
-        .where("tableId", "=", tableId)
-        .where("version", "=", sync.version)
-        .executeTakeFirst();
-      // Read live again, or its settings changed meanwhile: the next turn.
-      if (result.numUpdatedRows === 0n) return false;
-      for (const event of incr.events) {
-        await addJob(tx, TASKS.rowEvents, { event }, { maxAttempts: 10 });
+    // None when its mark was past the source's clock: copied whole below.
+    if (incr !== null) {
+      const moved = await deps.db.transaction().execute(async (tx) => {
+        const result = await tx
+          .updateTable("externalSyncs")
+          .set({
+            syncedAt: new Date(),
+            durationMs: Date.now() - started,
+            changes: incr.changes,
+            watermark: incr.watermark,
+            refreshCount: sync.refreshCount + 1,
+            errorCode: null,
+            errorAt: null,
+            version: sync.version + 1,
+          })
+          .where("tableId", "=", tableId)
+          .where("version", "=", sync.version)
+          .executeTakeFirst();
+        // Read live again, or its settings changed meanwhile: the next turn.
+        if (result.numUpdatedRows === 0n) return false;
+        for (const event of incr.events) {
+          await addJob(tx, TASKS.rowEvents, { event }, { maxAttempts: 10 });
+        }
+        return true;
+      });
+      if (!moved || incr.ids.length === 0) return interval;
+      const log = (error: unknown) =>
+        deps.log(error, "realtime publish failed");
+      if (incr.ids.length > EVENT_LIMIT) {
+        await publishRows(deps.bus, tableId, "refresh", [], log);
+      } else {
+        await announceRows(
+          { db: deps.db, bus: deps.bus, log: deps.log },
+          tableId,
+          "update",
+          incr.ids,
+        );
       }
-      return true;
-    });
-    if (!moved || incr.ids.length === 0) return interval;
-    const log = (error: unknown) => deps.log(error, "realtime publish failed");
-    if (incr.ids.length > EVENT_LIMIT) {
-      await publishRows(deps.bus, tableId, "refresh", [], log);
-    } else {
-      await announceRows(
-        { db: deps.db, bus: deps.bus, log: deps.log },
-        tableId,
-        "update",
-        incr.ids,
-      );
-    }
-    if (deps.seals) {
-      try {
-        await checkSeals(deps.seals, { tableId, rowIds: incr.ids });
-      } catch (error) {
-        deps.log(error, "seal check failed");
+      if (deps.seals) {
+        try {
+          await checkSeals(deps.seals, { tableId, rowIds: incr.ids });
+        } catch (error) {
+          deps.log(error, "seal check failed");
+        }
       }
+      return interval;
     }
-    return interval;
   }
   // An incremental table takes its mark before the copy reads the rows: a
   // change made while it reads is read again by the next pass.
