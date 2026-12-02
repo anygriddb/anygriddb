@@ -302,8 +302,27 @@ async function readSealed(
 ): Promise<Record<string, unknown> | null> {
   const { engine } = await sealEngine(db, tableId);
   const fields = sealedFields(engine.table).map((column) => column.name);
-  const [row] = await readByIds(db, engine, [rowId], "UTC", fields);
+  const [row] = await readByIds(
+    db,
+    readingOf(engine, SEAL_FORMAT),
+    [rowId],
+    "UTC",
+    fields,
+  );
   return row ? sealRow(engine.table, row) : null;
+}
+
+/** A table's catalog as a seal of `format` reads its rows (ADR 0118, 0184). */
+function readingOf(engine: EngineCatalog, format: SealFormat): EngineCatalog {
+  if (format === 1) return { ...engine, firstSealReading: true };
+  return format >= 3 ? { ...engine, timeOfDay: true } : engine;
+}
+
+/** A seal's format as its column holds it, one the current reading is not. */
+function earlierFormat(
+  format: number,
+): Exclude<SealFormat, typeof SEAL_FORMAT> {
+  return format === 1 ? 1 : 2;
 }
 
 /** A value of a store's copy as it read before whole numbers were kept. */
@@ -329,12 +348,13 @@ function roundedAsFirstRead(value: unknown): unknown {
 type Reading = Map<string, Record<string, unknown>>;
 
 /**
- * Rows sealed in the first format, read the way that format read them
- * (ADR 0118): `first` is compared with the seal, and `renewal` gives the
- * values to seal again, or nothing while they cannot be trusted to stay
- * what a later check reads.
+ * Rows sealed in an earlier format, read the way that format read them
+ * (ADR 0118, 0184): `first` is compared with the seal, and `renewal` gives
+ * the values to seal again, or nothing while they cannot be trusted to
+ * stay what a later check reads.
  */
-type FirstFormat = {
+type EarlierFormat = {
+  format: Exclude<SealFormat, typeof SEAL_FORMAT>;
   first: Reading;
   drift: (
     sealed: Readonly<Record<string, unknown>>,
@@ -346,27 +366,45 @@ type FirstFormat = {
   ) => Record<string, unknown> | null;
 };
 
-async function readFirstFormat(
+async function readEarlierFormat(
   db: Database,
   tableId: string,
   rowIds: readonly string[],
-): Promise<FirstFormat> {
+  format: EarlierFormat["format"],
+): Promise<EarlierFormat> {
   const { engine: stored, rows: catalog } = await sealEngine(db, tableId);
   const fields = sealedFields(stored.table).map((column) => column.name);
   const readAll = async (engine: EngineCatalog, format: SealFormat) => {
     const found: Reading = new Map();
     for (const chunk of chunks(rowIds)) {
-      for (const row of await readByIds(db, engine, chunk, "UTC", fields)) {
+      const read = await readByIds(
+        db,
+        readingOf(engine, format),
+        chunk,
+        "UTC",
+        fields,
+      );
+      for (const row of read) {
         found.set(row.id, sealRow(engine.table, row, format));
       }
     }
     return found;
   };
   const sourceId = stored.table.external?.sourceId;
-  // A store has only its copy, which a refresh rewrites whole numbers in.
+  // A store has only its copy, which a refresh rewrites whole numbers in;
+  // from the second format the readings of a copy are one.
   if (isCopySourceEngine(catalog.sources.get(sourceId ?? "")?.engine)) {
     const now = await readAll(stored, SEAL_FORMAT);
+    if (format !== 1) {
+      return {
+        format,
+        first: await readAll(stored, format),
+        drift: sealDrift,
+        renewal: (rowId) => now.get(rowId) ?? null,
+      };
+    }
     return {
+      format,
       first: await readAll(stored, 1),
       drift: (sealed, values) =>
         sealDrift(sealed, values).filter(
@@ -383,11 +421,12 @@ async function readFirstFormat(
     : stored;
   // Read before and after: a change between the two readings is no seal's.
   const before = await readAll(live, SEAL_FORMAT);
-  const first = await readAll({ ...live, firstSealReading: true }, 1);
+  const first = await readAll(live, format);
   const after = await readAll(live, SEAL_FORMAT);
   // A copy that does not hold this reading yet would look changed.
   const copy = live === stored ? after : await readAll(stored, SEAL_FORMAT);
   return {
+    format,
     first,
     drift: sealDrift,
     renewal: (rowId) => {
@@ -403,8 +442,8 @@ async function readFirstFormat(
 
 /**
  * Seals again in the current format the rows that still hold what their
- * first-format seal says, and says so in their trail. The signatures keep
- * the fingerprint they signed: the entry names it.
+ * earlier seal says, and says so in their trail. The signatures keep the
+ * fingerprint they signed: the entry names it.
  */
 async function renewSeals(
   db: Database,
@@ -415,7 +454,7 @@ async function renewSeals(
     fingerprint: string | null;
     sealed: Record<string, unknown> | null;
   }>,
-  reading: FirstFormat,
+  reading: EarlierFormat,
 ): Promise<void> {
   const renewed = rows.flatMap((row) => {
     const first = reading.first.get(row.rowId);
@@ -433,7 +472,7 @@ async function renewSeals(
         .where("tableId", "=", tableId)
         .where("rowId", "=", row.rowId)
         .where("version", "=", row.version)
-        .where("sealFormat", "=", 1)
+        .where("sealFormat", "=", reading.format)
         .where("fingerprint", "=", row.fingerprint)
         .executeTakeFirst();
       if (done.numUpdatedRows === 0n) continue;
@@ -447,7 +486,12 @@ async function renewSeals(
         },
         "resealed",
         fingerprint,
-        { from: 1, to: SEAL_FORMAT, previous: row.fingerprint, values },
+        {
+          from: reading.format,
+          to: SEAL_FORMAT,
+          previous: row.fingerprint,
+          values,
+        },
       );
     }
   });
@@ -795,8 +839,8 @@ async function sealInto(
 /**
  * A step between two sealed states holds only while the row read again
  * still holds what was sealed: a row that moved is checked, recorded and
- * told, and the step refused. A seal of the first format is compared as it
- * read, then sealed anew (ADR 0118).
+ * told, and the step refused. A seal of an earlier format is compared as
+ * it read, then sealed anew (ADR 0118, 0184).
  */
 async function sealStillHolds(
   db: Database,
@@ -811,7 +855,12 @@ async function sealStillHolds(
     holds =
       current !== null && sealDrift(read.sealed ?? {}, current).length === 0;
   } else {
-    const reading = await readFirstFormat(db, table.id, [rowId]);
+    const reading = await readEarlierFormat(
+      db,
+      table.id,
+      [rowId],
+      earlierFormat(read.sealFormat),
+    );
     const first = reading.first.get(rowId);
     holds =
       first !== undefined &&
@@ -981,23 +1030,33 @@ export async function checkSeals(
   let checked = 0;
   for (const [tableId, rows] of byTable) {
     const sealedNow = rows.filter((row) => row.sealFormat === SEAL_FORMAT);
-    const sealedBefore = rows.filter((row) => row.sealFormat !== SEAL_FORMAT);
+    const sealedBefore = ([1, 2] as const)
+      .map((format) => ({
+        format,
+        rows: rows.filter((row) => row.sealFormat === format),
+      }))
+      .filter((group) => group.rows.length > 0);
     let current: Map<string, Record<string, unknown>>;
-    let firstFormat: FirstFormat | undefined;
+    const earlier: Array<{ rows: Sealed[]; reading: EarlierFormat }> = [];
     try {
       const { engine } = await sealEngine(deps.db, tableId);
       const fields = sealedFields(engine.table).map((column) => column.name);
+      const reading = readingOf(engine, SEAL_FORMAT);
       current = new Map();
       for (const chunk of chunks(sealedNow.map((row) => row.rowId))) {
-        const read = await readByIds(deps.db, engine, chunk, "UTC", fields);
+        const read = await readByIds(deps.db, reading, chunk, "UTC", fields);
         for (const row of read) current.set(row.id, sealRow(engine.table, row));
       }
-      if (sealedBefore.length > 0) {
-        firstFormat = await readFirstFormat(
-          deps.db,
-          tableId,
-          sealedBefore.map((row) => row.rowId),
-        );
+      for (const group of sealedBefore) {
+        earlier.push({
+          rows: group.rows,
+          reading: await readEarlierFormat(
+            deps.db,
+            tableId,
+            group.rows.map((row) => row.rowId),
+            group.format,
+          ),
+        });
       }
     } catch (error) {
       if (!(error instanceof AppError && error.code === "unknown_table")) {
@@ -1008,17 +1067,17 @@ export async function checkSeals(
       continue;
     }
     const moved = await recordFindings(deps, tableId, sealedNow, current);
-    if (firstFormat) {
+    for (const { rows: held, reading } of earlier) {
       moved.push(
         ...(await recordFindings(
           deps,
           tableId,
-          sealedBefore,
-          firstFormat.first,
-          firstFormat.drift,
+          held,
+          reading.first,
+          reading.drift,
         )),
       );
-      await renewSeals(deps.db, tableId, sealedBefore, firstFormat);
+      await renewSeals(deps.db, tableId, held, reading);
     }
     checked += rows.length;
     if (moved.length > 0 && deps.announce) {
@@ -1068,7 +1127,7 @@ async function recordFindings(
   tableId: string,
   rows: readonly Sealed[],
   current: ReadonlyMap<string, Record<string, unknown>>,
-  driftOf: FirstFormat["drift"] = sealDrift,
+  driftOf: EarlierFormat["drift"] = sealDrift,
 ): Promise<string[]> {
   if (rows.length === 0) return [];
   const now = new Date();

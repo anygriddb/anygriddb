@@ -108,8 +108,8 @@ describe("seal formats", () => {
   const amount = column("amount", "number");
   const sealedTable = { columns: [text, amount] } as unknown as EngineTable;
 
-  it("seals in the second format by default", () => {
-    expect(SEAL_FORMAT).toBe(2);
+  it("seals in the third format by default", () => {
+    expect(SEAL_FORMAT).toBe(3);
   });
 
   it("keeps a text holding U+0000 apart from every other text", () => {
@@ -136,6 +136,21 @@ describe("seal formats", () => {
       "amount",
     ]);
     expect(sealDrift(first, sealRow(sealedTable, row("5")))).toEqual([]);
+  });
+
+  it("seals the time of day a date's column holds, from the third format", () => {
+    const due = column("due", "date");
+    const dated = { columns: [due] } as unknown as EngineTable;
+    const row = (time: string | undefined) => ({
+      due: "2026-03-04",
+      ...(time === undefined ? {} : { ag_times: { due: time } }),
+    });
+    const sealed = sealRow(dated, row("15:30:00"));
+    expect(sealed.due).toBe("2026-03-04 15:30:00");
+    expect(sealDrift(sealed, sealRow(dated, row("16:30:00")))).toEqual(["due"]);
+    // A date with no time read beside it seals its day, as before.
+    expect(sealRow(dated, row(undefined)).due).toBe("2026-03-04");
+    expect(sealRow(dated, row("15:30:00"), 2).due).toBe("2026-03-04");
   });
 
   it("does not read errors into a first-format seal", () => {

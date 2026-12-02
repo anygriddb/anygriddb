@@ -114,6 +114,14 @@ first.
   refused (`state_holds_rows`); a state holding only rows left so before
   may stop sealing, for a step to seal them. **Look for client rows shown
   sealed whose history has no step that sealed them.**
+- A seal of a client's row keeps the time of day an Oracle `DATE` holds
+  behind a date field (seal format 3, ADR 0184). The seal held the day
+  only: another application could change the time of a sealed row, and
+  every check found the row as it was sealed. Seals made before are
+  compared as they were made, then sealed again at their next check:
+  **each sealed client row gets one `resealed` entry in its trail after
+  the upgrade**, on every engine. A synced table's seal reads its copy,
+  which holds the day only.
 
 ## 0.20.2 - 2026-12-04
 

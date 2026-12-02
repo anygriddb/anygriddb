@@ -184,6 +184,11 @@ export interface SqlDialect {
    * column itself, and the engine can use its index.
    */
   comparesStoredDay?(fieldType: FieldType, physical: PhysicalColumn): boolean;
+  /**
+   * The time of day a date field's stored value holds, as text, where
+   * `comparesStoredDay` says it holds one: a seal keeps it (ADR 0184).
+   */
+  storedTimeText?(stored: string, physical: PhysicalColumn): string;
   /** A client table's id from its key columns. */
   keyId(columns: readonly string[]): string;
   /** A row's id for a table or view without a key: its content. */

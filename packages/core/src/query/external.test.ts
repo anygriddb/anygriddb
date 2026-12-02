@@ -417,6 +417,25 @@ describe("reading a client's table", () => {
       expect(zoned).not.toContain(`"ag_d0"`);
       expect(zoned).toMatch(/q\."shipped" <= cast\(\S+ as date\)/);
     });
+
+    it("reads the time of day beside the day for a seal, and only for one", () => {
+      const read = (type: string, timeOfDay?: boolean) =>
+        buildReadRows(
+          { ...orders(type), ...(timeOfDay ? { timeOfDay } : {}) },
+          { limit: 10 },
+        ).text;
+      expect(read("DATE")).not.toContain("ag_times");
+      expect(read("DATE", true)).toContain(
+        `'ag_times' value json_object('shipped' value to_char(q."ag_d0", 'HH24:MI:SS')`,
+      );
+      expect(read("TIMESTAMP(6)", true)).toContain(
+        `to_char(q."ag_d0", 'HH24:MI:SS.FF9')`,
+      );
+      // A zoned value is read as its instant's day: no time is kept apart.
+      expect(read("TIMESTAMP(6) WITH TIME ZONE", true)).not.toContain(
+        "ag_times",
+      );
+    });
   });
 
   describe("a type its field cannot hold whole", () => {

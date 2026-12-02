@@ -7,19 +7,20 @@
  *
  * A seal carries the format of the reading that made it (ADR 0118): a
  * row is compared with its seal by that same reading, or a change in how
- * a value is read would look like a change of the value.
+ * a value is read would look like a change of the value. From format 3 a
+ * date seals the time of day its column stores too (ADR 0184).
  */
 import { numberToDecimal, toDecimalString } from "../decimal";
 import { compareCodeUnits } from "../text-order";
 import type { EngineColumn, EngineTable } from "./engine";
-import { rowError } from "./read";
+import { rowError, rowTime } from "./read";
 
 const NUMERIC = new Set(["number", "rating", "duration"]);
 
 /** The format a seal is made in now. */
-export const SEAL_FORMAT = 2;
+export const SEAL_FORMAT = 3;
 
-export type SealFormat = 1 | 2;
+export type SealFormat = 1 | 2 | 3;
 
 /** A text PostgreSQL's JSON cannot keep, as a value no text can be. */
 function sealedText(value: string): unknown {
@@ -94,7 +95,14 @@ export function sealRow(
 ): Record<string, unknown> {
   const sealed: Record<string, unknown> = {};
   for (const column of sealedFields(table)) {
-    const value = sealValue(column, row[column.name], format);
+    // A day read out of a value that holds a time seals that time too.
+    const time = format >= 3 ? rowTime(row, column.name) : null;
+    const read = row[column.name];
+    const value = sealValue(
+      column,
+      time !== null && typeof read === "string" ? `${read} ${time}` : read,
+      format,
+    );
     // A value its field cannot hold reads empty: what it says is sealed.
     const held =
       format >= 2 && value === null ? rowError(row, column.name) : null;

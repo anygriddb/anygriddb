@@ -3082,7 +3082,14 @@ describe("conformance of formulas across engines", () => {
         locked?.status,
         /^[0-9a-f]{64}$/.test(locked?.fingerprint ?? ""),
       );
-      trace.push(byPhysical(locked?.sealed));
+      const sealedRow = byPhysical(locked?.sealed);
+      // An Oracle DATE seals its time of day too (ADR 0184): midnight here,
+      // checked, then its day compared with the other engines'.
+      if (engine === "oracle") {
+        expect(sealedRow.due, engine).toBe("2026-03-01 00:00:00");
+        sealedRow.due = "2026-03-01";
+      }
+      trace.push(sealedRow);
       // AnyGridDB refuses its own writes to a locked row, not to the others.
       trace.push(await edit("1"), await edit("2"));
       // Nothing moved: a check finds nothing to tell.
@@ -3690,7 +3697,7 @@ describe("conformance of formulas across engines", () => {
         .select(["status", "sealFormat"])
         .where("tableId", "=", tableId)
         .executeTakeFirstOrThrow();
-      expect(done).toEqual({ status: "signed", sealFormat: 2 });
+      expect(done).toEqual({ status: "signed", sealFormat: 3 });
     };
     await lockAndSign("sqlserver", "lock_rv", [
       "create table lock_rv (id int primary key, v rowversion, label varchar(10))",
@@ -4329,7 +4336,7 @@ describe("conformance of formulas across engines", () => {
       const renewed = await state();
       expect(renewed.drift, engine).toBeNull();
       expect(told, engine).toEqual([]);
-      expect(renewed.sealFormat, engine).toBe(2);
+      expect(renewed.sealFormat, engine).toBe(3);
       expect(renewed.fingerprint, engine).not.toBe(fingerprint);
       const [now] = await rows();
       expect(renewed.sealed, engine).toEqual(sealRow(catalog.table, now ?? {}));
@@ -4387,6 +4394,150 @@ describe("conformance of formulas across engines", () => {
     },
     180_000,
   );
+
+  it("seals the time of day an Oracle DATE holds, and renews a seal made without it", async () => {
+    // Written as a timestamp, which the column keeps as its DATE.
+    const at = (time: string) => `'2026-03-04 ${time}'`;
+    const { table, tableId, catalog, field, rows } = await exposedTable(
+      "oracle",
+      "dated_seal",
+      [
+        'create table "dated_seal" ("id" number(10) primary key, "due" date)',
+        `insert into "dated_seal" values (1, ${at("15:30:00")})`,
+        `insert into "dated_seal" values (2, ${at("15:30:00")})`,
+        `insert into "dated_seal" values (3, ${at("15:30:00")})`,
+        'grant select, update on "dated_seal" to reader',
+      ],
+      true,
+    );
+    const sealDeps = {
+      db,
+      log: () => undefined,
+      notify: () => Promise.resolve(),
+    };
+    const entry = (rowId: string) =>
+      db
+        .selectFrom("externalStatuses")
+        .select(["sealFormat", "sealed", "drift", "fingerprint"])
+        .where("tableId", "=", tableId)
+        .where("rowId", "=", rowId)
+        .executeTakeFirstOrThrow();
+    const due = (rowId: string) =>
+      entry(rowId).then(
+        (held) => (held.sealed as Record<string, unknown>)[field("due")],
+      );
+    const drift = (rowId: string) =>
+      entry(rowId).then(
+        (held) => (held.drift as { fields?: string[] } | null)?.fields,
+      );
+    // A page shows the day, and nothing of the time.
+    const [shown] = await rows();
+    expect(shown?.[field("due")]).toBe("2026-03-04");
+    expect(Object.keys(shown ?? {})).not.toContain("ag_times");
+
+    // Row 1 is sealed at a step: its seal holds the time.
+    for (const transitionKey of ["submit", "lock"]) {
+      expect(
+        await codeOf(
+          transitionExternalRow(db, {
+            userId: actorId,
+            role: "owner",
+            table,
+            rowId: "1",
+            transitionKey,
+            source: "web",
+            depth: 0,
+          }),
+        ),
+      ).toBe("ok");
+    }
+    expect((await entry("1")).sealFormat).toBe(3);
+    expect(await due("1")).toBe("2026-03-04 15:30:00");
+
+    // Rows 2 and 3 were sealed by the version before, which read the day
+    // alone.
+    const page = await rows();
+    for (const before of page.slice(1)) {
+      const sealed = sealRow(catalog.table, before, 2);
+      expect(sealed[field("due")]).toBe("2026-03-04");
+      await db
+        .insertInto("externalStatuses")
+        .values({
+          tableId,
+          rowId: before.id,
+          status: "locked",
+          sealed,
+          fingerprint: createHash("sha256")
+            .update(`anygriddb-seal-2\n${sealText(sealed)}`)
+            .digest("hex"),
+          sealedAt: new Date(),
+          sealFormat: 2,
+          version: 1,
+        })
+        .execute();
+    }
+    const fingerprint = (await entry("2")).fingerprint;
+    // A step on row 3 compares it as it was read, and seals it anew first.
+    expect(
+      await codeOf(
+        transitionExternalRow(db, {
+          userId: actorId,
+          role: "owner",
+          table,
+          rowId: "3",
+          transitionKey: "sign",
+          meaning: "Approuvé",
+          source: "web",
+          depth: 0,
+        }),
+      ),
+    ).toBe("ok");
+    expect((await entry("3")).sealFormat).toBe(3);
+    expect(await due("3")).toBe("2026-03-04 15:30:00");
+    expect(
+      (
+        await db
+          .selectFrom("externalStatusEvents")
+          .select("action")
+          .where("tableId", "=", tableId)
+          .where("rowId", "=", "3")
+          .orderBy("at")
+          .orderBy("id")
+          .execute()
+      ).map((event) => event.action),
+    ).toEqual(["resealed", "sign"]);
+    // Compared as it was read, then sealed again with the time.
+    await checkSeals(sealDeps, { tableId, rowIds: ["1", "2", "3"] });
+    const renewed = await entry("2");
+    expect(renewed.drift).toBeNull();
+    expect(renewed.sealFormat).toBe(3);
+    expect(await due("2")).toBe("2026-03-04 15:30:00");
+    const event = await db
+      .selectFrom("externalStatusEvents")
+      .select(["action", "detail", "fingerprint"])
+      .where("tableId", "=", tableId)
+      .where("rowId", "=", "2")
+      .executeTakeFirstOrThrow();
+    expect(event.action).toBe("resealed");
+    expect(event.fingerprint).toBe(renewed.fingerprint);
+    expect(event.detail).toMatchObject({
+      from: 2,
+      to: 3,
+      previous: fingerprint,
+    });
+    expect(await drift("1")).toBeUndefined();
+    expect(await drift("3")).toBeUndefined();
+
+    // Another application moves the time and leaves the day: both seals see it.
+    await outside(
+      "oracle",
+      `update "dated_seal" set "due" = ${at("16:30:00")}`,
+    );
+    await checkSeals(sealDeps, { tableId, rowIds: ["1", "2", "3"] });
+    expect(await drift("1")).toEqual([field("due")]);
+    expect(await drift("2")).toEqual([field("due")]);
+    expect(await drift("3")).toEqual([field("due")]);
+  }, 180_000);
 
   it("refuses a text a column's code page would alter, and writes one it keeps", async () => {
     const { field, rows, scope } = await exposedTable(

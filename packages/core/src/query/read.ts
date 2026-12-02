@@ -158,6 +158,8 @@ type Prepared = {
   columns: Map<string, ProjectedColumn>;
   filterContext: FilterContext;
   where: string;
+  /** Read each date field's time of day beside it (`EngineCatalog.timeOfDay`). */
+  timeOfDay: boolean;
 };
 
 /** `sql as "name"`, or `sql` alone when it already reads that column. */
@@ -628,6 +630,7 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
     columns,
     filterContext,
     where,
+    timeOfDay: catalog.timeOfDay === true,
   };
 }
 
@@ -856,6 +859,20 @@ function readsCanonically(d: Prepared["d"], ref: ProjectedColumn): boolean {
 /** The key of a row's formula errors: field name to message (ADR 0036). */
 export const ROW_ERRORS = "ag_errors";
 
+/** The key of a row's times of day: date field name to its time (ADR 0184). */
+const ROW_TIMES = "ag_times";
+
+/** The time of day a row's date field holds as stored, when it was asked. */
+export function rowTime(
+  row: Readonly<Record<string, unknown>>,
+  name: string,
+): string | null {
+  const times = row[ROW_TIMES];
+  if (!times || typeof times !== "object") return null;
+  const time = (times as Record<string, unknown>)[name];
+  return typeof time === "string" ? time : null;
+}
+
 /** The key of a row's fields hidden on it: field name to "hidden" (ADR 0144). */
 export const ROW_HIDDEN = "ag_hidden";
 
@@ -976,6 +993,28 @@ function floatsEntry(
   return [ROW_FLOATS, d.json(d.jsonObject(entries), "json")];
 }
 
+/**
+ * The time of day each date field's stored value holds, one object per
+ * row, for a seal (ADR 0184). Absent unless asked, or where no date field
+ * reads its day out of a stored value.
+ */
+function timesEntry(
+  prepared: Prepared,
+  names: readonly string[],
+): readonly [string, string] | undefined {
+  if (!prepared.timeOfDay) return undefined;
+  const d = prepared.d;
+  const entries = names.flatMap((name) => {
+    const ref = prepared.columns.get(name);
+    const physical = ref?.column.physical;
+    if (ref?.kind !== "date" || !ref.stored || !physical) return [];
+    const text = d.storedTimeText?.(ref.stored, physical);
+    return text ? [[name, text] as const] : [];
+  });
+  if (entries.length === 0) return undefined;
+  return [ROW_TIMES, d.json(d.jsonObject(entries), "json")];
+}
+
 function projection(
   prepared: Prepared,
   fields: readonly string[] | undefined,
@@ -1030,6 +1069,8 @@ function projection(
   if (hidden) entries.push(hidden);
   const floats = floatsEntry(prepared, names);
   if (floats) entries.push(floats);
+  const times = timesEntry(prepared, names);
+  if (times) entries.push(times);
   return d.row(entries);
 }
 

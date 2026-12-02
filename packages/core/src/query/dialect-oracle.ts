@@ -534,6 +534,11 @@ export const ORACLE: SqlDialect = {
   comparesStoredDay: (fieldType, physical) =>
     holdsOf(fieldType) === "day" &&
     ["date", "timestamp"].includes(typeName(physical.type)),
+  // A DATE holds seconds at most; FF would be refused there.
+  storedTimeText: (stored, physical) =>
+    typeName(physical.type) === "date"
+      ? `to_char(${stored}, 'HH24:MI:SS')`
+      : `to_char(${stored}, 'HH24:MI:SS.FF9')`,
   keyId: (columns) =>
     columns.length === 1
       ? `cast(${columns[0] ?? ""} as varchar2(1000))`
