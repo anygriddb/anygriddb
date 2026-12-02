@@ -1937,6 +1937,8 @@ describe("conformance of formulas across engines", () => {
         await refused({ [field("note")]: "abcdefgh" }),
         await refused({ [field("label")]: null }),
         await refused({ [field("qty")]: "1.5" }),
+        // Each engine would round it to its column's two decimals.
+        await refused({ [field("amount")]: "7.505" }),
         await refused({}, ["99"]),
         await read([added]),
       );
@@ -2102,16 +2104,20 @@ describe("conformance of formulas across engines", () => {
       "source_conflict",
       [expect.objectContaining({ qty: "4", note: "ok" })],
     ]);
-    expect(reference?.slice(5, 10)).toEqual([
+    expect(reference?.slice(5, 11)).toEqual([
       "source_value_duplicate",
       "source_value_too_long",
       "source_value_required",
       "source_value_invalid",
+      "source_value_invalid",
       "source_value_reference",
     ]);
-    expect(reference?.slice(11, 14)).toEqual([["2"], 0, []]);
+    expect(reference?.[11]).toEqual([
+      expect.objectContaining({ amount: "7.50" }),
+    ]);
+    expect(reference?.slice(12, 15)).toEqual([["2"], 0, []]);
     const confirmed = ["applied", "confirmed"];
-    expect(reference?.[14]).toEqual([
+    expect(reference?.[15]).toEqual([
       ["ledger", "insert", confirmed],
       ["ledger", "update", confirmed],
       ["ledger", "update", ["abandoned"]],
@@ -2123,7 +2129,7 @@ describe("conformance of formulas across engines", () => {
       ["pairs", "delete", confirmed],
       ["ledger", "delete", confirmed],
     ]);
-    expect(reference?.slice(15)).toEqual([
+    expect(reference?.slice(16)).toEqual([
       "source_value_required",
       ["3"],
       ["x"],

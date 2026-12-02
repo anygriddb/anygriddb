@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "../errors";
 import type { DialectName } from "./dialect";
 import type { EngineColumn, EngineTable } from "./engine";
 import {
@@ -149,6 +150,48 @@ describe("external statements", () => {
         { column: qty, value: "2.00" },
       ]).values,
     ).toEqual(["2.00", "1"]);
+  });
+
+  it("refuses a number its client's column would round, and writes one it keeps", () => {
+    const write = (dialect: DialectName, type: string, value: string) => {
+      const amount = column("amount", "number", type);
+      try {
+        return buildExternalUpdate(table(dialect, ["id"], [id, amount]), "1", [
+          { column: amount, value },
+        ]).values[0];
+      } catch (error) {
+        return error instanceof AppError ? error.code : String(error);
+      }
+    };
+    expect([
+      write("postgres", "numeric(10,2)", "-12345678.5"),
+      write("postgres", "numeric(10,2)", "0.250"),
+      write("postgres", "numeric", "1.000000000001"),
+      write("postgres", "double precision", "1.000000000001"),
+      write("mysql", "decimal(10,2) unsigned", "1.25"),
+      write("sqlserver", "money", "1.2345"),
+      write("oracle", "number(5,-2)", "1234500"),
+      write("oracle", "number(10)", "7.0"),
+    ]).toEqual([
+      "-12345678.5",
+      "0.250",
+      "1.000000000001",
+      "1.000000000001",
+      "1.25",
+      "1.2345",
+      "1234500",
+      "7.0",
+    ]);
+    const invalid = "source_value_invalid";
+    expect([
+      write("postgres", "numeric(10,2)", "1.005"),
+      write("postgres", "numeric(10,2)", "-123456789"),
+      write("mysql", "decimal(10,2) unsigned", "0.001"),
+      write("sqlserver", "decimal(14,2)", "1.125"),
+      write("sqlserver", "smallmoney", "1.00001"),
+      write("oracle", "number(5,-2)", "1234550"),
+      write("oracle", "number(10)", "7.5"),
+    ]).toEqual(Array.from({ length: 7 }, () => invalid));
   });
 
   it("writes email, url, phone, and rating on client columns", () => {

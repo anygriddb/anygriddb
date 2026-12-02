@@ -238,8 +238,59 @@ export function keyAfter(
 const INTEGER =
   /^(?:tinyint|smallint|mediumint|int|integer|bigint|serial|bigserial|smallserial|int2|int4|int8|year)\b/i;
 
-/** Oracle's NUMBER(p) and NUMBER(p,0), which round a fraction away. */
-const ORACLE_INTEGER = /^number\(\s*\d+\s*(?:,\s*0\s*)?\)$/i;
+/**
+ * An exact type of declared size: `numeric(12,2)`, `decimal(12,2)
+ * unsigned`, Oracle's `number(12,2)` and `number(12)`. Its precision, and
+ * its scale when given (none is a scale of 0).
+ */
+const SIZED_DECIMAL =
+  /^(?:numeric|decimal|number)\(\s*(\d{1,3})\s*(?:,\s*(-?\d{1,3})\s*)?\)(?:\s+(?:unsigned|zerofill))*$/;
+
+/** The digits a column keeps: whole ones when it says, and decimals. */
+type Kept = { whole?: number; scale: number };
+
+/** SQL Server's money types, four decimals each. */
+const MONEY: Readonly<Record<string, Kept>> = {
+  money: { whole: 15, scale: 4 },
+  smallmoney: { whole: 6, scale: 4 },
+};
+
+/**
+ * The digits a client's exact column keeps, as its type declares them.
+ * Undefined where it keeps any (an unbounded `numeric` or `number`), or
+ * rounds anyway (a float). A negative scale keeps whole tens, hundreds…
+ */
+function keptDigits(type: string): Kept | undefined {
+  const lower = type.trim().toLowerCase();
+  const sized = SIZED_DECIMAL.exec(lower);
+  if (sized) {
+    const scale = Number(sized[2] ?? "0");
+    return { whole: Number(sized[1]) - scale, scale };
+  }
+  if (INTEGER.test(lower)) return { scale: 0 };
+  return Object.hasOwn(MONEY, lower) ? MONEY[lower] : undefined;
+}
+
+/**
+ * Whether a column keeps a decimal as it is. The engine would round the
+ * decimals past its scale without a word, and the value read back would
+ * not be the one written.
+ */
+function keepsAsIs(text: string, kept: Kept): boolean {
+  const match = /^-?(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!match) throw new AppError("invalid_cell");
+  const whole = (match[1] ?? "").replace(/^0+/, "");
+  const decimals = trimEndRun(match[2] ?? "", "0");
+  // Places below the units, or above them for a number ending in zeros.
+  const places =
+    decimals.length > 0
+      ? decimals.length
+      : -(whole.length - trimEndRun(whole, "0").length);
+  return (
+    places <= kept.scale &&
+    (kept.whole === undefined || whole.length <= kept.whole)
+  );
+}
 
 /** `YYYY-MM-DD HH:MM:SS[.ffffff]` in UTC, from an instant. */
 function utcTimestamp(value: string): string {
@@ -254,16 +305,13 @@ function zoneName(zone: string): string {
   return zone;
 }
 
-/** A number as an exact decimal string; a whole number for an integer column. */
+/** A number as an exact decimal string, refused where its column would round it. */
 function decimalOf(column: StoredColumn, value: CellValue): string {
   const text =
     typeof value === "number" ? numberToDecimal(value) : String(value);
   if (text === undefined) throw new AppError("invalid_cell");
-  if (
-    (INTEGER.test(column.physical.type) ||
-      ORACLE_INTEGER.test(column.physical.type)) &&
-    /\.\d*[1-9]/.test(text)
-  ) {
+  const kept = keptDigits(column.physical.type);
+  if (kept && !keepsAsIs(text, kept)) {
     throw new AppError("source_value_invalid", column.label);
   }
   return text;
