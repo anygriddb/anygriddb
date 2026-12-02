@@ -137,6 +137,13 @@ first.
   their name, and a restore asked no rule. Such a row now waits where
   only those without rules see it, as the decision on row rules says,
   and a row comes back only inside the row rule of whoever restores it.
+- An administrator acting as a base's owner could give themselves a role
+  that outlived it: an invitation to their own address, or a role given
+  to a group they belong to, without the reason and the notice to the
+  owners that Administration asks (ADR 0186). While acting as someone,
+  nothing is now given to the administrator, and no base is created or
+  copied, since it would be theirs: they stop, then give themselves a
+  role in Administration.
 
 ## 0.20.2 - 2026-12-04
 

@@ -20,6 +20,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   acting_as: msg`Stop acting as this person before using Administration`,
   acting_no_job: msg`Stop acting as this person before starting this: it would run with your own rights`,
   acting_signs_nothing: msg`A signature is its signer's own: the person signs it themselves`,
+  acting_gives_no_role: msg`Acting as this person gives you no role of your own: stop acting, then give yourself one in Administration, where the base's owners are told`,
   cannot_act_as: msg`You cannot act as this person`,
   already_acting: msg`Stop acting as the other person first`,
   mfa_enrollment_required: msg`Turn on a second factor in your settings`,

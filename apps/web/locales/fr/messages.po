@@ -2427,6 +2427,10 @@ msgstr "Agir en tant que {0}"
 msgid "Act as this person"
 msgstr "Agir en tant que cette personne"
 
+#: lib/errors.ts
+msgid "Acting as this person gives you no role of your own: stop acting, then give yourself one in Administration, where the base's owners are told"
+msgstr "Agir en tant que cette personne ne vous donne aucun rôle à vous : arrêtez, puis donnez-vous un rôle dans l’Administration, où les propriétaires de la base en sont avertis"
+
 #: components/admin/trails.tsx
 #: components/fields/field-settings.tsx
 #: components/table/automations-dialog.tsx

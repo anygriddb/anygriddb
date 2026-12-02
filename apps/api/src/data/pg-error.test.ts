@@ -71,6 +71,9 @@ describe("PostgreSQL errors", () => {
     expect(thrownBy(new Error("State holds rows"))).toMatchObject({
       code: "state_holds_rows",
     });
+    expect(thrownBy(new Error("Acting gives no role"))).toMatchObject({
+      code: "acting_gives_no_role",
+    });
   });
 
   it("makes a unique violation public by its constraint, never its value", () => {

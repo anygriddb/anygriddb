@@ -12,10 +12,12 @@ import { SESSION_COOKIE, sessionIdentities } from "../auth/session.js";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "./audit-context.js";
 import { bindRole } from "./members.js";
+import { insertBase } from "./schema-ops.js";
 import { registerActingRequests } from "../acting-requests.js";
 import type { Env } from "../env.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { registerRestApi } from "../rest-api.js";
+import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -78,6 +80,8 @@ describe("acting as another person", () => {
   });
 
   it("uses the person's rights, closes Administration, and stops", async () => {
+    const theirs = (await insertBase(db, memberId, { name: `Seen ${suffix}` }))
+      .id;
     const started = await admin.call().admin.startActing({
       userId: memberId,
       reason: "See their home",
@@ -89,7 +93,9 @@ describe("acting as another person", () => {
       displayName: "Sam Member",
     });
     expect(during?.id).not.toBe(memberId);
-    await admin.call().catalog.createBase({ name: `Seen ${suffix}` });
+    await admin
+      .call()
+      .catalog.updateBase({ baseId: theirs, name: `Seen again ${suffix}` });
     const event = await db
       .selectFrom("auditEvents")
       .select(["userId", "impersonatedUserId"])
@@ -122,6 +128,72 @@ describe("acting as another person", () => {
     expect(
       trail.events.some((event) => event.action === "acting_as_ended"),
     ).toBe(true);
+  });
+
+  it("gives the administrator no role of their own while acting, by any way", async () => {
+    const adminId = (await admin.call().session.current())?.id ?? "";
+    // A base the person owns, where the administrator holds nothing; a
+    // group the administrator is in.
+    const owned = (await insertBase(db, memberId, { name: `Kept ${suffix}` }))
+      .id;
+    const theirs = (
+      await createLocalGroup(db, adminId, {
+        displayName: `Helpers ${suffix}`,
+        description: null,
+      })
+    ).id;
+    await addLocalGroupMember(db, adminId, {
+      groupId: theirs,
+      userId: adminId,
+    });
+    await admin.call().admin.startActing({ userId: memberId, reason: "Help" });
+    const invited: { token: string | null } = { token: null };
+    const refused: string[] = [];
+    try {
+      refused.push(
+        await errorCode(
+          admin
+            .call()
+            .catalog.invite({
+              baseId: owned,
+              email: at("admin"),
+              role: "owner",
+            })
+            .then((answer) => {
+              invited.token = answer.token;
+            }),
+        ),
+        await errorCode(
+          admin.call().catalog.setGroupRole({
+            baseId: owned,
+            groupId: theirs,
+            role: "owner",
+          }),
+        ),
+        await errorCode(
+          admin.call().catalog.createBase({ name: `Mine ${suffix}` }),
+        ),
+      );
+    } finally {
+      await admin.call().admin.stopActing();
+    }
+    // Back in their own session, nothing waits for them to take.
+    if (invited.token) {
+      await admin.call().auth.acceptInvitation({ token: invited.token });
+    }
+    const held = await db
+      .selectFrom("attributions as a")
+      .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
+      .select("a.role")
+      .where("a.scopeId", "=", owned)
+      .where((eb) =>
+        eb.or([eb("a.userId", "=", adminId), eb("gm.userId", "=", adminId)]),
+      )
+      .execute();
+    expect([refused, held]).toEqual([
+      ["acting_gives_no_role", "acting_gives_no_role", "acting_gives_no_role"],
+      [],
+    ]);
   });
 
   describe("with the person's rules, and none of the administrator's", () => {
