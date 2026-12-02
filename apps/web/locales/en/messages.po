@@ -1408,6 +1408,10 @@ msgstr "A background job failed"
 msgid "A background job finished"
 msgstr "A background job finished"
 
+#: components/admin/limits-tab.tsx
+msgid "A background task that failed for good"
+msgstr "A background task that failed for good"
+
 #: components/admin/notifications-tab.tsx
 msgid "A backup failed"
 msgstr "A backup failed"

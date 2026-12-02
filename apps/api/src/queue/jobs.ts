@@ -4,7 +4,7 @@
  * the write that causes it: the job exists if and only if the write
  * committed.
  */
-import { rowEventSchema, type RowEvent } from "@anygriddb/core";
+import { ceilingOf, rowEventSchema, type RowEvent } from "@anygriddb/core";
 import type { Executor } from "@anygriddb/db";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -212,4 +212,43 @@ export async function queueSummaryEvent(
       jobKeyMode: "replace",
     },
   );
+}
+
+const FAILED_TASK_DAYS = ceilingOf("retention.failed_tasks_days");
+
+/**
+ * A task that failed for good stays in the queue's table with its payload,
+ * which may name a person: a welcome's address, a sign-in on its way to a
+ * collector, a row's values. It is kept as long as a delivery is, then
+ * goes. The library moves a task's next run past each failed attempt: for
+ * one that failed for good, that is when it last failed, a few hours at
+ * most after.
+ */
+export async function purgeFailedTasks(db: Executor): Promise<number> {
+  const { rows } = await sql<{ gone: number }>`
+    with gone as (
+      delete from graphile_worker._private_jobs
+       where attempts >= max_attempts and locked_at is null
+         and run_at < now() - make_interval(days => ${FAILED_TASK_DAYS})
+      returning 1
+    )
+    select count(*)::int as gone from gone
+  `.execute(db);
+  return rows[0]?.gone ?? 0;
+}
+
+/**
+ * At an account's erasure: the tasks that failed for good and name it, by
+ * its id or its address, go at once. One still to run is left to run.
+ */
+export async function dropFailedTasksOf(
+  db: Executor,
+  account: { id: string; email: string },
+): Promise<void> {
+  await sql`
+    delete from graphile_worker._private_jobs
+     where attempts >= max_attempts and locked_at is null
+       and (strpos(lower(payload::text), lower(${account.id})) > 0
+         or strpos(lower(payload::text), lower(${account.email})) > 0)
+  `.execute(db);
 }

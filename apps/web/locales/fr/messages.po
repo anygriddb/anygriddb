@@ -1408,6 +1408,10 @@ msgstr "Une tâche de fond a échoué"
 msgid "A background job finished"
 msgstr "Une tâche de fond s’est terminée"
 
+#: components/admin/limits-tab.tsx
+msgid "A background task that failed for good"
+msgstr "Une tâche de fond en échec définitif"
+
 #: components/admin/notifications-tab.tsx
 msgid "A backup failed"
 msgstr "Une sauvegarde a échoué"

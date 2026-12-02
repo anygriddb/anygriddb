@@ -131,6 +131,12 @@ first.
   history then confirmed it by reading the row as it stayed. A new row
   set aside so is refused with that code too, rather than for a key it
   could not read.
+- A background task that failed for good stayed in the queue's table for
+  ever, with its payload: a welcome's address, a sign-in on its way to a
+  collector, a row's values, the account erased or not. It now goes 30
+  days after its last attempt (`retention.failed_tasks_days`, under
+  Administration › Limits), and at once at the erasure of an account it
+  names.
 - An administrator acting as someone (ADR 0091) was named alone on an
   open of a table and on a print: the trail did not say whose rights were
   used, as it does for every change. Both now name the person, and an
