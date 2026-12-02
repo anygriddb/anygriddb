@@ -19,7 +19,7 @@
 import { AppError } from "../errors";
 import { dialectOf, type DialectName } from "./dialect";
 import type { EngineTable } from "./engine";
-import { keysAfter } from "./external-write";
+import { CHANGE_CONTEXT, keysAfter, rowsMatch } from "./external-write";
 import { quoteExternalIdent, SqlParams, type ParameterizedSql } from "./params";
 import { tableSql } from "./storage";
 import { withoutGroups } from "../plain-text";
@@ -330,6 +330,28 @@ export function buildWatchPage(
 }
 
 /**
+ * The column's value on rows AnyGridDB wrote, read in its write's own
+ * transaction: a check that reads that value later knows the change for
+ * AnyGridDB's, and one that reads another for a change made after it.
+ */
+export function buildWatchMarks(
+  table: EngineTable,
+  column: WatchColumn,
+  ids: readonly string[],
+): ParameterizedSql {
+  const { key, dialect } = external(table);
+  const d = dialectOf(table);
+  const kind = kindOf(table, column);
+  const params = new SqlParams();
+  const ref = `t.${quoteExternalIdent(column.name)}`;
+  const keys = key.map((name) => `t.${quoteExternalIdent(name)}`);
+  return {
+    text: `select ${d.keyId(keys)} as "id", ${markText(dialect, kind, ref)} as "m" from ${tableSql(table)} t where ${rowsMatch(table, ids, params)}`,
+    values: params.values,
+  };
+}
+
+/**
  * Rows whose value lies in the `seconds` before `at`, `at` included: where
  * a transaction that wrote before a check but committed after it lands.
  * A date and time only; a rowversion check never leaves one behind.
@@ -432,8 +454,9 @@ type VersionMark = { version: string; key: readonly string[] };
 
 /**
  * The rows changed since version `since` up to `upTo`, in version then key
- * order: `id`, the operation `op` (I, U, D), the version `v`, and the key's
- * columns `k0`, `k1`, … to page on. CHANGETABLE takes a variable only.
+ * order: `id`, the operation `op` (I, U, D), the version `v`, whether
+ * AnyGridDB made the last change `own`, and the key's columns `k0`, `k1`,
+ * … to page on. CHANGETABLE takes a variable only.
  */
 export function buildChangeTracking(
   table: EngineTable,
@@ -462,6 +485,7 @@ export function buildChangeTracking(
     `${d.keyId(keys)} as "id"`,
     `ct.SYS_CHANGE_OPERATION as "op"`,
     `cast(${version} as varchar(20)) as "v"`,
+    `case when ct.SYS_CHANGE_CONTEXT = ${CHANGE_CONTEXT} then 1 else 0 end as "own"`,
     ...keys.map(
       (sql, index) => `${keyText(dialect, sql)} as "k${String(index)}"`,
     ),

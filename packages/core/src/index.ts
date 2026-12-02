@@ -752,6 +752,7 @@ export {
   buildWatchStart,
   buildWatchClock,
   buildWatchFuture,
+  buildWatchMarks,
   buildWatchWindow,
   watchKind,
   type WatchColumn,

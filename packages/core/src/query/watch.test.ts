@@ -6,6 +6,7 @@ import {
   buildChangeVersion,
   buildWatchClock,
   buildWatchFuture,
+  buildWatchMarks,
   buildWatchPage,
   buildWatchStart,
   buildWatchWindow,
@@ -131,6 +132,24 @@ describe("a column that tells changes", () => {
     ).toThrow();
   });
 
+  it("reads the column on rows just written, as a check reads it", () => {
+    const column = { name: "updated_at", type: "datetime(3)" };
+    const marks = buildWatchMarks(table("mysql", ["id"]), column, ["7", "8"]);
+    expect(marks).toEqual({
+      text: `select cast(t."id" as char) as "id", cast(t."updated_at" as char) as "m" from "app"."orders" t where "id" in ($1, $2)`,
+      values: ["7", "8"],
+    });
+    // The same text as a check's page gives the column.
+    expect(
+      buildWatchPage(table("mysql", ["id"]), column, null, 10).text,
+    ).toContain(`cast(t."updated_at" as char) as "m"`);
+    expect(() =>
+      buildWatchMarks(table("mysql", ["id"]), { name: "d", type: "date" }, [
+        "7",
+      ]),
+    ).toThrow();
+  });
+
   it("refuses a column that cannot tell changes, or an unsafe type", () => {
     expect(() =>
       buildWatchStart(table("postgres", ["id"]), { name: "d", type: "date" }),
@@ -164,7 +183,7 @@ describe("SQL Server's Change Tracking", () => {
       1000,
     );
     expect(changes.text).toBe(
-      `declare @ag_since bigint = cast($5 as bigint); select cast(ct."id" as nvarchar(1000)) as "id", ct.SYS_CHANGE_OPERATION as "op", cast(ct.SYS_CHANGE_VERSION as varchar(20)) as "v", cast(ct."id" as nvarchar(1000)) as "k0" from changetable(changes "app"."orders", @ag_since) ct where ct.SYS_CHANGE_VERSION <= cast($1 as bigint) and (ct.SYS_CHANGE_VERSION > cast($2 as bigint) or (ct.SYS_CHANGE_VERSION = cast($3 as bigint) and ((ct."id" > cast($4 as int))))) order by ct.SYS_CHANGE_VERSION, ct."id" offset 0 rows fetch next 1000 rows only`,
+      `declare @ag_since bigint = cast($5 as bigint); select cast(ct."id" as nvarchar(1000)) as "id", ct.SYS_CHANGE_OPERATION as "op", cast(ct.SYS_CHANGE_VERSION as varchar(20)) as "v", case when ct.SYS_CHANGE_CONTEXT = 0x616e79677269646462 then 1 else 0 end as "own", cast(ct."id" as nvarchar(1000)) as "k0" from changetable(changes "app"."orders", @ag_since) ct where ct.SYS_CHANGE_VERSION <= cast($1 as bigint) and (ct.SYS_CHANGE_VERSION > cast($2 as bigint) or (ct.SYS_CHANGE_VERSION = cast($3 as bigint) and ((ct."id" > cast($4 as int))))) order by ct.SYS_CHANGE_VERSION, ct."id" offset 0 rows fetch next 1000 rows only`,
     );
     expect(changes.values).toEqual(["42", "12", "12", "7", "10"]);
   });
