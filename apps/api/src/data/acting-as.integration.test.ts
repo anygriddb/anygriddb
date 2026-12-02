@@ -258,6 +258,27 @@ describe("acting as another person", () => {
       }
     });
 
+    it("names the person beside the administrator on what an open and a print write", async () => {
+      await admin.call().catalog.updateTable({ tableId, trailReads: true });
+      // Their own open within the hour does not stand for the person's.
+      await admin.call().shortcuts.touchTable({ tableId });
+      await act();
+      await admin.call().shortcuts.touchTable({ tableId });
+      await admin.call().rows.print({ tableId });
+      const written = await db
+        .selectFrom("auditEvents")
+        .select(["action", "userId", "impersonatedUserId"])
+        .where("tableId", "=", tableId)
+        .where("action", "in", ["open", "export"])
+        .orderBy("id")
+        .execute();
+      expect(written).toEqual([
+        { action: "open", userId: adminId, impersonatedUserId: null },
+        { action: "open", userId: adminId, impersonatedUserId: memberId },
+        { action: "export", userId: adminId, impersonatedUserId: memberId },
+      ]);
+    });
+
     it("tells a socket whose rights its session holds now", async () => {
       await act();
       const row = await db

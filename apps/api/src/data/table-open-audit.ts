@@ -7,6 +7,7 @@
 import { ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
+import { actingUserId } from "./acting-context.js";
 import { liveTable } from "./live.js";
 
 /** One open per person and table inside this window. */
@@ -29,10 +30,16 @@ export async function recordTableOpen(
     .executeTakeFirst();
   if (!table?.trailReads) return false;
 
+  const acting = actingUserId();
   const recent = await db
     .selectFrom("auditEvents")
     .select("id")
     .where("userId", "=", input.userId)
+    .where((eb) =>
+      acting
+        ? eb("impersonatedUserId", "=", acting)
+        : eb("impersonatedUserId", "is", null),
+    )
     .where("tableId", "=", input.tableId)
     .where("action", "=", "open")
     .where(
@@ -55,6 +62,8 @@ export async function recordTableOpen(
       newValue: { kind: "table" },
       reason: null,
       source: input.source,
+      // The person acted as, as every change names them (ADR 0091).
+      impersonatedUserId: acting,
     })
     .execute();
   return true;

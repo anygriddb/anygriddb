@@ -4,6 +4,7 @@
  * Never a value: what an export holds stays behind the table's rights.
  */
 import type { Database } from "@anygriddb/db";
+import { actingUserId } from "./acting-context.js";
 
 /**
  * What was exported: a view's rows, as a file or printed, a base's file, a
@@ -67,6 +68,9 @@ export async function recordExport(
       newValue: input.export,
       reason: null,
       source: input.source,
+      // Written outside a change's context: the person acted as is named
+      // here, as every change names them (ADR 0091).
+      impersonatedUserId: actingUserId(),
     })
     .execute();
 }
