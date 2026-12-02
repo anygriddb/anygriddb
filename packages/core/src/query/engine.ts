@@ -150,6 +150,12 @@ export type EngineCatalog = {
    * engine raised, never for a first read.
    */
   guardedJoins?: boolean;
+  /**
+   * Read a client's table from its primary, never from its replica: a read
+   * that decides a write, a seal or a write's outcome must see what the
+   * primary holds now, which a replica may not hold yet.
+   */
+  primary?: boolean;
 };
 
 export function findColumn(

@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A client's source with a read replica: what decides a write, a seal or
+  a write's outcome is read from its primary. A replica that had not
+  caught up yet sealed a row on the values it held before, missed a
+  change made to a sealed row, refused a field kept in AnyGridDB on a
+  row it did not hold yet, and recorded a write that was done as
+  unverified. Pages, views and exports still read the replica. **Look
+  at seals taken on such a source:** a check of their seals now compares
+  them with the primary, and tells those that differ.
+
 ## 0.18.3 - 2026-12-01
 
 **Nothing to do before or after upgrading.** Two things to look for are

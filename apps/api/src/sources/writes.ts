@@ -1037,7 +1037,9 @@ export async function settleExternalWrites(
             .execute();
     let rows: Map<string, Record<string, unknown>>;
     try {
-      const { engine } = await loadEngine(db, tableId, () => true);
+      const { engine } = await loadEngine(db, tableId, () => true, {
+        primary: true,
+      });
       rows = new Map();
       for (const chunk of chunks(ids)) {
         for (const row of await readByIds(db, engine, chunk, "UTC")) {

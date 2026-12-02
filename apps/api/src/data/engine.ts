@@ -603,8 +603,12 @@ export async function loadEngine(
   db: Database,
   tableId: string,
   readable: (tableId: string) => boolean,
-  options: { live?: boolean } = {},
+  options: { live?: boolean; primary?: boolean } = {},
 ): Promise<{ engine: EngineCatalog; rows: CatalogRows }> {
   const rows = await loadCatalogRows(db, [tableId], options);
-  return { engine: assembleEngine(tableId, rows, readable), rows };
+  const engine = assembleEngine(tableId, rows, readable);
+  return {
+    engine: options.primary ? { ...engine, primary: true } : engine,
+    rows,
+  };
 }

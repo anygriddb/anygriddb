@@ -181,7 +181,9 @@ export async function loadRowScope(
     actorId: actor.userId,
     bindings: actor.bindings,
     table,
-    engine,
+    // What a write checks and answers is read where it writes: a client's
+    // replica may not hold it yet.
+    engine: { ...engine, primary: true },
     catalog: rows,
     ...(actor.noDelete ? { noDelete: true } : {}),
   };
