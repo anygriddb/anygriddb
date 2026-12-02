@@ -22,7 +22,6 @@ import {
   pruneViewConfig,
   type ReadSpec,
   type UpsertWidgetInput,
-  WIDGET_ROW_MAX,
   WIDGET_SIZES,
   firstFreeSpot,
   widgetConfigForReader,

@@ -36,9 +36,7 @@ export function splitRowFields(
         .max(500)
         .safeParse(
           ids.map((item) =>
-            item && typeof item === "object" && "id" in item
-              ? (item as { id: unknown }).id
-              : item,
+            item && typeof item === "object" && "id" in item ? item.id : item,
           ),
         );
       if (!parsed.success) throw new AppError("invalid_relation");
