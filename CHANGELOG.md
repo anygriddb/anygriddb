@@ -21,6 +21,23 @@ first.
   move down). They already had a position; the API and the page now
   write it.
 
+- A formula that compares a lookup of checkboxes (or other scalars) to
+  a value of that kind tests membership in the list
+  (`{Alerts} = true`), instead of joining the list as text. A lookup
+  stays a list even when one link points at one row: use `ARRAY_JOIN`
+  or `SUM` only when a single text or number is wanted, not for that
+  comparison.
+- Updating a formula field no longer keeps a ghost `expr` or a copied
+  `formulaSource` inside `config` when the top-level source string is
+  given: a sync that round-trips the catalog cannot fight the declared
+  formula.
+- Creating or updating a row through tRPC with a link field beside
+  other fields works, as the public API already did: link keys are
+  split out of `values` before the write.
+- A new dashboard widget takes the first free spot on the twelve-column
+  grid (beside a figure when there is room), instead of always stacking
+  under the others in a narrow column.
+
 - A rollup or lookup filtered on a link of the linked table
   (`has_any_of` / `has_none_of` with a row id) is accepted again, and
   reading the table no longer fails with an internal error

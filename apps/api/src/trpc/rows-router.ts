@@ -48,6 +48,7 @@ import {
 } from "../data/comments.js";
 import { assertJobCapacity, enqueueJob } from "../jobs.js";
 import { readerEngine } from "../data/acl.js";
+import { splitRowFields } from "../data/split-row-fields.js";
 import { listExternalTrash, readExternalAudit } from "../sources/writes.js";
 import {
   attachExternalStatuses,
@@ -429,10 +430,16 @@ export const rowsRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const scope = await writeScope(ctx, input.tableId);
+        const row = splitRowFields(scope.engine, input.values);
         const [id] = await createRows(
           serviceDeps(ctx),
           scope,
-          [{ values: input.values }],
+          [
+            {
+              values: row.values,
+              ...(row.links.length > 0 ? { links: row.links } : {}),
+            },
+          ],
           { reason: input.reason, source: "web" },
           input.place,
         );
@@ -448,7 +455,13 @@ export const rowsRouter = t.router({
         const ids = await createRows(
           serviceDeps(ctx),
           scope,
-          input.rows.map((values) => ({ values })),
+          input.rows.map((values) => {
+            const row = splitRowFields(scope.engine, values);
+            return {
+              values: row.values,
+              ...(row.links.length > 0 ? { links: row.links } : {}),
+            };
+          }),
           { reason: input.reason, source: "web" },
           input.place,
         );
@@ -475,10 +488,25 @@ export const rowsRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const scope = await writeScope(ctx, input.tableId);
-        const ids = await updateRows(serviceDeps(ctx), scope, input.updates, {
-          reason: input.reason,
-          source: "web",
-        });
+        const ids = await updateRows(
+          serviceDeps(ctx),
+          scope,
+          input.updates.map((update) => {
+            const row = splitRowFields(scope.engine, update.values);
+            return {
+              rowId: update.rowId,
+              values: row.values,
+              ...(row.links.length > 0 ? { links: row.links } : {}),
+              ...(update.expected !== undefined
+                ? { expected: update.expected }
+                : {}),
+            };
+          }),
+          {
+            reason: input.reason,
+            source: "web",
+          },
+        );
         return { ids };
       }),
     ),

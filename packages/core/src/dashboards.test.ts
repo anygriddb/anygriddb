@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   createDashboardInputSchema,
+  firstFreeSpot,
+  WIDGET_SIZES,
   reorderDashboardsInputSchema,
   dashboardWidgetConfigSchema,
   upsertWidgetInputSchema,
@@ -21,6 +23,24 @@ describe("dashboard schemas", () => {
     expect(
       reorderDashboardsInputSchema.safeParse({ baseId: id, order: [] }).success,
     ).toBe(false);
+  });
+
+  it("places a new figure beside one already there, not always under it", () => {
+    const size = WIDGET_SIZES.metric;
+    expect(firstFreeSpot([], size)).toEqual({ x: 0, y: 0 });
+    expect(firstFreeSpot([{ x: 0, y: 0, w: 3, h: 2 }], size)).toEqual({
+      x: 3,
+      y: 0,
+    });
+    expect(
+      firstFreeSpot(
+        [
+          { x: 0, y: 0, w: 3, h: 2 },
+          { x: 3, y: 0, w: 3, h: 2 },
+        ],
+        WIDGET_SIZES.chart,
+      ),
+    ).toEqual({ x: 6, y: 0 });
   });
 
   it("accepts a named dashboard", () => {

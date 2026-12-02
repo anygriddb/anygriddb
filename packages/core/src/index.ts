@@ -932,6 +932,7 @@ export {
   widgetConfigForReader,
   widgetDataInputSchema,
   widgetSettings,
+  firstFreeSpot,
   DEFAULT_HISTOGRAM_BINS,
   MAX_CHART_CATEGORIES,
   MAX_PIVOT_COLUMNS,

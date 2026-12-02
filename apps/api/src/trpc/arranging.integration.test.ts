@@ -170,25 +170,25 @@ describe("orders and places the API takes", () => {
       kind: "chart",
       config: { tableId, groupBy: "title", fn: "count_all", chartType: "bar" },
     });
-    // A figure is small and a chart wide, as the page makes them; none
-    // stands over another: each made at the corner hid the one before.
+    // A figure is small and a chart wide; each new one takes the first
+    // free spot on the twelve-column grid (beside, not always under).
     expect([first, second, chart].map(place)).toEqual([
       { x: 0, y: 0, w: 3, h: 2 },
-      { x: 0, y: 2, w: 3, h: 2 },
-      { x: 0, y: 4, w: 6, h: 4 },
+      { x: 3, y: 0, w: 3, h: 2 },
+      { x: 6, y: 0, w: 6, h: 4 },
     ]);
     // A place that is given is the widget's.
     const beside = await owner.call().dashboards.upsertWidget({
       dashboardId: dashboard.id,
       title: "Beside",
       kind: "metric",
-      x: 6,
-      y: 0,
+      x: 0,
+      y: 4,
       w: 6,
       h: 2,
       config: metric,
     });
-    expect(place(beside)).toEqual({ x: 6, y: 0, w: 6, h: 2 });
+    expect(place(beside)).toEqual({ x: 0, y: 4, w: 6, h: 2 });
 
     // Renamed without a word of its place: it stays where it was put.
     await owner.call().dashboards.layout({

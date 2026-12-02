@@ -145,6 +145,10 @@ function planColumn(
       name: column.name,
       label: column.label,
     }));
+    // Catalog responses expose formulaSource beside config.expr; a sync
+    // that puts both back into config must not fight the declared source.
+    delete raw.formulaSource;
+    delete raw.formula;
     if (definition.formulaSource) {
       raw.expr = parseFormula(definition.formulaSource, refs);
     } else if (definition.formula) {
@@ -1161,6 +1165,10 @@ export async function planColumnUpdate(
         : { ...current };
   if (fieldType === "formula") {
     const refs = own.map((item) => ({ name: item.name, label: item.label }));
+    // Drop keys a round-trip of the catalog may put in config: only the
+    // AST is stored, and top-level formulaSource is the authority when set.
+    delete raw.formulaSource;
+    delete raw.formula;
     if (input.formulaSource) {
       raw.expr = parseFormula(input.formulaSource, refs);
     } else if (raw.expr === undefined) {

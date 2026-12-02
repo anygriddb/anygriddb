@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "../formula";
 import { compileFormula, toCharPattern, type ExprContext } from "./expressions";
-import { catalogFor, orders } from "./fixtures.test-helpers";
+import {
+  catalogFor,
+  clients,
+  CLIENTS_ID,
+  orders,
+} from "./fixtures.test-helpers";
 import { MARIADB, MYSQL, POSTGRES, type SqlDialect } from "./dialect";
 import { ORACLE } from "./dialect-oracle";
 import { SQLSERVER } from "./dialect-sqlserver";
@@ -335,5 +340,65 @@ describe("toCharPattern", () => {
     expect(toCharPattern("DD/MM/YYYY HH:mm")).toBe("DD/MM/YYYY HH24:MI");
     expect(toCharPattern('YYYY "Q" x')).toBe('YYYY "Q" "x"');
     expect(() => toCharPattern("")).toThrow("Invalid formula");
+  });
+});
+
+describe("a lookup compared to a value of its elements", () => {
+  it("tests membership for a boolean lookup, not the joined text", () => {
+    const withAlert = {
+      ...clients,
+      columns: [
+        ...clients.columns,
+        {
+          id: "c9",
+          name: "alert",
+          label: "Alert",
+          fieldType: "boolean" as const,
+          config: {},
+        },
+      ],
+    };
+    const table = {
+      ...orders,
+      columns: [
+        ...orders.columns,
+        {
+          id: "o99",
+          name: "alerts",
+          label: "Alerts",
+          fieldType: "lookup" as const,
+          config: { relation: "client", target: "alert" },
+        },
+        {
+          id: "o98",
+          name: "flagged",
+          label: "Flagged",
+          fieldType: "formula" as const,
+          config: {
+            expr: parseFormula("{Alerts} = true", [
+              { name: "alerts", label: "Alerts" },
+            ]),
+          },
+        },
+      ],
+    };
+    const params = new SqlParams();
+    const ctx: ExprContext = {
+      catalog: {
+        ...catalogFor(),
+        table,
+        tables: new Map([[CLIENTS_ID, withAlert]]),
+      },
+      d: POSTGRES,
+      params,
+      tz: "$0::text",
+      aliases: { next: 0 },
+    };
+    const col = table.columns.find((column) => column.name === "flagged");
+    if (!col?.config.expr) throw new Error("missing formula");
+    const typed = compileFormula(ctx, table, "r", col.config.expr, []);
+    expect(typed.sql).toContain("exists (select 1 from unnest(");
+    expect(typed.sql).toContain("is not distinct from");
+    expect(typed.sql).not.toContain("string_agg");
   });
 });

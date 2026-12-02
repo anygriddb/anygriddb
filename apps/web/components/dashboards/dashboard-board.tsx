@@ -3,6 +3,7 @@ import {
   MAX_CHART_CATEGORIES,
   MAX_HISTOGRAM_BINS,
   WIDGET_SIZES,
+  firstFreeSpot,
 } from "@anygriddb/core";
 import {
   Button,
@@ -401,16 +402,14 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
       await history.edit(form.widget.id, before, after, t`Edit`);
       return;
     }
+    const size = WIDGET_SIZES[draft.kind];
+    const spot = firstFreeSpot(widgets, size);
     await history.add(
       {
         title,
         kind: draft.kind,
-        x: 0,
-        y:
-          widgets.length === 0
-            ? 0
-            : Math.max(...widgets.map((widget) => widget.y + widget.h)),
-        ...WIDGET_SIZES[draft.kind],
+        ...size,
+        ...spot,
         config: draft.config,
       },
       t`Add`,
