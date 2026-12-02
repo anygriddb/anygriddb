@@ -44,6 +44,7 @@ import {
   moveRows as moveRowRecords,
   restoreRows as restoreRowRecords,
   readByIds,
+  REFUSED_SOURCE,
   setRowStatus,
   signRow,
   updateRows as updateRowRecords,
@@ -726,9 +727,14 @@ async function linkNewRows(
     await assertNewRowsInRule(deps, scope, ids);
     await assertFieldsInScope(deps.db, scope.engine, ids, touchedColumns(rows));
   } catch (error) {
+    // Taken back where its writer does not reach it (ADR 0112).
     await deleteRowRecords(
       deps.db,
-      { ...writeContext(scope, reason, meta), events: false },
+      {
+        ...writeContext(scope, reason, meta),
+        source: REFUSED_SOURCE,
+        events: false,
+      },
       ids,
     );
     throw error;

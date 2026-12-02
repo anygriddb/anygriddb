@@ -1490,8 +1490,16 @@ type LastDelete = {
 };
 
 /**
+ * The source of the delete that takes back a new row its writer was
+ * refused (ADR 0112): the row waits in the trash, where its writer does
+ * not reach it.
+ */
+export const REFUSED_SOURCE = "refused";
+
+/**
  * The last `delete` of each row of a table, newest first: one event a
- * row, however often the row was deleted and put back.
+ * row, however often the row was deleted and put back. A collaborator's
+ * own (`deletedBy`) leave out the rows a refusal took back.
  */
 function lastDeletes(
   db: Database,
@@ -1511,6 +1519,11 @@ function lastDeletes(
     .where("e.action", "=", "delete")
     .where("e.recordId", "is not", null);
   if (input.rowIds) each = each.where("e.recordId", "in", [...input.rowIds]);
+  if (input.deletedBy) {
+    each = each.where((eb) =>
+      eb.or([eb("e.source", "is", null), eb("e.source", "<>", REFUSED_SOURCE)]),
+    );
+  }
   let last = db
     .selectFrom(
       each
@@ -1772,6 +1785,14 @@ export async function restoreRows(
         refused += back.refused;
         for (const id of back.touched) touched.add(id);
       }
+      // A row comes back inside the row rule of whoever restores it, its
+      // links included (ADR 0112): theirs may have narrowed since. What it
+      // holds is its own, as it was deleted.
+      await assertOwnRowsStayInRule(
+        tx,
+        engine,
+        snapshots.map((item) => item.recordId),
+      );
       return { refused, cleared, touched: [...touched] };
     },
   );

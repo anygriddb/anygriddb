@@ -132,6 +132,11 @@ first.
   the right to delete on the table, by hand, through the API or through
   an automation they made: such an automation's run fails at its delete
   step, and says so in its history.
+- A collaborator with a row rule could put back from the trash a new row
+  the rule had refused them: the refused row waited in the trash in
+  their name, and a restore asked no rule. Such a row now waits where
+  only those without rules see it, as the decision on row rules says,
+  and a row comes back only inside the row rule of whoever restores it.
 
 ## 0.20.2 - 2026-12-04
 
