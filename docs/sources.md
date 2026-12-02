@@ -59,7 +59,9 @@ A number with more decimals or whole digits than its column declares
 (`numeric(10,2)`, `number(12)`, `money`) is refused,
 `source_value_invalid`, never rounded by the engine.
 Writes are compare-and-set under row lock, three-step trail (intent /
-applied / confirmed). External app changes are not in that history.
+applied / confirmed). A statement that changes no row (a trigger that
+returns NULL, a rule that does instead nothing) refuses the write,
+`source_write_ignored`. External app changes are not in that history.
 
 ## A base held in a SQL source
 
