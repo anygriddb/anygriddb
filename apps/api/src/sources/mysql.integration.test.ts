@@ -177,6 +177,18 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
     expect(await refused({ username: "root", password: "rootpass" })).toBe(
       "source_admin_account",
     );
+    // Rows of every database are the server's too: its accounts' table.
+    const wide = await server?.exec([
+      flavor.client,
+      "-uroot",
+      "-prootpass",
+      "-e",
+      "create user 'wide'@'%' identified by 'widepass'; grant select, insert, update, delete on *.* to 'wide'@'%'",
+    ]);
+    expect(wide?.exitCode, wide?.output).toBe(0);
+    expect(await refused({ username: "wide", password: "widepass" })).toBe(
+      "source_admin_account",
+    );
     expect(await refused({ password: "wrong" })).toBe("source_auth_failed");
     expect(await refused({ database: "missing" })).toBe(
       "source_unknown_database",
@@ -650,10 +662,10 @@ describe("MySQL administrator accounts", () => {
         "GRANT SELECT, UPDATE (`status`) ON `erp`.`invoices` TO `reader`@`%`",
       ]),
     ).toBe(false);
-    expect(isAdministrator(["GRANT SELECT ON *.* TO `reader`@`%`"])).toBe(
-      false,
-    );
     for (const grant of [
+      "GRANT SELECT ON *.* TO `reader`@`%`",
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON *.* TO `app`@`%`",
+      "GRANT SHOW DATABASES ON *.* TO `app`@`%`",
       "GRANT ALL PRIVILEGES ON *.* TO `root`@`%` WITH GRANT OPTION",
       "GRANT SELECT ON *.* TO `r`@`%` WITH GRANT OPTION",
       "GRANT SUPER ON *.* TO `ops`@`%`",

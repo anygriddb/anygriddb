@@ -129,10 +129,17 @@ export async function connectSqlServer(
       `select cast(serverproperty('ProductVersion') as nvarchar(128)) as version,
               cast(serverproperty('ProductMajorVersion') as int) as major,
               is_srvrolemember('sysadmin') as sysadmin,
-              has_perms_by_name(null, null, 'CONTROL SERVER') as control`,
+              has_perms_by_name(null, null, 'CONTROL SERVER') as control,
+              has_perms_by_name(db_name(), 'DATABASE', 'CONTROL') as owner`,
     );
     const version = typeof row?.version === "string" ? row.version : "";
-    if (Number(row?.sysadmin) === 1 || Number(row?.control) === 1) {
+    // The server's administrator, or the database's: `db_owner` holds
+    // CONTROL of it, as an account granted it does (ADR 0026).
+    if (
+      [row?.sysadmin, row?.control, row?.owner].some(
+        (held) => Number(held) === 1,
+      )
+    ) {
       throw new AppError("source_admin_account");
     }
     if (Number(row?.major ?? 0) < MINIMUM_MAJOR) {

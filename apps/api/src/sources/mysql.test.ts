@@ -3,13 +3,17 @@ import { isAdministrator, mysqlTls, serverFlavor } from "./mysql.js";
 
 describe("isAdministrator", () => {
   it("tells a reader's grants from an administrator's", () => {
-    expect(isAdministrator(["GRANT SELECT, INSERT ON *.* TO `app`@`%`"])).toBe(
-      false,
-    );
-    expect(isAdministrator(["GRANT  SELECT\n ON *.*  TO `app`@`%`"])).toBe(
+    expect(isAdministrator(["GRANT  USAGE\n ON *.*  TO `app`@`%`"])).toBe(
       false,
     );
     expect(isAdministrator(["GRANT ALL ON `shop`.* TO `app`@`%`"])).toBe(false);
+    // Rows of every database are the server's own too.
+    expect(isAdministrator(["GRANT SELECT, INSERT ON *.* TO `app`@`%`"])).toBe(
+      true,
+    );
+    expect(isAdministrator(["GRANT  SELECT\n ON *.*  TO `app`@`%`"])).toBe(
+      true,
+    );
     expect(isAdministrator(["GRANT ALL PRIVILEGES ON *.* TO `a`@`%`"])).toBe(
       true,
     );
