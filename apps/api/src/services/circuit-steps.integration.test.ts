@@ -331,6 +331,36 @@ describe("the steps of a table's circuit", () => {
     expect(await statusOf(tableId, row)).toBe("approved");
   });
 
+  it("keeps four eyes on the first approver after the circuit moved the row", async () => {
+    const tableId = await newTable("Approvals moved");
+    await applyTemplate(owner, { tableId, templateKey: "dual_approval" });
+    const row = await addRow(tableId, "A");
+    await step(editor, tableId, row, "submit");
+    await step(owner, tableId, row, "approve_first");
+    // Another manager renames the state the row waits in: it moves there.
+    const template = (
+      await second.call().catalog.listCircuitTemplates({})
+    ).find((circuit) => circuit.key === "dual_approval");
+    if (!template) throw new Error("no template dual_approval");
+    const renamed = JSON.parse(
+      JSON.stringify(definitionOf(template)).replaceAll(
+        '"approved_once"',
+        '"first_approval"',
+      ),
+    ) as ReturnType<typeof definitionOf>;
+    await second.call().catalog.saveCircuit({
+      tableId,
+      circuit: renamed,
+      remap: { approved_once: "first_approval" },
+    });
+    expect(await statusOf(tableId, row)).toBe("first_approval");
+    expect(await errorCode(step(owner, tableId, row, "approve_second"))).toBe(
+      "four_eyes",
+    );
+    await step(second, tableId, row, "approve_second");
+    expect(await statusOf(tableId, row)).toBe("approved");
+  });
+
   it("asks the reason a step names, and keeps it on the trail", async () => {
     const tableId = await newTable("Reasons");
     await ask(tableId, "submit", { requireReason: true });

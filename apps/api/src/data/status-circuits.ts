@@ -201,6 +201,12 @@ export async function listCircuitTemplates(db: Db): Promise<StatusCircuit[]> {
 }
 
 /**
+ * The source of what a circuit's change writes, each row it moves
+ * included: such a move is no step, and four eyes looks past it.
+ */
+export const CIRCUIT_SOURCE = "circuit";
+
+/**
  * Saves a table's circuit as its editor drew it, a template's included
  * (ADR 0124, 0130). Rows whose state goes need `remap`. The database's
  * owner does the change (`ag_save_status_circuit`): it keeps a sealed row
@@ -225,7 +231,7 @@ export async function saveTableCircuit(
   }
   return withAudit(
     db,
-    { userId: input.userId, tableId: input.tableId, source: "web" },
+    { userId: input.userId, tableId: input.tableId, source: CIRCUIT_SOURCE },
     async (tx) => {
       const current = await loadTableCircuit(tx, input.tableId);
       const remainingKeys = input.circuit.states.map((state) => state.key);

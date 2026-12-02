@@ -99,6 +99,11 @@ first.
   held, which AnyGridDB neither shows nor changes: another application
   that read that time lost it. Writing the day now keeps it; a new row
   still starts at midnight.
+- A step that asks four eyes compared its taker with whoever last moved
+  the row, a circuit's change included: once another manager renamed or
+  removed the state a row waited in, its first approver could approve it
+  a second time. A circuit's change is now written as such on the trail,
+  and four eyes looks past it to the last step taken.
 - A client's source with a read replica: what decides a write, a seal or
   a write's outcome is read from its primary. A replica that had not
   caught up yet sealed a row on the values it held before, missed a

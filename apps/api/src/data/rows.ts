@@ -63,7 +63,7 @@ import {
   type AuditContext,
   type AuditTx,
 } from "./audit-context.js";
-import { loadTableCircuit } from "./status-circuits.js";
+import { CIRCUIT_SOURCE, loadTableCircuit } from "./status-circuits.js";
 import { sourcePools } from "../sources/pools.js";
 import {
   assertWritable,
@@ -1884,6 +1884,14 @@ export async function transitionRow(
             "sign",
             "transition",
           ])
+          // A row the circuit's change moved took no step: whoever took
+          // the last one is still the one to differ from.
+          .where((eb) =>
+            eb.or([
+              eb("source", "is", null),
+              eb("source", "<>", CIRCUIT_SOURCE),
+            ]),
+          )
           .orderBy("id", "desc")
           .executeTakeFirst();
         if (previous?.source && COPY_SOURCES.has(previous.source)) {
