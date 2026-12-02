@@ -32,6 +32,14 @@ first.
   history then confirmed it by reading the row as it stayed. A new row
   set aside so is refused with that code too, rather than for a key it
   could not read.
+- A number written to a client's column with more decimals than the
+  column keeps, `7.505` into a `numeric(10,2)`, is refused,
+  `source_value_invalid`: the client's database rounded it without a
+  word, and the value kept was not the one written. The same holds for
+  a field kept in a side table or in a base held in a SQL source, past
+  its ten decimals on MySQL, MariaDB, SQL Server and Oracle. A number
+  with more whole digits than its column declares is refused before it
+  is sent, naming its field.
 
 ## 0.18.3 - 2026-12-01
 
