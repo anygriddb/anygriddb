@@ -18,6 +18,14 @@ first.
   column again before it commits, or, under SQL Server's Change
   Tracking, leaves its own context there: a check leaves out only the
   changes that carry it.
+- A table copied from a client's database by its change column: a row
+  dated ahead of that database's clock took the copy's mark past it, and
+  every change made after it was missed until the next full copy; so
+  was a row whose transaction committed after a pass had read past its
+  date. A pass now stops at the database's clock, copies the rows dated
+  ahead without moving its mark, and reads again the two minutes behind
+  it, as a watch's check does. A mark an earlier version took past the
+  clock starts the copy over whole.
 - A client's source with a read replica: what decides a write, a seal or
   a write's outcome is read from its primary. A replica that had not
   caught up yet sealed a row on the values it held before, missed a
