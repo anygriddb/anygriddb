@@ -7,7 +7,10 @@
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { visibleToReader } from "../attachments.js";
+import { loadBindings } from "../auth/access.js";
 import { createApiToken } from "../auth/tokens.js";
+import { withAudit } from "../data/audit-context.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { writeSettings } from "../settings.js";
@@ -282,5 +285,52 @@ describe("what several rules give together", () => {
       "Boris B.": "a cold",
       "New 3": "sprain",
     });
+  });
+
+  it("opens a file by its address only on a row that shows its field", async () => {
+    await giveBoth("viewer", "hide");
+    await as("owner").catalog.addColumn({
+      tableId,
+      name: "scan",
+      label: "Scan",
+      fieldType: "attachment",
+    });
+    const keys = {
+      alba: `att${suffix}alba00000000`,
+      boris: `att${suffix}boris0000000`,
+    };
+    await withAudit(db, { userId: ids.owner, source: "web" }, (tx) =>
+      tx
+        .insertInto("attachments")
+        .values(
+          Object.values(keys).map((key) => ({
+            key,
+            tableId,
+            filename: `${key}.png`,
+            mime: "image/png",
+            size: 1,
+            createdBy: ids.owner,
+          })),
+        )
+        .execute(),
+    );
+    await as("owner").rows.updateMany({
+      tableId,
+      updates: [
+        { rowId: rowIds.alba, values: { scan: [keys.alba] } },
+        { rowId: rowIds.boris, values: { scan: [keys.boris] } },
+      ],
+    });
+    // The ward's role shows the scan on its rows; her own role reads
+    // Boris's row, and not its scan.
+    const nina = {
+      userId: ids.nina,
+      bindings: await loadBindings(db, ids.nina),
+    };
+    const opens = (key: string) => visibleToReader({ db }, nina, tableId, key);
+    expect({
+      alba: await opens(keys.alba),
+      boris: await opens(keys.boris),
+    }).toEqual({ alba: true, boris: false });
   });
 });

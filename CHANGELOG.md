@@ -144,6 +144,10 @@ first.
   nothing is now given to the administrator, and no base is created or
   copied, since it would be theirs: they stop, then give themselves a
   role in Administration.
+- A file opened by its address on a row whose field its reader does not
+  see there: a field one role shows on some rows and another hides on the
+  rest (ADR 0144) gave its files on every row the reader reads. A file now
+  opens, with its thumbnail, only on a row that shows its field.
 
 ## 0.20.2 - 2026-12-04
 

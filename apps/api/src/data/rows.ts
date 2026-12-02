@@ -654,8 +654,8 @@ export function visibleFields(
 
 /**
  * True when the file `key` sits in an attachment field the reader may see,
- * on a row they may see. Rows are found on the physical table, then counted
- * through the engine so the row rule applies.
+ * on a row where they see it. Rows are found on the physical table, then
+ * counted through the engine so the row rules apply.
  */
 export async function attachmentVisible(
   db: Database,
@@ -665,26 +665,45 @@ export async function attachmentVisible(
   only?: string,
 ): Promise<boolean> {
   const access = engine.access;
-  const fields = engine.table.columns.filter(
-    (column) =>
-      column.fieldType === "attachment" &&
-      (only === undefined || column.name === only) &&
-      !access?.hidden(engine.table.id, column.name),
-  );
-  if (fields.length === 0) return false;
-  const holders = fields
-    .map((column) => `${quoteIdent(column.name)} @> array[$1::text]`)
-    .join(" or ");
-  const found = await runStatement(db, {
-    text: `select "id" from ${quoteIdent(engine.table.physicalName)} where ${holders} limit ${MAX_READ_LIMIT}`,
-    values: [key],
-  });
-  const rowIds = found.map((row) => String(row.id));
-  if (rowIds.length === 0) return false;
-  return readTransaction(db, engine, async (run) => {
-    const [row] = await run(buildCountRows(engine, { rowIds }));
-    return Number(row?.total ?? 0) > 0;
-  });
+  const id = engine.table.id;
+  // A field shown on some rows only holds the file there (ADR 0144): each
+  // field is asked on the rows that show it.
+  const byRule = new Map<
+    string,
+    { rule: FilterGroup | undefined; names: string[] }
+  >();
+  for (const column of engine.table.columns) {
+    if (
+      column.fieldType !== "attachment" ||
+      (only !== undefined && column.name !== only) ||
+      access?.hidden(id, column.name)
+    ) {
+      continue;
+    }
+    const rule = access?.shownOn?.(id, column.name);
+    const ruleKey = rule ? JSON.stringify(rule) : "";
+    const entry = byRule.get(ruleKey) ?? { rule, names: [] };
+    entry.names.push(column.name);
+    byRule.set(ruleKey, entry);
+  }
+  for (const { rule, names } of byRule.values()) {
+    const holders = names
+      .map((name) => `${quoteIdent(name)} @> array[$1::text]`)
+      .join(" or ");
+    const found = await runStatement(db, {
+      text: `select "id" from ${quoteIdent(engine.table.physicalName)} where ${holders} limit ${MAX_READ_LIMIT}`,
+      values: [key],
+    });
+    const rowIds = found.map((row) => String(row.id));
+    if (rowIds.length === 0) continue;
+    const shown = rule ? keptBy(engine, rule) : engine;
+    const seen = await readTransaction(db, shown, async (run) => {
+      const [row] = await run(buildCountRows(shown, { rowIds }));
+      return Number(row?.total ?? 0) > 0;
+    });
+    if (seen) return true;
+  }
+  return false;
 }
 
 /** True when a field or row rule restricts the reader on the engine's table. */
