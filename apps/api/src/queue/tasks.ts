@@ -8,6 +8,8 @@ import { shipTrail } from "../integrations/trail-shipping.js";
 import { checkAlerts } from "../alerts.js";
 import { purgeSourceLoad } from "../source-load.js";
 import { purgeUsageDaily, snapshotUsage } from "../usage-stats.js";
+import { queueJobsReleased } from "../observability.js";
+import { releaseStoppedWorkers } from "./release.js";
 import type { RowEvent } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { CronItem, Task, TaskList } from "graphile-worker";
@@ -306,6 +308,7 @@ export const INSTANCE_TASKS: ReadonlySet<string> = new Set<string>([
   TASKS.siemEvent,
   TASKS.syslogEvent,
   TASKS.jobsRecover,
+  TASKS.queueRelease,
   TASKS.deliverySweep,
   TASKS.purge,
   TASKS.auditPurge,
@@ -438,6 +441,10 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     },
     [TASKS.jobsRecover]: async () => {
       await recoverJobs(queueDeps);
+    },
+    [TASKS.queueRelease]: async () => {
+      const released = await releaseStoppedWorkers(deps.db);
+      queueJobsReleased(released);
     },
     [TASKS.deliverySweep]: async () => {
       await sweepDeliveries(deps.db);
@@ -660,6 +667,12 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       identifier: "jobs_recover",
     },
     {
+      task: TASKS.queueRelease,
+      match: "* * * * *",
+      options: often,
+      identifier: "queue_release",
+    },
+    {
       task: TASKS.deliverySweep,
       match: "*/10 * * * *",
       options: often,
@@ -816,6 +829,7 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   product_job: { exception: "instance" },
   automation_schedules: { exception: "instance" },
   jobs_recover: { exception: "instance" },
+  queue_release: { exception: "instance" },
   delivery_sweep: { exception: "instance" },
   purge: { exception: "instance" },
   alerts: { exception: "instance" },

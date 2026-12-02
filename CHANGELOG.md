@@ -10,6 +10,16 @@ first.
 
 ### Fixed
 
+- A job taken by a process that then stopped (killed, out of memory, a
+  container stopped) stayed taken four hours: a webhook's delivery or a
+  row's events waited that long, and an automation's run, tried once, was
+  lost without a word in its log. Each worker now holds a lock while its
+  process lives, and every minute the jobs of a stopped one are released:
+  run again, or, for one that may already have acted, said stopped in the
+  automation's log (ADR 0170). `anygriddb_queue_jobs_released_total`
+  counts them. Compose gives the process thirty seconds to stop, more
+  than the twenty it takes to end what it runs: **a Compose file of your
+  own** takes `stop_grace_period: 30s` on its `app` service.
 - The instance's own tasks (its alerts, the copy of its trails to a
   collector, its purges, the mail it sends of its own) shared their
   workers with every base's automations, webhooks and client tables: a

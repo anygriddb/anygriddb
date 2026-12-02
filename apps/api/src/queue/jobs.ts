@@ -30,6 +30,8 @@ export const TASKS = {
   /** Periodic work, from the crontab. */
   automationSchedules: "automation_schedules",
   jobsRecover: "jobs_recover",
+  /** The jobs of workers whose process stopped, released (ADR 0170). */
+  queueRelease: "queue_release",
   deliverySweep: "delivery_sweep",
   purge: "purge",
   /** The alerts kept in step with what the instance finds. */

@@ -649,6 +649,9 @@ Supported shape: **one** API process. Multiple behind a balancer:
   and after a restart. Guesses sent together take turns in each process:
   as many as there are processes may be compared at once.
 - WebSocket presence per process; row fan-out via `LISTEN`/`NOTIFY`.
+- An upgrade stops every process before the first of the new version
+  starts: a worker of a version before 0.19 holds no lock, and its jobs
+  would be taken for a stopped process's (ADR 0170).
 
 Balancer: `/ready` (Postgres ≤ 2 s) / `/readyz` (+ migrations). `/health` /
 `/healthz` = process up. See [Health](integrations/health.md).
@@ -758,6 +761,7 @@ scrape_configs:
 | `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers) |
 | `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                 |
 | `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                          |
+| `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed   |
 | `anygriddb_client_errors_total`                                                        | browser-reported failures                     |
 | `anygriddb_websocket_connections`, `anygriddb_websocket_refused_total`                 | sockets / refusals                            |
 | `anygriddb_automation_scripts_total`, `anygriddb_automation_runs_paced_total`          | scripts / pacing                              |
