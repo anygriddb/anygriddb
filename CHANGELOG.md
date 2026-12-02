@@ -67,6 +67,15 @@ first.
   the link away. Deleting it is refused, and restoring one leaves such a
   link out and counts it. **Look at the history of rows in a sealed state
   of a circuit of your own.**
+- The database now holds what a sealed row shows outside its row (ADR
+  0180). With the application's own database account, a many-to-many link
+  of a Locked or Signed row could be added, moved or removed from either
+  side, and a client's row taken out of its seal, or sealed on other
+  values, with no event; `SECURITY.md` said it could not. A link a sealed
+  row shows is refused to every writer, cascades included, and a client's
+  seal changes only with its step on the trail. **If that account may have
+  been used by someone else, compare sealed rows' links and clients' seals
+  with their history.**
 - An automation that runs when a row is deleted gives nothing its author
   could not read: not a field hidden from them, or shown to them on some
   rows only. It does nothing for an author held to some rows, since a

@@ -799,7 +799,6 @@ export {
 } from "./query/read";
 
 export {
-  buildClearLinks,
   buildCountDuplicates,
   buildCountLocked,
   buildDelete,

@@ -750,6 +750,43 @@ describe("the role the application signs in as", () => {
       );
     });
 
+    it.each(["ag_hold_links", "ag_hold_seals"])(
+      "cannot call %s, which holds what a sealed row shows outside it",
+      async (name) => {
+        await expect(inTransaction(`select ${name}()`)).rejects.toThrow(
+          /trigger functions can only be called as triggers/,
+        );
+      },
+    );
+
+    it("cannot take a junction's hold away, or make one of its own", async () => {
+      await within(async (client) => {
+        const junction = `j_${randomBytes(16).toString("hex")}`;
+        await client.query("select ag_create_junction($1, $2, $2)", [
+          junction,
+          table,
+        ]);
+        for (const statement of [
+          `drop trigger ag_hold_links_delete on "${junction}"`,
+          `alter table "${junction}" disable trigger ag_hold_links_delete`,
+          `select ag_hold_junction('"${junction}"'::regclass)`,
+        ]) {
+          await client.query("savepoint attempt");
+          await expect(client.query(statement)).rejects.toThrow(
+            /must be owner|permission denied/,
+          );
+          await client.query("rollback to savepoint attempt");
+        }
+        const { rows } = await client.query<{ n: number }>(
+          `select count(*)::int as n from pg_trigger
+            where tgrelid = $1::regclass and tgenabled = 'O'
+              and tgname like 'ag_hold_links_%'`,
+          [junction],
+        );
+        expect(rows[0]?.n).toBe(3);
+      });
+    });
+
     it("leaves an event when it erases an account", async () => {
       await within(async (client) => {
         const made = await client.query<{ id: string }>(

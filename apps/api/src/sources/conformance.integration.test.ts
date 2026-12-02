@@ -1044,6 +1044,8 @@ describe("conformance of formulas across engines", () => {
   const refused = new Map<Engine, Map<string, string>>();
   const limited = new Map<Engine, Map<string, unknown>>();
   let db: Database;
+  /** The tables' owner, for what a version before wrote (ADR 0119). */
+  let ownerDb: Database;
   let close: (() => Promise<void>) | undefined;
   let pools: SourcePools | undefined;
   const key = keyRing(randomBytes(32));
@@ -1252,6 +1254,7 @@ describe("conformance of formulas across engines", () => {
 
     const control = await createTestDatabase("conformance");
     db = control.db;
+    ownerDb = control.owner.db;
     close = control.close;
     const actor = (
       await db
@@ -4245,11 +4248,27 @@ describe("conformance of formulas across engines", () => {
       expect(await actions(), engine).toEqual(["resealed", "changed"]);
 
       // A seal of the first format on a row that did move is not renewed.
-      await db
-        .updateTable("externalStatuses")
-        .set({ sealFormat: 1, sealed, fingerprint, drift: null, driftAt: null })
-        .where("tableId", "=", tableId)
-        .execute();
+      // Written as the version before wrote it, before a seal changed only
+      // with its step (ADR 0180).
+      await ownerDb.transaction().execute(async (tx) => {
+        await sql`alter table external_statuses disable trigger ag_hold_seals_update`.execute(
+          tx,
+        );
+        await tx
+          .updateTable("externalStatuses")
+          .set({
+            sealFormat: 1,
+            sealed,
+            fingerprint,
+            drift: null,
+            driftAt: null,
+          })
+          .where("tableId", "=", tableId)
+          .execute();
+        await sql`alter table external_statuses enable trigger ag_hold_seals_update`.execute(
+          tx,
+        );
+      });
       await outside(engine, nudge);
       await checkSeals(sealDeps, { tableId, rowIds: ["1"] });
       const moved = await state();

@@ -99,7 +99,7 @@ It is append-only, kept six months to a year as the instance says, and cleared o
 
 ### What the application's database account can do
 
-Under Compose the application signs in to PostgreSQL as a role that owns no table. A one-shot service alone holds the owner's credentials, for the migrations. Stolen, the application's account cannot rewrite the change trail, the signatures, or the sign-in trail, or change or remove a value a locked or signed row holds. It could still add an event or a signature in someone's name, since the application says who acts. Unlocking a row, dropping a table, erasing an account, or purging events past a year each leave an event it cannot remove (ADR 0119), and it deletes nothing from the sign-in trail (ADR 0154).
+Under Compose the application signs in to PostgreSQL as a role that owns no table. A one-shot service alone holds the owner's credentials, for the migrations. Stolen, the application's account cannot rewrite the change trail, the signatures, or the sign-in trail, or change or remove a value a locked or signed row holds. That takes in the row's links, unless its circuit seals it from its first state, and the seal of a client's row, which goes only with a step on the trail (ADR 0180). It could still add an event or a signature in someone's name, since the application says who acts. Unlocking a row, dropping a table or a link's field, erasing an account, or purging events past a year each leave an event it cannot remove (ADR 0119), and it deletes nothing from the sign-in trail (ADR 0154).
 
 ### A copy of the trails out of the database's reach
 

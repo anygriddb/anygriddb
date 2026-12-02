@@ -164,12 +164,20 @@ describe("a purge of what is linked many to many", () => {
         "locked",
         "submitted",
       ]);
+      // Linked while sealed, as the rows were made sealed: the junction
+      // holds a sealed row's links, which the app gave before the seal.
+      await sql`alter table ${sql.table(junction)} disable trigger user`.execute(
+        tx,
+      );
       for (const [index, left] of lefts.entries()) {
         await sql`
           insert into ${sql.table(junction)} (left_id, right_id)
           values (${left}, ${rights[index]})
         `.execute(tx);
       }
+      await sql`alter table ${sql.table(junction)} enable trigger user`.execute(
+        tx,
+      );
     });
     await trashColumn(db, owner, from, name);
     expect(

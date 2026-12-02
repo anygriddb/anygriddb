@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import {
   AppError,
   buildAddForeignKeyColumn,
-  buildClearLinks,
   buildCreateJunction,
   buildExistingIds,
   buildForeignKeyIndex,
@@ -546,35 +545,26 @@ export async function setLinks(
             typeof row[far] === "string" ? [row[far]] : [],
           );
           const targetIds = change ? changedList(oldIds, change) : listed;
+          // Only what changes is written: a link kept is neither taken out
+          // nor put back, as the database holds a sealed row's links.
+          const kept = new Set(targetIds);
+          const had = new Set(oldIds);
+          const added = [...kept].filter((id) => !had.has(id));
+          const removed = oldIds.filter((id) => !kept.has(id));
           const junction = map.junctions.find(
             (item) => item.junction === relation.junction && item.side === near,
           );
           if (junction) {
-            const kept = new Set(targetIds);
-            const had = new Set(oldIds);
             await changeJunctionSide(
               tx,
               who,
               junction,
               input.rowId,
-              targetIds.filter((id) => !had.has(id)),
-              oldIds.filter((id) => !kept.has(id)),
+              added,
+              removed,
             );
           }
-          // A change touches only what it names, whatever the list's length.
-          const removed = change
-            ? oldIds.filter((id) => change.remove.includes(id))
-            : [];
-          if (!change) {
-            await runRows(
-              tx,
-              buildClearLinks({
-                junction: relation.junction,
-                side: near,
-                id: input.rowId,
-              }),
-            );
-          } else if (removed.length > 0) {
+          if (removed.length > 0) {
             await runRows(
               tx,
               buildRemoveLinks({
@@ -585,15 +575,14 @@ export async function setLinks(
               }),
             );
           }
-          const inserted = change ? change.add : targetIds;
-          if (inserted.length > 0) {
-            const own = inserted.map(() => input.rowId);
+          if (added.length > 0) {
+            const own = added.map(() => input.rowId);
             await runRows(
               tx,
               buildInsertLinks({
                 junction: relation.junction,
-                leftIds: relation.direction === "forward" ? own : inserted,
-                rightIds: relation.direction === "forward" ? inserted : own,
+                leftIds: relation.direction === "forward" ? own : added,
+                rightIds: relation.direction === "forward" ? added : own,
               }),
             );
           }
