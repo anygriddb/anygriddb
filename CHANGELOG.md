@@ -10,6 +10,14 @@ first.
 
 ### Fixed
 
+- A client's table watched for other applications' changes: a row
+  AnyGridDB added was told again as another application's addition, so
+  an automation that adds a row when one is added could start itself
+  again without end; and a change another application made to a row
+  AnyGridDB had just written was not told. A write now reads the watched
+  column again before it commits, or, under SQL Server's Change
+  Tracking, leaves its own context there: a check leaves out only the
+  changes that carry it.
 - A client's source with a read replica: what decides a write, a seal or
   a write's outcome is read from its primary. A replica that had not
   caught up yet sealed a row on the values it held before, missed a

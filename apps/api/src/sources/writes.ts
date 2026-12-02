@@ -28,8 +28,10 @@ import {
   buildSideEnsure,
   buildSideLock,
   buildSideUpsert,
+  buildWatchMarks,
   type CellValue,
   type EngineCatalog,
+  type EngineTable,
   type ExternalValue,
   MAX_READ_LIMIT,
   purgeCutoff,
@@ -37,6 +39,7 @@ import {
   sameCell,
   sameFieldValue,
   type StoredColumn,
+  type WatchColumn,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -65,6 +68,7 @@ import {
   type Statement,
   type WriteBody,
 } from "./pools.js";
+import { watchForWrites } from "./watch.js";
 import { assertWritable, forgetStatuses } from "./statuses.js";
 import { readSettings } from "../settings.js";
 
@@ -423,6 +427,8 @@ async function recordApplied(
     rowId: string;
     row: Record<string, unknown> | null;
     columns?: readonly string[];
+    /** The watched column's value the write left (`readMarks`). */
+    mark?: string | undefined;
   }>,
 ): Promise<void> {
   if (applied.length === 0) return;
@@ -433,7 +439,11 @@ async function recordApplied(
       applied.map((item) => ({
         writeId: item.intent.id,
         step: "applied" as const,
-        detail: { rowId: item.rowId, row: item.row },
+        detail: {
+          rowId: item.rowId,
+          row: item.row,
+          ...(item.mark === undefined ? {} : { mark: item.mark }),
+        },
       })),
     );
     if (context.summary) {
@@ -479,6 +489,46 @@ async function changeRow(
   const done = await change(statement);
   if (done.affected === 0) throw new AppError("source_write_ignored");
   return done;
+}
+
+/**
+ * The table as its writes are built, and the column a check of it reads
+ * (ADR 0031): AnyGridDB's own changes are known for its own there.
+ */
+async function writeTarget(
+  db: Database,
+  context: ExternalWriteContext,
+): Promise<{ table: EngineTable; watched: WatchColumn | null }> {
+  const { column, tracked } = await watchForWrites(db, context.engine);
+  const table = context.engine.table;
+  return {
+    table:
+      tracked && table.external
+        ? { ...table, external: { ...table.external, tracked: true } }
+        : table,
+    watched: column,
+  };
+}
+
+/**
+ * The watched column's value on rows just written, read before the write
+ * commits: a check that finds that value later knows the change for this
+ * write, and one that finds another for a change made after it.
+ */
+async function readMarks(
+  run: Run,
+  table: EngineTable,
+  watched: WatchColumn | null,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const marks = new Map<string, string>();
+  if (!watched) return marks;
+  for (const chunk of chunks(ids)) {
+    for (const row of await run(buildWatchMarks(table, watched, chunk))) {
+      marks.set(String(row.id), String(row.m));
+    }
+  }
+  return marks;
 }
 
 /**
@@ -555,7 +605,7 @@ export async function updateExternalRows(
     ? assertSideWrite(context)
     : assertEnabled(context, "update");
   const columns = storedColumns(context, fields, "update");
-  const table = context.engine.table;
+  const { table, watched } = await writeTarget(db, context);
   // A row whose state does not let these fields change is refused before
   // anything (ADR 0137).
   await assertWritable(db, context.table.id, ids, { fields });
@@ -594,6 +644,7 @@ export async function updateExternalRows(
     side: side.length > 0 ? buildSideUpsert(table, update.rowId, side) : null,
   }));
   const intents: Intent[] = [];
+  let marks: ReadonlyMap<string, string> = new Map();
   const stored = await db.transaction().execute(async (tx) => {
     const kept = await lockEnrichmentValues(tx, context.table.id, keptIds);
     const keptRow = (rowId: string) =>
@@ -671,6 +722,7 @@ export async function updateExternalRows(
             if (side) await change(side);
           }
           await assertRowsStayInRule(run, context.engine, ids, fields);
+          if (!sideOnly) marks = await readMarks(run, table, watched, ids);
           const after = await readRows(context, run, ids, fields);
           assertTextKept(
             context,
@@ -710,6 +762,7 @@ export async function updateExternalRows(
           Object.keys(intent.newValue ?? {}),
         ),
         columns: Object.keys(intent.newValue ?? {}),
+        mark: marks.get(rowId),
       };
     }),
   );
@@ -728,7 +781,7 @@ export async function insertExternalRows(
   if (rows.length === 0) return [];
   const fields = [...new Set(rows.flatMap((values) => Object.keys(values)))];
   const columns = storedColumns(context, fields, "insert");
-  const table = context.engine.table;
+  const { table, watched } = await writeTarget(db, context);
   const mysqlLike =
     table.external?.dialect === "mysql" ||
     table.external?.dialect === "mariadb";
@@ -788,6 +841,7 @@ export async function insertExternalRows(
         }
       }
       await assertRowsStayInRule(run, context.engine, ids, fields);
+      const marks = await readMarks(run, table, watched, ids);
       const read = await readRows(context, run, ids, fields);
       assertTextKept(
         context,
@@ -797,7 +851,7 @@ export async function insertExternalRows(
         })),
         read,
       );
-      return { ids, read };
+      return { ids, read, marks };
     },
   );
   for (let index = 0; index < statements.length; index += 1) {
@@ -822,6 +876,7 @@ export async function insertExternalRows(
         intent,
         rowId,
         row: pick(result.read.get(rowId), fields),
+        mark: result.marks.get(rowId),
       };
     }),
   );
@@ -838,7 +893,7 @@ export async function deleteExternalRows(
   const sourceId = assertEnabled(context, "delete");
   const ids = [...new Set(rowIds)];
   if (ids.length === 0) return [];
-  const table = context.engine.table;
+  const { table } = await writeTarget(db, context);
   await assertWritable(db, context.table.id, ids, { delete: true });
   const statements = ids.map((id) => buildExternalDelete(table, id));
   const intents: Intent[] = [];

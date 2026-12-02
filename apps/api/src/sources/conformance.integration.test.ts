@@ -803,7 +803,7 @@ const SQLSERVER_SETUP = [
   "create table watched (id int primary key, label nvarchar(20), changed datetime2(3) not null default sysutcdatetime())",
   "alter table watched enable change_tracking",
   "insert into watched (id, label) values (1, N'a'), (2, N'b')",
-  "grant select, update on watched to reader",
+  "grant select, insert, update on watched to reader",
   "grant view change tracking on watched to reader",
   // Statuses and seals (ADR 0033): rows AnyGridDB may change, not delete.
   "create table approvals (id int primary key, label nvarchar(20), amount decimal(10,2), due date)",
@@ -959,7 +959,7 @@ async function oracleServer(): Promise<StartedTestContainer> {
       "grant select on teams to reader",
       "grant select, insert, update, delete on ledger to reader",
       "grant select, insert, update, delete on pairs to reader",
-      "grant select, update on watched to reader",
+      "grant select, insert, update on watched to reader",
       "grant select, update on approvals to reader",
       "grant select, update on staff to reader",
     ].flatMap(oracleStatements),
@@ -1145,7 +1145,7 @@ describe("conformance of formulas across engines", () => {
           "grant select, insert, update, delete on erp.ledger to 'reader'@'%'",
           "grant select, insert, update, delete on erp.pairs to 'reader'@'%'",
           "insert into watched (id, label) values (1, 'a'), (2, 'b')",
-          "grant select, update on erp.watched to 'reader'@'%'",
+          "grant select, insert, update on erp.watched to 'reader'@'%'",
           "insert into approvals values (1, 'A1', 10.50, '2026-03-01'), (2, 'A2', 20.00, null)",
           "grant select, update on erp.approvals to 'reader'@'%'",
           "insert into staff values (1, 'Ann', 'sales', 100.00), (2, 'Bob', 'ops', 200.00), (3, 'Cy', 'sales', 300.00), (4, 'Di', 'ops', 400.00)",
@@ -1201,7 +1201,7 @@ describe("conformance of formulas across engines", () => {
       create function touch_watched() returns trigger language plpgsql as $$ begin new.changed = clock_timestamp(); return new; end $$;
       create trigger watched_touch before update on watched for each row execute function touch_watched();
       insert into watched (id, label) values (1, 'a'), (2, 'b');
-      grant select, update on watched to conformance_reader;
+      grant select, insert, update on watched to conformance_reader;
       create table approvals (id int primary key, label varchar(20), amount numeric(10,2), due date);
       insert into approvals values (1, 'A1', 10.50, '2026-03-01'), (2, 'A2', 20.00, null);
       grant select, update on approvals to conformance_reader;
@@ -2555,7 +2555,7 @@ describe("conformance of formulas across engines", () => {
       await setTableWrites(deps, actorId, {
         tableId,
         update: true,
-        insert: false,
+        insert: true,
         delete: false,
       });
       // SQL Server tells by Change Tracking; the others by their column.
@@ -2572,6 +2572,7 @@ describe("conformance of formulas across engines", () => {
             },
       );
       const trace: unknown[] = [];
+      published.length = 0;
       // The first check takes its bearings: nothing there is a change.
       trace.push(await runWatch(watchDeps, tableId), told());
       published.length = 0;
@@ -2616,6 +2617,36 @@ describe("conformance of formulas across engines", () => {
       published.length = 0;
       await runWatch(watchDeps, tableId);
       trace.push(told());
+      // Nor does a row AnyGridDB added.
+      await createRows(
+        services,
+        scope,
+        [{ values: { [columnOf(scope.engine, "id")]: "5", [label]: "added" } }],
+        { source: "web" },
+      );
+      published.length = 0;
+      await runWatch(watchDeps, tableId);
+      trace.push(told());
+      // A change another application makes after AnyGridDB's own is told.
+      // MySQL's column keeps milliseconds: the two must not share one.
+      const later =
+        engine === "mysql" || engine === "mariadb"
+          ? ", changed = changed + interval 1 second"
+          : "";
+      await updateRows(
+        services,
+        scope,
+        [{ rowId: "1", values: { [label]: "own again" } }],
+        { source: "web" },
+      );
+      await outside(
+        engine,
+        `update watched set label = 'theirs'${later} where id = 1`,
+      );
+      published.length = 0;
+      await runWatch(watchDeps, tableId);
+      trace.push(told());
+      await outside(engine, "delete from watched where id = 5");
       traces.set(engine, trace);
     }
     const byColumn = [
@@ -2630,6 +2661,8 @@ describe("conformance of formulas across engines", () => {
       { changes: 2, errorCode: null },
       [],
       [],
+      [],
+      [["update", ["1"]]],
     ];
     for (const engine of ["postgres", "mysql", "mariadb", "oracle"] as const) {
       expect(traces.get(engine), engine).toEqual(byColumn);
@@ -2646,6 +2679,8 @@ describe("conformance of formulas across engines", () => {
       { changes: 3, errorCode: null },
       [],
       [],
+      [],
+      [["update", ["1"]]],
     ]);
   }, 300_000);
 

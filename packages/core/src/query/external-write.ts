@@ -177,8 +177,22 @@ function keyMatch(
     .join(" and ");
 }
 
+/**
+ * What AnyGridDB's own writes leave in SQL Server's Change Tracking, as
+ * the context of their changes: `anygriddb` in bytes.
+ */
+export const CHANGE_CONTEXT = "0x616e79677269646462";
+
+/** A client's statement, marked as AnyGridDB's where Change Tracking watches it. */
+function marked(table: EngineTable, statement: string): string {
+  const { dialect, tracked } = external(table);
+  return dialect === "sqlserver" && tracked === true
+    ? `with change_tracking_context (${CHANGE_CONTEXT}) ${statement}`
+    : statement;
+}
+
 /** Rows by their ids: `"k" in (…)` for one key column, else each key. */
-function rowsMatch(
+export function rowsMatch(
   table: EngineTable,
   ids: readonly string[],
   params: SqlParams,
@@ -420,7 +434,10 @@ export function buildExternalUpdate(
   if (set.length === 0) throw new AppError("no_columns");
   const where = keyMatch(table, keyValues(table, id), params);
   return {
-    text: `update ${tableSql(table)} set ${set.map((item) => `${item.name} = ${item.sql}`).join(", ")} where ${where}`,
+    text: marked(
+      table,
+      `update ${tableSql(table)} set ${set.map((item) => `${item.name} = ${item.sql}`).join(", ")} where ${where}`,
+    ),
     values: params.values,
   };
 }
@@ -432,7 +449,7 @@ export function buildExternalDelete(
   const params = new SqlParams();
   const where = keyMatch(table, keyValues(table, id), params);
   return {
-    text: `delete from ${tableSql(table)} where ${where}`,
+    text: marked(table, `delete from ${tableSql(table)} where ${where}`),
     values: params.values,
   };
 }
@@ -485,7 +502,7 @@ export function buildExternalInsert(
     });
     const id = d.keyId(columns.map((column) => `a."${column.alias}"`));
     return {
-      text: `declare @ag table (${columns.map((column) => `"${column.alias}" ${column.type}`).join(", ")}); ${into} output ${columns.map((column) => `inserted.${quoteExternalIdent(column.name)}`).join(", ")} into @ag${rows}; select ${id} as "id" from @ag a`,
+      text: `declare @ag table (${columns.map((column) => `"${column.alias}" ${column.type}`).join(", ")}); ${marked(table, `${into} output ${columns.map((column) => `inserted.${quoteExternalIdent(column.name)}`).join(", ")} into @ag${rows}`)}; select ${id} as "id" from @ag a`,
       values: params.values,
     };
   }

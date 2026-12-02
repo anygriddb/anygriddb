@@ -13,7 +13,9 @@
  * A check moves its cursor and queues its events in one transaction of
  * AnyGridDB's database, guarded by a version: two checks of one table
  * never both count. A row AnyGridDB itself wrote meanwhile already sent
- * its events, and is left out.
+ * its events, and is left out: its write read the row's column again
+ * before it committed, or left its mark in Change Tracking. A change made
+ * after it is told.
  */
 import {
   AppError,
@@ -37,6 +39,7 @@ import { loadEngine, sourceDialect } from "../data/engine.js";
 import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
 import type { Bus } from "../realtime/bus.js";
 import { publishRows } from "../realtime/channels.js";
+import { sql } from "kysely";
 import { sourcePools, type Run } from "./pools.js";
 import { namedSourceTables, type SourceDeps } from "./sources.js";
 import { checkSeals, type SealDeps } from "./statuses.js";
@@ -66,7 +69,14 @@ type WatchInput = {
   intervalSeconds: number;
 };
 
-type Change = { op: "insert" | "update" | "delete"; id: string };
+type Change = {
+  op: "insert" | "update" | "delete";
+  id: string;
+  /** The column's value the check read, for a column's check. */
+  mark?: string;
+  /** Change Tracking says AnyGridDB made the row's last change. */
+  own?: boolean;
+};
 
 /** Where a check of a column stands. */
 type ColumnCursor = {
@@ -346,21 +356,25 @@ async function checkColumn(
       ? { ...stored.seen }
       : {};
   let top = stored.top;
-  const changed = (id: string) => {
-    changes.push({ op: pastTop(id, stored.top) ? "insert" : "update", id });
+  const changed = (id: string, mark: string) => {
+    changes.push({
+      op: pastTop(id, stored.top) ? "insert" : "update",
+      id,
+      mark,
+    });
   };
   for (const row of late ?? []) {
     const id = String(row.id);
     const value = String(row.m);
     seen[id] = value;
-    if (stored.seen[id] !== value && told[id] !== value) changed(id);
+    if (stored.seen[id] !== value && told[id] !== value) changed(id, value);
   }
   for (const row of page) {
     const id = String(row.id);
     const value = String(row.m);
     seen[id] = value;
     // A row told while it was dated ahead, which the clock has reached.
-    if (told[id] !== value) changed(id);
+    if (told[id] !== value) changed(id, value);
     top = higher(top, id);
   }
   let future = told;
@@ -371,7 +385,7 @@ async function checkColumn(
     far = ahead.far;
     for (const [id, value] of Object.entries(future)) {
       // Past a repaired cursor, these rows were already read once.
-      if (!repaired && told[id] !== value) changed(id);
+      if (!repaired && told[id] !== value) changed(id, value);
       top = higher(top, id);
     }
   }
@@ -430,6 +444,7 @@ async function checkChangeTracking(
   const changes = rows.map((row): Change => ({
     op: row.op === "I" ? "insert" : row.op === "D" ? "delete" : "update",
     id: String(row.id),
+    own: Number(row.own) === 1,
   }));
   return {
     cursor:
@@ -451,10 +466,13 @@ function unique(changes: readonly Change[]): Change[] {
   const byId = new Map<string, Change>();
   for (const change of changes) {
     const before = byId.get(change.id);
-    // Added then changed within one check is still an addition.
+    // Added then changed within one check is still an addition, as the
+    // row now stands.
     byId.set(
       change.id,
-      before?.op === "insert" && change.op === "update" ? before : change,
+      before?.op === "insert" && change.op === "update"
+        ? { ...change, op: "insert" }
+        : change,
     );
   }
   return [...byId.values()];
@@ -523,20 +541,9 @@ export async function runWatch(
   let result: CheckResult<ColumnCursor | VersionCursor>;
   try {
     const { engine } = await loadEngine(deps.db, tableId, () => true);
-    const physical =
-      watch.method === "column"
-        ? engine.table.columns.find(
-            (item) => item.physical?.name === watch.columnName,
-          )?.physical
-        : undefined;
-    const column: WatchColumn | null =
+    const column =
       watch.method === "column" && watch.columnName
-        ? {
-            name: watch.columnName,
-            type:
-              physical?.type ??
-              (await columnType(deps.db, tableId, watch.columnName)),
-          }
+        ? await watchColumnOf(deps.db, engine, watch.columnName)
         : null;
     result = await sourcePools().read<
       CheckResult<ColumnCursor | VersionCursor>
@@ -565,20 +572,15 @@ export async function runWatch(
   const since = new Date(
     (watch.checkedAt ?? started).getTime() - OWN_WRITES_MARGIN_MS,
   );
-  const ids = result.changes.map((change) => change.id);
-  const own = new Set<string>();
-  for (let start = 0; start < ids.length; start += 500) {
-    const chunk = ids.slice(start, start + 500);
-    const written = await deps.db
-      .selectFrom("externalWrites")
-      .select("rowId")
-      .where("tableId", "=", tableId)
-      .where("requestedAt", ">=", since)
-      .where("rowId", "in", chunk)
-      .execute();
-    for (const row of written) if (row.rowId) own.add(row.rowId);
-  }
-  const changes = result.changes.filter((change) => !own.has(change.id));
+  const marks = await writtenMarks(
+    deps.db,
+    tableId,
+    since,
+    result.changes
+      .filter((change) => change.own === undefined)
+      .map((change) => change.id),
+  );
+  const changes = result.changes.filter((change) => !isOwn(change, marks));
 
   const counted = await deps.db.transaction().execute(async (tx) => {
     const moved = await tx
@@ -634,6 +636,96 @@ export async function runWatch(
     }
   }
   return result.more ? CATCH_UP_SECONDS : interval;
+}
+
+/**
+ * What AnyGridDB's writes since `since` left on these rows: the column's
+ * value each read again, or null where it kept none (a write still under
+ * way, or one from before the marks were kept).
+ */
+async function writtenMarks(
+  db: Database,
+  tableId: string,
+  since: Date,
+  ids: readonly string[],
+): Promise<Map<string, Set<string | null>>> {
+  const found = new Map<string, Set<string | null>>();
+  // An added row has its id in the step that applied it only.
+  const rowId = sql<string>`coalesce(w.row_id, a.detail ->> 'rowId')`;
+  for (let start = 0; start < ids.length; start += 500) {
+    const chunk = ids.slice(start, start + 500);
+    const written = await db
+      .selectFrom("externalWrites as w")
+      .leftJoin("externalWriteSteps as a", (join) =>
+        join.onRef("a.writeId", "=", "w.id").on("a.step", "=", "applied"),
+      )
+      .select([
+        rowId.as("rowId"),
+        sql<string | null>`a.detail ->> 'mark'`.as("mark"),
+      ])
+      .where("w.tableId", "=", tableId)
+      .where("w.requestedAt", ">=", since)
+      .where(rowId, "in", chunk)
+      .execute();
+    for (const row of written) {
+      const kept = found.get(row.rowId) ?? new Set<string | null>();
+      kept.add(row.mark);
+      found.set(row.rowId, kept);
+    }
+  }
+  return found;
+}
+
+/** A change AnyGridDB made: by Change Tracking's word, or by the mark its write read. */
+function isOwn(
+  change: Change,
+  marks: ReadonlyMap<string, ReadonlySet<string | null>>,
+): boolean {
+  if (change.own !== undefined) return change.own;
+  const kept = marks.get(change.id);
+  if (!kept) return false;
+  return kept.has(null) || (change.mark !== undefined && kept.has(change.mark));
+}
+
+/** The column a table is watched by, in its declared type. */
+async function watchColumnOf(
+  db: Database,
+  engine: EngineCatalog,
+  name: string,
+): Promise<WatchColumn> {
+  const physical = engine.table.columns.find(
+    (item) => item.physical?.name === name,
+  )?.physical;
+  return {
+    name,
+    type: physical?.type ?? (await columnType(db, engine.table.id, name)),
+  };
+}
+
+/**
+ * How a write to a client's table leaves its mark for the checks that
+ * watch it: the column they read, which the write reads again before it
+ * commits, or Change Tracking, which keeps the write's context.
+ */
+export async function watchForWrites(
+  db: Database,
+  engine: EngineCatalog,
+): Promise<{ column: WatchColumn | null; tracked: boolean }> {
+  const watch = await db
+    .selectFrom("externalWatches")
+    .select(["method", "columnName"])
+    .where("tableId", "=", engine.table.id)
+    .executeTakeFirst();
+  if (watch?.method === "change_tracking") {
+    return { column: null, tracked: true };
+  }
+  return {
+    column:
+      watch?.method === "column" && watch.columnName
+        ? await watchColumnOf(db, engine, watch.columnName)
+        : null,
+    tracked: false,
+  };
 }
 
 async function columnType(

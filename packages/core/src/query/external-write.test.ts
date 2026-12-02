@@ -32,12 +32,20 @@ function table(
   dialect: DialectName,
   key: string[],
   columns: StoredColumn[],
+  tracked?: boolean,
 ): EngineTable {
   return {
     id: "t",
     storage: "external",
     physicalName: "x_t",
-    external: { sourceId: "s", dialect, schema: "app", name: "lines", key },
+    external: {
+      sourceId: "s",
+      dialect,
+      schema: "app",
+      name: "lines",
+      key,
+      ...(tracked === undefined ? {} : { tracked }),
+    },
     columns,
   };
 }
@@ -218,6 +226,31 @@ describe("external statements", () => {
       text: `delete from "app"."lines" where "a" = $1 and "b" = $2`,
       values: ["1", "2"],
     });
+  });
+
+  it("marks AnyGridDB's writes where SQL Server's Change Tracking watches the table", () => {
+    const label = column("label", "text", "nvarchar(20)");
+    const watched = table("sqlserver", ["id"], [id, label]);
+    const tracked = table("sqlserver", ["id"], [id, label], true);
+    const context = "with change_tracking_context (0x616e79677269646462) ";
+    const statements = (target: EngineTable) => [
+      buildExternalUpdate(target, "1", [{ column: label, value: "a" }]).text,
+      buildExternalDelete(target, "1").text,
+      buildExternalInsert(target, [{ column: label, value: "a" }]).text,
+    ];
+    const [update, remove, insert] = statements(tracked);
+    expect(update?.startsWith(`${context}update `)).toBe(true);
+    expect(remove?.startsWith(`${context}delete `)).toBe(true);
+    // The context goes right before the insert, inside its batch.
+    expect(insert).toContain(`; ${context}insert into "app"."lines"`);
+    for (const text of statements(watched)) {
+      expect(text).not.toContain("change_tracking_context");
+    }
+    // Only SQL Server keeps one.
+    expect(
+      buildExternalDelete(table("postgres", ["id"], [id, label], true), "1")
+        .text,
+    ).toBe(`delete from "app"."lines" where "id" = $1`);
   });
 });
 

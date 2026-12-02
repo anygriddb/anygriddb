@@ -82,6 +82,11 @@ export type ExternalRelation = {
    * the client's table gave it, kept in `ag_id`.
    */
   synced?: boolean;
+  /**
+   * SQL Server's Change Tracking watches it (ADR 0031): AnyGridDB's own
+   * writes leave their mark there, so a check tells only the others'.
+   */
+  tracked?: boolean;
 };
 
 export type EngineTable = {

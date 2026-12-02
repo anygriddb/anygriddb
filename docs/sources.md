@@ -208,7 +208,10 @@ grant view definition on dbo.orders to anygriddb;
 ## Changes made elsewhere
 
 Per-table watch (ADR 0031) → grids + webhooks/automations (`source:
-external`). Needs PK. AnyGridDB's own writes not double-told.
+external`). Needs PK. AnyGridDB's own writes are not told again: each
+reads the change column back before it commits, and under Change
+Tracking its statements carry the context `0x616e79677269646462`
+(`anygriddb`). A change made after one of them is told.
 
 - **Change column**: `updated_at` or SQL Server `rowversion` (index it).
   Sees add/change, not delete.
