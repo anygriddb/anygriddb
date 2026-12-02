@@ -21,6 +21,7 @@ import { localFolder } from "../files/local-folder.js";
 import { listGroupRoles, setGroupRole } from "../scim/groups.js";
 import { readSettings } from "../settings.js";
 import { importBaseSnapshot, writeBaseSnapshot } from "./base-snapshot.js";
+import { groupsIn } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { recordExport } from "./export-audit.js";
@@ -226,10 +227,10 @@ export async function makeRestorePoint(
  * Reads a restore point back into a new base, named after the base it was
  * made of: its rows with their dates, authors, and status (a signed row
  * comes back locked, without its signature), links, files, and views, and
- * the access its members had then, roles and rules, for those still in the
- * base now. The base's groups get the role they have on it now: a snapshot
- * keeps no group. A file of the point that was damaged since is left out
- * and counted, so that the rest of the base can still be had.
+ * the access its members and groups had then, roles and rules, for those
+ * still in the base now (ADR 0181). A file of the point that was damaged
+ * since is left out and counted, so that the rest of the base can still be
+ * had.
  */
 export async function restoreFromPoint(
   deps: {
@@ -266,7 +267,8 @@ export async function restoreFromPoint(
       .where(liveBase())
       .executeTakeFirst();
     const stillIn = await baseCollaboratorIds(db, point.baseId);
-    // A point keeps its groups' roles as they were (ADR 0117); one made
+    const groupsStillIn = await groupsIn(db, point.baseId);
+    // A point keeps its groups' roles as they were (ADR 0181); one made
     // before it kept them gives back the base's groups as they are now.
     const groups =
       opened.snapshot.groups === undefined
@@ -281,6 +283,7 @@ export async function restoreFromPoint(
       keepRowState: true,
       restoreMembers: true,
       keepAccounts: stillIn,
+      keepGroups: groupsStillIn,
       beforeRows: async (baseId) => {
         for (const group of groups) {
           await setGroupRole(db, input.userId, {

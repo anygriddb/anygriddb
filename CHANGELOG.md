@@ -76,6 +76,11 @@ first.
   seal changes only with its step on the trail. **If that account may have
   been used by someone else, compare sealed rows' links and clients' seals
   with their history.**
+- A restore point gives a group back its role of then only if the group
+  is still in the base, as it does for people (ADR 0181). A group taken
+  out of the base after the point got its role, and the rows of then,
+  back on the restored base. **Look at the groups of bases restored from a
+  point.**
 - An automation that runs when a row is deleted gives nothing its author
   could not read: not a field hidden from them, or shown to them on some
   rows only. It does nothing for an author held to some rows, since a

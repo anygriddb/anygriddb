@@ -497,8 +497,8 @@ msgstr "{0, plural, one {# point} other {# points}}"
 
 #. placeholder {0}: report.groupsLeft ?? 0
 #: lib/snapshot-report.ts
-msgid "{0, plural, one {# role of a group deleted since, or of a role that changed, left out} other {# roles of groups deleted since, or of roles that changed, left out}}"
-msgstr "{0, plural, one {# role of a group deleted since, or of a role that changed, left out} other {# roles of groups deleted since, or of roles that changed, left out}}"
+msgid "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
+msgstr "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
 
 #. placeholder {0}: rowIds.length
 #: components/table/use-row-writes.ts

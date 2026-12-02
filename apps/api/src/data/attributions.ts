@@ -234,15 +234,10 @@ export async function holdersOf(
   ];
 }
 
-/** Everyone who holds a role on a base or one of its tables, theirs or a group's. */
-export async function reachersOf(
-  db: Pick<Database, "selectFrom">,
-  baseId: string,
-): Promise<Set<string>> {
-  const rows = await db
+/** The roles on a base or one of its tables that have not ended. */
+function rolesInBase(db: Pick<Database, "selectFrom">, baseId: string) {
+  return db
     .selectFrom("attributions as a")
-    .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
-    .select(sql<string | null>`coalesce(a.user_id, gm.user_id)`.as("userId"))
     .where((eb) =>
       eb.or([
         eb.and([eb("a.scope", "=", "base"), eb("a.scopeId", "=", baseId)]),
@@ -259,9 +254,34 @@ export async function reachersOf(
         ]),
       ]),
     )
-    .where(liveAttribution)
+    .where(liveAttribution);
+}
+
+/** Everyone who holds a role on a base or one of its tables, theirs or a group's. */
+export async function reachersOf(
+  db: Pick<Database, "selectFrom">,
+  baseId: string,
+): Promise<Set<string>> {
+  const rows = await rolesInBase(db, baseId)
+    .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
+    .select(sql<string | null>`coalesce(a.user_id, gm.user_id)`.as("userId"))
     .execute();
   return new Set(
     rows.flatMap((row) => (row.userId === null ? [] : [row.userId])),
+  );
+}
+
+/** The groups that hold a role on a base or one of its tables. */
+export async function groupsIn(
+  db: Pick<Database, "selectFrom">,
+  baseId: string,
+): Promise<Set<string>> {
+  const rows = await rolesInBase(db, baseId)
+    .select("a.groupId")
+    .where("a.groupId", "is not", null)
+    .distinct()
+    .execute();
+  return new Set(
+    rows.flatMap((row) => (row.groupId === null ? [] : [row.groupId])),
   );
 }

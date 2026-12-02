@@ -1,6 +1,6 @@
 # 0077 — Restore points: a base kept on the instance, restored beside it
 
-- Status: Accepted; amended by 0108, 0117
+- Status: Accepted; amended by 0108, 0117, 0181
 - Date: 2026-11-14
 - Relates to: 0039 (files and people in snapshots), 0076 (snapshot rows as
   lines), 0069 (the change trail kept for a time)
@@ -42,7 +42,8 @@ member who did not see a field in the base saw it in the copy
   and rules on each table, if they are still in the base now, directly or
   through a group; the others are left out, and the job's report says how
   many. The base's groups get the role they have on it now: a snapshot
-  keeps no group, which belongs to the instance. People in Collaborator
+  keeps no group, which belongs to the instance (superseded: a point keeps
+  its groups' roles, given back to those still in the base, ADR 0181). People in Collaborator
   fields stay where they are members of the new base.
 - **Snapshots carry each person's access to a table.** A snapshot with
   data now keeps, for each table, each person's own role there and their

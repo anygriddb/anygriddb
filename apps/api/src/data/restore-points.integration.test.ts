@@ -295,7 +295,7 @@ describe("restore points", () => {
     expect(restored.report.widgetsLeft).toBe(0);
   });
 
-  it("gives groups back their roles as the point kept them, on the base and on a table with its rule", async () => {
+  it("gives the groups still in the base their roles as the point kept them, on the base and on a table with its rule", async () => {
     const clients = await db
       .selectFrom("dataTables")
       .select("id")
@@ -355,11 +355,10 @@ describe("restore points", () => {
       },
       { userId: owner, restorePointId: made.id },
     );
-    // As the point kept them: Sales on the base, Payroll on the table
-    // with its rule; Temps is gone, and the report says so.
-    expect(await listGroupRoles(db, restored.baseId)).toMatchObject([
-      { groupId, role: "viewer" },
-    ]);
+    // As the point kept them, for whom is still in the base: Payroll on
+    // the table with its rule. Sales left the base and Temps is gone: the
+    // report says so, and neither gets the rows of then.
+    expect(await listGroupRoles(db, restored.baseId)).toEqual([]);
     const table = await db
       .selectFrom("dataTables")
       .select("id")
@@ -370,17 +369,28 @@ describe("restore points", () => {
       rowFilter: acme,
       columns: [],
     });
-    expect(restored.report.groupsLeft).toBe(1);
-    // Only Sales holds the restored base: Temps came back nowhere.
+    expect(restored.report.groupsLeft).toBe(2);
+    // Only Payroll holds the restored base, on its table.
+    const tables = db
+      .selectFrom("dataTables")
+      .select("id")
+      .where("baseId", "=", restored.baseId);
     expect(
       await db
         .selectFrom("attributions")
-        .select("groupId")
-        .where("scope", "=", "base")
-        .where("scopeId", "=", restored.baseId)
+        .select(["groupId", "scope"])
         .where("groupId", "is not", null)
+        .where((eb) =>
+          eb.or([
+            eb.and([
+              eb("scope", "=", "base"),
+              eb("scopeId", "=", restored.baseId),
+            ]),
+            eb.and([eb("scope", "=", "table"), eb("scopeId", "in", tables)]),
+          ]),
+        )
         .execute(),
-    ).toEqual([{ groupId }]);
+    ).toEqual([{ groupId: payroll, scope: "table" }]);
   });
 
   it("refuses one more past the most a base keeps, two asked at once included", async () => {

@@ -1399,6 +1399,8 @@ type Restoring = {
   accounts: ReadonlyMap<string, string>;
   /** Only these accounts, when given: the others are counted as left. */
   keep?: ReadonlySet<string>;
+  /** Only these groups, when given: the others are counted as left. */
+  keepGroups?: ReadonlySet<string>;
   /** The made roles here the snapshot names, by name and acts. */
   made: ReadonlyMap<string, string>;
   /** Addresses whose made role, on the base or a table, has no match here. */
@@ -1472,9 +1474,10 @@ async function restoreMembers(
 }
 
 /**
- * Gives a restore point's groups back their roles, as the point kept them
- * (ADR 0117): on the new base, and on each new table with its rules. A
- * group gone since, or a role no longer here, is left out and counted.
+ * Gives a restore point's groups back their roles, as the point kept them:
+ * on the new base, and on each new table with its rules. A group gone
+ * since, or no longer in the base (ADR 0181), or a role no longer here, is
+ * left out and counted.
  */
 async function restoreGroups(
   db: Database,
@@ -1518,7 +1521,9 @@ async function restoreGroups(
   const given = named.flatMap((item) => {
     const role = givenBack(item.role, restoring.made);
     const endsAt = endOf(item.until);
-    if (!role || !here.has(item.group) || endsAt === "ended") return [];
+    const gone =
+      !here.has(item.group) || restoring.keepGroups?.has(item.group) === false;
+    if (!role || gone || endsAt === "ended") return [];
     return [
       {
         groupId: item.group,
@@ -1929,6 +1934,8 @@ type ImportOptions = {
   restoreMembers?: boolean;
   /** Only these accounts get theirs back; the others are counted as left. */
   keepAccounts?: ReadonlySet<string>;
+  /** Only these groups get theirs back; the others are counted as left. */
+  keepGroups?: ReadonlySet<string>;
   /** Runs once the base and its tables exist, before their first row. */
   beforeRows?: (baseId: string) => Promise<void>;
   /** An archive's file by its id, checked; none for a JSON snapshot. */
@@ -2079,6 +2086,7 @@ export async function importBaseSnapshot(
             ),
           ]),
           ...(input.keepAccounts ? { keep: input.keepAccounts } : {}),
+          ...(input.keepGroups ? { keepGroups: input.keepGroups } : {}),
           ...(await madeRolesOf(db, parsed)),
         }
       : undefined;
