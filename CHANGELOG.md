@@ -26,6 +26,12 @@ first.
   reading the table no longer fails with an internal error
   (PostgreSQL comparing uuid to text). The filter compiles the link as
   the page does: JSON of id and label.
+- An application renewing a person's grant past the longest the instance
+  lets a token live got a new token that every request then refused. A
+  grant now lives that long from the person's consent, renewals included:
+  a renewal ends there at the latest and says so in `expires_in`, and
+  past it `/oauth/token` answers `invalid_grant`, for the application to
+  ask the person again.
 - Reading a table with many lookups, rollups or formulas over them no
   longer spends seconds in PostgreSQL's JIT for milliseconds of work,
   past the app's read timeout. The application pool turns JIT off on

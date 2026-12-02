@@ -81,7 +81,10 @@ curl https://grid.example.org/oauth/token -u 'agc_…:ags_…' \
 ```
 
 answers a new pair; the earlier access token and refresh token stop
-working. A refresh token lives ninety days and works once.
+working. A refresh token lives ninety days and works once. A grant lives,
+renewals included, the longest the instance lets a token live, counted
+from the person's consent: a renewal ends there at the latest, and
+`expires_in` says when; past it, the application asks the person again.
 
 ```sh
 curl https://grid.example.org/oauth/revoke -u 'agc_…:ags_…' -d token=agr_…
@@ -96,13 +99,13 @@ nothing from theirs. Past that, they answer 429.
 
 ## Refusals
 
-| Answer                       | When                                                                                                |
-| ---------------------------- | --------------------------------------------------------------------------------------------------- |
-| 401 `invalid_client`         | The id or the secret is wrong, or the application was revoked                                       |
-| 400 `invalid_grant`          | The code or the refresh token is wrong, used, expired, or was given for another address or verifier |
-| 400 `invalid_request`        | The secret was sent in the header and in the body                                                   |
-| 400 `unsupported_grant_type` | Any grant but the two above                                                                         |
-| 429                          | More than 120 requests a minute from one address                                                    |
+| Answer                       | When                                                                                                                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401 `invalid_client`         | The id or the secret is wrong, or the application was revoked                                                                                                          |
+| 400 `invalid_grant`          | The code or the refresh token is wrong, used, expired, or was given for another address or verifier; or the grant has lived the longest the instance lets a token live |
+| 400 `invalid_request`        | The secret was sent in the header and in the body                                                                                                                      |
+| 400 `unsupported_grant_type` | Any grant but the two above                                                                                                                                            |
+| 429                          | More than 120 requests a minute from one address                                                                                                                       |
 
 The person finds the grant among their tokens (Account settings), named
 after the application, and revokes it there. An administrator who
