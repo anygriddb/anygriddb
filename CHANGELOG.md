@@ -76,6 +76,13 @@ first.
   seal changes only with its step on the trail. **If that account may have
   been used by someone else, compare sealed rows' links and clients' seals
   with their history.**
+- A write to a client's table no longer holds a connection to AnyGridDB's
+  database while the client's database works on it (ADR 0182). As many
+  writes at once as the pool has connections stopped the instance for
+  half a minute, and a write left waiting more than a minute was
+  reported failed after the client's row had changed. A write that
+  changes a field kept in AnyGridDB's database and one of the client's
+  is now refused if another write changed that field meanwhile.
 - A restore point gives a group back its role of then only if the group
   is still in the base, as it does for people (ADR 0181). A group taken
   out of the base after the point got its role, and the rows of then,
