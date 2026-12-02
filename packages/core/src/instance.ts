@@ -517,7 +517,8 @@ export type InstanceSettingsPatch = z.infer<typeof instanceSettingsPatchSchema>;
 /**
  * The settings a token of the administration API may change (ADR 0086):
  * what an operator's script has cause to, and nothing that decides who
- * gets in, what an account may do, or what the instance says of itself.
+ * gets in, what an account may do, what the instance says of itself, or
+ * whom its people's browsers tell where they look (the map's tiles).
  * Those ask their author for the proof on screen, which a token cannot
  * give. A list of what is allowed, so that a setting added later is not a
  * token's until someone decides it is.
@@ -533,8 +534,6 @@ export const API_SETTING_KEYS = [
   "alertCertificateDays",
   "alertSources",
   "alertFailures",
-  "mapTileUrl",
-  "mapTileCredit",
 ] as const satisfies ReadonlyArray<keyof InstanceSettingsPatch>;
 
 export const apiSettingsPatchSchema = instanceSettingsPatchSchema

@@ -721,8 +721,9 @@ curl -sS -X PATCH https://<address>/api/v1/admin/settings \
 Token dies with maker's admin role; trails under their name. Cannot do
 proof-guarded acts; new accounts are never admins / have no base role.
 Writable settings: `maintenance`, `banner`, `defaultLocale`,
-`attachmentMaxBytes`, `releaseCheck`, alert thresholds, map tiles. Env-held
-settings refused. Base/API/SCIM tokens and sessions do not open this API.
+`attachmentMaxBytes`, `releaseCheck`, alert thresholds. Not the map's tile
+server: it learns which places people look at, and is set on screen.
+Env-held settings refused. Base/API/SCIM tokens and sessions do not open this API.
 Rate limit 600/min/address.
 
 ## Several API processes

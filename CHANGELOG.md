@@ -27,6 +27,11 @@ first.
   **Look at the public links, calendars and webhooks of people who hold
   a role without the export beside one with it.** Nothing changes for
   someone whose roles all export.
+- **A token of the administration API no longer changes the map's tile
+  server or its credit:** the server every map asks learns which places
+  the instance's people look at, and a token gives no proof. A script
+  that sets them is answered `admin_token_setting`: set them in
+  Administration.
 
 ### Fixed
 

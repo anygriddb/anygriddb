@@ -587,6 +587,8 @@ describe("the administration API", () => {
       ["publicLinks", true],
       ["instanceName", "Other"],
       ["signInMessage", "Call this number"],
+      ["mapTileUrl", "https://tiles.example.org/{z}/{x}/{y}.png"],
+      ["mapTileCredit", "Example tiles"],
     ] as const) {
       const refused = await call("PATCH", "/settings", settings, {
         banner: "Changed with it",
