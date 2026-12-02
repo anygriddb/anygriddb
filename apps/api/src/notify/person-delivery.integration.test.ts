@@ -181,6 +181,50 @@ describe("a person's notices", () => {
     );
   });
 
+  it("tells a disabled account nothing, by any channel", async () => {
+    const away = `away-${suffix}@example.org`;
+    const awayId = await signUpProved(browser(), db, {
+      email: away,
+      displayName: "Ada Away",
+      password: PASSWORD,
+    });
+    await savePreference(db, awayId, "mention", ["in_app", "email_immediate"]);
+    const told = async () => {
+      await deliverPersonNotices(deps, [
+        {
+          userId: awayId,
+          event: "mention",
+          bellKind: "mention",
+          data: { table: "Dossiers" },
+          link: `${env.PUBLIC_URL}/t/x`,
+        },
+      ]);
+      const bell = await db
+        .selectFrom("notifications")
+        .select((eb) => eb.fn.countAll<string>().as("n"))
+        .where("userId", "=", awayId)
+        .executeTakeFirstOrThrow();
+      return {
+        bell: Number(bell.n),
+        mail: smtp.received.filter((mail) => mail.to.includes(away)).length,
+      };
+    };
+    await db
+      .updateTable("users")
+      .set({ disabledAt: new Date(), disabledReason: "admin" })
+      .where("id", "=", awayId)
+      .execute();
+    expect(await told()).toEqual({ bell: 0, mail: 0 });
+    // Enabled again, the same notice reaches them.
+    await db
+      .updateTable("users")
+      .set({ disabledAt: null, disabledReason: null })
+      .where("id", "=", awayId)
+      .execute();
+    expect(await told()).toEqual({ bell: 1, mail: 1 });
+    expect(mailText(await smtp.next(away))).toContain("Dossiers");
+  });
+
   it("refuses a link it did not sign", async () => {
     const answer = await stranger.call().notifications.unsubscribe({
       token: `${"a".repeat(30)}~${"b".repeat(43)}`,
