@@ -10,7 +10,7 @@ import { purgeSourceLoad } from "../source-load.js";
 import { purgeUsageDaily, snapshotUsage } from "../usage-stats.js";
 import type { RowEvent } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import type { Task, TaskList } from "graphile-worker";
+import type { CronItem, Task, TaskList } from "graphile-worker";
 import { type Declaration, runDeclared } from "../access/declaration.js";
 import type { Bus } from "../realtime/bus.js";
 import { z } from "zod";
@@ -293,6 +293,34 @@ export async function eachStep(
   }
   if (failed.length > 0) throw new Error(`Failed: ${failed.join(", ")}`);
 }
+
+/**
+ * What the instance does for itself rather than for a base: its alerts,
+ * the copy of its trails to collectors, its purges, and the mail it sends
+ * of its own. A base's automations, webhooks and copies can take every
+ * worker of theirs for as long as they run; these wait for none of them.
+ */
+export const INSTANCE_TASKS: ReadonlySet<string> = new Set<string>([
+  TASKS.alerts,
+  TASKS.trailShip,
+  TASKS.siemEvent,
+  TASKS.syslogEvent,
+  TASKS.jobsRecover,
+  TASKS.deliverySweep,
+  TASKS.purge,
+  TASKS.auditPurge,
+  TASKS.trashPurge,
+  TASKS.fileSweep,
+  TASKS.operatorMail,
+  TASKS.accountWelcome,
+  TASKS.notificationDigestDaily,
+  TASKS.notificationDigestWeekly,
+  TASKS.releaseCheck,
+  TASKS.usageSnapshot,
+]);
+
+/** Two at once: an alert waits for no purge. */
+const INSTANCE_CONCURRENCY = 2;
 
 export function taskGroups(deps: TaskDeps): WorkerGroup[] {
   async function mailSmtp() {
@@ -618,136 +646,149 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
   // each is on a machine turned off at that hour, runs once it starts.
   const daily = { maxAttempts: 1, backfillPeriod: DAY_MS };
   const weekly = { maxAttempts: 1, backfillPeriod: 6 * DAY_MS };
-  return [
+  const schedules: CronItem[] = [
     {
-      tasks: declaredTasks(events, deps.log),
-      concurrency: deps.env.WORKER_CONCURRENCY,
-      cron: [
-        {
-          task: TASKS.automationSchedules,
-          match: "* * * * *",
-          options: often,
-          identifier: "automation_schedules",
-        },
-        {
-          task: TASKS.jobsRecover,
-          match: "* * * * *",
-          options: often,
-          identifier: "jobs_recover",
-        },
-        {
-          task: TASKS.deliverySweep,
-          match: "*/10 * * * *",
-          options: often,
-          identifier: "delivery_sweep",
-        },
-        {
-          task: TASKS.purge,
-          match: "17 * * * *",
-          options: often,
-          identifier: "purge",
-        },
-        {
-          // The change trail, once it is kept for a time (ADR 0069): at
-          // night, once a day, so the trail says so once a day at most.
-          task: TASKS.auditPurge,
-          match: "23 3 * * *",
-          options: daily,
-          identifier: "audit_purge",
-        },
-        {
-          // What administrators are told about: late backups, storage,
-          // the certificate, sources, failures (ROADMAP #25).
-          task: TASKS.alerts,
-          match: "*/10 * * * *",
-          options: often,
-          identifier: "alerts",
-        },
-        {
-          // Writes to client tables a crash or a lost connection left open.
-          task: TASKS.externalSettle,
-          match: "* * * * *",
-          options: often,
-          identifier: "external_settle",
-        },
-        {
-          // Changes made elsewhere in client tables: a check per table,
-          // after a restart or a check that failed.
-          task: TASKS.externalWatches,
-          match: "* * * * *",
-          options: often,
-          identifier: "external_watches",
-        },
-        {
-          // Synced client tables (ADR 0034): a refresh queued per table,
-          // after a restart or a failure; orphaned copies dropped.
-          task: TASKS.externalSyncs,
-          match: "* * * * *",
-          options: often,
-          identifier: "external_syncs",
-        },
-        {
-          // Sealed client rows compared with their fingerprint (ADR 0033).
-          task: TASKS.externalSeals,
-          match: "*/5 * * * *",
-          options: often,
-          identifier: "external_seals",
-        },
-        {
-          task: TASKS.fileRelease,
-          match: "15 4 * * *",
-          options: daily,
-          identifier: "file_release",
-        },
-        {
-          task: TASKS.fileSweep,
-          match: "45 4 * * *",
-          options: daily,
-          identifier: "file_sweep",
-        },
-        {
-          task: TASKS.trashPurge,
-          match: "30 3 * * *",
-          options: daily,
-          identifier: "trash_purge",
-        },
-        {
-          // The change trail's copy at the collectors (ADR 0120): a
-          // minute behind at most, and nothing while it is off.
-          task: TASKS.trailShip,
-          match: "* * * * *",
-          options: often,
-          identifier: "trail_ship",
-        },
-        {
-          // Opt-in GitHub release check (ADR 0048); no-op while off.
-          task: TASKS.releaseCheck,
-          match: "12 5 * * *",
-          options: daily,
-          identifier: "release_check",
-        },
-        {
-          // Usage trend and source-load retention (ROADMAP #40, #41).
-          task: TASKS.usageSnapshot,
-          match: "5 4 * * *",
-          options: daily,
-          identifier: "usage_snapshot",
-        },
-        {
-          // Person notification digests (ADR 0123).
-          task: TASKS.notificationDigestDaily,
-          match: "10 8 * * *",
-          options: daily,
-          identifier: "notification_digest_daily",
-        },
-        {
-          task: TASKS.notificationDigestWeekly,
-          match: "15 8 * * 1",
-          options: weekly,
-          identifier: "notification_digest_weekly",
-        },
-      ],
+      task: TASKS.automationSchedules,
+      match: "* * * * *",
+      options: often,
+      identifier: "automation_schedules",
     },
+    {
+      task: TASKS.jobsRecover,
+      match: "* * * * *",
+      options: often,
+      identifier: "jobs_recover",
+    },
+    {
+      task: TASKS.deliverySweep,
+      match: "*/10 * * * *",
+      options: often,
+      identifier: "delivery_sweep",
+    },
+    {
+      task: TASKS.purge,
+      match: "17 * * * *",
+      options: often,
+      identifier: "purge",
+    },
+    {
+      // The change trail, once it is kept for a time (ADR 0069): at
+      // night, once a day, so the trail says so once a day at most.
+      task: TASKS.auditPurge,
+      match: "23 3 * * *",
+      options: daily,
+      identifier: "audit_purge",
+    },
+    {
+      // What administrators are told about: late backups, storage,
+      // the certificate, sources, failures (ROADMAP #25).
+      task: TASKS.alerts,
+      match: "*/10 * * * *",
+      options: often,
+      identifier: "alerts",
+    },
+    {
+      // Writes to client tables a crash or a lost connection left open.
+      task: TASKS.externalSettle,
+      match: "* * * * *",
+      options: often,
+      identifier: "external_settle",
+    },
+    {
+      // Changes made elsewhere in client tables: a check per table,
+      // after a restart or a check that failed.
+      task: TASKS.externalWatches,
+      match: "* * * * *",
+      options: often,
+      identifier: "external_watches",
+    },
+    {
+      // Synced client tables (ADR 0034): a refresh queued per table,
+      // after a restart or a failure; orphaned copies dropped.
+      task: TASKS.externalSyncs,
+      match: "* * * * *",
+      options: often,
+      identifier: "external_syncs",
+    },
+    {
+      // Sealed client rows compared with their fingerprint (ADR 0033).
+      task: TASKS.externalSeals,
+      match: "*/5 * * * *",
+      options: often,
+      identifier: "external_seals",
+    },
+    {
+      task: TASKS.fileRelease,
+      match: "15 4 * * *",
+      options: daily,
+      identifier: "file_release",
+    },
+    {
+      task: TASKS.fileSweep,
+      match: "45 4 * * *",
+      options: daily,
+      identifier: "file_sweep",
+    },
+    {
+      task: TASKS.trashPurge,
+      match: "30 3 * * *",
+      options: daily,
+      identifier: "trash_purge",
+    },
+    {
+      // The change trail's copy at the collectors (ADR 0120): a
+      // minute behind at most, and nothing while it is off.
+      task: TASKS.trailShip,
+      match: "* * * * *",
+      options: often,
+      identifier: "trail_ship",
+    },
+    {
+      // Opt-in GitHub release check (ADR 0048); no-op while off.
+      task: TASKS.releaseCheck,
+      match: "12 5 * * *",
+      options: daily,
+      identifier: "release_check",
+    },
+    {
+      // Usage trend and source-load retention (ROADMAP #40, #41).
+      task: TASKS.usageSnapshot,
+      match: "5 4 * * *",
+      options: daily,
+      identifier: "usage_snapshot",
+    },
+    {
+      // Person notification digests (ADR 0123).
+      task: TASKS.notificationDigestDaily,
+      match: "10 8 * * *",
+      options: daily,
+      identifier: "notification_digest_daily",
+    },
+    {
+      task: TASKS.notificationDigestWeekly,
+      match: "15 8 * * 1",
+      options: weekly,
+      identifier: "notification_digest_weekly",
+    },
+  ];
+  // The instance's own work runs in a lane of its own: no base's
+  // automations, webhooks or copies can fill it.
+  const inLane = (instance: boolean) => ({
+    tasks: declaredTasks(
+      Object.fromEntries(
+        Object.entries(events).filter(
+          ([name]) => INSTANCE_TASKS.has(name) === instance,
+        ),
+      ),
+      deps.log,
+    ),
+    cron: schedules.filter(
+      (item) => INSTANCE_TASKS.has(item.task) === instance,
+    ),
+  });
+  return [
+    { ...inLane(false), concurrency: deps.env.WORKER_CONCURRENCY },
+    { ...inLane(true), concurrency: INSTANCE_CONCURRENCY },
     {
       tasks: declaredTasks(jobs, deps.log),
       concurrency: deps.env.JOB_CONCURRENCY,

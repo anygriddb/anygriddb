@@ -10,6 +10,13 @@ first.
 
 ### Fixed
 
+- The instance's own tasks (its alerts, the copy of its trails to a
+  collector, its purges, the mail it sends of its own) shared their
+  workers with every base's automations, webhooks and client tables: a
+  few long automations held them all, and an alert or a trail's copy
+  waited for them. They now run in a lane of their own, two at a time,
+  beside `WORKER_CONCURRENCY`; the worker pool opens three more
+  connections to PostgreSQL.
 - Dashboards of a base can be reordered from the list (move up /
   move down). They already had a position; the API and the page now
   write it.
