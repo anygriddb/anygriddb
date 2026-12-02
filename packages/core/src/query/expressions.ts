@@ -1726,17 +1726,27 @@ function linkedFilterAnd(
   for (const name of new Set(filterColumns(filter))) {
     const column = findColumn(target, name);
     if (!column) throw new AppError("unknown_column", name);
+    // A link is filtered as the page filters it (`read.ts`): JSON of
+    // `{id, label}`, not the label list a formula reads. That list is
+    // text[]; `has_any_of` would then ask PostgreSQL for an operator
+    // between uuid and text (or jsonb_array_elements on text[]).
+    if (isRelationType(column.fieldType)) {
+      columns.set(name, {
+        name,
+        kind: "links",
+        expression: linksJsonSql(ctx, target, alias, column, stack),
+      });
+      continue;
+    }
     const typed = compileColumn(ctx, target, alias, column, stack);
     // As the page reads a field's kind (`read.ts`).
-    const kind: FilterKind = isRelationType(column.fieldType)
-      ? "links"
-      : isComputedType(column.fieldType)
-        ? typed.kind === "array"
-          ? "array"
-          : typed.kind === "null"
-            ? "text"
-            : typed.kind
-        : storedValueKind(column.fieldType);
+    const kind: FilterKind = isComputedType(column.fieldType)
+      ? typed.kind === "array"
+        ? "array"
+        : typed.kind === "null"
+          ? "text"
+          : typed.kind
+      : storedValueKind(column.fieldType);
     columns.set(name, {
       name,
       kind,

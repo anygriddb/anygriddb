@@ -1,6 +1,6 @@
 import { Button, Input, Label, Spinner, Tooltip } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -68,6 +68,29 @@ export function DashboardList({ baseId }: { baseId: string }) {
 
   const dashboards = list.data?.dashboards ?? [];
 
+  async function move(id: string, delta: -1 | 1) {
+    const at = dashboards.findIndex((dashboard) => dashboard.id === id);
+    const swap = at + delta;
+    if (at < 0 || swap < 0 || swap >= dashboards.length) return;
+    const order = dashboards.map((dashboard) => dashboard.id);
+    const held = order[at];
+    const other = order[swap];
+    if (held === undefined || other === undefined) return;
+    order[at] = other;
+    order[swap] = held;
+    setBusy(true);
+    try {
+      await trpc.dashboards.reorder.mutate({ baseId, order });
+      await queryClient.invalidateQueries({
+        queryKey: api.dashboards.list.queryKey({ baseId }),
+      });
+    } catch (cause) {
+      toast.error(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <NotebookPage
       title={t`Dashboards of ${{ name: base.name }}`}
@@ -114,7 +137,7 @@ export function DashboardList({ baseId }: { baseId: string }) {
       ) : null}
       {dashboards.length > 0 ? (
         <ul>
-          {dashboards.map((dashboard) => (
+          {dashboards.map((dashboard, index) => (
             <li key={dashboard.id} className="border-b border-rule">
               <div className="flex min-h-12 items-center gap-3 text-sm">
                 <Link
@@ -128,20 +151,48 @@ export function DashboardList({ baseId }: { baseId: string }) {
                   {when.instant(dashboard.updatedAt)}
                 </span>
                 {manage ? (
-                  <Tooltip
-                    content={t`Delete the dashboard ${{ name: dashboard.name }}`}
-                  >
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={t`Delete the dashboard ${{ name: dashboard.name }}`}
-                      onClick={() =>
-                        setRemoving({ id: dashboard.id, name: dashboard.name })
-                      }
+                  <>
+                    <Tooltip content={t`Move up`}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        disabled={busy || index === 0}
+                        aria-label={t`Move ${{ name: dashboard.name }} up`}
+                        onClick={() => void move(dashboard.id, -1)}
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content={t`Move down`}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        disabled={busy || index === dashboards.length - 1}
+                        aria-label={t`Move ${{ name: dashboard.name }} down`}
+                        onClick={() => void move(dashboard.id, 1)}
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </Tooltip>
+                    <Tooltip
+                      content={t`Delete the dashboard ${{ name: dashboard.name }}`}
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </Tooltip>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        disabled={busy}
+                        aria-label={t`Delete the dashboard ${{ name: dashboard.name }}`}
+                        onClick={() =>
+                          setRemoving({
+                            id: dashboard.id,
+                            name: dashboard.name,
+                          })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </Tooltip>
+                  </>
                 ) : null}
               </div>
             </li>

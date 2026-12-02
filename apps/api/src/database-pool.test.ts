@@ -6,6 +6,9 @@ describe("the database pool", () => {
   it("waits for a connection at most its time limit by default", async () => {
     const { pool, close } = createDb("postgres://ag:ag@127.0.0.1:1/ag");
     expect(pool.options.connectionTimeoutMillis).toBe(POOL_WAIT_MS);
+    // A page of computed fields must not spend seconds in PostgreSQL's
+    // JIT for milliseconds of work.
+    expect(pool.options.options).toMatch(/(^|\s)-c jit=off(\s|$)/);
     await close();
   });
 

@@ -63,7 +63,10 @@ export function createDb(
     max: options.max ?? 10,
     connectionTimeoutMillis: options.waitMs ?? POOL_WAIT_MS,
     application_name: APPLICATION_NAME,
-    options: `-c idle_in_transaction_session_timeout=${IDLE_IN_TRANSACTION_TIMEOUT}`,
+    // jit=off: a page of lookups, rollups and formulas over them expands
+    // into many small subqueries; PostgreSQL's JIT can spend seconds
+    // compiling work that runs in milliseconds, past the read timeout.
+    options: `-c idle_in_transaction_session_timeout=${IDLE_IN_TRANSACTION_TIMEOUT} -c jit=off`,
     // A backstop for work that does not set its own limit. Reads use
     // `readWithin` (15s). A lock wait gives the connection back sooner.
     statement_timeout: 60_000,
