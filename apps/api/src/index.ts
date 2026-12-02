@@ -1,5 +1,10 @@
 import { purgeParseLeftovers } from "./import-isolated.js";
-import { createDb, PostgresTooOld, UpgradeRefused } from "@anygriddb/db";
+import {
+  createDb,
+  DatabaseNewer,
+  PostgresTooOld,
+  UpgradeRefused,
+} from "@anygriddb/db";
 import { databaseRoleIsSuperuser, hasAccounts } from "./admin.js";
 import { promoteListedAdmins } from "./auth/listed-administrators.js";
 import { passkeysEligible } from "./auth/relying-party.js";
@@ -73,7 +78,11 @@ try {
   }
 } catch (error) {
   // Nothing was asked of this server: there is nothing to tell it either.
-  if (error instanceof PostgresTooOld || error instanceof DatabaseNotPrepared) {
+  if (
+    error instanceof PostgresTooOld ||
+    error instanceof DatabaseNewer ||
+    error instanceof DatabaseNotPrepared
+  ) {
     console.error(error.message);
     process.exit(1);
   }

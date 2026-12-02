@@ -414,7 +414,10 @@ version, do the step, upgrade again. When the refusal says what the upgrade
 would change and that it may be accepted (0.12.0, where roles add up: ADR
 0131), read it, then set `ANYGRIDDB_ACCEPT_UPGRADE` in `.env` to the
 migration it names (`0150`; several by commas) and start again; remove it
-once the upgrade has run.
+once the upgrade has run. A version older than the database refuses to
+start ("migrations this version does not know"), whatever role it signs in
+as: start the version the database was brought to, or restore the backup
+taken before it.
 
 Version: Administration → Health, or
 `docker compose exec app anygriddb version`.

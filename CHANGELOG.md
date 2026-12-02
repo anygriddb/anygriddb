@@ -18,6 +18,11 @@ first.
   column again before it commits, or, under SQL Server's Change
   Tracking, leaves its own context there: a check leaves out only the
   changes that carry it.
+- An instance whose application signs in as a role of its own started on
+  a database a newer version had brought further, and wrote to tables it
+  did not know the shape of. It now refuses to start, as the owner's
+  `prepare` does, naming the migrations it does not know; and both refuse
+  a database whose migration changed after it ran.
 - A client's source with a read replica: what decides a write, a seal or
   a write's outcome is read from its primary. A replica that had not
   caught up yet sealed a row on the values it held before, missed a

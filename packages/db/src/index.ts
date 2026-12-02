@@ -10,6 +10,9 @@ export {
 } from "./client.js";
 export {
   acceptedUpgrades,
+  assertKnownMigrations,
+  DatabaseNewer,
+  knownMigrations,
   migrateDb,
   migrationNames,
   PostgresTooOld,

@@ -3,7 +3,11 @@
  * owner's: an application that signs in as a role of its own (ADR 0119)
  * changes nothing there, and only checks that they have run.
  */
-import { migrateDb, migrationNames } from "@anygriddb/db";
+import {
+  assertKnownMigrations,
+  knownMigrations,
+  migrateDb,
+} from "@anygriddb/db";
 import type pg from "pg";
 import { migrationsCurrent } from "./readiness.js";
 import { migrateQueue, type QueueLog } from "./queue/worker.js";
@@ -36,15 +40,28 @@ export async function signsInAsOwner(
   return rows[0]?.owns === true;
 }
 
-/** Refuses to start on a database a version behind this one. */
+/**
+ * Refuses to start on a database a version behind this one, or one a
+ * newer version brought further, as the owner's migrations refuse it.
+ */
 export async function assertPrepared(
   pool: Pick<pg.Pool, "query">,
 ): Promise<void> {
-  const { rows } = await pool.query<{ name: string }>(
-    "select name from schema_migrations",
+  const { rows } = await pool.query<{ name: string; checksum: string }>(
+    "select name, checksum from schema_migrations",
+  );
+  const known = await knownMigrations();
+  assertKnownMigrations(
+    known,
+    new Map(rows.map((row) => [row.name, row.checksum])),
   );
   const applied = rows.map((row) => row.name);
-  if (!migrationsCurrent(applied, await migrationNames())) {
+  if (
+    !migrationsCurrent(
+      applied,
+      known.map((migration) => migration.name),
+    )
+  ) {
     throw new DatabaseNotPrepared();
   }
 }
