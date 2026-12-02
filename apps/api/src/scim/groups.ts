@@ -65,7 +65,10 @@ export function isLocalGroup(provider: string | null): boolean {
   return provider === null;
 }
 
-/** Which of these bases have an owner, by any role of theirs or a group's. */
+/**
+ * Which of these bases have an owner who can still sign in, by a role of
+ * their own or a group's (as `ownerIds`).
+ */
 async function basesWithOwner(
   tx: AuditTx,
   baseIds: readonly string[],
@@ -74,14 +77,15 @@ async function basesWithOwner(
   const rows = await tx
     .selectFrom("attributions as a")
     .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
+    .innerJoin("users as u", (join) =>
+      join.on(sql<boolean>`u.id = coalesce(a.user_id, gm.user_id)`),
+    )
     .select("a.scopeId")
     .distinct()
     .where("a.scope", "=", "base")
     .where("a.scopeId", "in", baseIds)
     .where("a.role", "=", "owner")
-    .where((eb) =>
-      eb.or([eb("a.userId", "is not", null), eb("gm.userId", "is not", null)]),
-    )
+    .where("u.disabledAt", "is", null)
     .where(liveAttribution)
     .execute();
   return new Set(
