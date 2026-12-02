@@ -55,6 +55,9 @@ grant select, insert on erp.customers to anygriddb;
 ```
 
 Imports use the same path (keyed updates). DB refusals reported per line.
+A number with more decimals or whole digits than its column declares
+(`numeric(10,2)`, `number(12)`, `money`) is refused,
+`source_value_invalid`, never rounded by the engine.
 Writes are compare-and-set under row lock, three-step trail (intent /
 applied / confirmed). External app changes are not in that history.
 
