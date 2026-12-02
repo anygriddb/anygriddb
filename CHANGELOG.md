@@ -83,6 +83,10 @@ first.
   column again before it commits, or, under SQL Server's Change
   Tracking, leaves its own context there: a check leaves out only the
   changes that carry it.
+- A table whose opens are on the trail lost the setting in its copies:
+  a copy of the table or of its base, a restore point, a snapshot. Each
+  now keeps it from its first moment, and a snapshot says it; one that
+  says it is read only by this version or a later one.
 - A table copied from a client's database by its change column: a row
   dated ahead of that database's clock took the copy's mark past it, and
   every change made after it was missed until the next full copy; so

@@ -595,6 +595,24 @@ describe("version 4: an instance's own copy of its rows", () => {
     expect(read(SNAPSHOT_VERSION, circuit)).toBe(false);
   });
 
+  it("says a table's opens are on the trail, and says nothing else of them", () => {
+    const table = minimal.tables[0];
+    if (!table) throw new Error("no table");
+    const { rows: _rows, ...schema } = table;
+    const read = (version: number, trailReads: unknown) =>
+      baseSnapshotSchema.safeParse({
+        ...minimal,
+        version,
+        tables: [{ ...schema, rowCount: 1, trailReads }],
+      }).success;
+    for (const version of [SNAPSHOT_VERSION, SNAPSHOT_KEPT_VERSION]) {
+      expect(read(version, true)).toBe(true);
+      expect(read(version, undefined)).toBe(true);
+      expect(read(version, false)).toBe(false);
+      expect(read(version, "yes")).toBe(false);
+    }
+  });
+
   it("holds its rows in entries, as version 3 does", () => {
     const table = minimal.tables[0];
     if (!table) throw new Error("no table");

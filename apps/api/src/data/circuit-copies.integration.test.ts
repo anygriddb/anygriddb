@@ -2,7 +2,7 @@
  * What a table's copies keep of its status circuit (ADR 0167), against a
  * real database: a restore point, a copy of the base and a copy of the
  * table have the circuit their rows followed, and each row in its state,
- * as closed as it was.
+ * as closed as it was. They keep its opens on the trail too (ADR 0093).
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -28,7 +28,7 @@ import { loadEngine } from "./engine.js";
 import { createMadeRole, deleteMadeRole } from "./made-roles.js";
 import { makeRestorePoint, restoreFromPoint } from "./restore-points.js";
 import { insertRows, transitionRow, updateRows } from "./rows.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import { insertBase, insertTable, updateTable } from "./schema-ops.js";
 import {
   listCircuitTemplates,
   loadTableCircuit,
@@ -562,5 +562,46 @@ describe("what a table's copies keep of its status circuit", () => {
       expect(await drawn(copied.tableId)).toEqual(await drawn(tableId));
       expect(await statesOf(copied.tableId)).toEqual({});
     }
+  }, 60_000);
+
+  it("keeps a table's opens on the trail in every copy", async () => {
+    const traced = async (traceOpens: boolean) => {
+      const baseId = (await insertBase(db, owner, { name: "Traced" })).id;
+      const tableId = (
+        await insertTable(db, owner, {
+          baseId,
+          name: "Records",
+          columns: [{ name: "name", label: "Name", fieldType: "text" }],
+        })
+      ).id;
+      await updateTable(db, owner, { tableId, trailReads: traceOpens });
+      return { baseId, tableId };
+    };
+    const opensOf = async (tableId: string) =>
+      (
+        await db
+          .selectFrom("dataTables")
+          .select("trailReads")
+          .where("id", "=", tableId)
+          .executeTakeFirstOrThrow()
+      ).trailReads;
+    const kept: Record<string, boolean[]> = {};
+    for (const traceOpens of [true, false]) {
+      for (const [name, copy] of Object.entries(copies)) {
+        const { baseId } = await traced(traceOpens);
+        (kept[name] ??= []).push(await opensOf((await copy(baseId)).tableId));
+      }
+      const { baseId, tableId } = await traced(traceOpens);
+      (kept["without its rows"] ??= []).push(
+        await opensOf((await copyTable(baseId, tableId, false)).tableId),
+        await opensOf((await copyBase(baseId, false)).tableId),
+      );
+    }
+    expect(kept).toEqual({
+      "a restore point": [true, false],
+      "a copy of the base": [true, false],
+      "a copy of the table": [true, false],
+      "without its rows": [true, true, false, false],
+    });
   }, 60_000);
 });

@@ -201,6 +201,11 @@ const snapshotTableSchema = z
      * that the version before reads the others.
      */
     circuit: circuitDefinitionSchema.optional(),
+    /**
+     * Its opens are on the trail (ADR 0093). Written only when they are,
+     * so that the version before reads the others.
+     */
+    trailReads: z.literal(true).optional(),
   })
   .strict();
 
