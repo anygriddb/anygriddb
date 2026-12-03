@@ -391,7 +391,8 @@ describe("an automation past its limit of runs", () => {
     ).resolves.toEqual({ status: "skipped", error: "Rate limit" });
   });
 
-  it("queues a due schedule's run with its claim, and beats as it runs", async () => {
+  /** A schedule due now, which writes a line to the log when it runs. */
+  async function dueSchedule() {
     const saved = await automation(
       { type: "schedule", every: "hour", at: "09:00", timeZone: "UTC" },
       [{ type: "create_record", tableId: logId, values: { note: "tick" } }],
@@ -401,6 +402,11 @@ describe("an automation past its limit of runs", () => {
       .set({ nextRunAt: new Date(Date.now() - 1_000) })
       .where("id", "=", saved.id)
       .execute();
+    return saved;
+  }
+
+  it("queues a due schedule's run with its claim, and beats as it runs", async () => {
+    const saved = await dueSchedule();
     // A heartbeat watches it: with no address, each beat is noted failed,
     // which is enough to see it given.
     const channel = await withAudit(
@@ -447,15 +453,7 @@ describe("an automation past its limit of runs", () => {
   });
 
   it("makes a schedule that finds its minute full wait for the next", async () => {
-    const saved = await automation(
-      { type: "schedule", every: "hour", at: "09:00", timeZone: "UTC" },
-      [{ type: "create_record", tableId: logId, values: { note: "tick" } }],
-    );
-    await db
-      .updateTable("automations")
-      .set({ nextRunAt: new Date(Date.now() - 1_000) })
-      .where("id", "=", saved.id)
-      .execute();
+    const saved = await dueSchedule();
     await Promise.all(
       Array.from({ length: RUNS_PER_MINUTE }, () =>
         startRun(db, saved.id, PACE, now),
