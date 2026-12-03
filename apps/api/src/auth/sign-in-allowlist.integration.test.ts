@@ -1,8 +1,8 @@
 /**
  * The list of sign-in addresses (ADR 0055), through Administration and
  * the sign-in itself: a list that leaves out the address it is saved from
- * is refused, a saved one refuses a sign-in from elsewhere, and an empty
- * one lets every address in again.
+ * is refused, a saved one refuses a sign-in from elsewhere, at each of its
+ * steps, and an empty one lets every address in again.
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
@@ -14,6 +14,7 @@ import {
   browserFactory,
   enrollTotp,
   errorCode,
+  nextTotp,
 } from "../trpc/caller.test-helpers.js";
 import { keyRing } from "./key-ring.js";
 
@@ -43,6 +44,7 @@ describe("the list of sign-in addresses", () => {
   });
   const admin = fromOffice();
   const email = `admin-${suffix}@example.org`;
+  let secret = "";
 
   beforeAll(async () => {
     const created = await createTestDatabase("signin_addresses");
@@ -53,7 +55,7 @@ describe("the list of sign-in addresses", () => {
       displayName: "Ada Admin",
       password: PASSWORD,
     });
-    await enrollTotp(admin);
+    secret = await enrollTotp(admin);
     await admin.call().admin.stepUp({ password: PASSWORD });
   }, 120_000);
 
@@ -98,6 +100,28 @@ describe("the list of sign-in addresses", () => {
     await expect(
       colleague.call().auth.login({ email, password: PASSWORD }),
     ).resolves.toBeDefined();
+  });
+
+  it("refuses the second step from elsewhere, of a sign-in begun at the office", async () => {
+    const colleague = fromOffice();
+    expect(
+      await colleague.call().auth.login({ email, password: PASSWORD }),
+    ).toMatchObject({ status: "mfa" });
+    // The challenge's cookie, carried to a browser on another network.
+    const traveller = fromElsewhere();
+    Object.assign(traveller.jar, colleague.jar);
+    const code = nextTotp(secret);
+    expect(await errorCode(traveller.call().auth.totp.verify({ code }))).toBe(
+      "sign_in_address_denied",
+    );
+    expect(await errorCode(traveller.call().auth.email.send())).toBe(
+      "sign_in_address_denied",
+    );
+    // The challenge stays, and the code is not spent: from the office, the
+    // same code finishes the sign-in.
+    expect(await colleague.call().auth.totp.verify({ code })).toEqual({
+      status: "session",
+    });
   });
 
   it("lets every address in again once the list is emptied", async () => {

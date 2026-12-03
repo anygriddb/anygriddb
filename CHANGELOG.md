@@ -299,6 +299,11 @@ first.
   export now stops before it starts (`export_xlsx_rows`) and says to
   export as CSV or to filter the view; CSV and JSON keep the instance's
   ceiling.
+- The list of addresses allowed to sign in was asked at the password
+  step and at the end of a single sign-on, not at the second factor after
+  them: a sign-in begun on an allowed network could be finished from any
+  other, and a list made narrower meanwhile did not hold until the next
+  sign-in. Each second step now asks it too.
 - A call to an outside address (a webhook, an automation's, a
   notification channel, a collector) waited ten seconds for each request,
   a redirect's included, and its name's lookup was not counted: a slow
