@@ -44,6 +44,7 @@ import {
 import { insertComputed } from "./computed.js";
 import {
   loadEngine,
+  loadEngines,
   sortColumns,
   type ColumnRow,
   type TableRow,
@@ -178,11 +179,12 @@ export async function applyTemplate(
     ids.set(table.key, created.id);
   }
   const rowIds = new Map<string, string[]>();
+  const made = await loadEngines(db, [...ids.values()], () => true);
   for (const table of template.tables) {
     const tableId = ids.get(table.key);
     if (!tableId || !table.rows?.length) continue;
-    const { engine, rows } = await loadEngine(db, tableId, () => true);
-    const physical = rows.tables.find((item) => item.id === tableId);
+    const engine = made.engineOf(tableId);
+    const physical = made.rows.tables.find((item) => item.id === tableId);
     if (!physical) continue;
     const writable = new Set(writeColumns(engine).map((column) => column.name));
     const values = table.rows.map((row) =>
@@ -260,10 +262,12 @@ export async function applyTemplate(
       () => true,
     );
   }
+  // Read again: the links and rollups above added fields.
+  const linked = await loadEngines(db, [...ids.values()], () => true);
   for (const table of template.tables) {
     const tableId = ids.get(table.key);
     if (!tableId || !table.views?.length) continue;
-    const { engine } = await loadEngine(db, tableId, () => true);
+    const engine = linked.engineOf(tableId);
     for (const view of table.views) {
       await createView(db, engine, userId, {
         tableId,

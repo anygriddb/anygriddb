@@ -612,3 +612,24 @@ export async function loadEngine(
     rows,
   };
 }
+
+/**
+ * The engines of several tables whose catalog does not change meanwhile,
+ * read once: a loop that asks `loadEngine` for each reads the same links
+ * again for every table.
+ */
+export async function loadEngines(
+  db: Database,
+  tableIds: readonly string[],
+  readable: (tableId: string) => boolean,
+): Promise<{
+  engineOf: (tableId: string) => EngineCatalog;
+  rows: CatalogRows;
+}> {
+  const rows = await loadCatalogRows(db, tableIds);
+  const index = indexCatalog(rows);
+  return {
+    engineOf: (tableId) => assembleEngine(tableId, rows, readable, index),
+    rows,
+  };
+}

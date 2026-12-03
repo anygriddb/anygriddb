@@ -670,6 +670,83 @@ describe("jobs, trash, and authors", () => {
       ]);
     });
 
+    it("makes a view that names a link the template makes", async () => {
+      const baseId = (await insertBase(db, owner, { name: "Orders" })).id;
+      const [orders] = await applyTemplate(
+        db,
+        owner,
+        baseId,
+        {
+          id: "orders",
+          name: "Orders",
+          description: "Orders and who placed them",
+          tables: [
+            {
+              key: "orders",
+              name: "Orders",
+              columns: [{ name: "title", label: "Title", fieldType: "text" }],
+              rows: [{ title: "First" }, { title: "Second" }],
+              views: [
+                {
+                  name: "Placed",
+                  viewType: "grid",
+                  config: {
+                    filter: {
+                      conjunction: "and",
+                      conditions: [{ column: "buyer", op: "is_not_empty" }],
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              key: "people",
+              name: "People",
+              columns: [{ name: "name", label: "Name", fieldType: "text" }],
+              rows: [{ name: "Ada" }],
+            },
+          ],
+          links: [
+            {
+              from: "orders",
+              to: "people",
+              label: "Buyer",
+              inverseLabel: "Orders",
+              name: "buyer",
+              inverseName: "orders",
+              multiple: false,
+              rows: [[0, 0]],
+            },
+          ],
+        },
+        madeNames("en"),
+      );
+      const views = await db
+        .selectFrom("views")
+        .select(["name", "config"])
+        .where("tableId", "=", orders ?? "")
+        .orderBy("position")
+        .execute();
+      expect(views.map((view) => view.name)).toEqual(["Grid", "Placed"]);
+      expect(views[1]?.config).toMatchObject({
+        filter: { conditions: [{ column: "buyer", op: "is_not_empty" }] },
+      });
+      const { engine } = await loadEngine(db, orders ?? "", () => true);
+      const page = await readPage(
+        db,
+        engine,
+        {
+          limit: 10,
+          filter: {
+            conjunction: "and",
+            conditions: [{ column: "buyer", op: "is_not_empty" }],
+          },
+        },
+        { total: false },
+      );
+      expect(page.rows.map((row) => row.title)).toEqual(["First"]);
+    });
+
     it.each(BASE_TEMPLATES.map((template) => [template.id, template] as const))(
       "makes %s whole in English and in French: rows, links, fields, views",
       async (id, template) => {
