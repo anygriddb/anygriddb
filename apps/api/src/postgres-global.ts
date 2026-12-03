@@ -41,8 +41,8 @@ export default async function setup(
   // be (postgresql.conf): a zone with summer time and an offset 45 minutes
   // past the hour, day-first dates, intervals and bytes written
   // otherwise, backslashes as escapes, short floats, serializable
-  // transactions. Every test runs on it: what a connection reads and
-  // writes must not depend on them (SESSION_OPTIONS).
+  // transactions, a schema before public. Every test runs on it: what a
+  // connection reads and writes must not depend on them (SESSION_OPTIONS).
   const server = new pg.Client({
     connectionString: container.getConnectionUri(),
   });
@@ -61,6 +61,10 @@ export default async function setup(
       await server.query(`alter system set ${setting}`);
     }
     await server.query("select pg_reload_conf()");
+    // A schema of the owner's name, as PostgreSQL advises for a role's own
+    // objects: first on the default path, it would take every table a
+    // migration makes.
+    await server.query(`create schema "${container.getUsername()}"`);
   } finally {
     await server.end();
   }

@@ -53,15 +53,17 @@ const IDLE_IN_TRANSACTION_TIMEOUT = "60s";
  * in UTC, as on every engine (ADR 0005), dates in ISO (the driver reads no
  * other), a backslash as itself in a literal (`escape '\'`), and each
  * statement seeing what was committed before it (a count or a lock that
- * waited reads what it waited for). Sent at sign-in, where no setting of
- * the server's or the role's takes their place, by every connection to
- * the database beside its own.
+ * waited reads what it waited for), its tables found in public, never in
+ * a schema of the role's name nor a temporary table first. Sent at
+ * sign-in, where no setting of the server's or the role's takes their
+ * place, by every connection to the database beside its own.
  */
 export const SESSION_OPTIONS = [
   "-c TimeZone=UTC",
   "-c DateStyle=ISO,MDY",
   "-c standard_conforming_strings=on",
   "-c default_transaction_isolation=read\\ committed",
+  "-c search_path=public,pg_temp",
 ].join(" ");
 
 /** What pg_stat_activity and a slow-statement log call this process. */

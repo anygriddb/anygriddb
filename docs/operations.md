@@ -587,8 +587,9 @@ docker compose -f compose.managed.yml up -d --build
 - The server's, the database's or the role's settings (`postgresql.conf`,
   `ALTER DATABASE … SET`) change nothing AnyGridDB reads or writes: each
   connection sets its own zone (UTC), date style (ISO), string escapes
-  (`standard_conforming_strings`) and isolation (read committed) at
-  sign-in.
+  (`standard_conforming_strings`), isolation (read committed) and search
+  path (`public`) at sign-in. A schema of the role's name, as PostgreSQL
+  advises for a role's own objects, takes none of AnyGridDB's.
 - Account owns the DB; creates tables + `graphile_worker` / `ag_sync`. Alone
   it signs the app in as table owner (warned in log/Health).
 - ~22 connections per process default (`DATABASE_POOL_MAX` 4–64, default 10).
