@@ -2594,6 +2594,15 @@ async function restoreFiles(
         input.report.filesRefused += 1;
         continue;
       }
+      // The base's files, sent by anyone, count as whoever brings them back
+      // (ADR 0136): said as such, and not as one file of theirs.
+      if (
+        error instanceof AppError &&
+        (error.code === "account_storage_full" ||
+          error.code === "base_storage_full")
+      ) {
+        throw new AppError("snapshot_storage_full", { cause: error });
+      }
       throw error;
     }
     input.stored.set(id, meta.key);

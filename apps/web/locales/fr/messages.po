@@ -14238,6 +14238,10 @@ msgstr "Celui de la base seul ({role})"
 msgid "The base's file, as {format}"
 msgstr "Le fichier de la base, en {format}"
 
+#: lib/errors.ts
+msgid "The base's files would take it, or your files, past the storage an administrator allows: a restore, a copy or a base brought from a file counts its files as sent by whoever makes it. Ask an administrator to raise the quota in Limits and usage"
+msgstr "Les fichiers de la base la feraient passer, ou feraient passer vos fichiers, au-delà du stockage qu’un administrateur permet : une restauration, une copie ou une base apportée d’un fichier compte ses fichiers comme envoyés par qui la fait. Demandez à un administrateur de relever le quota dans Limites et usage"
+
 #: components/admin/reviews-tab.tsx
 msgid "The bases chosen"
 msgstr "Les bases choisies"
@@ -14859,8 +14863,8 @@ msgid "The rows of a table of this base, named as it is here: 100 at a time, 1,0
 msgstr "Les lignes d’une table de cette base, nommée comme ici : 100 à la fois, 1 000 au plus."
 
 #: components/admin/limits-tab.tsx
-msgid "The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings."
-msgstr "Les lignes qu’un fichier apporte, et qu’un export écrit, au plus, se règlent ici, sauf si l’environnement de l’instance les fixe ; le plus gros fichier d’une cellule, dans Réglages."
+msgid "The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings. A restore, a copy or a base brought from a file counts its files as sent by whoever makes it: a quota of an account below a base's files keeps that base from being restored or copied."
+msgstr "Les lignes qu’un fichier apporte, et qu’un export écrit, au plus, se règlent ici, sauf si l’environnement de l’instance les fixe ; le plus gros fichier d’une cellule, dans Réglages. Une restauration, une copie ou une base apportée d’un fichier compte ses fichiers comme envoyés par qui la fait : un quota de compte inférieur aux fichiers d’une base empêche de la restaurer ou de la copier."
 
 #: components/fields/link-selection.tsx
 msgid "The rows that match a filter"

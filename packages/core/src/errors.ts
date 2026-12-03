@@ -247,6 +247,14 @@ export const ERRORS = {
     413,
     "This file would take its sender past their quota of storage",
   ],
+  /**
+   * The files a base brings back (a restore, a copy, a base file) would take
+   * the new base, or whoever brings them, past a quota: they count as theirs.
+   */
+  snapshot_storage_full: [
+    413,
+    "The base's files would take it or its maker past a quota of storage",
+  ],
   invalid_comment: [BAD, "Invalid comment"],
   invalid_status: [BAD, "Invalid status"],
   invalid_row_id: [BAD, "Invalid row id"],
