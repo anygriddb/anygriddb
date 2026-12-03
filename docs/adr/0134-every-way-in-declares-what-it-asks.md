@@ -71,5 +71,6 @@ not in others), what asks no proof.
   proof it could not use.
 - A new procedure, route, message, task or kind of job does not compile, or
   does not start, until it says what it asks.
-- A job a token started asks its author's roles as they are when it runs,
-  as before; what the token was given is still asked when it starts only.
+- A job a token started asks, at each run, what the token was given and
+  its author's roles as they are then, and stops once the token is revoked
+  or has ended (0131, §5).

@@ -1,6 +1,6 @@
 # 0122 — A copy the instance makes keeps its rows' comments
 
-- Status: Accepted (amends 0117)
+- Status: Accepted (amends 0108, 0117)
 - Date: 2026-11-24
 
 ## Context

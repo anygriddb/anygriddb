@@ -19,7 +19,9 @@ replaced upstream by `@dnd-kit/react`).
   - dialogs, popovers, menus, and tooltips;
   - localized date and number fields, for date fields and the calendar view;
   - a combo box, for picking links;
-  - accessible drag and drop, for kanban and calendar.
+  - accessible drag and drop, for kanban. A calendar's event is dragged by
+    the pointer only; from the keyboard, its date is edited in the row's
+    panel, which every view opens.
 - **cmdk** stays for the command palette.
 - **The grid stays a DOM grid**, virtualized with TanStack Virtual, with the
   ARIA grid pattern.

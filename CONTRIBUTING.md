@@ -136,7 +136,7 @@ so they are not checked.
 - **Errors**: `AppError` with a snake_case code registered in
   `packages/core/src/errors.ts`; the UI translates the code in
   `apps/web/lib/errors.ts`, never the English message.
-- **Catalog tables**: plural snake_case (`data_tables`, `role_bindings`);
+- **Catalog tables**: plural snake_case (`data_tables`, `attributions`);
   columns snake_case; `*_at` timestamps, `*_id` references. TypeScript sees
   camelCase (Kysely `CamelCasePlugin`).
 - **User tables**: physical names from the catalog; system columns `id`,

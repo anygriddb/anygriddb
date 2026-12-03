@@ -30,10 +30,12 @@ still said, with no later word, something the tree does not do.
   the catalog, not through the schema.
 - **0018: metrics come from `@prometheus-io/client`** (Apache-2.0),
   where the record names `prom-client`.
-- **0019: the default file runs four services**: AnyGridDB and
-  PostgreSQL, and two that run once before them, one issuing the
-  services' certificates (ADR 0030) and one refusing to start an empty
-  PostgreSQL 18 over the data of 17.
+- **0019: the default file runs five services**: AnyGridDB and
+  PostgreSQL, and three that run once before AnyGridDB: one issuing the
+  services' certificates (ADR 0030), one refusing to start an empty
+  PostgreSQL 18 over the data of 17, and one that migrates the database
+  as the tables' owner and gives the application's role its rights (ADR
+  0119). A sixth, `indexes`, runs only when asked.
 
 ## Consequences
 
