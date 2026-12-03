@@ -587,7 +587,8 @@ describe("an upgrade of an instance whose row numbers ran out", () => {
         expect([is?.seq, is?.position]).toEqual([was?.seq, was?.position]);
       }
       expect(first).toBeDefined();
-      // The repair wrote nothing to the trail or to the signatures.
+      // The repair wrote nothing to the trail or to the signatures: each
+      // holds what it held (the upgrade adds their order, none for them).
       expect(await trail()).toBe(eventsBefore);
       expect(
         await db
@@ -595,7 +596,7 @@ describe("an upgrade of an instance whose row numbers ran out", () => {
           .selectAll()
           .where("tableId", "=", hit.id)
           .execute(),
-      ).toEqual(signaturesBefore);
+      ).toMatchObject(signaturesBefore);
       const enabled = await sql<{ name: string; state: string }>`
         select tgname as name, tgenabled as state from pg_trigger
         where tgrelid = ${`"${hit.physicalName}"`}::regclass and not tgisinternal`.execute(
