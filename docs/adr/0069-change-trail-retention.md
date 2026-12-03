@@ -30,10 +30,13 @@ what a row's history is read from.
   transaction is set. Signatures and the trails of client tables are
   never deleted, flag or not, and every other write still finds the
   trail immutable.
-- **The purge is on the trail**: one event a day when something went,
-  with how many events and from before when, under the name of the
-  administrator who chose the time. Administration's trail filters on
-  it.
+- **The purge is on the trail**: each batch it deletes writes one event,
+  in the same transaction, with how many events and from before when,
+  under the name of the administrator who chose the time; a night that
+  deletes nothing writes none. A night that empties a long trail writes
+  one event per 5,000 events gone: a run stopped midway leaves no
+  deletion unsaid, and nothing deletes without saying so.
+  Administration's trail filters on it.
 
 ## Consequences
 

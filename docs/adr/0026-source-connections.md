@@ -45,8 +45,14 @@ default, without turning security into a configuration project.
   - A server with a self-signed certificate: the administrator pastes that
     certificate. Verification stays on.
   - SQL Server: encryption is mandatory and the certificate is checked
-    (`encrypt: true`, `trustServerCertificate: false`). Strict encryption
-    (TDS 8.0) is used when the server and the driver support it.
+    (`encrypt: true`, `trustServerCertificate: false`): a server that does
+    not encrypt is refused, never read in clear. The connection speaks TDS
+    7.4, whose first exchange (the prelogin: the server's version and
+    whether it encrypts) goes before TLS. Strict encryption (TDS 8.0, TLS
+    from the first byte) is not used: the SQL Server for Linux the tests run
+    refused it with each certificate tried, self-signed or signed by an
+    authority its system trusts, so it could not be proved. A server that
+    accepts strict connections only cannot be a source.
 - **No source setting disables TLS or certificate checks.** Only the
   operator variable `ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT` (off by default),
   meant for development and tests, allows it. While it is on,
