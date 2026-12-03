@@ -2071,3 +2071,53 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await theirs.close();
   expect(blocked).toEqual([]);
 });
+
+// A change on the notifications page asks for the proof as every page of
+// Administration does: an administrator who has not given it yet is asked
+// once, and the change goes on. A channel by email, which the journeys'
+// mail catcher takes: its test arrives, and it goes once confirmed.
+test("an administrator adds an email channel, tests it, and removes it", async ({
+  page,
+}) => {
+  const blocked = watchPolicy(page);
+  const control = new pg.Client({ connectionString: controlUrl });
+  await control.connect();
+  try {
+    const { email } = await signUpWithTable(page, "Channel Maker");
+    await control.query(MAKE_ADMINISTRATOR, [email]);
+  } finally {
+    await control.end();
+  }
+  await page.goto("/admin");
+  await openAdmin(page, "Connections", "Notifications");
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByLabel("Provider") });
+  await form.getByLabel("Provider").selectOption({ label: "Email" });
+  await form.getByLabel("Name", { exact: true }).fill("Night desk");
+  const desk = `e2e-desk-${uniqueStamp()}@example.com`;
+  await form.getByLabel("Recipients").fill(desk);
+  await form.getByRole("button", { name: "Add integration" }).click();
+  await proveItIsYou(page);
+  const channel = page.getByRole("row", { name: /Night desk/ });
+  await expect(channel).toContainText("Email");
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("");
+  expect(await accessibilityViolations(page)).toEqual([]);
+
+  // Its test arrives.
+  await channel.getByRole("button", { name: "Send a test" }).click();
+  await expect(page.getByText(/^Test sent/)).toBeVisible();
+  await mailedMessage(desk, "test");
+
+  // Removed once confirmed: the list says it holds none.
+  await channel.getByRole("button", { name: "Remove" }).click();
+  await page
+    .getByRole("dialog", { name: "Remove this integration?" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(
+    page.getByText("No integration yet. Add one above and send a test."),
+  ).toBeVisible();
+  await expect(channel).toHaveCount(0);
+  expect(blocked).toEqual([]);
+});

@@ -26,7 +26,6 @@ import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { useStepUp } from "./step-up";
 import { useWhen } from "../../lib/i18n";
 
 type Provider = RouterOutputs["admin"]["notify"]["providers"][number];
@@ -187,7 +186,6 @@ function ProbeCard({
   const { t } = useLingui();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const errorText = useErrorText();
   const providerHelp = useProviderHelp();
   const [name, setName] = useState(row?.name ?? title);
@@ -211,7 +209,6 @@ function ProbeCard({
     event.preventDefault();
     setBusy(true);
     try {
-      if (!(await stepUp.ensure())) return;
       const config: Record<string, unknown> = {};
       const secrets: Record<string, unknown> = {};
       for (const field of provider.fields) {
@@ -320,7 +317,6 @@ function ProbeCard({
                 onClick={() => {
                   void (async () => {
                     try {
-                      if (!(await stepUp.ensure())) return;
                       const result = await trpc.admin.notify.test.mutate({
                         id: row.id,
                       });
@@ -365,7 +361,6 @@ function ProbeCard({
         danger
         onConfirm={async () => {
           if (!row) return;
-          if (!(await stepUp.ensure())) return;
           const removed = await trpc.admin.notify.delete.mutate({
             id: row.id,
           });
@@ -388,7 +383,6 @@ export function NotificationsTab() {
   const when = useWhen();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const errorText = useErrorText();
   const eventLabel = useEventLabel();
   const providerHelp = useProviderHelp();
@@ -505,7 +499,6 @@ export function NotificationsTab() {
     if (!provider) return;
     setBusy(true);
     try {
-      if (!(await stepUp.ensure())) return;
       const config: Record<string, unknown> = {};
       const secrets: Record<string, unknown> = {};
       for (const field of provider.fields) {
@@ -555,7 +548,6 @@ export function NotificationsTab() {
   }
 
   async function toggle(row: Integration) {
-    if (!(await stepUp.ensure())) return;
     try {
       const saved = await trpc.admin.notify.setEnabled.mutate({
         id: row.id,
@@ -581,7 +573,6 @@ export function NotificationsTab() {
     setTestOf(id);
     setTestResult(null);
     try {
-      if (!(await stepUp.ensure())) return;
       const result = await trpc.admin.notify.test.mutate({ id });
       const status =
         result.status === null ? "" : `HTTP ${String(result.status)}`;
@@ -1019,7 +1010,6 @@ export function NotificationsTab() {
         danger
         onConfirm={async () => {
           if (!removeId) return;
-          if (!(await stepUp.ensure())) return;
           const removed = await trpc.admin.notify.delete.mutate({
             id: removeId,
           });
