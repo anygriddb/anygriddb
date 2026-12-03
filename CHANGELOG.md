@@ -299,6 +299,11 @@ first.
   export now stops before it starts (`export_xlsx_rows`) and says to
   export as CSV or to filter the view; CSV and JSON keep the instance's
   ceiling.
+- A call to an outside address (a webhook, an automation's, a
+  notification channel, a collector) waited ten seconds for each request,
+  a redirect's included, and its name's lookup was not counted: a slow
+  name server or a redirect held it longer than said. The ten seconds now
+  hold for the whole call, from the first lookup to the last answer.
 - Three sign-ups made by anyone with someone's address used up its links
   for a day: that person's own sign-up then mailed nothing, and each link
   in their mailbox asked for a password they never chose. A sign-up's

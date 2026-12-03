@@ -227,6 +227,43 @@ describe("requestOutbound security", () => {
     expect(Date.now() - started).toBeLessThan(OUTBOUND_TIMEOUT_MS);
   });
 
+  it("counts a slow lookup in the call's time", async () => {
+    const started = Date.now();
+    await expect(
+      requestOutbound({
+        url: `https://${HOST}/`,
+        method: "GET",
+        maxBytes: 1_024,
+        // A name server that never answers.
+        resolve: () => new Promise(() => undefined),
+        timeoutMs: 200,
+      }),
+    ).rejects.toThrow("Timeout");
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it("gives a redirect what is left of the call's time, not a time of its own", async () => {
+    const { port, ca } = await localHttps((request, response) => {
+      // Each answer takes most of the call's time: two of them are over it.
+      setTimeout(() => {
+        if (request.url === "/start") {
+          response.writeHead(307, { Location: "/final" });
+          response.end();
+          return;
+        }
+        response.writeHead(200);
+        response.end("arrived");
+      }, 300);
+    });
+    await expect(
+      callTo(port, ca, "/start", { timeoutMs: 450 }),
+    ).rejects.toThrow("Timeout");
+    // Its twin, with time for both: the redirect is followed.
+    expect((await callTo(port, ca, "/start", { timeoutMs: 2_000 })).body).toBe(
+      "arrived",
+    );
+  });
+
   it("reaches an address by the address its certificate names", async () => {
     const { port, ca } = await localHttps(
       (_request, response) => {
