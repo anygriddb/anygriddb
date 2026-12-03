@@ -1,0 +1,500 @@
+import type { FilterGroup, RowSort } from "@anygriddb/core";
+import {
+  Button,
+  Checkbox,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSection,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Select,
+} from "@anygriddb/ui";
+import { msg, plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { EyeOff, Filter, Palette, Plus, Rows3, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
+import { raw } from "../../lib/known-text";
+import { FieldIcon } from "../fields/field-meta";
+import {
+  countConditions,
+  DATE_MODE_LABELS,
+  FilterBuilder,
+  OPERATOR_LABELS,
+} from "./filter-builder";
+import {
+  chipValueText,
+  type ChipWords,
+  filterChips,
+  withoutChip,
+} from "./filter-chips";
+
+/** A button of the view's bar, marked while what it sets is in use. */
+export function ToolButton({
+  active,
+  children,
+  ...props
+}: React.ComponentProps<typeof Button> & { active?: boolean }) {
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      className={cn(active && "bg-accent text-accent-foreground")}
+      {...props}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** The fields a view hides, each shown or hidden by its box. */
+export function FieldsControl(props: {
+  columns: readonly CatalogColumn[];
+  hidden: ReadonlySet<string>;
+  /** The fields to hide; null shows them all. */
+  onHidden: (names: string[] | null) => void;
+  /** Where a phone, which draws no header to the grid, adds a field. */
+  onAddField?: (() => void) | undefined;
+}) {
+  const { t } = useLingui();
+  const { columns, hidden } = props;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <ToolButton active={hidden.size > 0}>
+          <EyeOff className="h-3.5 w-3.5" aria-hidden />
+          {hidden.size > 0
+            ? plural(hidden.size, {
+                one: `# hidden field`,
+                other: `# hidden fields`,
+              })
+            : t`Fields`}
+        </ToolButton>
+      </PopoverTrigger>
+      <PopoverContent className="w-72">
+        <ul className="flex flex-col gap-0.5">
+          {columns.map((column) => (
+            <li key={column.name}>
+              <label
+                className={cn(
+                  "flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted",
+                  column.isPrimary && "opacity-70",
+                )}
+              >
+                {/* The primary field names the row: it always shows. */}
+                <Checkbox
+                  checked={column.isPrimary || !hidden.has(column.name)}
+                  disabled={column.isPrimary}
+                  onChange={(event) => {
+                    const next = new Set(hidden);
+                    if (event.target.checked) next.delete(column.name);
+                    else next.add(column.name);
+                    props.onHidden([...next]);
+                  }}
+                />
+                <FieldIcon fieldType={column.fieldType} />
+                <span className="truncate">{column.label}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2 flex gap-2">
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => props.onHidden(null)}
+          >
+            {t`Show all`}
+          </Button>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              props.onHidden(
+                columns
+                  .filter((column) => !column.isPrimary)
+                  .map((column) => column.name),
+              )
+            }
+          >
+            {t`Hide all`}
+          </Button>
+        </div>
+        {props.onAddField ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            className="mt-2 w-full justify-start"
+            onClick={props.onAddField}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            {t`Add a field`}
+          </Button>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const NO_FILTER: FilterGroup = { conjunction: "and", conditions: [] };
+
+/**
+ * The filter being written, before it is applied. It follows the saved
+ * one when that changes (another tab, an undo).
+ */
+export function useFilterDraft(
+  saved: FilterGroup | undefined,
+): [FilterGroup, (group: FilterGroup) => void] {
+  const [draft, setDraft] = useState<FilterGroup>(saved ?? NO_FILTER);
+  const [draftOf, setDraftOf] = useState(saved);
+  if (draftOf !== saved) {
+    setDraftOf(saved);
+    setDraft(saved ?? NO_FILTER);
+  }
+  return [draft, setDraft];
+}
+
+/** The view's filter, written in a draft and applied at once. */
+export function FilterControl(props: {
+  filter: FilterGroup | undefined;
+  disabled: boolean;
+  columns: readonly CatalogColumn[];
+  people: ReadonlyMap<string, Collaborator>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  draft: FilterGroup;
+  onDraft: (group: FilterGroup) => void;
+  onFilter: (filter: FilterGroup | null) => void;
+  onDisabled: (disabled: true | null) => void;
+}) {
+  const { t } = useLingui();
+  const { draft } = props;
+  const filterCount = countConditions(props.filter);
+  return (
+    <Popover open={props.open} onOpenChange={props.onOpenChange}>
+      <PopoverTrigger asChild>
+        <ToolButton active={filterCount > 0 && !props.disabled}>
+          <Filter className="h-3.5 w-3.5" aria-hidden />
+          {filterCount > 0
+            ? plural(filterCount, { one: "# filter", other: "# filters" })
+            : t`Filter`}
+        </ToolButton>
+      </PopoverTrigger>
+      <PopoverContent className="w-[40rem] max-w-[95vw]">
+        <FilterBuilder
+          group={draft}
+          columns={props.columns}
+          people={props.people}
+          onChange={props.onDraft}
+        />
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox
+              checked={props.disabled}
+              onChange={(event) =>
+                props.onDisabled(event.target.checked ? true : null)
+              }
+            />
+            {t`Temporarily disable filters`}
+          </label>
+          <div className="flex gap-2">
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => props.onFilter(null)}
+            >
+              {t`Clear`}
+            </Button>
+            <Button
+              size="xs"
+              onClick={() => {
+                props.onFilter(draft.conditions.length > 0 ? draft : null);
+                props.onOpenChange(false);
+              }}
+            >
+              {t`Apply`}
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * The filter's conditions, one chip each under the bar: a chip opens the
+ * filter, its cross takes the condition away.
+ */
+export function ActiveFilters(props: {
+  filter: FilterGroup | undefined;
+  columns: readonly CatalogColumn[];
+  people: ReadonlyMap<string, Collaborator>;
+  onOpen: () => void;
+  onFilter: (filter: FilterGroup | null) => void;
+}) {
+  const { t } = useLingui();
+  const { conjunction: joined, chips } = filterChips(props.filter);
+  if (chips.length === 0) return null;
+  const chipWords: ChipWords = {
+    me: t`Me`,
+    checked: t`checked`,
+    unchecked: t`unchecked`,
+    period: (mode) => t(DATE_MODE_LABELS[mode] ?? raw(mode)),
+    person: (id) => props.people.get(id)?.displayName,
+  };
+  const columnLabel = (name: string) =>
+    props.columns.find((column) => column.name === name)?.label ?? name;
+  return (
+    <div
+      className="flex flex-wrap items-center gap-1.5 px-2 pb-1.5"
+      role="group"
+      aria-label={t`Active filters`}
+    >
+      {chips.map((chip, position) => (
+        <span key={chip.index} className="inline-flex items-center gap-1.5">
+          {position > 0 ? (
+            <span className="text-[11px] text-muted-foreground">
+              {joined === "or" ? t`or` : t`and`}
+            </span>
+          ) : null}
+          <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm border border-rule bg-head text-[11px] text-foreground">
+            <button
+              type="button"
+              className="truncate px-1.5 py-0.5 hover:bg-muted"
+              onClick={props.onOpen}
+            >
+              {chip.kind === "group"
+                ? plural(chip.count, {
+                    one: "# grouped condition",
+                    other: "# grouped conditions",
+                  })
+                : [
+                    columnLabel(chip.condition.column),
+                    t(OPERATOR_LABELS[chip.condition.op]),
+                    chipValueText(chip.condition.value, chipWords),
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+            </button>
+            <button
+              type="button"
+              className="px-1 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={t`Remove filter`}
+              onClick={() =>
+                props.onFilter(withoutChip(props.filter, chip.index))
+              }
+            >
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          </span>
+        </span>
+      ))}
+      <button
+        type="button"
+        className="text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+        onClick={() => props.onFilter(null)}
+      >
+        {t`Clear filters`}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Fields in an order, one level after another: the view's sort, or its
+ * groups. A field is offered once; a new level takes the first left.
+ */
+export function LevelsControl(props: {
+  icon: ReactNode;
+  /** What the button says: the levels in use, or the tool's name. */
+  label: string;
+  levels: readonly RowSort[];
+  /** The fields a level may take. */
+  fields: readonly CatalogColumn[];
+  max: number;
+  addLabel: string;
+  onLevels: (levels: RowSort[]) => void;
+}) {
+  const { t } = useLingui();
+  const { levels, fields } = props;
+  const change = (index: number, level: RowSort) =>
+    props.onLevels(levels.map((item, at) => (at === index ? level : item)));
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <ToolButton active={levels.length > 0}>
+          {props.icon}
+          {props.label}
+        </ToolButton>
+      </PopoverTrigger>
+      <PopoverContent className="w-96">
+        <ul className="flex flex-col gap-1.5">
+          {levels.map((level, index) => (
+            <li key={index} className="flex items-center gap-1.5">
+              <Select
+                aria-label={t`Field`}
+                className="h-8"
+                value={level.column}
+                onChange={(event) =>
+                  change(index, { ...level, column: event.target.value })
+                }
+              >
+                {fields.map((column) => (
+                  <option key={column.name} value={column.name}>
+                    {column.label}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t`Order`}
+                className="h-8 w-28"
+                value={level.direction}
+                onChange={(event) =>
+                  change(index, {
+                    ...level,
+                    direction: event.target.value === "desc" ? "desc" : "asc",
+                  })
+                }
+              >
+                <option value="asc">A → Z</option>
+                <option value="desc">Z → A</option>
+              </Select>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={t`Remove`}
+                onClick={() =>
+                  props.onLevels(levels.filter((_, at) => at !== index))
+                }
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {levels.length < props.max ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            className="mt-2"
+            onClick={() => {
+              const column = fields.find(
+                (item) => !levels.some((level) => level.column === item.name),
+              );
+              if (column)
+                props.onLevels([
+                  ...levels,
+                  { column: column.name, direction: "asc" },
+                ]);
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            {props.addLabel}
+          </Button>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+type RowHeight = NonNullable<ViewConfig["rowHeight"]>;
+
+const ROW_HEIGHT_LABELS = {
+  short: msg`Short`,
+  medium: msg`Average`,
+  tall: msg`Tall`,
+  extra: msg`Extra tall`,
+};
+
+/** How tall a grid draws its rows; short is the default, and saves nothing. */
+export function HeightControl(props: {
+  height: RowHeight | undefined;
+  onHeight: (height: RowHeight | null) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <ToolButton>
+          <Rows3 className="h-3.5 w-3.5" aria-hidden />
+          {t`Row height`}
+        </ToolButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {(["short", "medium", "tall", "extra"] as const).map((height) => (
+          <DropdownMenuItem
+            key={height}
+            onSelect={() => props.onHeight(height === "short" ? null : height)}
+          >
+            {t(ROW_HEIGHT_LABELS[height])}
+            {(props.height ?? "short") === height ? " ✓" : ""}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+type ViewColor = NonNullable<ViewConfig["color"]>;
+
+/** The colour of a row: none, the option of a list field, or rules. */
+export function ColorControl(props: {
+  color: ViewColor | undefined;
+  /** The fields of options a row may take its colour from. */
+  selectable: readonly CatalogColumn[];
+  onColor: (color: ViewColor | null) => void;
+  onEditRules: () => void;
+}) {
+  const { t } = useLingui();
+  const { color, selectable } = props;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <ToolButton
+          active={color?.mode === "select" || color?.mode === "rules"}
+        >
+          <Palette className="h-3.5 w-3.5" aria-hidden />
+          {t`Colour`}
+        </ToolButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem onSelect={() => props.onColor(null)}>
+          {t`None`}
+        </DropdownMenuItem>
+        {selectable.length > 0 ? (
+          <DropdownMenuSection title={t`By field`}>
+            {selectable.map((column) => (
+              <DropdownMenuItem
+                key={column.name}
+                textValue={column.label}
+                onSelect={() =>
+                  props.onColor({ mode: "select", column: column.name })
+                }
+              >
+                {column.label}
+                {color?.column === column.name ? " ✓" : ""}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSection>
+        ) : null}
+        <DropdownMenuSection title={t`By rules`}>
+          <DropdownMenuItem
+            onSelect={() => {
+              if (color?.mode !== "rules") {
+                props.onColor({ mode: "rules", rules: [] });
+              }
+              props.onEditRules();
+            }}
+          >
+            {t`Edit colour rules`}
+            {color?.mode === "rules" ? " ✓" : ""}
+          </DropdownMenuItem>
+        </DropdownMenuSection>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

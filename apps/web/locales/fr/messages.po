@@ -384,12 +384,12 @@ msgid "{0, plural, one {# formula, imported as its value} other {# formulas, imp
 msgstr "{0, plural, one {# formule, importée par sa valeur} other {# formules, importées par leurs valeurs}}"
 
 #. placeholder {0}: chip.count
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "{0, plural, one {# grouped condition} other {# grouped conditions}}"
 msgstr "{0, plural, one {# condition groupée} other {# conditions groupées}}"
 
 #. placeholder {0}: hidden.size
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "{0, plural, one {# hidden field} other {# hidden fields}}"
 msgstr "{0, plural, one {# champ masqué} other {# champs masqués}}"
 
@@ -855,7 +855,7 @@ msgstr "{field} : {value}"
 msgid "{file}: {0, plural, one {# row found} other {# rows found}}."
 msgstr "{file} : {0, plural, one {# ligne détectée} other {# lignes détectées}}."
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "{filterCount, plural, one {# filter} other {# filters}}"
 msgstr "{filterCount, plural, one {# filtre} other {# filtres}}"
 
@@ -2473,7 +2473,7 @@ msgstr "Actions dans une condition ou une boucle"
 msgid "Active"
 msgstr "Active"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Active filters"
 msgstr "Filtres actifs"
 
@@ -2529,7 +2529,7 @@ msgid "Add a date field to show the timeline."
 msgstr "Ajoutez un champ date pour afficher la chronologie."
 
 #: components/grid/grid-header.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 #: components/views/view-common.tsx
 msgid "Add a field"
 msgstr "Ajouter un champ"
@@ -3189,7 +3189,7 @@ msgstr "Un fichier XLSX contient un million de lignes environ au plus : exporte
 
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "and"
 msgstr "et"
 
@@ -3369,7 +3369,7 @@ msgid "Applications"
 msgstr "Applications"
 
 #: components/grid/number-prompt.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Apply"
 msgstr "Appliquer"
 
@@ -3553,7 +3553,7 @@ msgstr "Une automatisation dont vous êtes l’auteur a échoué"
 #: components/admin/account-handoff.tsx
 #: components/admin/permission-labels.ts
 #: components/admin/security-tab.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Automations"
 msgstr "Automatisations"
 
@@ -3571,7 +3571,7 @@ msgstr "Numéro auto"
 
 #: components/dashboards/dashboard-board.tsx
 #: components/fields/field-link-settings.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 #: lib/aggregate-labels.ts
 msgid "Average"
 msgstr "Moyenne"
@@ -3878,7 +3878,7 @@ msgstr "Par"
 msgid "By an administrator"
 msgstr "Par un administrateur"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "By field"
 msgstr "Selon le champ"
 
@@ -3886,7 +3886,7 @@ msgstr "Selon le champ"
 msgid "By invitation to a base"
 msgstr "Sur invitation à une base"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "By rules"
 msgstr "Par règles"
 
@@ -4172,7 +4172,7 @@ msgstr "Case à cocher"
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "checked"
 msgstr "coché"
 
@@ -4284,12 +4284,12 @@ msgid "Circular formula: it depends on itself"
 msgstr "Formule circulaire : elle dépend d’elle-même"
 
 #: components/admin/integrations-tab.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Clear"
 msgstr "Effacer"
 
 #: components/admin/logs-tab.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Clear filters"
 msgstr "Effacer les filtres"
 
@@ -4466,7 +4466,7 @@ msgstr "Adresse du collecteur"
 
 #: components/fields/field-meta.tsx
 #: components/fields/field-settings.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Colour"
 msgstr "Couleur"
 
@@ -5759,7 +5759,7 @@ msgstr "Modifier une cellule, ou y taper directement ; un double-clic la modifi
 msgid "Edit automation"
 msgstr "Modifier l’automatisation"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Edit colour rules"
 msgstr "Modifier les règles de couleur"
 
@@ -6313,15 +6313,15 @@ msgstr "Exporter le schéma seul"
 msgid "Export the review"
 msgstr "Exporter la revue"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Export view as CSV"
 msgstr "Exporter la vue en CSV"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Export view to Excel"
 msgstr "Exporter la vue en Excel"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Export view to JSON"
 msgstr "Exporter la vue en JSON"
 
@@ -6353,7 +6353,7 @@ msgstr "L’étendre au début ou à la fin de la ligne"
 msgid "Extend the selection"
 msgstr "Étendre la sélection"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Extra tall"
 msgstr "Très haute"
 
@@ -6427,7 +6427,7 @@ msgstr "champ"
 #: components/admin/sources-tab.tsx
 #: components/admin/trails.tsx
 #: components/table/filter-builder.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Field"
 msgstr "Champ"
 
@@ -6484,7 +6484,7 @@ msgstr "nom_du_champ"
 #: components/admin/trails.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/shell/new-table-dialog.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Fields"
 msgstr "Champs"
 
@@ -6627,7 +6627,7 @@ msgid "Filled: {filled} of {cells}"
 msgstr "Remplies : {filled} sur {cells}"
 
 #: components/history/earlier.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Filter"
 msgstr "Filtrer"
 
@@ -7276,7 +7276,7 @@ msgstr "Masquer"
 msgid "Hide {0, plural, one {# hidden field} other {# hidden fields}}"
 msgstr "Masquer {0, plural, one {le champ caché} other {les # champs cachés}}"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Hide all"
 msgstr "Tout masquer"
 
@@ -7453,7 +7453,7 @@ msgstr "Importer {name}"
 
 #: components/shell/sidebar.tsx
 #: components/table/empty-table-hint.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Import a file"
 msgstr "Importer un fichier"
 
@@ -8807,7 +8807,7 @@ msgstr "MCP (IA)"
 
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Me"
 msgstr "Moi"
 
@@ -8958,7 +8958,7 @@ msgstr "Mois"
 
 #: components/admin/account-page.tsx
 #: components/record/record-panel.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "More actions"
 msgstr "Plus d’actions"
 
@@ -9844,7 +9844,7 @@ msgstr "Node.js, en service depuis"
 #: components/dashboards/dashboard-board.tsx
 #: components/fields/field-settings.tsx
 #: components/grid/grid-footer.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 #: components/views/view-common.tsx
 msgid "None"
 msgstr "Aucune"
@@ -10425,7 +10425,7 @@ msgstr "Options qu’un import ajoute à un champ"
 
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "or"
 msgstr "ou"
 
@@ -10446,7 +10446,7 @@ msgid "Orange"
 msgstr "Orange"
 
 #: components/dashboards/dashboard-board.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Order"
 msgstr "Ordre"
 
@@ -10886,7 +10886,7 @@ msgstr "Champ principal"
 msgid "Print the row"
 msgstr "Imprimer la fiche"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Print the view"
 msgstr "Imprimer la vue"
 
@@ -11392,7 +11392,7 @@ msgstr "Recharger la page"
 #: components/settings/base-settings.tsx
 #: components/settings/notification-preferences.tsx
 #: components/table/automations-dialog.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Remove"
 msgstr "Retirer"
 
@@ -11450,7 +11450,7 @@ msgstr "Retirer l’administration"
 msgid "Remove condition"
 msgstr "Supprimer la condition"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Remove filter"
 msgstr "Retirer le filtre"
 
@@ -12104,7 +12104,7 @@ msgstr "Les nombres de lignes sont les estimations de la base de données : une
 msgid "Row details"
 msgstr "Fiche de la ligne"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Row height"
 msgstr "Hauteur"
 
@@ -12135,7 +12135,7 @@ msgid "Row title"
 msgstr "Titre de la ligne"
 
 #: components/table/row-trash-dialog.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Row trash"
 msgstr "Corbeille des lignes"
 
@@ -12370,7 +12370,7 @@ msgstr "Enregistrer et vérifier"
 msgid "Save changes"
 msgstr "Enregistrer les modifications"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Save failed"
 msgstr "Échec de l’enregistrement"
 
@@ -12417,7 +12417,7 @@ msgstr "Enregistrer le nom et la note"
 msgid "Saved"
 msgstr "Enregistré"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Saved at {time}"
 msgstr "Enregistré à {time}"
 
@@ -12446,7 +12446,7 @@ msgid "Saved. Restart the process before traces use this endpoint."
 msgstr "Enregistré. Redémarrez le processus avant que les traces n’utilisent cette adresse."
 
 #: components/grid/grid-cell.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Saving…"
 msgstr "Enregistrement…"
 
@@ -13027,7 +13027,7 @@ msgctxt "keyboard key"
 msgid "Shift"
 msgstr "Maj"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Short"
 msgstr "Compacte"
 
@@ -13048,7 +13048,7 @@ msgstr "Afficher {0, plural, one {le champ caché} other {les # champs cachés}}
 msgid "Show {field} on a condition"
 msgstr "Afficher {field} sous condition"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Show all"
 msgstr "Tout afficher"
 
@@ -13667,7 +13667,7 @@ msgid "Status change refused"
 msgstr "Changement de statut refusé"
 
 #: components/table/circuit-editor.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Status circuit"
 msgstr "Circuit d’état"
 
@@ -14027,7 +14027,7 @@ msgstr "Franchir les étapes du circuit d’une table qui nomment ce rôle, ou l
 msgid "Taken away since the review began"
 msgstr "Retiré depuis le début de la revue"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Tall"
 msgstr "Haute"
 
@@ -14057,7 +14057,7 @@ msgstr "Prévenir les administrateurs"
 msgid "Tell me about"
 msgstr "Me prévenir de"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Temporarily disable filters"
 msgstr "Désactiver temporairement les filtres"
 
@@ -16345,7 +16345,7 @@ msgstr "Inchangé"
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "unchecked"
 msgstr "non coché"
 
