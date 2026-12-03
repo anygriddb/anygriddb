@@ -596,6 +596,8 @@ export interface ExternalStatusEvents {
   source: string | null;
   tableId: string;
   userId: string | null;
+  writeOrder: Generated<Int8 | null>;
+  xactId: Generated<string | null>;
 }
 
 export interface ExternalSyncs {
@@ -649,13 +651,18 @@ export interface ExternalWrites {
   sourceId: string;
   tableId: string;
   userId: string;
+  writeOrder: Generated<Int8 | null>;
+  xactId: Generated<string | null>;
 }
 
 export interface ExternalWriteSteps {
   at: Generated<Timestamp>;
   detail: unknown;
+  id: Generated<string>;
   step: ExternalWriteStep;
   writeId: string;
+  writeOrder: Generated<Int8 | null>;
+  xactId: Generated<string | null>;
 }
 
 export interface GroupMembers {
@@ -1048,6 +1055,8 @@ export interface RowSignatures {
   signedAt: Generated<Timestamp>;
   tableId: string;
   userId: string;
+  writeOrder: Generated<Int8 | null>;
+  xactId: Generated<string | null>;
 }
 
 export interface Sessions {

@@ -20,6 +20,8 @@ export const eraseAccountInputSchema = z.object({
 
 /** One account every erased person becomes in the audit trail. */
 export const ERASED_USER_ID = "00000000-0000-0000-0000-000000000000";
+/** The name an erasure leaves on the account's signatures (`ag_erase_account`). */
+export const ERASED_SIGNER = "Erased account";
 
 /**
  * An administrator erasing someone else's account (ADR 0051): the email

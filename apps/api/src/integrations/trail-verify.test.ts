@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ERASED_USER_ID } from "../data/erasure.js";
+import { ERASED_SIGNER, ERASED_USER_ID } from "../data/erasure.js";
 import { formatTrailLine } from "./syslog.js";
 import {
   buildBatch,
@@ -36,6 +36,8 @@ function row(order: number, overrides: Partial<TrailRow> = {}): TrailRow {
     action: "update",
     userId: ALICE,
     actedAs: null,
+    trail: null,
+    signer: null,
     content: JSON.stringify([id, order, "update", { amount: order }]),
     ...overrides,
   };
@@ -328,6 +330,78 @@ describe("verdictOf", () => {
     expect(
       verdictOf(entry, KEY.id, undefined, { ...context, purgedBefore: null }),
     ).toBe("event_deleted");
+  });
+});
+
+describe("a signature's entry", () => {
+  const signed = row(1, {
+    action: "sign",
+    trail: "signature",
+    signer: "Ada Lovelace",
+  });
+  const [entry] = buildBatch([signed], KEY, 1, null).events;
+  if (!entry) throw new Error("one entry");
+  const gone = { ...context, exists: () => false };
+
+  it("matches the signature as signed, and an erasure of its signer", () => {
+    expect(verdictOf(entry, KEY.id, signed, context)).toBe("matched");
+    expect(
+      verdictOf(
+        entry,
+        KEY.id,
+        { ...signed, userId: ERASED_USER_ID, signer: ERASED_SIGNER },
+        gone,
+      ),
+    ).toBe("erased");
+  });
+
+  it("names a signer's name changed, or erased while the account exists", () => {
+    expect(
+      verdictOf(entry, KEY.id, { ...signed, signer: "Grace Hopper" }, context),
+    ).toBe("author_changed");
+    expect(
+      verdictOf(entry, KEY.id, { ...signed, signer: ERASED_SIGNER }, gone),
+    ).toBe("author_changed");
+    expect(
+      verdictOf(
+        entry,
+        KEY.id,
+        { ...signed, userId: ERASED_USER_ID, signer: "Grace Hopper" },
+        gone,
+      ),
+    ).toBe("author_changed");
+  });
+
+  it("names it moved to another trail, or missing whatever its date", () => {
+    expect(
+      verdictOf(entry, KEY.id, { ...signed, trail: "client_step" }, context),
+    ).toBe("event_altered");
+    expect(
+      verdictOf(entry, KEY.id, undefined, {
+        ...context,
+        purgedBefore: "2030-01-01T00:00:00.000Z",
+      }),
+    ).toBe("event_deleted");
+  });
+});
+
+describe("an entry read from a collector", () => {
+  const line = (event: object) =>
+    JSON.stringify({
+      ...buildBatch([row(1)], KEY, 1, null),
+      events: [event],
+    });
+  const [plain] = buildBatch([row(1)], KEY, 1, null).events;
+
+  it("may name its trail, and a step of a client's write has no author", () => {
+    expect(
+      batchOf(line({ ...plain, trail: "client_write_step", userId: null })),
+    ).not.toBeNull();
+  });
+
+  it("names no other trail, and an event of the change trail has an author", () => {
+    expect(batchOf(line({ ...plain, trail: "comments" }))).toBeNull();
+    expect(batchOf(line({ ...plain, userId: null }))).toBeNull();
   });
 });
 

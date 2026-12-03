@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { formatTrailLine } from "./syslog.js";
 import {
@@ -19,6 +19,8 @@ function row(order: number, content = `["event",${String(order)}]`): TrailRow {
     action: "insert",
     userId: "11111111-1111-4111-8111-111111111111",
     actedAs: null,
+    trail: null,
+    signer: null,
     content,
   };
 }
@@ -76,5 +78,84 @@ describe("buildBatch", () => {
       "h".repeat(255),
     );
     expect(Buffer.byteLength(line)).toBeLessThan(8_192);
+  });
+
+  it("stays under 8 KiB full of signatures, their trail and signer's name", () => {
+    const rows = Array.from({ length: BATCH_EVENTS }, (_, index) => ({
+      ...row(9_000_000_000_000 + index),
+      action: "sign",
+      trail: "signature" as const,
+      signer: "n".repeat(200),
+    }));
+    const batch = buildBatch(
+      rows,
+      { ...KEY, id: "x".repeat(64) },
+      9_000_000_000,
+      "a".repeat(64),
+    );
+    const line = formatTrailLine(
+      JSON.stringify(batch),
+      "2026-11-24T10:00:00.000Z",
+      "h".repeat(255),
+    );
+    expect(Buffer.byteLength(line)).toBeLessThan(8_192);
+  });
+});
+
+describe("an entry of another trail", () => {
+  it("says its trail, and a signer's name only as a fingerprint", () => {
+    const signed = {
+      ...row(1),
+      action: "sign",
+      trail: "signature" as const,
+      signer: "Ada Lovelace",
+    };
+    const [entry] = buildBatch([signed], KEY, 1, null).events;
+    expect(entry).toMatchObject({
+      trail: "signature",
+      name: fingerprint(KEY.key, "Ada Lovelace"),
+    });
+    expect(JSON.stringify(entry)).not.toContain("Ada");
+  });
+
+  it("leaves an event of the change trail, and its batch's digest, as before", () => {
+    const batch = buildBatch([row(1)], KEY, 1, null);
+    const [entry] = batch.events;
+    expect(entry && Object.keys(entry)).toEqual([
+      "id",
+      "order",
+      "at",
+      "action",
+      "userId",
+      "actedAs",
+      "fingerprint",
+    ]);
+    // The digest of 0120, over the seven fields of each event.
+    const before = createHash("sha256")
+      .update(
+        JSON.stringify([
+          1,
+          null,
+          KEY.id,
+          batch.events.map((event) => [
+            event.id,
+            event.order,
+            event.at,
+            event.action,
+            event.userId,
+            event.actedAs,
+            event.fingerprint,
+          ]),
+        ]),
+      )
+      .digest("hex");
+    expect(batch.digest).toBe(before);
+    const other = buildBatch(
+      [{ ...row(1), trail: "client_write" }],
+      KEY,
+      1,
+      null,
+    );
+    expect(other.digest).not.toBe(before);
   });
 });

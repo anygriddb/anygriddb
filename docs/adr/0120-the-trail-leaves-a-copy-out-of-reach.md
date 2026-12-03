@@ -1,6 +1,6 @@
 # 0120 — The change trail leaves a copy out of the database's reach
 
-- Status: Accepted; amended by 0121
+- Status: Accepted; amended by 0121, 0174
 - Date: 2026-11-24
 
 ## Context
