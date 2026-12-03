@@ -12113,7 +12113,7 @@ msgstr "Hauteur"
 msgid "Row id"
 msgstr "Identifiant de la ligne"
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-grid-keys.ts
 #: lib/errors.ts
 msgid "Row locked"
 msgstr "Ligne verrouillée"

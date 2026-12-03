@@ -12113,7 +12113,7 @@ msgstr "Row height"
 msgid "Row id"
 msgstr "Row id"
 
-#: components/grid/grid-view.tsx
+#: components/grid/use-grid-keys.ts
 #: lib/errors.ts
 msgid "Row locked"
 msgstr "Row locked"
