@@ -151,7 +151,10 @@ account, or reaches the one with the same address, only with a proved
 address: an OIDC provider says `email_verified: true`, or **This identity
 provider verifies addresses** is on (`OIDC_TRUST_ADDRESSES=true`,
 `SAML_TRUST_ADDRESSES=true`), for an OIDC provider that does not say or for
-SAML, which cannot. Turn it on only if people cannot change their address at
+SAML, which cannot. Either variable acts only beside its provider's others in
+the environment: alone, beside a provider saved in Administration, it changes
+nothing. Locked out by it: the recovery command with `--create` ("When no
+administrator can sign in"), then turn it on in Administration. Turn it on only if people cannot change their address at
 the provider without proving it. `email_verified: false` is always refused.
 The second factor here is still required when set. Bound accounts are found
 by subject afterwards, whatever their address says.
