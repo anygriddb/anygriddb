@@ -8,17 +8,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readSyslogCollector } from "../env.js";
 import { issueAuthority, issueServer } from "../tls/certificate.js";
 import { unaskedDatabase } from "../unasked-database.test-helpers.js";
-import { collectorPayload, type CollectorPayload } from "./siem.js";
+import { COLLECTED_ACTIONS, type CollectorPayload } from "./siem.js";
 import {
   assertCollectorAllowed,
-  deliverSyslogEvent,
   formatSyslogLine,
+  sendSignInToSyslog,
   sendSyslogLine,
   sendSyslogTest,
   syslogUpdateSchema,
 } from "./syslog.js";
 
 const PAYLOAD: CollectorPayload = {
+  id: "00000000-0000-4000-8000-000000000003",
   action: "login_failure",
   userId: "00000000-0000-4000-8000-000000000001",
   actorId: null,
@@ -147,12 +148,20 @@ describe("a syslog line", () => {
   });
 
   it("is sent for the events a collector gets, and no other", () => {
-    expect(collectorPayload({ action: "login_failure" })).toMatchObject({
-      action: "login_failure",
-      userId: null,
+    expect(COLLECTED_ACTIONS).toContain("login_failure");
+    expect(COLLECTED_ACTIONS).toContain("trail_purged");
+    expect(COLLECTED_ACTIONS).not.toContain("login_success");
+    expect(COLLECTED_ACTIONS).not.toContain("logout");
+  });
+
+  it("carries the event's id, so that one sent twice is known as such", () => {
+    expect(
+      JSON.parse(formatSyslogLine(PAYLOAD).split(" - auth - ")[1] ?? ""),
+    ).toMatchObject({
+      source: "anygriddb",
+      id: PAYLOAD.id,
+      occurredAt: PAYLOAD.occurredAt,
     });
-    expect(collectorPayload({ action: "login_success" })).toBeNull();
-    expect(collectorPayload({ action: "logout" })).toBeNull();
   });
 });
 
@@ -211,7 +220,7 @@ describe("sending to the collector", () => {
     }
   });
 
-  it("throws for the queue to try again when the environment's collector is away", async () => {
+  it("throws for the run to try again when the environment's collector is away", async () => {
     // The environment names the collector: the database is not asked.
     const unasked = unaskedDatabase();
     const { createServer: createPlain } = await import("node:net");
@@ -222,7 +231,7 @@ describe("sending to the collector", () => {
     const { port } = closed.address() as AddressInfo;
     await new Promise<void>((resolve) => closed.close(() => resolve()));
     await expect(
-      deliverSyslogEvent(unasked, { host: "127.0.0.1", port }, PAYLOAD),
+      sendSignInToSyslog(unasked, { host: "127.0.0.1", port }, PAYLOAD),
     ).rejects.toMatchObject({ code: "invalid_delivery", detail: "syslog" });
     // The test from Administration, on a collector that is away.
     await expect(

@@ -158,21 +158,33 @@ export async function recordAuthEvent(
       fields: {},
     });
   }
-  await shipToCollectors(db, { ...event, ip });
+  await askCollectors(db, event.action);
 }
 
 /**
- * Best-effort fan-out to the collectors (ADR 0056, 0084); failures must
- * not break the trail.
+ * Asks the collectors' run for an event they watch (ADR 0175), so that it
+ * leaves within seconds: the run reads it from the trail, and the run every
+ * minute takes over when this one is lost. Said, never thrown: the event is
+ * already on the trail.
  */
-async function shipToCollectors(db: Database, event: AuthEvent): Promise<void> {
+async function askCollectors(db: Database, action: AuthAction): Promise<void> {
   try {
-    const { queueSiemEvent } = await import("../integrations/siem.js");
-    await queueSiemEvent(db, event);
-    const { queueSyslogEvent } = await import("../integrations/syslog.js");
-    await queueSyslogEvent(db, event);
-  } catch {
-    // The worker or the insert already logged; the trail row stays.
+    const { COLLECTED_ACTIONS } = await import("../integrations/siem.js");
+    if (!COLLECTED_ACTIONS.includes(action)) return;
+    const { addJob, TASKS, SIGN_IN_FEED_QUEUE } =
+      await import("../queue/jobs.js");
+    await addJob(
+      db,
+      TASKS.signInFeed,
+      {},
+      {
+        jobKey: TASKS.signInFeed,
+        maxAttempts: 1,
+        queueName: SIGN_IN_FEED_QUEUE,
+      },
+    );
+  } catch (error) {
+    unqueued(error, "sign-in feed not asked");
   }
 }
 
@@ -187,16 +199,11 @@ export async function purgeAuthEvents(
   db: Database,
   retentionDays: InstanceSettings["authRetentionDays"],
 ): Promise<number> {
-  const { rows } = await sql<{ gone: number; chooser: string | null }>`
-    select gone, chooser from ag_purge_auth_events(${retentionDays}::int, now())
+  const { rows } = await sql<{ gone: number }>`
+    select gone from ag_purge_auth_events(${retentionDays}::int, now())
   `.execute(db);
   const gone = rows[0]?.gone ?? 0;
-  if (gone > 0) {
-    await shipToCollectors(db, {
-      action: "trail_purged",
-      actorId: rows[0]?.chooser ?? null,
-      detail: String(gone),
-    });
-  }
+  // The purge wrote its own event on the trail, for the collectors too.
+  if (gone > 0) await askCollectors(db, "trail_purged");
   return gone;
 }

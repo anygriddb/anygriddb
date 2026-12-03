@@ -38,6 +38,7 @@ const UNTRACED: Record<string, string> = {
   automation_runs: JOURNAL,
   backup_runs: JOURNAL,
   trail_shipping: JOURNAL,
+  sign_in_feeds: JOURNAL,
   notifications: JOURNAL,
   notification_digest_items: JOURNAL,
   access_reviews: "a review is its own record, closed and exported (ADR 0150)",

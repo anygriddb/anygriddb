@@ -60,10 +60,8 @@ export const TASKS = {
   releaseCheck: "release_check",
   /** One administrator notice to a frozen list of accounts (ADR 0052). */
   operatorMail: "operator_mail",
-  /** One SIEM webhook delivery for an auth event (ADR 0056). */
-  siemEvent: "siem_event",
-  /** One auth event sent to the syslog collector (ADR 0084). */
-  syslogEvent: "syslog_event",
+  /** The sign-in trail's events not sent yet, to each collector (ADR 0175). */
+  signInFeed: "sign_in_feed",
   /** The change trail's fingerprints not sent yet, to the collectors (ADR 0120). */
   trailShip: "trail_ship",
   /** The first link of one account a file of people added, mailed. */
@@ -83,12 +81,20 @@ export type TaskName = (typeof TASKS)[keyof typeof TASKS];
 /** The database, or an open transaction the job joins. */
 export type SqlExecutor = Executor;
 
+/**
+ * The queue the collectors' runs take, asked by an event or every minute:
+ * one at a time, so that two runs never send the same event together.
+ */
+export const SIGN_IN_FEED_QUEUE = "sign_in_feed";
+
 type AddJobOptions = {
   runAt?: Date;
   maxAttempts?: number;
   /** Replaces a queued job with the same key instead of adding a second. */
   jobKey?: string;
   jobKeyMode?: "replace" | "preserve_run_at" | "unsafe_dedupe";
+  /** The jobs of one named queue run one at a time. */
+  queueName?: string;
 };
 
 export async function addJob(
@@ -104,7 +110,8 @@ export async function addJob(
       run_at => ${options.runAt?.toISOString() ?? null}::timestamptz,
       max_attempts => ${options.maxAttempts ?? null}::integer,
       job_key => ${options.jobKey ?? null}::text,
-      job_key_mode => ${options.jobKeyMode ?? "replace"}::text
+      job_key_mode => ${options.jobKeyMode ?? "replace"}::text,
+      queue_name => ${options.queueName ?? null}::text
     )
   `.execute(executor);
 }

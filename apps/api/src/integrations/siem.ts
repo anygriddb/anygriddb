@@ -8,17 +8,22 @@ import type { AuthAction, Database } from "@anygriddb/db";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
-import { addJob, TASKS } from "../queue/jobs.js";
 import { postOutbound } from "../outbound/index.js";
 import { assertPublicHttps, signBody } from "../webhooks.js";
 
-const SIEM_ACTIONS = new Set<AuthAction>([
+/**
+ * The actions of the sign-in trail the collectors are sent (ADR 0056,
+ * 0084): one list for the HTTPS collector and for syslog.
+ */
+export const COLLECTED_ACTIONS: readonly AuthAction[] = [
   "login_failure",
   "proof_failed",
   "account_locked",
   "account_unlocked",
   "account_created",
   "account_updated",
+  // The link `anygriddb admin recover` gives an operator (ADR 0082).
+  "password_reset_requested",
   "settings_changed",
   "relaxation_enabled",
   "relaxation_disabled",
@@ -33,7 +38,7 @@ const SIEM_ACTIONS = new Set<AuthAction>([
   "tokens_revoked",
   "sso_unlinked",
   "trail_purged",
-]);
+];
 export type SiemRow = {
   url: string;
   secretCiphertext: Buffer;
@@ -152,18 +157,13 @@ export async function clearSiem(
   });
 }
 
-/** An event of the sign-in trail, as it is recorded. */
-export type CollectorEvent = {
-  action: AuthAction;
-  userId?: string | null;
-  actorId?: string | null;
-  method?: string | null;
-  detail?: string | null;
-  ip?: string | null;
-};
-
-/** What a collector gets of it: ids and codes, never a person's address. */
+/**
+ * What a collector gets of an event of the sign-in trail: ids and codes,
+ * never a person's address. `id` is the event's own, so that one sent twice
+ * is known as such (ADR 0175); a test sent from Administration has none.
+ */
 export type CollectorPayload = {
+  id: string | null;
   action: AuthAction;
   userId: string | null;
   actorId: string | null;
@@ -173,51 +173,9 @@ export type CollectorPayload = {
   occurredAt: string;
 };
 
-/**
- * What an event sends to a collector, or null for one no collector is
- * sent. One list and one shape, for the HTTPS collector and for syslog
- * (ADR 0084).
- */
-export function collectorPayload(
-  event: CollectorEvent,
-): CollectorPayload | null {
-  if (!SIEM_ACTIONS.has(event.action)) return null;
-  return {
-    action: event.action,
-    userId: event.userId ?? null,
-    actorId: event.actorId ?? null,
-    method: event.method ?? null,
-    detail: event.detail ?? null,
-    ip: event.ip ?? null,
-    occurredAt: new Date().toISOString(),
-  };
-}
-
-/** Queues a SIEM delivery when the action is watched and a URL is set. */
-export async function queueSiemEvent(
-  db: Database,
-  event: CollectorEvent,
-): Promise<void> {
-  const payload = collectorPayload(event);
-  if (!payload) return;
-  const row = await loadSiemRow(db);
-  if (!row) return;
-  await addJob(db, TASKS.siemEvent, payload, { maxAttempts: 3 });
-}
-
-export async function deliverSiemEvent(
-  db: Database,
-  key: KeyRing,
-  payload: CollectorPayload,
-): Promise<void> {
-  await postToSiem(
-    db,
-    key,
-    JSON.stringify({
-      source: "anygriddb",
-      ...payload,
-    }),
-  );
+/** The body an HTTPS collector is sent for one event. */
+export function siemBody(payload: CollectorPayload): string {
+  return JSON.stringify({ source: "anygriddb", ...payload });
 }
 
 /**
@@ -255,13 +213,18 @@ export async function sendSiemTest(
 ): Promise<void> {
   const row = await loadSiemRow(db);
   if (!row) throw new AppError("invalid_webhook");
-  await deliverSiemEvent(db, key, {
-    action: "settings_changed",
-    userId: null,
-    actorId,
-    method: "admin",
-    detail: "siem",
-    ip: null,
-    occurredAt: new Date().toISOString(),
-  });
+  await postToSiem(
+    db,
+    key,
+    siemBody({
+      id: null,
+      action: "settings_changed",
+      userId: null,
+      actorId,
+      method: "admin",
+      detail: "siem",
+      ip: null,
+      occurredAt: new Date().toISOString(),
+    }),
+  );
 }

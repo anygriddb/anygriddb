@@ -23,27 +23,11 @@ import {
   type OutboundResolve,
 } from "../outbound/index.js";
 import { sendTlsFrame } from "../outbound/tls-frame.js";
-import { addJob, TASKS } from "../queue/jobs.js";
-import {
-  type CollectorEvent,
-  type CollectorPayload,
-  collectorPayload,
-} from "./siem.js";
+import { type CollectorPayload } from "./siem.js";
 import { relaxationAllows } from "../relaxations.js";
 
 /** Connecting, the handshake and the write, together. */
 const SEND_TIMEOUT_MS = ceilingOf("timeout.syslog_ms");
-
-/**
- * The collector this process sends to, said once at its start. Kept here
- * and not with the database handle: an event is recorded inside
- * transactions, which are other handles.
- */
-let watched: SyslogCollector | undefined;
-
-export function watchSyslog(collector: SyslogCollector | undefined): void {
-  watched = collector;
-}
 
 /** One RFC 5424 line: facility local0, severity notice, a JSON message. */
 export function formatSyslogLine(
@@ -240,6 +224,7 @@ async function sendToCollector(
 
 function testLine(actorId: string): string {
   return formatSyslogLine({
+    id: null,
     action: "settings_changed",
     userId: null,
     actorId,
@@ -327,35 +312,25 @@ export async function clearSyslog(
   });
 }
 
-/** Queues one event for the collector, when the instance has one. */
-export async function queueSyslogEvent(
-  db: Database,
-  event: CollectorEvent,
-): Promise<void> {
-  const payload = collectorPayload(event);
-  if (!payload) return;
-  if (!watched && !(await loadSyslogRow(db))) return;
-  await addJob(db, TASKS.syslogEvent, payload, { maxAttempts: 5 });
-}
-
 /**
- * The worker's delivery. A failure is thrown for the queue to try again;
- * it names no host: the collector's address is not the log's to keep.
+ * Sends one event of the sign-in trail to the collector in force (ADR
+ * 0175). Answers false when none is named; a failure is thrown, naming no
+ * host: the collector's address is not the log's to keep.
  */
-export async function deliverSyslogEvent(
+export async function sendSignInToSyslog(
   db: Database,
   fromEnvironment: SyslogCollector | undefined,
   payload: CollectorPayload,
   reach?: SyslogReach,
-): Promise<void> {
+): Promise<boolean> {
   const named = await resolveSyslog(db, fromEnvironment);
-  // No longer named since the event was queued: nothing to do.
-  if (!named) return;
+  if (!named) return false;
   try {
     await sendToCollector(db, named, formatSyslogLine(payload), reach);
   } catch (error) {
     throw new AppError("invalid_delivery", "syslog", { cause: error });
   }
+  return true;
 }
 
 /**
