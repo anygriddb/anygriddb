@@ -99,7 +99,12 @@ import { insertComputed } from "./computed.js";
 import { createDashboard, listDashboards, upsertWidget } from "./dashboards.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { MAX_COPY_ROWS, toCell } from "./data-ops.js";
-import { loadEngine, sortColumns, type ColumnRow } from "./engine.js";
+import {
+  loadEngine,
+  loadEngines,
+  sortColumns,
+  type ColumnRow,
+} from "./engine.js";
 import { createFolder, listFolders, moveTableToFolder } from "./folders.js";
 import { liveAttribution } from "./attributions.js";
 import { liveBase, liveTable, liveView } from "./live.js";
@@ -486,9 +491,34 @@ async function describeBase(
   const emittedLinks = new Set<string>();
   const placed = new Map<string, PlacedTable>();
 
+  // The catalog and the views of every table, each read once.
+  const { engineOf, rows } = await loadEngines(
+    db,
+    tableRows.map((table) => table.id),
+    () => true,
+  );
+  const views = await db
+    .selectFrom("views")
+    .selectAll()
+    .where(
+      "tableId",
+      "in",
+      tableRows.map((table) => table.id),
+    )
+    .where(liveView())
+    .orderBy("position", "asc")
+    .orderBy("createdAt", "asc")
+    .execute();
+  const viewsOf = new Map<string, typeof views>();
+  for (const view of views) {
+    const held = viewsOf.get(view.tableId);
+    if (held) held.push(view);
+    else viewsOf.set(view.tableId, [view]);
+  }
+
   for (const table of tableRows) {
     const key = idToKey.get(table.id) ?? tableKey(table.name, keys);
-    const { engine, rows } = await loadEngine(db, table.id, () => true);
+    const engine = engineOf(table.id);
     const own = sortColumns(
       rows.columns.filter((column) => column.tableId === table.id),
     );
@@ -499,16 +529,10 @@ async function describeBase(
     );
     const primary = own.find((column) => column.isPrimary)?.name;
 
-    const viewRows = await db
-      .selectFrom("views")
-      .selectAll()
-      .where("tableId", "=", table.id)
-      .where(liveView())
-      .orderBy("position", "asc")
-      .orderBy("createdAt", "asc")
-      .execute();
     // The views everyone has: one person's own stay with that person.
-    const shared = viewRows.filter((view) => !view.ownerId);
+    const shared = (viewsOf.get(table.id) ?? []).filter(
+      (view) => !view.ownerId,
+    );
     placed.set(table.id, {
       key,
       views: new Map(shared.map((view, rank) => [view.id, rank])),
@@ -2497,10 +2521,11 @@ async function addFormulas(
 async function importViews(run: ImportRun): Promise<Map<string, string[]>> {
   const { db, userId } = run;
   const viewIds = new Map<string, string[]>();
+  const { engineOf } = await loadEngines(db, [...run.ids.values()], () => true);
   for (const table of run.parsed.tables) {
     const tableId = run.ids.get(table.key);
     if (!tableId) continue;
-    const { engine } = await loadEngine(db, tableId, () => true);
+    const engine = engineOf(tableId);
     if (table.views.length > 0) {
       await withAudit(db, { userId, tableId, source: "snapshot" }, (tx) =>
         tx.deleteFrom("views").where("tableId", "=", tableId).execute(),
