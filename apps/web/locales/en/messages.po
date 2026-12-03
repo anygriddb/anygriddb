@@ -13330,6 +13330,10 @@ msgstr "Single sign-on only is on: keep this identity provider, or turn that set
 msgid "Single sign-on only is on: this is the last administrator who can sign in with a password if the provider fails"
 msgstr "Single sign-on only is on: this is the last administrator who can sign in with a password if the provider fails"
 
+#: lib/errors.ts
+msgid "Single sign-on only leaves administrators their password, the way in if the provider fails: first give an active administrator a password"
+msgstr "Single sign-on only leaves administrators their password, the way in if the provider fails: first give an active administrator a password"
+
 #: components/admin/auth-labels.ts
 msgid "Single sign-on unlinked"
 msgstr "Single sign-on unlinked"

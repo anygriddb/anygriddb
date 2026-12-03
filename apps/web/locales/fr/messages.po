@@ -13330,6 +13330,10 @@ msgstr "L’authentification unique seule est activée : gardez ce fournisseur 
 msgid "Single sign-on only is on: this is the last administrator who can sign in with a password if the provider fails"
 msgstr "L’authentification unique seule est activée : c’est le dernier administrateur qui peut se connecter par mot de passe si le fournisseur tombe en panne"
 
+#: lib/errors.ts
+msgid "Single sign-on only leaves administrators their password, the way in if the provider fails: first give an active administrator a password"
+msgstr "L’authentification unique seule laisse aux administrateurs leur mot de passe, le moyen d’entrer si le fournisseur tombe en panne : donnez d’abord un mot de passe à un administrateur actif"
+
 #: components/admin/auth-labels.ts
 msgid "Single sign-on unlinked"
 msgstr "Authentification unique déliée"

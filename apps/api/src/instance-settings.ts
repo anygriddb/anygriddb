@@ -16,6 +16,7 @@ import type { Database } from "@anygriddb/db";
 import { endOtherSessions } from "./admin-control.js";
 import { dropPasswordChallenges } from "./auth/challenge.js";
 import { parseSignInCidr, SignInAllowList } from "./auth/sign-in-allowlist.js";
+import { assertPasswordAdminExists } from "./auth/sso-only.js";
 import type { Env } from "./env.js";
 import { resolveOidc } from "./integrations/oidc.js";
 import { resolveSaml } from "./integrations/saml.js";
@@ -68,6 +69,9 @@ export async function saveInstanceSettings(
     ]);
     if (oidc.config === null && saml.config === null) {
       throw new AppError("sso_required");
+    }
+    if (!(await readSettings(deps.db)).ssoOnly) {
+      await assertPasswordAdminExists(deps.db);
     }
   }
   if (patch.signInAllowlist) {

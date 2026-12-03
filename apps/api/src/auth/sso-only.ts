@@ -75,16 +75,16 @@ export async function assertProviderRemains(
 }
 
 /**
- * Before an account stops being an active administrator: under SSO-only,
- * the last one with a password stays, the way in if the provider fails.
- * Every active administrator is locked, in one order, so that two removals
- * at once cannot each count on the other.
+ * True when, under SSO-only, the account is the last active administrator
+ * with a password: the way in if the provider fails. Every active
+ * administrator is locked, in one order, so that two removals at once
+ * cannot each count on the other.
  */
-export async function assertKeepsPasswordAdmin(
+export async function isLastPasswordAdmin(
   tx: Database,
   userId: string,
-): Promise<void> {
-  if (!(await readSettings(tx)).ssoOnly) return;
+): Promise<boolean> {
+  if (!(await readSettings(tx)).ssoOnly) return false;
   const admins = await tx
     .selectFrom("users as u")
     .leftJoin("passwordHashes as p", "p.userId", "u.id")
@@ -95,8 +95,32 @@ export async function assertKeepsPasswordAdmin(
     .forUpdate("u")
     .execute();
   const target = admins.find((admin) => admin.id === userId);
-  if (!target?.passwordOf) return;
-  if (!admins.some((admin) => admin.id !== userId && admin.passwordOf)) {
+  if (!target?.passwordOf) return false;
+  return !admins.some((admin) => admin.id !== userId && admin.passwordOf);
+}
+
+/** Before an account stops being an active administrator. */
+export async function assertKeepsPasswordAdmin(
+  tx: Database,
+  userId: string,
+): Promise<void> {
+  if (await isLastPasswordAdmin(tx, userId)) {
     throw new AppError("sso_last_password_admin");
   }
+}
+
+/**
+ * Before SSO-only is turned on: an active administrator has a password,
+ * or nobody would be left a way in if the provider fails.
+ */
+export async function assertPasswordAdminExists(db: Database): Promise<void> {
+  const admin = await db
+    .selectFrom("users as u")
+    .innerJoin("passwordHashes as p", "p.userId", "u.id")
+    .select("u.id")
+    .where(isAdminOf("u.id"))
+    .where("u.disabledAt", "is", null)
+    .limit(1)
+    .executeTakeFirst();
+  if (!admin) throw new AppError("sso_password_admin_required");
 }
