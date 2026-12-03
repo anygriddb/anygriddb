@@ -24,7 +24,7 @@ import {
   type GridSelection,
 } from "./selection";
 
-type EditDirection = "down" | "right" | "left" | undefined;
+export type EditDirection = "down" | "right" | "left" | undefined;
 
 /**
  * One cell of the ARIA grid. It reads its own selection flags, so a move
