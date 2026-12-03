@@ -297,6 +297,68 @@ describe("reading a client's table", () => {
     });
   });
 
+  describe("a row named by a key of several columns, a date among them", () => {
+    const keyed = (
+      dialect: "sqlserver" | "oracle",
+      columns: Array<{ name: string; type: string }>,
+    ): EngineTable => ({
+      id: "k",
+      storage: "external",
+      physicalName: "x_k",
+      external: {
+        sourceId: "s",
+        dialect,
+        schema: dialect === "sqlserver" ? "dbo" : "SALES",
+        name: "visits",
+        key: columns.map((column) => column.name),
+      },
+      columns: columns.map((column, index) => ({
+        id: `k${String(index)}`,
+        name: column.name.toLowerCase(),
+        label: column.name,
+        fieldType: "text",
+        config: {},
+        physical: { name: column.name, type: column.type, zone: "UTC" },
+      })),
+    });
+    const read = (table: EngineTable, spec: Partial<ReadSpec> = {}) =>
+      buildReadRows(
+        { table, tables: new Map([[table.id, table]]), readable: () => true },
+        { limit: 10, ...spec },
+      );
+
+    it("reads an Oracle date or timestamp as JSON writes it", () => {
+      const both = keyed("oracle", [
+        { name: "ID", type: "number(10)" },
+        { name: "AT", type: "date" },
+      ]);
+      const past = read(both, { after: '[1,"2026-01-10T08:00:30"]' });
+      expect(past.text).toMatch(/cast\(\$\d+ as number\(10\)\)/);
+      expect(past.text).toMatch(/cast\(replace\(\$\d+, 'T', ' '\) as date\)/);
+      expect(past.values).toContain("2026-01-10T08:00:30");
+      const stamped = read(
+        keyed("oracle", [
+          { name: "ID", type: "number(10)" },
+          { name: "AT", type: "timestamp(6)" },
+        ]),
+        { after: '[1,"2026-01-10T08:00:00.000003"]' },
+      );
+      expect(stamped.text).toMatch(
+        /cast\(replace\(\$\d+, 'T', ' '\) as timestamp\(6\)\)/,
+      );
+      // SQL Server reads ISO as it is: no replace there.
+      const sqlServer = read(
+        keyed("sqlserver", [
+          { name: "id", type: "int" },
+          { name: "at", type: "datetime" },
+        ]),
+        { after: '{"k0":1,"k1":"2026-01-10T08:00:30.003"}' },
+      );
+      expect(sqlServer.text).toMatch(/cast\(\$\d+ as datetime\)/);
+      expect(sqlServer.text).not.toMatch(/replace\(\$\d+/);
+    });
+  });
+
   describe("an Oracle DATE read as a day", () => {
     const orders = (type: string): EngineCatalog => {
       const table: EngineTable = {

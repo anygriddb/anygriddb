@@ -26,9 +26,10 @@ import { keyRing } from "../auth/key-ring.js";
 import { loadEngine } from "../data/engine.js";
 import { readPage } from "../data/rows.js";
 import { insertBase } from "../data/schema-ops.js";
+import { loadRowScope, updateRows } from "../services/rows.js";
 import { createTestDatabase } from "../test-database.js";
 import { issueAuthority, issueServer } from "../tls/certificate.js";
-import { exposeTables } from "./expose.js";
+import { exposeTables, setTableWrites } from "./expose.js";
 import { setSourcePools, SourcePools, toOracle } from "./pools.js";
 import { checkConnection, createSource } from "./sources.js";
 import { introspectOracle } from "./oracle-schema.js";
@@ -99,6 +100,16 @@ describe("Oracle sources", () => {
       "insert into shipments select level, date '2026-01-01' + (level - 1) / 24 from dual connect by level <= 20000",
       "create index shipments_shipped on shipments (shipped)",
       "begin dbms_stats.gather_table_stats('SALES', 'SHIPMENTS'); end;",
+      // Keys whose values are close: a minute's seconds, a microsecond,
+      // a seventh digit, and a day and time beside a number.
+      "create table visits (at date primary key, note varchar2(20))",
+      "insert into visits select timestamp '2026-01-10 08:00:00', 'first' from dual union all select timestamp '2026-01-10 08:00:30', 'second' from dual union all select timestamp '2026-01-10 08:59:59', 'third' from dual",
+      "create table stamps (at timestamp(6) primary key, note varchar2(20))",
+      "insert into stamps select timestamp '2026-01-10 08:00:00.000003', 'first' from dual union all select timestamp '2026-01-10 08:00:00.000004', 'second' from dual union all select timestamp '2026-01-10 08:00:01', 'third' from dual",
+      "create table ratios (ratio binary_double primary key, note varchar2(20))",
+      "insert into ratios select 1234567.25, 'first' from dual union all select 1234567.5, 'second' from dual union all select 1234567.75, 'third' from dual",
+      "create table moments (id number(10), at date, note varchar2(20), primary key (id, at))",
+      "insert into moments select 1, timestamp '2026-01-10 08:00:00', 'first' from dual union all select 1, timestamp '2026-01-10 08:00:30', 'second' from dual union all select 1, timestamp '2026-01-10 08:59:59', 'third' from dual",
     ]) {
       await owner.execute(statement);
     }
@@ -117,6 +128,10 @@ describe("Oracle sources", () => {
       "grant select on sales.customers to grid",
       "grant update (name, active) on sales.customers to grid",
       "grant select on sales.shipments to grid",
+      ...["visits", "stamps", "ratios", "moments"].flatMap((name) => [
+        `grant select on sales.${name} to grid`,
+        `grant update (note) on sales.${name} to grid`,
+      ]),
     ]) {
       await system.execute(statement);
     }
@@ -236,7 +251,11 @@ describe("Oracle sources", () => {
     });
     expect(tables.map((table) => `${table.schema}.${table.name}`)).toEqual([
       "SALES.CUSTOMERS",
+      "SALES.MOMENTS",
+      "SALES.RATIOS",
       "SALES.SHIPMENTS",
+      "SALES.STAMPS",
+      "SALES.VISITS",
     ]);
     const [customers] = tables;
     expect(customers).toMatchObject({
@@ -257,6 +276,91 @@ describe("Oracle sources", () => {
         .map((column) => column.name),
     ).toEqual(["NAME", "ACTIVE"]);
   }, 120_000);
+
+  it("names each row by its whole key, whatever its type, and writes the row it names", async () => {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: "Keys",
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Keys" });
+    const names = ["MOMENTS", "VISITS", "STAMPS", "RATIOS"];
+    const { tableIds } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: names.map((name) => ({ schema: "SALES", name })),
+    });
+    for (const [index, tableId] of tableIds.entries()) {
+      const name = names[index] ?? "";
+      await setTableWrites(deps, admin, {
+        tableId,
+        update: true,
+        insert: false,
+        delete: false,
+      });
+      const scope = await loadRowScope(
+        db,
+        {
+          userId: admin,
+          bindings: [{ role: "owner", scope: "base", scopeId: base.id }],
+        },
+        await db
+          .selectFrom("dataTables")
+          .selectAll()
+          .where("id", "=", tableId)
+          .executeTakeFirstOrThrow(),
+      );
+      const note =
+        scope.engine.table.columns.find(
+          (column) => column.physical?.name === "NOTE",
+        )?.name ?? "";
+      const notes = async (spec: { rowIds?: string[]; after?: string }) =>
+        (
+          await readPage(
+            db,
+            scope.engine,
+            { ...spec, limit: 10, timeZone: "UTC" },
+            { total: false },
+          )
+        ).rows.map((row) => row[note]);
+      const rows = (
+        await readPage(
+          db,
+          scope.engine,
+          { limit: 10, timeZone: "UTC" },
+          { total: false },
+        )
+      ).rows;
+      const ids = rows.map((row) => row.id);
+      expect(
+        rows.map((row) => row[note]),
+        name,
+      ).toEqual(["first", "second", "third"]);
+      expect(new Set(ids).size, `${name}: ${ids.join(" | ")}`).toBe(3);
+      for (const [at, id] of ids.entries()) {
+        // Each id finds its own row, and a page after it the rows past it.
+        expect(await notes({ rowIds: [id] }), name).toEqual([rows[at]?.[note]]);
+        expect(await notes({ after: id }), name).toEqual(
+          rows.slice(at + 1).map((row) => row[note]),
+        );
+      }
+      await updateRows(
+        {
+          db,
+          bus: { publish: () => Promise.resolve() } as never,
+          log: () => undefined,
+        },
+        scope,
+        [{ rowId: ids[1] ?? "", values: { [note]: "changed" } }],
+        { source: "web" },
+      );
+      expect(await notes({}), name).toEqual(["first", "changed", "third"]);
+    }
+  });
 
   it("exposes a client's table and reads a bound page", async () => {
     const deps = { db, key, settings };

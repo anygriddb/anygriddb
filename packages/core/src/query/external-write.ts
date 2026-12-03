@@ -143,6 +143,8 @@ function baseType(type: string): string {
  * A bound key value compared with its column. PostgreSQL and MySQL read
  * the text in the column's type; SQL Server would convert a text column to
  * the parameter's Unicode instead, so the parameter takes the column's type.
+ * Oracle writes a date in a key of several columns as JSON does, with a
+ * `T` where its session's format has a space: it is read either way.
  */
 function keyParam(
   dialect: DialectName,
@@ -153,7 +155,12 @@ function keyParam(
     dialect === "sqlserver" || dialect === "oracle"
       ? declared(type)
       : undefined;
-  return sqlType ? `cast(${placeholder} as ${sqlType})` : placeholder;
+  if (!sqlType) return placeholder;
+  const value =
+    dialect === "oracle" && /^(?:date|timestamp)\b/i.test(sqlType)
+      ? `replace(${placeholder}, 'T', ' ')`
+      : placeholder;
+  return `cast(${value} as ${sqlType})`;
 }
 
 function keyType(table: EngineTable, name: string): string | undefined {
