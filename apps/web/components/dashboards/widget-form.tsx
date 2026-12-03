@@ -1,0 +1,536 @@
+/**
+ * The form that adds a widget to a dashboard, or changes one: its title,
+ * its kind, the table and view it reads, and what it measures and how
+ * it groups. What each list shows, and what is saved, is the model's
+ * (`widget-form-model.ts`).
+ */
+import { MAX_CHART_CATEGORIES, MAX_HISTOGRAM_BINS } from "@anygriddb/core";
+import { Button, Input, Label, Select, Spinner } from "@anygriddb/ui";
+import { useLingui } from "@lingui/react/macro";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { AGGREGATE_LABELS } from "../../lib/aggregate-labels";
+import { raw } from "../../lib/known-text";
+import { useCatalog } from "../../lib/session";
+import { useTRPC } from "../../lib/trpc";
+import { Refusal, useRefusal } from "../shell/dialogs";
+import {
+  choiceOf,
+  isChartStyle,
+  isWidgetKind,
+  shownChoices,
+  widgetConfig,
+  widgetSavable,
+  type WidgetChoice,
+  type WidgetDraft,
+  type WidgetShown,
+} from "./widget-form-model";
+
+/** The measures the form offers; another, set elsewhere, is listed too. */
+const OFFERED_MEASURES = new Set([
+  "count_all",
+  "count_filled",
+  "sum",
+  "avg",
+  "min",
+  "max",
+  "last",
+]);
+
+type Choose = (change: Partial<WidgetChoice>) => void;
+
+export function WidgetForm(props: {
+  baseId: string;
+  mode: "add" | "edit";
+  initial: WidgetDraft | null;
+  onSubmit: (draft: WidgetDraft) => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const refusal = useRefusal();
+  const catalog = useCatalog();
+  const api = useTRPC();
+  const tables =
+    catalog.data?.find((item) => item.id === props.baseId)?.tables ?? [];
+  const [choice, setChoice] = useState(() =>
+    choiceOf(props.initial, tables[0]?.id ?? ""),
+  );
+  const choose: Choose = (change) =>
+    setChoice((current) => ({ ...current, ...change }));
+  const [busy, setBusy] = useState(false);
+  const { kind, tableId } = choice;
+  const columns = tables.find((item) => item.id === tableId)?.columns ?? [];
+  const viewsQuery = useQuery({
+    ...api.catalog.views.queryOptions({ tableId }),
+    enabled: Boolean(tableId),
+  });
+  const views = viewsQuery.data?.views ?? [];
+  const shown = shownChoices(choice, columns, views);
+
+  function submit() {
+    if (!choice.title.trim() || !tableId) return;
+    refusal.clear();
+    if (kind === "view_embed" && !shown.embedded) {
+      refusal.show(t`Invalid view`);
+      return;
+    }
+    setBusy(true);
+    props
+      .onSubmit({
+        title: choice.title.trim(),
+        kind,
+        config: widgetConfig(choice, shown, columns),
+      })
+      .catch((cause: unknown) => refusal.say(cause))
+      .finally(() => setBusy(false));
+  }
+
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <div className="flex flex-col gap-1 sm:col-span-2">
+        <Label htmlFor="widget-title">{t`Title`}</Label>
+        <Input
+          id="widget-title"
+          value={choice.title}
+          maxLength={100}
+          onChange={(event) => choose({ title: event.target.value })}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="widget-kind">{t`Type`}</Label>
+        <Select
+          id="widget-kind"
+          value={kind}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (isWidgetKind(value)) choose({ kind: value });
+          }}
+        >
+          <option value="metric">{t`Metric`}</option>
+          <option value="chart">{t`Chart`}</option>
+          <option value="pivot">{t`Pivot table`}</option>
+          <option value="view_embed">{t`Embedded view`}</option>
+        </Select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="widget-table">{t`Table`}</Label>
+        <Select
+          id="widget-table"
+          value={tableId}
+          onChange={(event) =>
+            choose({ tableId: event.target.value, viewId: "" })
+          }
+        >
+          {tables.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {kind !== "view_embed" ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="widget-view">{t`View (optional filter)`}</Label>
+          <Select
+            id="widget-view"
+            value={choice.viewId}
+            onChange={(event) => choose({ viewId: event.target.value })}
+          >
+            <option value="">{t`Whole table`}</option>
+            {views.map((view) => (
+              <option key={view.id} value={view.id}>
+                {view.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="widget-view">{t`View`}</Label>
+          <Select
+            id="widget-view"
+            value={shown.embedded}
+            onChange={(event) => choose({ viewId: event.target.value })}
+          >
+            {views.map((view) => (
+              <option key={view.id} value={view.id}>
+                {view.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {kind === "metric" ? (
+        <MeasureFields kind={kind} shown={shown} choose={choose} />
+      ) : null}
+      {kind === "chart" ? (
+        <ChartFields choice={choice} shown={shown} choose={choose} />
+      ) : null}
+      {kind === "pivot" ? (
+        <PivotFields choice={choice} shown={shown} choose={choose} />
+      ) : null}
+      <Refusal text={refusal.text} className="sm:col-span-2" />
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button type="submit" disabled={busy || !widgetSavable(choice, shown)}>
+          {busy ? <Spinner /> : null}
+          {props.mode === "add" ? t`Add` : t`Save`}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** What a figure, a chart and a pivot table measure: asked the same way of each. */
+function MeasureFields(props: {
+  kind: WidgetChoice["kind"];
+  shown: WidgetShown;
+  choose: Choose;
+}) {
+  const { t } = useLingui();
+  const { shown, choose } = props;
+  const { measure } = shown;
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="widget-measure">{t`Measure`}</Label>
+        <Select
+          id="widget-measure"
+          value={measure}
+          onChange={(event) => choose({ fn: event.target.value })}
+        >
+          <option value="count_all">{t`Row count`}</option>
+          <option value="count_filled">{t`Filled`}</option>
+          <option value="sum">{t`Sum`}</option>
+          <option value="avg">{t`Average`}</option>
+          <option value="min">{t`Min`}</option>
+          <option value="max">{t`Max`}</option>
+          {/* A figure's alone: a chart has no last value. */}
+          {props.kind === "metric" ? (
+            <option value="last">{t`Last value`}</option>
+          ) : null}
+          {/* A measure set outside this form is kept, by its name. */}
+          {OFFERED_MEASURES.has(measure) ? null : (
+            <option value={measure}>
+              {t(AGGREGATE_LABELS[measure] ?? raw(measure))}
+            </option>
+          )}
+        </Select>
+      </div>
+      {measure !== "count_all" ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="widget-measured">{t`Measured field`}</Label>
+          <Select
+            id="widget-measured"
+            value={shown.measured}
+            aria-describedby={
+              shown.nothingToMeasure ? "widget-measured-hint" : undefined
+            }
+            onChange={(event) => choose({ column: event.target.value })}
+          >
+            {shown.measurable.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+          {shown.nothingToMeasure ? (
+            <p
+              id="widget-measured-hint"
+              className="text-xs text-muted-foreground"
+            >
+              {t`This table has no field this measure can read.`}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {shown.byLast ? (
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label htmlFor="widget-order">{t`Rows ordered by`}</Label>
+          <Select
+            id="widget-order"
+            value={shown.orderedBy}
+            aria-describedby="widget-order-hint"
+            onChange={(event) => choose({ orderBy: event.target.value })}
+          >
+            {shown.ordering.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+          <p id="widget-order-hint" className="text-xs text-muted-foreground">
+            {shown.ordering.length === 0
+              ? t`This table has no date or number field to put its rows in order.`
+              : t`The last row is the one where this field is greatest and, of several, the one added last. A row where either field is empty is passed over.`}
+          </p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** A chart's style, and what it counts in bins or groups and measures. */
+function ChartFields(props: {
+  choice: WidgetChoice;
+  shown: WidgetShown;
+  choose: Choose;
+}) {
+  const { t } = useLingui();
+  const { choice, shown, choose } = props;
+  const most = String(MAX_CHART_CATEGORIES);
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="chart-style">{t`Style`}</Label>
+        <Select
+          id="chart-style"
+          value={choice.chartType}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (isChartStyle(value)) choose({ chartType: value });
+          }}
+        >
+          <option value="bar">{t`Columns`}</option>
+          <option value="bar_horizontal">{t`Horizontal bars`}</option>
+          <option value="line">{t`Line`}</option>
+          <option value="area">{t`Area`}</option>
+          <option value="pie">{t`Shares of the total`}</option>
+          <option value="histogram">{t`Histogram`}</option>
+        </Select>
+      </div>
+      {choice.chartType === "histogram" ? (
+        <>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="chart-binned">{t`Number field`}</Label>
+            <Select
+              id="chart-binned"
+              value={shown.binField}
+              aria-describedby="chart-binned-hint"
+              onChange={(event) => choose({ binned: event.target.value })}
+            >
+              {shown.binnable.map((item) => (
+                <option key={item.name} value={item.name}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+            <p id="chart-binned-hint" className="text-xs text-muted-foreground">
+              {shown.binnable.length === 0
+                ? t`This table has no number field to count in bins.`
+                : t`Its rows are counted in equal bins, from the least value to the greatest.`}
+            </p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="chart-bins">{t`Bins`}</Label>
+            <Input
+              id="chart-bins"
+              type="number"
+              inputMode="numeric"
+              min={2}
+              max={MAX_HISTOGRAM_BINS}
+              step={1}
+              required
+              value={choice.bins}
+              onChange={(event) => choose({ bins: event.target.value })}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <MeasureFields kind={choice.kind} shown={shown} choose={choose} />
+          <FieldSelect
+            id="chart-group"
+            label={t`Group by`}
+            value={shown.grouped}
+            fields={shown.groupFields}
+            onChange={(groupBy) => choose({ groupBy })}
+          />
+          {shown.dated ? (
+            <PeriodSelect
+              id="chart-period"
+              label={t`Dates grouped by`}
+              value={choice.period}
+              onChange={(period) => choose({ period })}
+            />
+          ) : null}
+          <FieldSelect
+            id="chart-series"
+            label={t`Series (optional)`}
+            value={shown.series}
+            fields={shown.seriesFields}
+            onChange={(seriesBy) => choose({ seriesBy })}
+            none
+          />
+          {shown.stackable ? (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="chart-stack">{t`Series are drawn`}</Label>
+              <Select
+                id="chart-stack"
+                value={choice.sideBySide ? "beside" : "stacked"}
+                onChange={(event) =>
+                  choose({ sideBySide: event.target.value === "beside" })
+                }
+              >
+                <option value="stacked">{t`One on another`}</option>
+                <option value="beside">{t`Side by side`}</option>
+              </Select>
+            </div>
+          ) : null}
+          {shown.ordered ? (
+            <>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="chart-order">{t`Order`}</Label>
+                <Select
+                  id="chart-order"
+                  value={choice.byValue ? "value" : "field"}
+                  onChange={(event) =>
+                    choose({ byValue: event.target.value === "value" })
+                  }
+                >
+                  <option value="field">{t`As the field orders them`}</option>
+                  <option value="value">{t`Largest value first`}</option>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="chart-shown">{t`Categories shown`}</Label>
+                <Input
+                  id="chart-shown"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_CHART_CATEGORIES}
+                  step={1}
+                  placeholder={most}
+                  aria-describedby="chart-shown-hint"
+                  value={choice.shown}
+                  onChange={(event) => choose({ shown: event.target.value })}
+                />
+                <p
+                  id="chart-shown-hint"
+                  className="text-xs text-muted-foreground"
+                >
+                  {t`The first of that order. Empty: up to ${most}.`}
+                </p>
+              </div>
+            </>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
+
+/** A pivot table's measure, its lines, and its columns. */
+function PivotFields(props: {
+  choice: WidgetChoice;
+  shown: WidgetShown;
+  choose: Choose;
+}) {
+  const { t } = useLingui();
+  const { choice, shown, choose } = props;
+  return (
+    <>
+      <MeasureFields kind={choice.kind} shown={shown} choose={choose} />
+      <FieldSelect
+        id="pivot-rows"
+        label={t`Lines by`}
+        value={shown.grouped}
+        fields={shown.groupFields}
+        onChange={(groupBy) => choose({ groupBy })}
+      />
+      {shown.dated ? (
+        <PeriodSelect
+          id="pivot-rows-period"
+          label={t`Dates of the lines grouped by`}
+          value={choice.period}
+          onChange={(period) => choose({ period })}
+        />
+      ) : null}
+      <FieldSelect
+        id="pivot-columns"
+        label={t`Columns by (optional)`}
+        value={shown.series}
+        fields={shown.seriesFields}
+        onChange={(seriesBy) => choose({ seriesBy })}
+        none
+        hint={t`Each total is computed over its rows, not added up from the cells.`}
+      />
+      {shown.series && shown.seriesDated ? (
+        <PeriodSelect
+          id="pivot-columns-period"
+          label={t`Dates of the columns grouped by`}
+          value={choice.columnsPeriod}
+          onChange={(columnsPeriod) => choose({ columnsPeriod })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A list of the table's fields; with `none`, it may be left empty. */
+function FieldSelect(props: {
+  id: string;
+  label: string;
+  value: string;
+  fields: ReadonlyArray<{ name: string; label: string }>;
+  onChange: (name: string) => void;
+  none?: boolean;
+  hint?: string;
+}) {
+  const { t } = useLingui();
+  const hintId = `${props.id}-hint`;
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={props.id}>{props.label}</Label>
+      <Select
+        id={props.id}
+        value={props.value}
+        aria-describedby={props.hint ? hintId : undefined}
+        onChange={(event) => props.onChange(event.target.value)}
+      >
+        {props.none ? <option value="">{t`None`}</option> : null}
+        {props.fields.map((item) => (
+          <option key={item.name} value={item.name}>
+            {item.label}
+          </option>
+        ))}
+      </Select>
+      {props.hint ? (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {props.hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** What a group of dates covers: a day, a week, a month, a quarter, a year. */
+function PeriodSelect(props: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={props.id}>{props.label}</Label>
+      <Select
+        id={props.id}
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value)}
+      >
+        <option value="day">{t`Day`}</option>
+        <option value="week">{t`Week`}</option>
+        <option value="month">{t`Month`}</option>
+        <option value="quarter">{t`Quarter`}</option>
+        <option value="year">{t`Year`}</option>
+      </Select>
+    </div>
+  );
+}
