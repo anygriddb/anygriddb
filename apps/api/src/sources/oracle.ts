@@ -16,13 +16,17 @@ const SERVICE = /^[A-Za-z0-9_][A-Za-z0-9_.$#-]{0,127}$/;
 
 /**
  * Every session reads and writes as the dialect expects, whatever the
- * database's defaults: instants in UTC, a dot before decimals, English
- * names of days and months, text compared by code point, lengths in
- * characters. The territory first: it resets the others.
+ * database's defaults or a logon trigger's: instants in UTC, Gregorian
+ * years, a dot before decimals, English names of days and months, text
+ * compared by code point, lengths in characters, and literals left as
+ * written (a JSON path or format must be one, ORA-43918). The territory
+ * first: it resets the others. No territory or language resets the
+ * calendar, which every date's text and every TO_DATE read in.
  */
 const SESSION = [
   "alter session set nls_territory = 'AMERICA'",
   "nls_language = 'AMERICAN'",
+  "nls_calendar = 'GREGORIAN'",
   "time_zone = '+00:00'",
   "nls_numeric_characters = '.,'",
   "nls_date_format = 'YYYY-MM-DD HH24:MI:SS'",
@@ -31,6 +35,7 @@ const SESSION = [
   "nls_sort = 'BINARY'",
   "nls_comp = 'BINARY'",
   "nls_length_semantics = 'CHAR'",
+  "cursor_sharing = 'EXACT'",
 ].join(" ");
 
 export type OracleRow = Record<string, unknown>;

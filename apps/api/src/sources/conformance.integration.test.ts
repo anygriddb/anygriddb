@@ -45,7 +45,7 @@ import {
   Wait,
   type StartedTestContainer,
 } from "testcontainers";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { loadEngine } from "../data/engine.js";
 import {
   aggregateRows,
@@ -68,6 +68,12 @@ import {
 import { exposeTables, setTableWrites } from "./expose.js";
 import { loadTableCircuit, saveTableCircuit } from "../data/status-circuits.js";
 import { setSourcePools, SourcePools } from "./pools.js";
+import {
+  mysqlSkewedDefaults,
+  oracleSkewedDefaults,
+  postgresSkewedDefaults,
+  sqlServerSkewedDefaults,
+} from "./source-defaults.test-helpers.js";
 import { dropUnusedCopy, runSync, setTableSync } from "./sync.js";
 import { readerEngine } from "../data/acl.js";
 import { narrowOn } from "../data/rules.test-helpers.js";
@@ -779,6 +785,8 @@ const SQLSERVER_SETUP = [
   "use erp",
   "create login reader with password = 'readerpass', check_policy = off",
   "create user reader for login reader",
+  // A login whose language is not the dialect's (sources/pools.ts).
+  sqlServerSkewedDefaults("reader"),
   "create table teams (id int primary key, name nvarchar(100), weight decimal(10,3))",
   "create table cases (id int primary key, n decimal(14,2), m decimal(14,2), i int, s nvarchar(100), t nvarchar(100), d date, ts datetime2(6), b bit, g int, foreign key (g) references teams(id))",
   ...[
@@ -937,6 +945,8 @@ async function oracleServer(): Promise<StartedTestContainer> {
   for (const statement of [
     "create user reader identified by readerpass quota unlimited on users",
     "grant create session, create table to reader",
+    // A server whose defaults are not the dialect's (sources/oracle.ts).
+    oracleSkewedDefaults("reader"),
   ]) {
     await system.execute(statement);
   }
@@ -1169,6 +1179,8 @@ describe("conformance of formulas across engines", () => {
           "grant select, update on erp.staff to 'reader'@'%'",
           "create database ag_side",
           "grant create, alter, select, insert, update, delete on ag_side.* to 'reader'@'%'",
+          // A server whose defaults are not the dialect's (sources/pools.ts).
+          mysqlSkewedDefaults(client),
         ].join("; "),
       ]);
       expect(created.exitCode, created.output).toBe(0);
@@ -1183,6 +1195,13 @@ describe("conformance of formulas across engines", () => {
     await admin
       .query(`create role conformance_reader login password 'readerpass'`)
       .catch(() => undefined);
+    // A role whose defaults are not the dialect's (sources/pools.ts).
+    for (const statement of postgresSkewedDefaults(
+      "conformance_reader",
+      name,
+    )) {
+      await admin.query(statement);
+    }
     await admin.end();
     const clientUrl = new URL(adminUrl);
     clientUrl.pathname = `/${name}`;
@@ -3397,6 +3416,77 @@ describe("conformance of formulas across engines", () => {
     expect(rowError(page[3] ?? {}, field("d"))).toBeNull();
     const found = await rows({ filter: only(field("r"), "is", "16777216") });
     expect(found).toHaveLength(1);
+  }, 120_000);
+
+  it("reads and writes a PostgreSQL source as its role's settings would not", async () => {
+    // The role reads days day first, intervals the SQL standard's way,
+    // bytes escaped, and starts each transaction serializable
+    // (postgresSkewedDefaults).
+    const { field, rows, scope } = await exposedTable(
+      "postgres",
+      "styled_pg",
+      [
+        "create table styled_pg (day date primary key, span interval, bytes bytea, note text)",
+        "insert into styled_pg values ('2026-01-10', '1 day 02:00:00', '\\x00ff', 'first'), ('2026-10-01', '-1 mon', null, 'second')",
+        "grant select, update (note) on styled_pg to conformance_reader",
+      ],
+      true,
+    );
+    const page = await rows({
+      sort: [{ column: field("day"), direction: "asc" }],
+    });
+    // A row's id is its key's text: the same whatever the role's style.
+    expect(page.map((row) => row.id)).toEqual(["2026-01-10", "2026-10-01"]);
+    expect(page.map((row) => row[field("span")])).toEqual([
+      "1 day 02:00:00",
+      "-1 mons",
+    ]);
+    expect(page.map((row) => row[field("bytes")])).toEqual(["\\x00ff", null]);
+
+    // Another application holds the row while AnyGridDB writes it: the
+    // write waits, then writes over the change it waited for, as on a
+    // database left read committed, where serializable would refuse it.
+    const other = new pg.Client({ connectionString: erpUrl });
+    await other.connect();
+    try {
+      await other.query("begin");
+      await other.query(
+        "update styled_pg set note = 'elsewhere' where day = '2026-01-10'",
+      );
+      const services = { db, bus: recordingBus().bus, log: () => undefined };
+      const write = codeOf(
+        updateRows(
+          services,
+          await scope(),
+          [{ rowId: "2026-01-10", values: { [field("note")]: "mine" } }],
+          { source: "web" },
+        ),
+      );
+      const watcher = new pg.Client({ connectionString: erpUrl });
+      await watcher.connect();
+      try {
+        await vi.waitFor(
+          async () => {
+            const { rows: waiting } = await watcher.query<{ n: number }>(
+              "select count(*)::int as n from pg_stat_activity where usename = 'conformance_reader' and wait_event_type = 'Lock'",
+            );
+            expect(waiting[0]?.n).toBe(1);
+          },
+          { timeout: 5_000 },
+        );
+      } finally {
+        await watcher.end();
+      }
+      await other.query("commit");
+      expect(await write).toBe("ok");
+    } finally {
+      await other.end();
+    }
+    expect(
+      (await rows({ sort: [{ column: field("day"), direction: "asc" }] }))[0]?.[
+        field("note")
+      ],
+    ).toBe("mine");
   }, 120_000);
 
   it.each(["mysql", "mariadb"] as const)(

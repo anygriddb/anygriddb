@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isAdministrator,
+  mysqlSession,
   mysqlSourceError,
   mysqlTls,
   serverFlavor,
@@ -58,6 +59,36 @@ describe("serverFlavor", () => {
       supported: true,
     });
     expect(serverFlavor("10.5.27-MariaDB").supported).toBe(false);
+  });
+});
+
+describe("mysqlSession", () => {
+  it("sets the session's modes and character set in place of the server's", () => {
+    const session = mysqlSession({ engine: "mysql", queryTimeoutMs: 15_000 });
+    expect(session).toMatch(
+      /^set names utf8mb4 collate utf8mb4_unicode_ci, sql_mode = 'ANSI_QUOTES,PIPES_AS_CONCAT,NO_BACKSLASH_ESCAPES,STRICT_ALL_TABLES,[A-Z_,]+',/,
+    );
+    // Nothing the server or its init_connect set is kept: no mode that
+    // changes what a statement means, every row a select asks for.
+    expect(session).not.toContain("@@");
+    expect(session).not.toMatch(/EMPTY_STRING_IS_NULL|HIGH_NOT_PRECEDENCE/);
+    expect(session).toContain("sql_select_limit = 18446744073709551615");
+    expect(session).toContain("max_execution_time = 15000");
+    expect(session).toContain("lock_wait_timeout = 15,");
+  });
+
+  it("limits each engine's statements its own way, and a lock to the shorter wait", () => {
+    const session = mysqlSession(
+      { engine: "mariadb", queryTimeoutMs: 500 },
+      10_000,
+    );
+    expect(session).toContain("max_statement_time = 0.5");
+    expect(session).not.toContain("max_execution_time");
+    // A lock waits a whole second at least.
+    expect(session).toContain("innodb_lock_wait_timeout = 1,");
+    expect(
+      mysqlSession({ engine: "mysql", queryTimeoutMs: 60_000 }, 10_000),
+    ).toContain("lock_wait_timeout = 10,");
   });
 });
 

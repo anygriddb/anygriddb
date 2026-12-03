@@ -100,11 +100,53 @@ export function limitedStatement(
 }
 
 /**
+ * The SQL modes of every session, in place of the server's: those the
+ * dialect is written in (quoted identifiers, `||`, a backslash as itself),
+ * a value a column cannot hold refused, never cut or clamped, and no zero
+ * date. A server's own, or one its `init_connect` sets, may change what a
+ * statement means: an empty text read as null, NOT taken before the
+ * comparison it heads, a CHAR read padded, a fraction cut.
+ */
+const SQL_MODES = [
+  "ANSI_QUOTES",
+  "PIPES_AS_CONCAT",
+  "NO_BACKSLASH_ESCAPES",
+  "STRICT_ALL_TABLES",
+  "NO_ZERO_IN_DATE",
+  "NO_ZERO_DATE",
+  "ERROR_FOR_DIVISION_BY_ZERO",
+  "NO_ENGINE_SUBSTITUTION",
+].join(",");
+
+/**
+ * What every session reads and writes with (see dialect.ts), set after
+ * sign-in, whatever the server, its `init_connect` or the account set
+ * before: UTF-8 both ways, the modes above, UTC, long link lists, exact
+ * division, every row a select asks for, and the source's limits on a
+ * statement and on a lock, a row's or a table's definition (a DBA's ALTER
+ * TABLE or LOCK TABLES).
+ */
+export function mysqlSession(
+  source: { engine: string; queryTimeoutMs: number },
+  lockWaitMs = source.queryTimeoutMs,
+): string {
+  const lockWait = String(
+    Math.max(1, Math.ceil(Math.min(source.queryTimeoutMs, lockWaitMs) / 1000)),
+  );
+  const timeLimit =
+    source.engine === "mariadb"
+      ? `max_statement_time = ${String(source.queryTimeoutMs / 1000)}`
+      : `max_execution_time = ${String(source.queryTimeoutMs)}`;
+  return `set names utf8mb4 collate utf8mb4_unicode_ci, sql_mode = '${SQL_MODES}', time_zone = '+00:00', group_concat_max_len = 16777216, div_precision_increment = 30, sql_select_limit = 18446744073709551615, innodb_lock_wait_timeout = ${lockWait}, lock_wait_timeout = ${lockWait}, ${timeLimit}`;
+}
+
+/**
  * Signs in to a MySQL or MariaDB source the way every read does: verified
  * TLS (with the pasted certificate when there is one), the program name
- * AnyGridDB, UTC for TIMESTAMP values, and exact numbers as text. The
- * account must not administer the server, the server must be the engine
- * the administrator chose, and recent enough. The caller ends it.
+ * AnyGridDB, UTC for TIMESTAMP values, exact numbers as text, and the
+ * session every read has. The account must not administer the server, the
+ * server must be the engine the administrator chose, and recent enough.
+ * The caller ends it.
  */
 export async function connectMysql(
   source: SourceConnection,
@@ -139,6 +181,7 @@ export async function connectMysql(
     if (Number(rows[0]?.zones) !== 1) {
       throw new AppError("source_time_zones_missing");
     }
+    await connection.query(limitedStatement(source, mysqlSession(source)));
     return { connection, serverVersion: version };
   } catch (error) {
     await connection?.end().catch(() => undefined);
