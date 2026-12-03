@@ -34,6 +34,13 @@ first.
 
 ### Fixed
 
+- A scheduled automation was run by the process that found it due,
+  outside the queue: a process stopped then lost the run without a word,
+  and a heartbeat watching the automation was pinged only when the run
+  had had to wait its turn. Its run is now queued in the transaction that
+  moves its next time, and runs as every queued run does: another process
+  takes it if this one stops first, its log says so if it stopped midway
+  (ADR 0170), and the heartbeat hears its start and its end.
 - A job taken by a process that then stopped (killed, out of memory, a
   container stopped) stayed taken four hours: a webhook's delivery or a
   row's events waited that long, and an automation's run, tried once, was

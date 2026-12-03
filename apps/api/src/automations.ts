@@ -1816,7 +1816,13 @@ async function matchAutomations(
   return fired;
 }
 
-/** Runs scheduled automations that are due; each is claimed by moving its next run first. */
+/**
+ * Queues the runs of scheduled automations that are due. Each is claimed
+ * by moving its next run, and its run is queued in the same transaction:
+ * a process that stops after the claim leaves the run in the queue, which
+ * runs it or says it stopped (ADR 0170), and the run beats as every
+ * queued run does.
+ */
 export async function runDueSchedules(deps: AutomationDeps): Promise<number> {
   const due = await deps.db.transaction().execute(async (tx) => {
     const rows = await tx
@@ -1850,25 +1856,16 @@ export async function runDueSchedules(deps: AutomationDeps): Promise<number> {
         })
         .where("id", "=", row.id)
         .execute();
+      await addJob(
+        tx,
+        TASKS.automationRun,
+        { automationId: row.id },
+        // Actions send mail and call URLs: a run is never repeated.
+        { maxAttempts: 1 },
+      );
     }
     return rows;
   });
-  for (const automation of due) {
-    try {
-      const context = { depth: 0, trigger: "schedule" };
-      const startedAt = await takePlace(
-        deps,
-        automation,
-        { automationId: automation.id },
-        context,
-      );
-      if (startedAt) {
-        await runAutomation(deps, automation, { ...context, startedAt });
-      }
-    } catch (error) {
-      deps.log(error, "scheduled automation failed");
-    }
-  }
   return due.length;
 }
 
