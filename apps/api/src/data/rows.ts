@@ -910,7 +910,6 @@ export async function assertOwnRowsStayInRule(
   ) {
     return;
   }
-  await sql.raw("set local time zone 'UTC'").execute(tx);
   await assertRowsStayInRule(
     (statement) => runRows(tx, statement),
     engine,

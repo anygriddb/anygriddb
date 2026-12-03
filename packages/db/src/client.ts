@@ -46,6 +46,26 @@ export const POOL_WAIT_MS = 30_000;
  */
 const IDLE_IN_TRANSACTION_TIMEOUT = "60s";
 
+/**
+ * What every session on AnyGridDB's own database reads and writes with,
+ * whatever the server, the database or the role set (postgresql.conf,
+ * ALTER DATABASE … SET, ALTER ROLE … SET): instants that add and subtract
+ * in UTC, as on every engine (ADR 0005), dates in ISO (the driver reads no
+ * other), a backslash as itself in a literal (`escape '\'`), and each
+ * statement seeing what was committed before it (a count or a lock that
+ * waited reads what it waited for), its tables found in public, never in
+ * a schema of the role's name nor a temporary table first. Sent at
+ * sign-in, where no setting of the server's or the role's takes their
+ * place, by every connection to the database beside its own.
+ */
+export const SESSION_OPTIONS = [
+  "-c TimeZone=UTC",
+  "-c DateStyle=ISO,MDY",
+  "-c standard_conforming_strings=on",
+  "-c default_transaction_isolation=read\\ committed",
+  "-c search_path=public,pg_temp",
+].join(" ");
+
 /** What pg_stat_activity and a slow-statement log call this process. */
 const APPLICATION_NAME = "anygriddb-api";
 
@@ -66,7 +86,7 @@ export function createDb(
     // jit=off: a page of lookups, rollups and formulas over them expands
     // into many small subqueries; PostgreSQL's JIT can spend seconds
     // compiling work that runs in milliseconds, past the read timeout.
-    options: `-c idle_in_transaction_session_timeout=${IDLE_IN_TRANSACTION_TIMEOUT} -c jit=off`,
+    options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=${IDLE_IN_TRANSACTION_TIMEOUT} -c jit=off`,
     // A backstop for work that does not set its own limit. Reads use
     // `readWithin` (15s). A lock wait gives the connection back sooner.
     statement_timeout: 60_000,
@@ -158,10 +178,9 @@ export async function readWithin<T>(
 ): Promise<T> {
   if (!/^\d+(ms|s|min)$/.test(timeout)) throw new Error("Invalid timeout");
   const within = async (tx: Database) => {
+    // The session is in UTC (SESSION_OPTIONS): the reader's zone applies
+    // where a formula asks for it.
     await sql.raw(`set local statement_timeout = '${timeout}'`).execute(tx);
-    // Instants add and subtract in UTC, as on every engine (ADR 0005);
-    // the reader's zone applies where a formula asks for it.
-    await sql.raw(`set local time zone 'UTC'`).execute(tx);
     return body(
       (statement) => runStatement(tx, statement),
       (statement, chunkSize) => streamStatement(tx, statement, chunkSize),

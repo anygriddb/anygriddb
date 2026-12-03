@@ -12,6 +12,7 @@
  * - The listening connection reconnects on its own. Messages sent while it
  *   was down are lost, so every subscribed tab is told to refresh.
  */
+import { SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 
 const CHANNEL = "anygriddb_realtime";
@@ -57,7 +58,10 @@ export class PgBus implements Bus {
   }
 
   private async listen(reconnecting: boolean): Promise<void> {
-    const client = new pg.Client({ connectionString: this.connectionString });
+    const client = new pg.Client({
+      connectionString: this.connectionString,
+      options: SESSION_OPTIONS,
+    });
     client.on("notification", (notice) => {
       if (notice.channel !== CHANNEL || !notice.payload) return;
       this.deliver(notice.payload);

@@ -10,7 +10,7 @@ import {
   buildFileIndexStates,
   type EngineCatalog,
 } from "@anygriddb/core";
-import { type Database, runStatement } from "@anygriddb/db";
+import { type Database, runStatement, SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 
 const LOCK = "anygriddb.file_indexes";
@@ -96,6 +96,7 @@ export async function buildFileIndexes(
   const client = new pg.Client({
     connectionString,
     application_name: "anygriddb-file-indexes",
+    options: SESSION_OPTIONS,
     connectionTimeoutMillis: CONNECT_MS,
     statement_timeout: BUILD_MS,
   });

@@ -444,6 +444,9 @@ describe("read engine on PostgreSQL", () => {
       ["mixed", 'MAX({Due}, "2024-03-01T00:00:00Z")'],
       ["numbers", "MIN({Price}, 2)"],
       ["month", 'DATETIME_FORMAT(DATE_ADD({Due}, 1, "months"), "YYYY-MM-DD")'],
+      // A day after, across the night the test server's zone leaves summer
+      // time (postgres-global.ts): 24 hours, as in UTC.
+      ["summer", 'DATE_ADD("2026-04-04T12:00:00Z", 1, "days")'],
     ];
     const refs = orders.columns.map((column) => ({
       name: column.name,
@@ -488,6 +491,7 @@ describe("read engine on PostgreSQL", () => {
     expect(instant(zz?.mixed)).toBe("2024-03-01T00:00:00.000Z");
     expect([Number(abc?.numbers), Number(zz?.numbers)]).toEqual([2, 1]);
     expect(abc?.month).toBe("2026-12-01");
+    expect(instant(abc?.summer)).toBe("2026-04-05T12:00:00.000Z");
   });
 
   it("reads what holds nothing as one empty value, and an error as a blank", async () => {

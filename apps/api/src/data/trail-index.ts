@@ -5,7 +5,7 @@
  * migration runs in a transaction, where an index cannot be built that way,
  * and built otherwise it would hold every write until it ends.
  */
-import type { Database } from "@anygriddb/db";
+import { type Database, SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 import { SIGN_IN_INDEXES } from "../integrations/sign-in-feed.js";
 import { indexesValid, TRAIL_INDEXES } from "../integrations/trail-shipping.js";
@@ -43,6 +43,7 @@ export async function buildTrailIndex(
   const client = new pg.Client({
     connectionString,
     application_name: "anygriddb-trail-index",
+    options: SESSION_OPTIONS,
     connectionTimeoutMillis: CONNECT_MS,
     statement_timeout: BUILD_MS,
   });
