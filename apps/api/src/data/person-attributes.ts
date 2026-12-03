@@ -24,6 +24,7 @@ import { sqlArray } from "../auth/delegated.js";
 import { liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import { liveBase, liveTable } from "./live.js";
+import { fieldRowsOf } from "./made-roles.js";
 import { postgresCode } from "./pg-error.js";
 
 /** The most values an account holds of one attribute: two wards, three sites. */
@@ -270,9 +271,10 @@ function sameValues(
 }
 
 /**
- * The live bases where a row rule naming one of these attributes reaches
- * the account, by a role on a table of its own or of one of its groups:
- * those whose rows a change of its values opens or closes (ADR 0143).
+ * The live bases where a rule naming one of these attributes reaches the
+ * account, by a role on a table of its own or of one of its groups: those
+ * whose rows, or a field's rows (ADR 0145), a change of its values opens
+ * or closes (ADR 0143).
  */
 export async function basesRuledBy(
   db: Pick<Database, "selectFrom">,
@@ -284,9 +286,14 @@ export async function basesRuledBy(
     .selectFrom("attributions as a")
     .innerJoin("dataTables", "dataTables.id", "a.scopeId")
     .innerJoin("bases", "bases.id", "dataTables.baseId")
-    .select(["dataTables.baseId", "a.rowFilter"])
+    .select(["dataTables.baseId", "a.rowFilter", "a.fieldAccess"])
     .where("a.scope", "=", "table")
-    .where("a.rowFilter", "is not", null)
+    .where((eb) =>
+      eb.or([
+        eb("a.rowFilter", "is not", null),
+        eb("a.fieldAccess", "is not", null),
+      ]),
+    )
     .where((eb) =>
       eb.or([
         eb("a.userId", "=", userId),
@@ -309,8 +316,11 @@ export async function basesRuledBy(
     ...new Set(
       rows
         .filter((row) =>
-          filterAttributes(row.rowFilter as FilterGroup).some((key) =>
-            named.has(key),
+          [
+            ...(row.rowFilter ? [row.rowFilter as FilterGroup] : []),
+            ...Object.values(fieldRowsOf(row.fieldAccess) ?? {}),
+          ].some((rows) =>
+            filterAttributes(rows).some((key) => named.has(key)),
           ),
         )
         .map((row) => row.baseId),
