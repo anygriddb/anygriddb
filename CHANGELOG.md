@@ -42,6 +42,13 @@ first.
 
 ### Fixed
 
+- A circuit saved without a state its client's rows were in moved them
+  to another without a word on their own trail: a client row's history
+  showed its last step, then another state. Each row moved is now on its
+  trail, "moved the row to another state when the table's circuit
+  changed", with who saved the circuit (migration 0176), as a row of
+  AnyGridDB's is on the change trail. It counts as no one's step where a
+  step asks two people.
 - A restore point, a base's export and a base's copy read the base a
   statement at a time: a write made meanwhile was in some of their reads
   and not in others, and a link could name a row the snapshot did not

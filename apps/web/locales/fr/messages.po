@@ -9093,6 +9093,10 @@ msgstr "Vers l’ouest"
 msgid "moved the row"
 msgstr "a déplacé la ligne"
 
+#: components/record/record-panel.tsx
+msgid "moved the row to another state when the table's circuit changed"
+msgstr "a changé l’état de la ligne en modifiant le circuit d’état de la table"
+
 #: components/admin/base-admin-page.tsx
 msgid "Moved to the trash"
 msgstr "Mise à la corbeille"
