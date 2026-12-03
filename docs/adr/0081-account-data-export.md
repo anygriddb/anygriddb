@@ -1,6 +1,6 @@
 # 0081 — An account's data exported as a file
 
-- Status: Accepted
+- Status: Accepted; amended by 0173
 - Date: 2026-11-15
 - Relates to: 0051 (account erasure), 0074 (an administrator's way into
   a base), 0075 (handing over), 0069 (the change trail kept for a time)

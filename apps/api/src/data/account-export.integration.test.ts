@@ -10,8 +10,11 @@ import { readFile } from "node:fs/promises";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { compareCodeUnits } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sqlArray } from "../auth/delegated.js";
 import { createApiToken } from "../auth/tokens.js";
 import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
@@ -19,9 +22,15 @@ import type { JobRow } from "../jobs.js";
 import { insertNativeBatch } from "../services/rows.js";
 import { unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
+import { runActing } from "./acting-context.js";
+import { withAudit } from "./audit-context.js";
 import { addComment } from "./comments.js";
 import { loadEngine } from "./engine.js";
-import { accountDataSummary, writeAccountDataFile } from "./account-export.js";
+import {
+  ACCOUNT_COLUMNS,
+  accountDataSummary,
+  writeAccountDataFile,
+} from "./account-export.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -35,6 +44,7 @@ describe("an account's data export", () => {
   let baseId = "";
   let files: DiskStore;
   let folder = "";
+  let firstRowId = "";
 
   beforeAll(async () => {
     const created = await createTestDatabase("account_export");
@@ -87,6 +97,7 @@ describe("an account's data export", () => {
         { title: "a third one" },
       ],
     );
+    firstRowId = rowId ?? "";
     await addComment(db, {
       tableId,
       rowId: rowId ?? "",
@@ -127,7 +138,7 @@ describe("an account's data export", () => {
     const parsed = JSON.parse(text) as {
       excludes: string[];
       memberships: { bases: Array<{ id: string; role: string }> };
-      tokens: Array<Record<string, unknown>>;
+      accesses: Array<Record<string, unknown>>;
       comments: Array<Record<string, unknown>>;
       writes: Array<{
         action: string;
@@ -142,8 +153,11 @@ describe("an account's data export", () => {
     expect(parsed.memberships.bases).toContainEqual(
       expect.objectContaining({ id: baseId, role: "owner" }),
     );
-    expect(parsed.tokens).toHaveLength(1);
-    expect(parsed.tokens[0]).not.toHaveProperty("token");
+    expect(parsed.accesses).toEqual([
+      expect.objectContaining({ kind: "api_token", name: "Leaving token" }),
+    ]);
+    expect(parsed.accesses[0]).not.toHaveProperty("token");
+    expect(parsed.accesses[0]).not.toHaveProperty("secretHash");
     // A comment is where and when, not what.
     expect(parsed.comments).toHaveLength(1);
     expect(parsed.comments[0]).toMatchObject({ tableId, tableName: "Notes" });
@@ -158,6 +172,11 @@ describe("an account's data export", () => {
       signIns: { written: written.counts.signIns, complete: true },
       comments: { written: 1, complete: true },
       writes: { written: written.counts.writes, complete: true },
+      signatures: { written: 0, complete: true },
+      clientWrites: { written: 0, complete: true },
+      clientSteps: { written: 0, complete: true },
+      automationRuns: { written: 0, complete: true },
+      notifications: { written: 0, complete: true },
     });
   });
 
@@ -205,6 +224,237 @@ describe("an account's data export", () => {
     await expect(
       accountDataSummary(db, "11111111-1111-4111-8111-111111111111"),
     ).rejects.toThrow("Unknown account");
+  });
+
+  it("says, of every column that names an account, where the file holds it or why not", async () => {
+    const { rows } = await sql<{ name: string }>`
+      select cl.relname || '.' || a.attname as name
+        from pg_constraint co
+        join pg_class cl on cl.oid = co.conrelid
+        join pg_attribute a
+          on a.attrelid = co.conrelid and a.attnum = any (co.conkey)
+       where co.contype = 'f' and co.confrelid = 'public.users'::regclass
+    `.execute(db);
+    // A column added that names an account, or one gone, changes this.
+    expect(rows.map((row) => row.name).sort(compareCodeUnits)).toEqual(
+      Object.keys(ACCOUNT_COLUMNS).sort(compareCodeUnits),
+    );
+    const path = join(folder, "keys.json");
+    await writeAccountDataFile(db, personId, path);
+    const keys = Object.keys(
+      JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>,
+    );
+    for (const [column, use] of Object.entries(ACCOUNT_COLUMNS)) {
+      if ("in" in use) expect(keys, column).toContain(use.in);
+    }
+  });
+
+  it("holds what the account is, what it chose, and what was done in its name", async () => {
+    await giveInstanceRole(db, personId, "auditor");
+    const asAdmin = { userId: adminId, source: "test" };
+    await withAudit(db, asAdmin, async (tx) => {
+      await tx
+        .insertInto("personAttributes")
+        .values({ key: "dept", label: "Department" })
+        .execute();
+      await tx
+        .insertInto("accountAttributes")
+        .values({
+          userId: personId,
+          key: "dept",
+          values: sqlArray(["Research"], "text"),
+        })
+        .execute();
+      await tx
+        .insertInto("views")
+        .values({ tableId, name: "Mine", viewType: "grid", ownerId: personId })
+        .execute();
+      await tx
+        .insertInto("automations")
+        .values({
+          tableId,
+          name: "Tick",
+          trigger: { type: "button" },
+          actions: [],
+          createdBy: personId,
+        })
+        .execute();
+    });
+    // A change an administrator makes acting as them (ADR 0091).
+    await runActing({ actorId: adminId, personId }, () =>
+      withAudit(db, { userId: adminId, source: "web" }, (tx) =>
+        tx
+          .insertInto("views")
+          .values({ tableId, name: "Made for them", viewType: "grid" })
+          .execute(),
+      ),
+    );
+    const automation = await db
+      .selectFrom("automations")
+      .select("id")
+      .where("name", "=", "Tick")
+      .executeTakeFirstOrThrow();
+    const attribution = await db
+      .selectFrom("attributions")
+      .select("id")
+      .where("userId", "=", personId)
+      .where("scope", "=", "base")
+      .executeTakeFirstOrThrow();
+    const review = await db
+      .insertInto("accessReviews")
+      .values({
+        name: "Quarter",
+        administration: false,
+        dueAt: new Date(Date.now() + 86_400_000),
+        startedBy: adminId,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("accessReviewLines")
+      .values({
+        reviewId: review.id,
+        attributionId: attribution.id,
+        place: 0,
+        scope: "base",
+        userId: personId,
+        role: "owner",
+        baseId,
+        baseName: `Solo ${suffix}`,
+      })
+      .execute();
+    await db
+      .insertInto("ssoIdentities")
+      .values({
+        userId: personId,
+        provider: "oidc",
+        issuer: "https://id.example.org",
+        subject: "subject-1",
+      })
+      .execute();
+    await db
+      .insertInto("rowSignatures")
+      .values({
+        userId: personId,
+        tableId,
+        recordId: firstRowId,
+        displayName: "Leaving",
+        meaning: "Approved",
+      })
+      .execute();
+    await db
+      .insertInto("automationRuns")
+      .values({
+        automationId: automation.id,
+        trigger: "button",
+        status: "success",
+        triggeredBy: personId,
+      })
+      .execute();
+    await db
+      .insertInto("notifications")
+      .values({ userId: personId, kind: "access_review", tableId })
+      .execute();
+    await db.insertInto("pins").values({ userId: personId, baseId }).execute();
+    await db
+      .insertInto("notificationMutes")
+      .values({ userId: personId, baseId, tableId })
+      .execute();
+    await db
+      .insertInto("emergencyAccess")
+      .values({
+        userId: personId,
+        baseId,
+        reason: "A request of theirs",
+        expiresAt: new Date(Date.now() + 3_600_000),
+      })
+      .execute();
+
+    // A comment of someone else's that they resolved.
+    const other = await addComment(db, {
+      tableId,
+      rowId: firstRowId,
+      authorId: adminId,
+      body: "a comment of the administrator",
+    });
+    await db
+      .updateTable("comments")
+      .set({ resolvedBy: personId, resolvedAt: new Date() })
+      .where("id", "=", other.id)
+      .execute();
+
+    const path = join(folder, "whole.json");
+    await writeAccountDataFile(db, personId, path);
+    const file = JSON.parse(await readFile(path, "utf8")) as Record<
+      string,
+      unknown
+    > & {
+      memberships: { administration: unknown[] };
+      writes: Array<{ byAdministratorActing: boolean; action: string }>;
+      comments: Array<{ asAuthor: boolean }>;
+      preferences: Record<string, unknown[]>;
+    };
+    expect({
+      administration: file.memberships.administration,
+      attributes: file.attributes,
+      signInLinks: file.signInLinks,
+      emergencyAccess: file.emergencyAccess,
+      accessReviews: file.accessReviews,
+      signatures: file.signatures,
+      automationRuns: file.automationRuns,
+      notifications: file.notifications,
+      pins: file.preferences.pins,
+      mutes: file.preferences.mutes,
+      views: file.preferences.views,
+      actedAs: file.writes.filter((write) => write.byAdministratorActing),
+      resolved: file.comments.filter((comment) => !comment.asAuthor),
+    }).toEqual({
+      administration: [expect.objectContaining({ role: "auditor" })],
+      attributes: [
+        expect.objectContaining({
+          key: "dept",
+          label: "Department",
+          values: ["Research"],
+        }),
+      ],
+      signInLinks: [
+        expect.objectContaining({ provider: "oidc", subject: "subject-1" }),
+      ],
+      emergencyAccess: [
+        expect.objectContaining({ baseId, reason: "A request of theirs" }),
+      ],
+      accessReviews: [
+        expect.objectContaining({
+          review: "Quarter",
+          role: "owner",
+          asSubject: true,
+          asReviewer: false,
+        }),
+      ],
+      signatures: [
+        expect.objectContaining({
+          tableId,
+          recordId: firstRowId,
+          meaning: "Approved",
+        }),
+      ],
+      automationRuns: [
+        expect.objectContaining({ automationName: "Tick", status: "success" }),
+      ],
+      notifications: [
+        expect.objectContaining({ kind: "access_review", tableId }),
+      ],
+      pins: [expect.objectContaining({ baseId })],
+      mutes: [expect.objectContaining({ tableId })],
+      views: [expect.objectContaining({ name: "Mine", tableId })],
+      actedAs: [expect.objectContaining({ action: "catalog" })],
+      resolved: [
+        expect.objectContaining({
+          asAuthor: false,
+          resolvedAt: expect.any(String),
+        }),
+      ],
+    });
   });
 
   it("runs as a job, and leaves the export on the sign-in trail", async () => {
