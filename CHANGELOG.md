@@ -315,6 +315,12 @@ first.
   link now lets whoever holds the mailbox choose the password and the
   display name there (ADR 0176), as a reset link would; the password
   given at sign-up is then not kept. The mail says so.
+- A table's circuit saved at the moment a step was taking a row into a
+  state that seals could loosen that state: the step had not committed,
+  so the state was counted empty, and the row ended in a state that no
+  longer sealed, its values open to change. A save that loosens a sealed
+  state now waits for the steps under way on that table, and refuses
+  when one of them filled the state (migration 0179).
 
 ## 0.18.3 - 2026-12-01
 
