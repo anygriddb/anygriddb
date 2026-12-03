@@ -19,14 +19,14 @@ const FORBIDDEN_HEADERS = new Set([
 const headersSchema = z
   .record(z.string().regex(HEADER_NAME), z.string().max(500))
   .refine((headers) => Object.keys(headers).length <= 20, {
-    message: "too many headers",
+    error: "too many headers",
   })
   .refine(
     (headers) =>
       Object.keys(headers).every(
         (name) => !FORBIDDEN_HEADERS.has(name.toLowerCase()),
       ),
-    { message: "reserved header" },
+    { error: "reserved header" },
   );
 
 export const webhookConfigSchema = z

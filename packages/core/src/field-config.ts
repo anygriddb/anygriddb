@@ -64,7 +64,7 @@ export function isTimeZone(value: string): boolean {
 const timeZoneSchema = z
   .string()
   .max(64)
-  .refine(isTimeZone, { message: "Invalid time zone" });
+  .refine(isTimeZone, { error: "Invalid time zone" });
 
 const selectOptionSchema = z
   .object({
@@ -259,7 +259,7 @@ const buttonConfigSchema = z
       config.action === "open_url"
         ? Boolean(config.url) && !config.automationId
         : !config.url,
-    { message: "Invalid column" },
+    { error: "Invalid column" },
   );
 
 export type ButtonConfig = z.infer<typeof buttonConfigSchema>;
@@ -340,7 +340,7 @@ const CONFIG_SCHEMAS: Record<FieldType, z.ZodType<ColumnConfig>> = {
         config.defaultValue === undefined ||
         config.defaultValue === "" ||
         fitsTextRules(config.defaultValue, config) === "ok",
-      { message: "Default out of the field's rules", path: ["defaultValue"] },
+      { error: "Default out of the field's rules", path: ["defaultValue"] },
     ),
   long_text: z
     .object({ richText: z.boolean().optional(), defaultValue: textDefault })
@@ -364,7 +364,7 @@ const CONFIG_SCHEMAS: Record<FieldType, z.ZodType<ColumnConfig>> = {
         config.min === undefined ||
         config.max === undefined ||
         compareDecimals(config.min, config.max) <= 0,
-      { message: "Smallest above largest", path: ["max"] },
+      { error: "Smallest above largest", path: ["max"] },
     )
     // A default the field itself would refuse is no default.
     .refine(
@@ -373,7 +373,7 @@ const CONFIG_SCHEMAS: Record<FieldType, z.ZodType<ColumnConfig>> = {
         const value = numberToDecimal(config.defaultValue);
         return value !== undefined && withinBounds(value, config);
       },
-      { message: "Default out of bounds", path: ["defaultValue"] },
+      { error: "Default out of bounds", path: ["defaultValue"] },
     ),
   rating: z
     .object({

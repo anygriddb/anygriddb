@@ -24,7 +24,7 @@
   "dependencies": {
     "@anygriddb/core": "workspace:*",
     "@anygriddb/db": "workspace:*",
-    "@aws-sdk/client-s3": "3.1175.0",
+    "@aws-sdk/client-s3": "3.1178.0",
     "@fastify/compress": "9.3.0",
     "@fastify/cookie": "11.1.5",
     "@fastify/multipart": "10.1.9",
@@ -44,7 +44,7 @@
     "@prometheus-io/client": "0.16.1",
     "@simplewebauthn/server": "14.1.0",
     "@smithy/node-http-handler": "4.14.2",
-    "@trpc/server": "11.29.7",
+    "@trpc/server": "11.31.3",
     "exceljs": "4.4.0",
     "fastify": "5.12.8",
     "graphile-worker": "0.18.0",
@@ -59,13 +59,13 @@
     "pg-cursor": "2.22.1",
     "quickjs-emscripten-core": "0.32.0",
     "sharp": "0.35.5",
-    "tedious": "20.4.2",
+    "tedious": "20.4.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@anygriddb/tsconfig": "workspace:*",
     "@testcontainers/postgresql": "12.2.2",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/oracledb": "26.0.1",
     "@types/pg": "8.23.1",
     "@types/ws": "8.18.2",
@@ -73,6 +73,6 @@
     "testcontainers": "12.2.2",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

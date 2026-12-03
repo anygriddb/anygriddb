@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@anygriddb/tsconfig": "workspace:*",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@types/pg-cursor": "2.7.2",
     "kysely-codegen": "0.20.0",

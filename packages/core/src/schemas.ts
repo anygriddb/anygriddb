@@ -45,7 +45,7 @@ const timeZoneInputSchema = z.string().max(64);
 const userColumnName = columnNameSchema.refine(
   (name) => !isReservedColumnName(name),
   {
-    message: "Duplicate column",
+    error: "Duplicate column",
   },
 );
 
@@ -795,7 +795,7 @@ const webhookHeadersSchema = z
     (headers) =>
       Object.keys(headers).length <= 10 &&
       Object.keys(headers).every(isAllowedWebhookHeader),
-    { message: "Invalid webhook" },
+    { error: "Invalid webhook" },
   );
 
 const webhookOptions = {
@@ -844,7 +844,7 @@ export const updateWebhookInputSchema = z.object({
     .min(1)
     .max(WEBHOOK_EVENTS.length)
     .refine((events) => new Set(events).size === events.length, {
-      message: "Invalid webhook",
+      error: "Invalid webhook",
     })
     .optional(),
   name: webhookOptions.name,
@@ -913,7 +913,7 @@ export const importMappingSchema = z
   .refine(
     (entry) => (entry.column === undefined) !== (entry.create === undefined),
     {
-      message: "Invalid mapping",
+      error: "Invalid mapping",
     },
   );
 

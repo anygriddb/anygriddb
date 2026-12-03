@@ -20,7 +20,7 @@ const templateSchema = z.string().max(10_000);
 const valuesSchema = z
   .record(columnNameSchema, z.string().max(4_000))
   .refine((values) => Object.keys(values).length <= 50, {
-    message: "Invalid automation",
+    error: "Invalid automation",
   });
 
 export const automationTriggerSchema = z.discriminatedUnion("type", [
@@ -54,7 +54,7 @@ export const automationTriggerSchema = z.discriminatedUnion("type", [
       /** 0 is Sunday, for weekly runs. */
       weekday: z.int().min(0).max(6).optional(),
       timeZone: z.string().max(64).refine(isTimeZone, {
-        message: "Invalid automation",
+        error: "Invalid automation",
       }),
     })
     .strict(),
@@ -90,7 +90,7 @@ const postAddressSchema = z
   .trim()
   .max(500)
   .refine((value) => value.startsWith("https://"), {
-    message: "Invalid automation",
+    error: "Invalid automation",
   });
 
 /** A message to a chat channel, before the row's values are put in it. */

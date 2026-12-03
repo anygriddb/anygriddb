@@ -245,7 +245,7 @@ export function cellFromAudit(fieldType: FieldType, value: unknown): CellValue {
 const seenSchema = z
   .record(z.string().max(80), z.unknown())
   .refine((value) => Object.keys(value).length <= 300, {
-    message: "Invalid body",
+    error: "Invalid body",
   });
 
 export const earlierInputSchema = z
