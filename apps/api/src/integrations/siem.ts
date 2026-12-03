@@ -8,8 +8,32 @@ import type { AuthAction, Database } from "@anygriddb/db";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
-import { postOutbound } from "../outbound/index.js";
-import { assertPublicHttps, signBody } from "../webhooks.js";
+import {
+  assertOutboundTarget,
+  type OutboundReach,
+  postOutbound,
+} from "../outbound/index.js";
+import { relaxationAllows } from "../relaxations.js";
+import { signBody } from "../webhooks.js";
+
+/**
+ * How a test reaches the collector it names: the instance asks DNS, and
+ * whether private networks are allowed is the administrators' (ADR 0140).
+ */
+export type SiemReach = Omit<OutboundReach, "allowPrivate">;
+
+/**
+ * The collector's address: public HTTPS, or on a private network once an
+ * administrator has allowed those. The machine itself and a cloud's
+ * metadata stay refused.
+ */
+async function siemReach(
+  db: Database,
+  reach: SiemReach,
+): Promise<OutboundReach> {
+  const allowPrivate = await relaxationAllows(db, "notify.private_networks");
+  return { ...reach, allowPrivate };
+}
 
 /**
  * The actions of the sign-in trail the collectors are sent (ADR 0056,
@@ -95,12 +119,17 @@ export async function saveSiem(
   key: KeyRing,
   userId: string,
   input: SiemUpdate,
-  options: { ip?: string } = {},
+  options: { ip?: string; reach?: SiemReach } = {},
 ): Promise<PublicSiem> {
-  if (!input.url.startsWith("https://")) {
-    throw new AppError("invalid_webhook");
+  const reach = await siemReach(db, options.reach ?? {});
+  try {
+    await assertOutboundTarget(input.url, {
+      allowPrivate: reach.allowPrivate === true,
+      resolve: reach.resolve,
+    });
+  } catch (error) {
+    throw new AppError("invalid_webhook", { cause: error });
   }
-  await assertPublicHttps(input.url);
   const existing = await loadSiemRow(db);
   let ciphertext = existing?.secretCiphertext;
   let nonce = existing?.secretNonce;
@@ -186,6 +215,7 @@ export async function postToSiem(
   db: Database,
   key: KeyRing,
   body: string,
+  reach: SiemReach = {},
 ): Promise<boolean> {
   const row = await loadSiemRow(db);
   if (!row) return false;
@@ -195,10 +225,15 @@ export async function postToSiem(
     key,
     "siem",
   );
-  const status = await postOutbound(row.url, body, {
-    "content-type": "application/json",
-    "x-anygriddb-signature": signBody(secret, body),
-  });
+  const status = await postOutbound(
+    row.url,
+    body,
+    {
+      "content-type": "application/json",
+      "x-anygriddb-signature": signBody(secret, body),
+    },
+    await siemReach(db, reach),
+  );
   if (status < 200 || status >= 300) {
     throw new AppError("invalid_delivery", `HTTP ${status}`);
   }

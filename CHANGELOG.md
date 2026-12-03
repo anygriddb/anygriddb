@@ -54,6 +54,13 @@ first.
 
 ### Fixed
 
+- The SIEM webhook refused an address of a private network even once an
+  administrator had allowed private networks, as Administration allows
+  them for the notification channels and syslog (ADR 0140): a SIEM
+  inside the organisation's network could not be named. It now takes
+  one then, at its save and at each event it is sent; the machine itself
+  and a cloud's metadata stay refused, and an address saved is no longer
+  sent to once private networks are closed again.
 - Under single sign-on only, a password sign-in on a locked
   administrator's address answered that the account was locked, while
   every other address answered that password sign-in was off: a few

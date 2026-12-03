@@ -724,7 +724,9 @@ it missed once back, in order. An event may arrive twice, with the same
 `auth_events_write_order`: `docker compose run --rm indexes` when the app
 does not own tables.
 
-- **HTTPS webhook** (ADR 0056): Administration → Connections.
+- **HTTPS webhook** (ADR 0056): Administration → Connections. Private nets
+  need Notifications allow-list, as for syslog; loopback/cloud metadata
+  never accepted (ADR 0140).
 - **Syslog over TLS** RFC 5425 (ADR 0084): host/port (default 6514), optional
   CA PEM. Private nets need Notifications allow-list; loopback/cloud
   metadata never accepted (ADR 0105). Or pin in env (wins, ADR 0083):

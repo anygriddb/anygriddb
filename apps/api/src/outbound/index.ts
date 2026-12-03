@@ -8,6 +8,7 @@ export {
   postOutbound,
   requestOutbound,
   type OutboundAnswer,
+  type OutboundReach,
 } from "./request.js";
 export { outboundFetch } from "./fetch.js";
 export { outboundFailureText, redactSecrets, secretStrings } from "./redact.js";
