@@ -60,7 +60,7 @@ const instanceEventFieldsSchema = z
     z.union([z.string().max(200), z.number(), z.boolean()]),
   )
   .refine((fields) => Object.keys(fields).length <= 20, {
-    message: "too many fields",
+    error: "too many fields",
   });
 
 export const instanceEventSchema = z

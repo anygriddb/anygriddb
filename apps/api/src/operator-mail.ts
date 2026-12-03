@@ -36,7 +36,7 @@ export const operatorMailInputSchema = z.object({
     .trim()
     .min(1)
     .max(MAX_OPERATOR_MAIL_SUBJECT)
-    .refine((value) => !/[\r\n]/.test(value), { message: "no newlines" }),
+    .refine((value) => !/[\r\n]/.test(value), { error: "no newlines" }),
   body: z.string().trim().min(1).max(MAX_OPERATOR_MAIL_BODY),
   recipients: operatorMailRecipientsSchema,
 });

@@ -20,7 +20,7 @@ export const columnAclEntrySchema = z
   .strict()
   // A field hidden on every row is hidden on some of them too.
   .refine((entry) => entry.rows === undefined || entry.access !== "hide", {
-    message: "A hidden field holds on no row",
+    error: "A hidden field holds on no row",
     path: ["rows"],
   });
 

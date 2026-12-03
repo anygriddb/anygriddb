@@ -20,7 +20,7 @@ const redirectUri = z
     (uri) =>
       /^https:\/\//i.test(uri) ||
       /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/.*)?$/i.test(uri),
-    { message: "redirect" },
+    { error: "redirect" },
   );
 
 export const oauthClientsRouter = t.router({
