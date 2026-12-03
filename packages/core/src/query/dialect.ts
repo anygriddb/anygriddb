@@ -34,6 +34,9 @@ export type DialectName =
 
 export type SortDirection = "asc" | "desc";
 
+/** A key column of a client's table, and the type its table declares. */
+export type KeyColumn = { sql: string; type?: string };
+
 export interface SqlDialect {
   /** The server's version, when the catalog knows it (`[16, 4]`). */
   version?: readonly number[];
@@ -195,12 +198,15 @@ export interface SqlDialect {
    * `comparesStoredDay` says it holds one: a seal keeps it (ADR 0184).
    */
   storedTimeText?(stored: string, physical: PhysicalColumn): string;
-  /** A client table's id from its key columns. */
-  keyId(columns: readonly string[]): string;
+  /**
+   * A client table's id from its key columns: text that gives each key's
+   * value back whole, so that the id names its row and no other.
+   */
+  keyId(columns: readonly KeyColumn[]): string;
   /** A row's id for a table or view without a key: its content. */
   contentId(alias: string, columns: readonly string[]): string;
-  /** A key as text. */
-  keyText(sql: string): string;
+  /** A key, or a key column of the declared `type`, as text. */
+  keyText(sql: string, type?: string): string;
   /** ` LIMIT … OFFSET …`, two whole numbers the engine checked. */
   limitOffset(limit: number, offset: number, bind: Bind): string;
   /**
@@ -702,8 +708,8 @@ export const POSTGRES: SqlDialect = {
   },
   keyId: (columns) =>
     columns.length === 1
-      ? `(${columns[0] ?? ""})::text`
-      : `jsonb_build_array(${columns.join(", ")})::text`,
+      ? `(${columns[0]?.sql ?? ""})::text`
+      : `jsonb_build_array(${columns.map((column) => column.sql).join(", ")})::text`,
   contentId: (alias) => `md5(row_to_json(${alias})::text)`,
   keyText: (sql) => `${sql}::text`,
   limitOffset: (limit, offset, bind) =>
@@ -1435,8 +1441,8 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     secondSeal: { readColumn: mysqlRead(name, false) },
     keyId: (columns) =>
       columns.length === 1
-        ? `cast(${columns[0] ?? ""} as char)`
-        : `cast(json_array(${columns.join(", ")}) as char)`,
+        ? `cast(${columns[0]?.sql ?? ""} as char)`
+        : `cast(json_array(${columns.map((column) => column.sql).join(", ")}) as char)`,
     contentId: (_alias, columns) =>
       columns.length === 0
         ? unavailable("contentId")

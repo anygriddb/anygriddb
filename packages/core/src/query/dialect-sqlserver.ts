@@ -66,6 +66,34 @@ function typeName(type: string): string {
   return cutAt(type.toLowerCase(), "(").trim();
 }
 
+/**
+ * The style that writes a value whole, for the types whose plain text
+ * loses part of it: a datetime's seconds, money's third and fourth
+ * decimals, a float's digits past the sixth.
+ */
+const WHOLE_STYLES = new Map([
+  ["datetime", 126],
+  ["money", 2],
+  ["smallmoney", 2],
+  ["float", 3],
+  ["real", 3],
+]);
+
+/**
+ * A key as text: the engine's own, as ids were always written, where it
+ * gives the value back; the value whole where it does not, or two rows a
+ * few seconds apart would share an id, and a write by it would reach the
+ * one at the minute.
+ */
+function keyText(sql: string, type?: string): string {
+  const plain = `cast(${sql} as nvarchar(1000))`;
+  const name = type === undefined ? "" : typeName(type);
+  const style = WHOLE_STYLES.get(name);
+  return style === undefined
+    ? plain
+    : `(case when cast(${plain} as ${name}) = ${sql} then ${plain} else convert(nvarchar(1000), ${sql}, ${String(style)}) end)`;
+}
+
 /** A value as JSON text: a quoted, escaped string. */
 function jsonString(sql: string): string {
   return `'"' + string_escape(${sql}, 'json') + '"'`;
@@ -488,13 +516,13 @@ export const SQLSERVER: SqlDialect = {
   },
   keyId: (columns) =>
     columns.length === 1
-      ? `cast(${columns[0] ?? ""} as nvarchar(1000))`
-      : `(select ${columns.map((column, index) => `${column} as "k${String(index)}"`).join(", ")} for json path, without_array_wrapper, include_null_values)`,
+      ? keyText(columns[0]?.sql ?? "", columns[0]?.type)
+      : `(select ${columns.map((column, index) => `${column.sql} as "k${String(index)}"`).join(", ")} for json path, without_array_wrapper, include_null_values)`,
   contentId: (_alias, columns) =>
     columns.length === 0
       ? unavailable("contentId")
       : `lower(convert(char(32), hashbytes('MD5', (select ${columns.join(", ")} for json path, without_array_wrapper)), 2))`,
-  keyText: (sql) => `cast(${sql} as nvarchar(1000))`,
+  keyText,
   // Whole numbers the engine checked, written out.
   limitOffset: (limit, offset) => {
     if (!Number.isSafeInteger(limit) || !Number.isSafeInteger(offset)) {

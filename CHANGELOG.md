@@ -169,6 +169,17 @@ first.
   replica added at a new address took the saved password there. Such a
   change now takes the password typed again (`source_password_required`),
   and the screen says so before saving.
+- On a SQL Server table keyed by a `datetime`, a `money` or a `float`,
+  rows whose keys differ past what the column's plain text shows
+  (seconds, a third decimal, a seventh digit) shared one id. A row rule
+  let a person read and write every row sharing an id with one inside
+  their rule: in a table keyed by its time, every row of the same minute
+  as one of theirs. A page after such a row, a link to it or a write by
+  it reached the row whose value that text gives, which may not be the
+  one shown. Each row is now named by its whole value; an id that
+  already named its row alone stays as it was, and a watched table keeps
+  its place the same way. **Look at rows written in such a table: a
+  change may have gone to a neighbour.**
 
 ## 0.20.2 - 2026-12-04
 

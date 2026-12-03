@@ -297,7 +297,7 @@ describe("reading a client's table", () => {
     });
   });
 
-  describe("a row named by a key of several columns, a date among them", () => {
+  describe("a row named by its key", () => {
     const keyed = (
       dialect: "sqlserver" | "oracle",
       columns: Array<{ name: string; type: string }>,
@@ -326,6 +326,32 @@ describe("reading a client's table", () => {
         { table, tables: new Map([[table.id, table]]), readable: () => true },
         { limit: 10, ...spec },
       );
+
+    it("writes a SQL Server key whole where its plain text loses part of it", () => {
+      for (const [type, name, style] of [
+        ["datetime", "datetime", 126],
+        ["money", "money", 2],
+        ["float(53)", "float", 3],
+      ] as const) {
+        const ref = /(\w+)\."at" as "ag_order_0"/.exec(
+          read(keyed("sqlserver", [{ name: "at", type }])).text,
+        )?.[1];
+        expect(
+          read(keyed("sqlserver", [{ name: "at", type }])).text,
+          type,
+        ).toContain(
+          `(case when cast(cast(${ref ?? ""}."at" as nvarchar(1000)) as ${name}) = ${ref ?? ""}."at" then cast(${ref ?? ""}."at" as nvarchar(1000)) else convert(nvarchar(1000), ${ref ?? ""}."at", ${String(style)}) end) as "id"`,
+        );
+      }
+      // A type whose text is whole keeps the id it always had.
+      for (const type of ["int", "nvarchar(20)", "datetime2(3)", "date"]) {
+        const text = read(keyed("sqlserver", [{ name: "at", type }])).text;
+        expect(text, type).toMatch(
+          /cast\(\w+\."at" as nvarchar\(1000\)\) as "id"/,
+        );
+        expect(text, type).not.toContain("case when cast(cast(");
+      }
+    });
 
     it("reads an Oracle date or timestamp as JSON writes it", () => {
       const both = keyed("oracle", [

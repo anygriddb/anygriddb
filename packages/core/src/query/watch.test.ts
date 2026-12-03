@@ -55,7 +55,7 @@ describe("a column that tells changes", () => {
 
   it("starts at the column's highest value and the highest whole key", () => {
     expect(buildWatchStart(table("postgres", ["id"]), at).text).toBe(
-      `select (max(t."updated_at"))::text as "m", (max(t."id"))::text as "top" from "app"."orders" t`,
+      `select (max(t."updated_at"))::text as "m", max(t."id")::text as "top" from "app"."orders" t`,
     );
     // A rowversion stops short of the oldest open transaction's.
     expect(
@@ -76,7 +76,7 @@ describe("a column that tells changes", () => {
       1000,
     );
     expect(pg).toEqual({
-      text: `select (t."id")::text as "id", (t."updated_at")::text as "m", (t."id")::text as "k0" from "app"."orders" t where t."updated_at" > $1::timestamp with time zone order by t."updated_at", t."id" limit $2`,
+      text: `select (t."id")::text as "id", (t."updated_at")::text as "m", t."id"::text as "k0" from "app"."orders" t where t."updated_at" > $1::timestamp with time zone order by t."updated_at", t."id" limit $2`,
       values: ["2026-11-08 10:00:00+00", 1000],
     });
     const ms = buildWatchPage(
@@ -94,6 +94,37 @@ describe("a column that tells changes", () => {
       "1",
       "2",
     ]);
+  });
+
+  it("keeps a SQL Server key whole where its plain text loses part of it", () => {
+    const dated: EngineTable = {
+      ...table("sqlserver", ["at"]),
+      columns: [
+        {
+          id: "at",
+          name: "at",
+          label: "at",
+          fieldType: "datetime",
+          config: {},
+          physical: { name: "at", type: "datetime", zone: "UTC" },
+        },
+      ],
+    };
+    const whole = (ref: string) =>
+      `(case when cast(cast(${ref} as nvarchar(1000)) as datetime) = ${ref} then cast(${ref} as nvarchar(1000)) else convert(nvarchar(1000), ${ref}, 126) end)`;
+    const changed = { name: "changed", type: "datetime2(3)" };
+    const page = buildWatchPage(
+      dated,
+      changed,
+      { value: "2026-11-08T10:00:00", key: ["2026-01-10T08:00:30.003"] },
+      500,
+    );
+    expect(page.text).toContain(`${whole('t."at"')} as "id"`);
+    expect(page.text).toContain(`${whole('t."at"')} as "k0"`);
+    expect(page.text).toContain('t."at" > cast($3 as datetime)');
+    expect(buildWatchStart(dated, changed).text).toContain(
+      `${whole('max(t."at")')} as "top"`,
+    );
   });
 
   it("reads every row with a value when the table had none", () => {
@@ -254,7 +285,7 @@ describe("a check bounded by the engine's clock", () => {
     expect(start.text).toContain(
       'where t."updated_at" <= $1::timestamp with time zone',
     );
-    expect(start.text).toContain('(select (max(k."id"))::text as "top" from');
+    expect(start.text).toContain('(select max(k."id")::text as "top" from');
     expect(start.values).toEqual(["NOW"]);
   });
 

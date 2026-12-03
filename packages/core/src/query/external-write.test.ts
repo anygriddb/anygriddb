@@ -285,6 +285,17 @@ describe("external statements", () => {
     expect(buildExternalInsert(ms, [{ column: name, value: "A" }]).text).toBe(
       `declare @ag table ("k0" int); insert into "app"."lines" ("name") output inserted."id" into @ag values ($1); select cast(a."k0" as nvarchar(1000)) as "id" from @ag a`,
     );
+    // A row keyed by a datetime is named as a read names it: whole.
+    const dated = table(
+      "sqlserver",
+      ["at"],
+      [column("at", "datetime", "datetime"), name],
+    );
+    expect(
+      buildExternalInsert(dated, [{ column: name, value: "A" }]).text,
+    ).toContain(
+      `select (case when cast(cast(a."k0" as nvarchar(1000)) as datetime) = a."k0" then cast(a."k0" as nvarchar(1000)) else convert(nvarchar(1000), a."k0", 126) end) as "id" from @ag a`,
+    );
     // MySQL and MariaDB have no DEFAULT VALUES.
     expect(
       buildExternalInsert(table("mysql", ["id"], [id, name]), []).text,

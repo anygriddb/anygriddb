@@ -19,7 +19,7 @@ import { windowsZone } from "./dialect-sqlserver";
 import type { EngineColumn, EngineTable, PhysicalColumn } from "./engine";
 import { parseIsoInstant } from "./iso-instant";
 import { quoteExternalIdent, SqlParams, type ParameterizedSql } from "./params";
-import { tableSql } from "./storage";
+import { keyColumns, keyType, tableSql } from "./storage";
 import { cutAt, trimEndRun } from "../plain-text";
 import { insideConvertedSpan, offsetAt, zoneHistory } from "./zone-history";
 
@@ -147,7 +147,7 @@ function baseType(type: string): string {
  * Oracle writes a date in a key of several columns as JSON does, with a
  * `T` where its session's format has a space: it is read either way.
  */
-function keyParam(
+export function keyParam(
   dialect: DialectName,
   type: string | undefined,
   placeholder: string,
@@ -162,11 +162,6 @@ function keyParam(
       ? `replace(${placeholder}, 'T', ' ')`
       : placeholder;
   return `cast(${value} as ${sqlType})`;
-}
-
-function keyType(table: EngineTable, name: string): string | undefined {
-  return table.columns.find((column) => column.physical?.name === name)
-    ?.physical?.type;
 }
 
 /** `"k" = $1 and …`: the row a key names. */
@@ -581,7 +576,7 @@ export function buildExternalInsert(
           ? " values (default)"
           : " default values";
   if (dialect === "postgres") {
-    const id = d.keyId(key.map((name) => quoteExternalIdent(name)));
+    const id = d.keyId(keyColumns(table, ""));
     return {
       text: `${into}${rows} returning ${id} as "id"`,
       values: params.values,
@@ -595,7 +590,12 @@ export function buildExternalInsert(
       if (!type) throw new AppError("source_row_key_unknown");
       return { name, alias: `k${String(index)}`, type };
     });
-    const id = d.keyId(columns.map((column) => `a."${column.alias}"`));
+    const id = d.keyId(
+      columns.map((column) => ({
+        sql: `a."${column.alias}"`,
+        type: column.type,
+      })),
+    );
     return {
       text: `declare @ag table (${columns.map((column) => `"${column.alias}" ${column.type}`).join(", ")}); ${marked(table, `${into} output ${columns.map((column) => `inserted.${quoteExternalIdent(column.name)}`).join(", ")} into @ag${rows}`)}; select ${id} as "id" from @ag a`,
       values: params.values,
@@ -612,7 +612,7 @@ export function buildExternalInsert(
       )
       .join(" ");
     return {
-      text: `declare ${declared} "ag_id" sys_refcursor; begin ${into}${rows} returning ${key.map((name) => quoteExternalIdent(name)).join(", ")} into ${kept.join(", ")}; open "ag_id" for select ${d.keyId(kept)} as "id" from dual; dbms_sql.return_result("ag_id"); end;`,
+      text: `declare ${declared} "ag_id" sys_refcursor; begin ${into}${rows} returning ${key.map((name) => quoteExternalIdent(name)).join(", ")} into ${kept.join(", ")}; open "ag_id" for select ${d.keyId(kept.map((sql) => ({ sql })))} as "id" from dual; dbms_sql.return_result("ag_id"); end;`,
       values: params.values,
     };
   }
@@ -630,7 +630,7 @@ export function buildInsertedId(
   const { key } = external(table);
   const d = dialectOf(table);
   const params = new SqlParams();
-  const id = d.keyId(key.map((name) => `t.${quoteExternalIdent(name)}`));
+  const id = d.keyId(keyColumns(table, "t"));
   const given = key.map((name) =>
     values.find((item) => item.column.physical.name === name),
   );
