@@ -7,8 +7,6 @@ import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  type KeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -23,10 +21,8 @@ import { useErrorText } from "../../lib/errors";
 import type { Presence } from "../../lib/realtime";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
 import { useSubmitGuard } from "../../lib/submit-guard";
-import { focusOutside } from "../../lib/tab-out";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { editingOf, opensPanel } from "../fields/field-editing";
 import { DEFAULT_WIDTH } from "../fields/field-meta";
 import { useTable, type CellValue } from "../table/table-context";
 import {
@@ -34,14 +30,12 @@ import {
   createLabelMeasure,
   defaultColumnWidth,
 } from "./column-width";
-import { GridCell } from "./grid-cell";
 import { CheckedRowsBar } from "./grid-checked-bar";
-import { isEditableColumn, isEditableLink } from "./grid-clipboard";
 import { GridFooter } from "./grid-footer";
 import { sheetGeometry } from "./grid-geometry";
 import { GridHeader } from "./grid-header";
-import { gridKeyAction, togglesCheckbox } from "./grid-keys";
 import { GridMenuItems } from "./grid-menu";
+import { type CellLayout, GridRowCells } from "./grid-row-cells";
 import { NumberPrompt } from "./number-prompt";
 import {
   GRID_LIST,
@@ -59,15 +53,17 @@ import {
   readPrefix,
   viewItems,
 } from "./group-layout";
-import { ADD_FIELD_WIDTH, GUTTER, marginColumn } from "./margin-column";
+import { ADD_FIELD_WIDTH, GUTTER } from "./margin-column";
 import { RowsError } from "./rows-error";
 import { cellId, GridSelection, useEditedRowId, type Cell } from "./selection";
 import { SelectionSummaryBar } from "./selection-summary";
+import { useCellMenus } from "./use-cell-menus";
+import { useCellPointer } from "./use-cell-pointer";
 import { useFieldMove } from "./use-field-move";
+import { useGridKeys } from "./use-grid-keys";
 import { useHeldEdit } from "./use-held-edit";
 import { useRangeEdits } from "./use-range-edits";
 import type { RowsState } from "./use-rows";
-import { rowLets } from "../record/row-status-model";
 
 const ROW_HEIGHTS = {
   short: 32,
@@ -166,7 +162,6 @@ export function GridView(props: GridProps) {
   const editedRowId = useEditedRowId(selection);
   const addingRow = useSubmitGuard();
   const gridId = useId();
-  const dragging = useRef(false);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const rowHeight = ROW_HEIGHTS[props.rowHeight];
@@ -266,6 +261,11 @@ export function GridView(props: GridProps) {
 
   const virtualRows = rowVirtualizer.getVirtualItems();
   const virtualColumns = columnVirtualizer.getVirtualItems();
+  // The columns drawn among those that scroll, and the room before them:
+  // the same for the header, each row and the footer.
+  const scrolled = virtualColumns.map((item) => item.index + frozenCount);
+  const padStart =
+    (virtualColumns[0]?.start ?? GUTTER + frozenWidth) - GUTTER - frozenWidth;
   // Comments on the rows on screen, for the badge in the row header. A
   // client's rows carry comments too: they are kept in AnyGridDB.
   const shownIds = virtualRows.flatMap((virtual) => {
@@ -401,42 +401,7 @@ export function GridView(props: GridProps) {
     onInsertRows: props.onInsertRows,
   });
 
-  // What the keyboard opened from a cell gives the keyboard back to the
-  // grid when it ends, unless a dialog it opened has taken it.
-  const openedFromCell = useRef(false);
-  const widthFromCell = useRef(false);
-  const [askedWidth, setAskedWidth] = useState<CatalogColumn | null>(null);
   const [seriesRoomAsked, setSeriesRoomAsked] = useState<number | null>(null);
-
-  function focusGridIfFree() {
-    const held = document.activeElement;
-    if (
-      held === document.body ||
-      (held instanceof HTMLElement && held.closest('[role="columnheader"]'))
-    ) {
-      scroller.current?.focus({ preventScroll: true });
-    }
-  }
-
-  function menuClosed() {
-    if (!openedFromCell.current) return;
-    requestAnimationFrame(() => {
-      openedFromCell.current = false;
-      focusGridIfFree();
-    });
-  }
-
-  function askWidth(column: CatalogColumn) {
-    widthFromCell.current = openedFromCell.current;
-    setAskedWidth(column);
-  }
-
-  function widthClosed() {
-    setAskedWidth(null);
-    if (!widthFromCell.current) return;
-    widthFromCell.current = false;
-    requestAnimationFrame(focusGridIfFree);
-  }
 
   const scrollTo = useCallback(
     (cell: Cell) => {
@@ -454,187 +419,21 @@ export function GridView(props: GridProps) {
     [visibleRowIndexes, items, rowVirtualizer, columnVirtualizer, frozenCount],
   );
 
-  function openFieldMenu(cell: Cell) {
-    scrollTo(cell);
-    requestAnimationFrame(() => {
-      const trigger = scroller.current?.querySelector<HTMLElement>(
-        `[role="columnheader"][aria-colindex="${cell.c + 2}"] button[aria-haspopup]`,
-      );
-      if (!trigger) return;
-      openedFromCell.current = true;
-      // As the key opens a menu from its button: on its first entry.
-      trigger.focus();
-      trigger.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "ArrowDown",
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    });
-  }
-
-  function move(cell: Cell, extend: boolean) {
-    const { active, anchor } = selection.getState();
-    const next = {
-      r: Math.max(0, Math.min(visibleRowIndexes.length - 1, cell.r)),
-      c: Math.max(0, Math.min(columns.length - 1, cell.c)),
-    };
-    selection.update({
-      anchor: extend ? (anchor ?? active) : null,
-      active: next,
-    });
-    scrollTo(next);
-  }
-
-  function startEdit(cell: Cell, text?: string) {
-    const column = columns[cell.c];
-    const row = rowAtPosition(cell.r);
-    if (
-      !column ||
-      !row ||
-      !props.canEdit ||
-      (!isEditableColumn(column) && !isEditableLink(column))
-    )
-      return;
-    if (!rowLets(row, table.states, { fields: [column.name] })) {
-      toast.error(t`Row locked`);
-      return;
-    }
-    if (editingOf(column.fieldType).by === "checkbox") {
-      if (!togglesCheckbox(text)) return;
-      void table.updateCells([
-        {
-          rowId: row.id,
-          values: { [column.name]: !row[column.name as keyof RowItem] },
-        },
-      ]);
-      return;
-    }
-    selection.update({
-      editing: {
-        rowId: row.id,
-        column: column.name,
-        cell,
-        text: opensPanel(column.fieldType) ? undefined : text,
-      },
-    });
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // Keys pressed on a control the grid holds (a field's menu, the line
-    // that adds a row) are that control's: only the grid's own drive it.
-    if (event.target !== event.currentTarget) return;
-    const { active, editing } = selection.getState();
-    if (editing) return;
-    const action = gridKeyAction(event, {
-      active,
-      rows: visibleRowIndexes.length,
-      columns: columns.length,
-    });
-    if (!action || !active) {
-      if (action?.kind === "move") {
-        event.preventDefault();
-        move(action.cell, action.extend);
-      }
-      return;
-    }
-    const activeRow = rowAtPosition(active.r);
-    const range = selection.getRange();
-    switch (action.kind) {
-      case "move":
-        event.preventDefault();
-        move(action.cell, action.extend);
-        return;
-      case "leave":
-        // The key is the browser's unless the grid found where to go.
-        if (focusOutside(event.currentTarget, action.backward)) {
-          event.preventDefault();
-        }
-        return;
-      case "edit":
-        event.preventDefault();
-        startEdit(active, action.text);
-        return;
-      case "open":
-        event.preventDefault();
-        if (activeRow) table.openRecord(activeRow.id);
-        return;
-      case "deselect":
-        selection.update({ anchor: null });
-        return;
-      case "clear":
-        event.preventDefault();
-        void clearRange();
-        return;
-      case "fillDown":
-        event.preventDefault();
-        if (range) void fillDown(range);
-        return;
-      case "fieldMenu":
-        event.preventDefault();
-        openFieldMenu(active);
-        return;
-      case "selectAll":
-        event.preventDefault();
-        selection.update({
-          anchor: { r: 0, c: 0 },
-          active: {
-            r: visibleRowIndexes.length - 1,
-            c: columns.length - 1,
-          },
-        });
-        return;
-    }
-  }
-
-  function cellPointerDown(event: ReactPointerEvent, cell: Cell) {
-    if (event.button !== 0) return;
-    const { active, anchor, editing } = selection.getState();
-    scroller.current?.focus({ preventScroll: true });
-    // A row kept drawn for its edit, which the view no longer holds.
-    if (cell.r < 0) {
-      selection.update({ editing: null });
-      return;
-    }
-    if (event.shiftKey && active) {
-      selection.update({ anchor: anchor ?? active, active: cell });
-      return;
-    }
-    const leaving =
-      editing && (editing.cell.r !== cell.r || editing.cell.c !== cell.c);
-    selection.update({
-      anchor: null,
-      active: cell,
-      ...(leaving ? { editing: null } : {}),
-    });
-    dragging.current = true;
-  }
-
-  function cellPointerEnter(cell: Cell) {
-    if (cell.r < 0) return;
-    const { active, anchor, fillTo } = selection.getState();
-    const range = selection.getRange();
-    if (fillTo !== null && range) {
-      selection.update({ fillTo: Math.max(range.r2, cell.r) });
-      return;
-    }
-    if (dragging.current && active) {
-      selection.update({ anchor: anchor ?? active, active: cell });
-    }
-  }
-
-  useEffect(() => {
-    const up = () => {
-      dragging.current = false;
-      const { fillTo } = selection.getState();
-      if (fillTo === null) return;
-      selection.update({ fillTo: null });
-      void applyFill(fillTo);
-    };
-    window.addEventListener("pointerup", up);
-    return () => window.removeEventListener("pointerup", up);
+  const { openFieldMenu, menuClosed, askedWidth, askWidth, widthClosed } =
+    useCellMenus({ scroller, scrollTo });
+  const { startEdit, endEdit, onKeyDown } = useGridKeys({
+    selection,
+    columns,
+    rowCount: visibleRowIndexes.length,
+    rowAt: rowAtPosition,
+    scroller,
+    scrollTo,
+    canEdit: props.canEdit,
+    clearRange,
+    fillDown,
+    openFieldMenu,
   });
+  const pointer = useCellPointer({ selection, scroller, applyFill });
 
   const presenceByCell = useMemo(() => {
     const map = new Map<string, Presence>();
@@ -645,50 +444,28 @@ export function GridView(props: GridProps) {
     return map;
   }, [props.presence]);
 
-  function renderCell(
-    row: RowItem | undefined,
-    position: number,
-    columnIndex: number,
-    heldAt?: number,
-  ) {
-    const column = columns[columnIndex];
-    if (!column) return null;
-    return (
-      <GridCell
-        key={column.name}
-        selection={selection}
-        grid={gridId}
-        row={row}
-        position={position}
-        columnIndex={columnIndex}
-        column={column}
-        width={widths[columnIndex] ?? 180}
-        left={columnIndex < frozenCount ? offsets[columnIndex] : undefined}
-        {...(heldAt === undefined ? {} : { heldAt })}
-        margin={columnIndex === marginColumn(frozenCount)}
-        height={rowHeight}
-        wrap={props.rowHeight !== "short"}
-        canEdit={props.canEdit}
-        peer={row ? presenceByCell.get(`${row.id}:${column.name}`) : undefined}
-        onPointerDown={cellPointerDown}
-        onPointerEnter={cellPointerEnter}
-        onEdit={startEdit}
-        onEditDone={(done, direction) => {
-          // Where the row now stands, if it moved while it was edited.
-          const cell = selection.getState().editing?.cell ?? done;
-          selection.update({ editing: null });
-          scroller.current?.focus({ preventScroll: true });
-          if (direction === "down") move({ r: cell.r + 1, c: cell.c }, false);
-          if (direction === "right") move({ r: cell.r, c: cell.c + 1 }, false);
-          if (direction === "left") move({ r: cell.r, c: cell.c - 1 }, false);
-        }}
-        onFillStart={() => {
-          const range = selection.getRange();
-          if (range) selection.update({ fillTo: range.r2 });
-        }}
-      />
-    );
-  }
+  const cellLayout: CellLayout = {
+    selection,
+    grid: gridId,
+    columns,
+    widths,
+    offsets,
+    frozenCount,
+    scrolled,
+    padStart,
+    height: rowHeight,
+    wrap: props.rowHeight !== "short",
+    canEdit: props.canEdit,
+    peerAt: (rowId, column) => presenceByCell.get(`${rowId}:${column}`),
+    onPointerDown: pointer.onPointerDown,
+    onPointerEnter: pointer.onPointerEnter,
+    onEdit: startEdit,
+    onEditDone: endEdit,
+    onFillStart: () => {
+      const range = selection.getRange();
+      if (range) selection.update({ fillTo: range.r2 });
+    },
+  };
 
   /** One row of the table, at its place in the view. */
   function drawRow(
@@ -697,18 +474,12 @@ export function GridView(props: GridProps) {
     row: RowItem | undefined,
     line: { top: number; height: number; width: number },
   ) {
-    // The field being edited stays drawn when it scrolls out of the columns.
     const editedColumn =
       row && row.id === editedRowId
         ? columns.findIndex(
             (column) => column.name === selection.getState().editing?.column,
           )
         : -1;
-    const heldColumn =
-      editedColumn >= frozenCount &&
-      !virtualColumns.some(
-        (virtual) => virtual.index + frozenCount === editedColumn,
-      );
     return (
       <GridDataRow
         key={row?.id ?? `r-${index}`}
@@ -737,27 +508,12 @@ export function GridView(props: GridProps) {
         slot={onMoveRows ? { list: GRID_LIST, index: index } : undefined}
         onPlace={moveRow}
       >
-        {Array.from({ length: frozenCount }, (_, columnIndex) =>
-          renderCell(row, position, columnIndex),
-        )}
-        <div
-          aria-hidden
-          className="shrink-0"
-          style={{
-            width:
-              (virtualColumns[0]?.start ?? GUTTER + frozenWidth) -
-              GUTTER -
-              frozenWidth,
-          }}
+        <GridRowCells
+          layout={cellLayout}
+          row={row}
+          position={position}
+          editedColumn={editedColumn}
         />
-        {[
-          ...virtualColumns.map((virtualColumn) =>
-            renderCell(row, position, virtualColumn.index + frozenCount),
-          ),
-          ...(heldColumn
-            ? [renderCell(row, position, editedColumn, offsets[editedColumn])]
-            : []),
-        ]}
       </GridDataRow>
     );
   }
@@ -855,14 +611,8 @@ export function GridView(props: GridProps) {
                 widths={widths}
                 offsets={offsets}
                 frozenCount={frozenCount}
-                virtualColumns={virtualColumns.map(
-                  (item) => item.index + frozenCount,
-                )}
-                padStart={
-                  (virtualColumns[0]?.start ?? GUTTER + frozenWidth) -
-                  GUTTER -
-                  frozenWidth
-                }
+                virtualColumns={scrolled}
+                padStart={padStart}
                 width={totalWidth}
                 canManage={props.canManage}
                 tableKeepsValues={props.tableKeepsValues}
@@ -958,14 +708,8 @@ export function GridView(props: GridProps) {
                 widths={widths}
                 offsets={offsets}
                 frozenCount={frozenCount}
-                virtualColumns={virtualColumns.map(
-                  (item) => item.index + frozenCount,
-                )}
-                padStart={
-                  (virtualColumns[0]?.start ?? GUTTER + frozenWidth) -
-                  GUTTER -
-                  frozenWidth
-                }
+                virtualColumns={scrolled}
+                padStart={padStart}
                 width={totalWidth}
                 trailingWidth={props.canManage ? ADD_FIELD_WIDTH : 0}
                 total={rows.total}
