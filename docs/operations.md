@@ -323,7 +323,7 @@ its data with it.
 | Limit                 | Default                   | Range          | Notes                                                                       |
 | --------------------- | ------------------------- | -------------- | --------------------------------------------------------------------------- |
 | Rows an import holds  | 1_000_000                 | 100k–10M       | 256 MiB for CSV and TSV, 64 MiB for Excel, 20 MiB for JSON; file kept ≤ 2 h |
-| Rows an export writes | 1_000_000                 | 100k–10M       | export kept 24 h                                                            |
+| Rows an export writes | 1_000_000                 | 100k–10M       | export kept 24 h; XLSX ≤ 1,048,575 (one sheet)                              |
 | Snapshot rows         | min of import/export caps | —              | archive ≤ 2 GiB; kept 24 h                                                  |
 | Restore points        | 20/base, 30 days (≤ 365)  | Admin Security | live with instance                                                          |
 
