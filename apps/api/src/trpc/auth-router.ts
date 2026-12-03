@@ -395,11 +395,13 @@ async function requireChallenge(ctx: Context) {
     }
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }
-  const lock = await lockOf(
-    ctx.db,
-    challenge.userId,
-    await readGateSettings(ctx.db),
-  );
+  const settings = await readGateSettings(ctx.db);
+  // The list of sign-in addresses holds at every step (ADR 0055): a
+  // sign-in begun on an allowed network is not finished from another, and
+  // a list made narrower meanwhile holds. The challenge stays, for the
+  // person back on an allowed network.
+  assertSignInAddressAllowed(settings.signInAllowlist, ctx.req.ip);
+  const lock = await lockOf(ctx.db, challenge.userId, settings);
   if (lock.locked) {
     await deleteLoginChallenge(ctx.db, challenge.id);
     clearCookie(ctx, MFA_COOKIE);
