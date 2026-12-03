@@ -142,7 +142,7 @@ export function buildCopyCreate(
 
 /**
  * Adds rows, given as one JSON array of objects keyed by column name; a
- * row read twice while paging is kept once.
+ * row read twice while paging is kept once. It answers the ids it added.
  */
 export function buildCopyInsert(
   tableId: string,
@@ -156,7 +156,7 @@ export function buildCopyInsert(
     .map((column) => `${quoteExternalIdent(column.name)} ${column.type}`)
     .join(", ");
   return {
-    text: `insert into ${qualified(copyTable(tableId, true))} (${names}) select ${names} from jsonb_to_recordset($1::jsonb) as r(${record}) on conflict ("ag_id") do nothing`,
+    text: `insert into ${qualified(copyTable(tableId, true))} (${names}) select ${names} from jsonb_to_recordset($1::jsonb) as r(${record}) on conflict ("ag_id") do nothing returning "ag_id"`,
     values: [JSON.stringify(rows)],
   };
 }

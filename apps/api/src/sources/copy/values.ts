@@ -22,6 +22,14 @@ export function rowId(key: ReadonlyArray<string | number | boolean>): string {
   return text.length > 0 && text.length <= ID_MAX ? text : digestId(text);
 }
 
+/**
+ * The id of a row whose key reads as another's (`rowId`), for a store whose
+ * keys hold values of several types: its type and its text.
+ */
+export function typedRowId(type: string, text: string): string {
+  return digestId(JSON.stringify([type, text]));
+}
+
 /** The id of a row that has no key: its content, so the same row keeps it. */
 export function contentId(row: Readonly<Record<string, unknown>>): string {
   const names = Object.keys(row).sort(compareCodeUnits);

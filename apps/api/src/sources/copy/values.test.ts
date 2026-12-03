@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { contentId, FieldSample, isCopyableName, rowId } from "./values.js";
+import {
+  contentId,
+  FieldSample,
+  isCopyableName,
+  rowId,
+  typedRowId,
+} from "./values.js";
 
 describe("a row's id in a store that speaks no SQL", () => {
   it("is the key itself, or a JSON array of several", () => {
@@ -18,6 +24,16 @@ describe("a row's id in a store that speaks no SQL", () => {
     expect(long).not.toBe(empty);
     // The same key is the same row at every refresh.
     expect(rowId(["x".repeat(501)])).toBe(long);
+  });
+
+  it("tells keys that read alike by their type, the same at every refresh", () => {
+    const number = typedRowId("int", "1");
+    expect(number).toMatch(/^~[0-9a-f]{64}$/);
+    expect(typedRowId("int", "1")).toBe(number);
+    expect(typedRowId("string", "1")).not.toBe(number);
+    expect(typedRowId("int", "2")).not.toBe(number);
+    // Neither part runs into the other.
+    expect(typedRowId("a", "bc")).not.toBe(typedRowId("ab", "c"));
   });
 
   it("is the row's content when it has no key, whatever the order", () => {
