@@ -21,7 +21,7 @@ import {
   orderingFields,
 } from "./widget-view";
 
-export const WIDGET_KINDS = ["metric", "chart", "pivot", "view_embed"] as const;
+const WIDGET_KINDS = ["metric", "chart", "pivot", "view_embed"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 export function isWidgetKind(value: string): value is WidgetKind {

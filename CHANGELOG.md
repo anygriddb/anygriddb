@@ -8,6 +8,26 @@ first.
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-04
+
+**Before upgrading, if a PostgreSQL source's role or database sets a
+`DateStyle` that does not write ISO, or an `IntervalStyle` other than
+`postgres`** (`SHOW DateStyle` and `SHOW IntervalStyle`, signed in as the
+source's account), and one of its tables is keyed by a single day, time
+or interval: note what AnyGridDB adds to that table's rows (statuses,
+signatures, its own fields). Kept under the rows' former ids, it no
+longer shows on them after the upgrade (see Breaking).
+
+### Breaking
+
+- On a PostgreSQL source whose role or database sets a `DateStyle` that
+  does not write ISO (`SQL`, `Postgres`, `German`), or an `IntervalStyle`
+  other than `postgres`, a row keyed by a single day, time or interval
+  takes that key's ISO text as its id: a status, a signature or a field
+  AnyGridDB adds that it held under its former id no longer shows on it.
+  The session now sets the styles it reads with, whatever the role sets
+  (below, Fixed).
+
 ### Fixed
 
 - AnyGridDB's own database, on a PostgreSQL server whose settings are not
@@ -45,12 +65,6 @@ first.
     change column stopped. A default isolation of `serializable` refused
     a write that waited for a row another application held
     (`source_row_busy`); it now writes once the row is free.
-
-  On a PostgreSQL source whose role or database sets a `DateStyle` that
-  does not write ISO (`SQL`, `Postgres`, `German`), or an `IntervalStyle`
-  other than `postgres`, a row keyed by a single day, time or interval
-  takes that key's ISO text as its id: a status, a signature or a field
-  AnyGridDB adds that it held under its former id no longer shows on it.
 
 - An Oracle table keyed by several columns, one a `DATE` or a
   `TIMESTAMP`, refused every write to a row (`ORA-01861`), and a synced
