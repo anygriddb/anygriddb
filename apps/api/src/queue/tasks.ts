@@ -58,6 +58,7 @@ import {
   eventPayloadSchema,
   purgeFailedTasks,
   rowEventsPayloadSchema,
+  SIGN_IN_FEED_QUEUE,
   TASKS,
   type TaskName,
 } from "./jobs.js";
@@ -98,11 +99,7 @@ import {
   deliverOperatorMail,
   operatorMailPayloadSchema,
 } from "../operator-mail.js";
-import {
-  type CollectorPayload,
-  deliverSiemEvent,
-} from "../integrations/siem.js";
-import { deliverSyslogEvent } from "../integrations/syslog.js";
+import { feedSignIns } from "../integrations/sign-in-feed.js";
 import { runScheduledReleaseCheck } from "../release-status.js";
 import { transactionEvents } from "./row-events.js";
 import type { WorkerGroup } from "./worker.js";
@@ -208,21 +205,6 @@ const automationRunPayloadSchema = eventPayloadSchema.partial().extend({
   queuedAt: z.iso.datetime().optional(),
 });
 const productJobPayloadSchema = z.object({ jobId: z.uuid() });
-const collectorPayloadSchema = z.object({
-  action: z.string(),
-  userId: z.uuid().nullable(),
-  actorId: z.uuid().nullable(),
-  method: z.string().nullable(),
-  detail: z.string().nullable(),
-  ip: z.string().nullable(),
-  occurredAt: z.string(),
-});
-
-/** A sign-in event as it was queued for a collector (ADR 0056, 0084). */
-function collectorEvent(payload: unknown): CollectorPayload {
-  const parsed = collectorPayloadSchema.parse(payload);
-  return { ...parsed, action: parsed.action as CollectorPayload["action"] };
-}
 const watchPayloadSchema = z.object({ tableId: z.uuid() });
 const sealsPayloadSchema = z.object({
   tableId: z.uuid().optional(),
@@ -306,8 +288,7 @@ export async function eachStep(
 export const INSTANCE_TASKS: ReadonlySet<string> = new Set<string>([
   TASKS.alerts,
   TASKS.trailShip,
-  TASKS.siemEvent,
-  TASKS.syslogEvent,
+  TASKS.signInFeed,
   TASKS.jobsRecover,
   TASKS.queueRelease,
   TASKS.deliverySweep,
@@ -486,6 +467,13 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         syslog: deps.env.SYSLOG,
       });
     },
+    [TASKS.signInFeed]: async () => {
+      await feedSignIns({
+        db: deps.db,
+        key: deps.env.AUTH_ENCRYPTION_KEY,
+        syslog: deps.env.SYSLOG,
+      });
+    },
     [TASKS.auditPurge]: () =>
       withPulse(deps, "audit_purge", async () => {
         const { auditRetentionDays } = await readSettings(deps.db);
@@ -627,20 +615,6 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         accountWelcomePayloadSchema.parse(payload),
       );
     },
-    [TASKS.siemEvent]: async (payload) => {
-      await deliverSiemEvent(
-        deps.db,
-        deps.env.AUTH_ENCRYPTION_KEY,
-        collectorEvent(payload),
-      );
-    },
-    [TASKS.syslogEvent]: async (payload) => {
-      await deliverSyslogEvent(
-        deps.db,
-        deps.env.SYSLOG,
-        collectorEvent(payload),
-      );
-    },
   };
   const jobs: TaskList = {
     [TASKS.productJob]: async (payload, helpers) => {
@@ -759,6 +733,14 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       identifier: "trail_ship",
     },
     {
+      // The sign-in trail's events at each collector (ADR 0175): asked by
+      // each event as well, a minute behind at most when that ask is lost.
+      task: TASKS.signInFeed,
+      match: "* * * * *",
+      options: { ...often, queueName: SIGN_IN_FEED_QUEUE },
+      identifier: "sign_in_feed",
+    },
+    {
       // Opt-in GitHub release check (ADR 0048); no-op while off.
       task: TASKS.releaseCheck,
       match: "12 5 * * *",
@@ -848,9 +830,8 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   external_sync_drop: { exception: "instance" },
   release_check: { exception: "instance" },
   operator_mail: { exception: "instance" },
-  siem_event: { exception: "instance" },
-  syslog_event: { exception: "instance" },
   trail_ship: { exception: "instance" },
+  sign_in_feed: { exception: "instance" },
   account_welcome: { exception: "instance" },
   usage_snapshot: { exception: "instance" },
   notification_digest_daily: { filters: ["rows.read"] },

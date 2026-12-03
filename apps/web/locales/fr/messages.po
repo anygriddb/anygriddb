@@ -3183,6 +3183,10 @@ msgstr "Un objet ou une liste, dans lesquels une formule lit"
 msgid "An owner's role does not end: a base keeps an owner"
 msgstr "Le rôle d’un propriétaire ne prend pas fin : une base garde un propriétaire"
 
+#: lib/errors.ts
+msgid "An XLSX file holds about a million rows at most: export this view as CSV, or filter it first"
+msgstr "Un fichier XLSX contient un million de lignes environ au plus : exportez cette vue en CSV, ou filtrez-la d’abord"
+
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
 #: components/table/view-toolbar.tsx

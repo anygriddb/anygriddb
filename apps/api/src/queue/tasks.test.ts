@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { unaskedDatabase } from "../unasked-database.test-helpers.js";
-import { TASKS } from "./jobs.js";
+import { SIGN_IN_FEED_QUEUE, TASKS } from "./jobs.js";
 import {
   consumerTasks,
   eachStep,
@@ -112,7 +112,7 @@ describe("the lanes", () => {
     expect(new Set(all).size, "a task in two lanes").toBe(all.length);
     // Its alerts, and the copy of its trails to collectors, among them.
     expect(names(1).sort()).toEqual([...INSTANCE_TASKS].sort());
-    for (const task of [TASKS.alerts, TASKS.trailShip, TASKS.siemEvent]) {
+    for (const task of [TASKS.alerts, TASKS.trailShip, TASKS.signInFeed]) {
       expect(names(0)).not.toContain(task);
     }
     // A base's automations, webhooks and copies stay out of it.
@@ -147,6 +147,22 @@ describe("the schedules", () => {
       const [, hour, , , weekday] = String(match).split(" ");
       const missed = hour === "*" ? 0 : weekday === "*" ? day : 6 * day;
       expect(options?.backfillPeriod, identifier).toBe(missed);
+    }
+  });
+
+  it("run the collectors' feed in the queue an event asks it in, one run at a time", () => {
+    const feed = groupsOf()
+      .flatMap((group) => group.cron ?? [])
+      .filter((item) => item.task === TASKS.signInFeed);
+    expect(feed.map((item) => item.options?.queueName)).toEqual([
+      SIGN_IN_FEED_QUEUE,
+    ]);
+    // Another task in that queue would hold the collectors back.
+    const others = groupsOf()
+      .flatMap((group) => group.cron ?? [])
+      .filter((item) => item.task !== TASKS.signInFeed);
+    for (const item of others) {
+      expect(item.options?.queueName, item.identifier).toBeUndefined();
     }
   });
 });

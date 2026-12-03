@@ -60,6 +60,20 @@ first.
   wrong passwords told which addresses administer the instance. A lock
   now answers as every address does there; the sign-in trail still says
   it was the lock (ADR 0114).
+- The sign-in events sent to the HTTPS collector or to syslog were lost
+  when the collector was away for more than a few seconds: each was a
+  task of its own, given up after three or five tries, and nothing said
+  so. Each collector now reads the sign-in trail after the last event it
+  took (ADR 0175): one that is away keeps its place, and gets what it
+  missed once back, in the order it was written, however long it was
+  away; one down holds the other back no longer. An event may then
+  arrive twice: each carries its `id`, and `occurredAt` is the time it
+  was written. The events a command of `anygriddb` writes go too, from
+  the instance's next run. A long sign-in trail gets its new index after
+  the start (`anygriddb database indexes`); nothing is sent until it
+  exists. At the upgrade, a collector that still had events waiting
+  takes them from the trail. A reset link asked for, by a person or by
+  `anygriddb admin recover`, now goes to the collectors too.
 - A MongoDB collection whose `_id`s hold values of several types kept one
   row for two documents whose `_id`s read alike, `1` and `"1"`, or an
   ObjectId and a text of its digits: the other was left out of the copy,
@@ -272,6 +286,12 @@ first.
   them made with a key the instance no longer holds. `keys status` now
   counts those batches and says to keep the earlier key while they are
   checked; the guide says so too.
+- An XLSX export of a view past about a million rows, which an instance
+  whose export ceiling is set higher allows, wrote a file no spreadsheet
+  opens: a sheet holds 1,048,576 rows, its header included. Such an
+  export now stops before it starts (`export_xlsx_rows`) and says to
+  export as CSV or to filter the view; CSV and JSON keep the instance's
+  ceiling.
 
 ## 0.18.3 - 2026-12-01
 

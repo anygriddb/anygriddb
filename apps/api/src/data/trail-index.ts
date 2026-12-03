@@ -1,15 +1,22 @@
 /**
- * The indexes the trails' copy is read by (ADRs 0120, 0121, 0174). A short
- * trail got them from its migration. A long one gets it here, beside the writes: a
+ * The indexes the trails' copy is read by (ADRs 0120, 0121, 0174), and the
+ * sign-in trail's collectors (ADR 0175). A short trail got them from its
+ * migration. A long one gets it here, beside the writes: a
  * migration runs in a transaction, where an index cannot be built that way,
  * and built otherwise it would hold every write until it ends.
  */
 import type { Database } from "@anygriddb/db";
 import pg from "pg";
-import {
-  TRAIL_INDEXES,
-  trailOrderIndexed,
-} from "../integrations/trail-shipping.js";
+import { SIGN_IN_INDEXES } from "../integrations/sign-in-feed.js";
+import { indexesValid, TRAIL_INDEXES } from "../integrations/trail-shipping.js";
+
+/** Every index a trail is read by, in the order its writes came. */
+const INDEXES = { ...TRAIL_INDEXES, ...SIGN_IN_INDEXES };
+
+/** Whether every index a trail is read by exists and can be used. */
+export function trailsIndexed(db: Database): Promise<boolean> {
+  return indexesValid(db, Object.keys(INDEXES));
+}
 
 const LOCK = "anygriddb.trail_index";
 /** Opening the connection this work has to itself. */
@@ -32,7 +39,7 @@ export async function buildTrailIndex(
   connectionString: string,
   log: Log,
 ): Promise<void> {
-  if (await trailOrderIndexed(db)) return;
+  if (await trailsIndexed(db)) return;
   const client = new pg.Client({
     connectionString,
     application_name: "anygriddb-trail-index",
@@ -53,9 +60,9 @@ export async function buildTrailIndex(
       `select c.relname as name from pg_index i
          join pg_class c on c.oid = i.indexrelid
         where c.relname = any($1::text[]) and i.indisvalid`,
-      [Object.keys(TRAIL_INDEXES)],
+      [Object.keys(INDEXES)],
     );
-    for (const [name, { table, columns }] of Object.entries(TRAIL_INDEXES)) {
+    for (const [name, { table, columns }] of Object.entries(INDEXES)) {
       if (valid.rows.some((row) => row.name === name)) continue;
       // One left unusable by a build that stopped is built again.
       await client.query(`drop index concurrently if exists "${name}"`);

@@ -229,46 +229,81 @@ async function startingState(db: Database): Promise<ShippingState> {
   return state;
 }
 
+/** The database's transactions now, and the newest write order of a trail. */
+export type Snapshot = { xmin: string; xmax: string; top: string | null };
+
+/** Where a reader of a trail is, by write order, and the horizon it noted. */
+export type Horizon = {
+  sent: string;
+  horizonOrder: string | null;
+  horizonXact: string | null;
+};
+
 /**
- * How far batches may go now. A write order is taken while an event is
- * written, so one taken by a transaction still open can be below one
- * already seen. The newest order is noted with the snapshot's horizon; once
- * every transaction open then has ended, nothing below that order can still
- * appear, and batches may reach it. An event's transaction is taken before
- * its write order (migration 0134).
+ * How far a reader may go now, and the horizon to note when it needs one.
+ * A write order is taken while an event is written, so one taken by a
+ * transaction still open can be below one already seen. The newest order is
+ * noted with the snapshot's horizon; once every transaction open then has
+ * ended, nothing below that order can still appear, and the reader may
+ * reach it. An event's transaction is taken before its write order
+ * (migration 0134).
  */
-async function safeOrder(
-  db: Database,
-  state: ShippingState,
-): Promise<{ safe: string; state: ShippingState }> {
-  const { rows } = await sql<{
-    xmin: string;
-    xmax: string;
-    top: string | null;
-  }>`select pg_snapshot_xmin(pg_current_snapshot())::text as "xmin",
-      pg_snapshot_xmax(pg_current_snapshot())::text as "xmax",
-      greatest(${sql.join(
-        TRAIL_TABLES.map(
-          ([table]) => sql`(select max(write_order) from ${sql.table(table)})`,
-        ),
-      )})::text as "top"`.execute(db);
-  const now = rows[0];
-  if (!now) return { safe: state.shippedOrder, state };
-  const noted = state.horizonXact === null ? null : BigInt(state.horizonXact);
+export function nextHorizon(
+  at: Horizon,
+  now: Snapshot,
+): { safe: string; noted: { order: string; xact: string } | null } {
+  const noted = at.horizonXact === null ? null : BigInt(at.horizonXact);
   const passed = noted !== null && BigInt(now.xmin) >= noted;
   // A horizon past the cluster's own was noted on another cluster: the
   // database was restored. It is noted again.
   const stale = noted === null || noted > BigInt(now.xmax);
-  const safe =
-    passed && state.horizonOrder !== null
-      ? state.horizonOrder
-      : state.shippedOrder;
-  if (!passed && !stale) return { safe, state };
-  const horizonOrder = now.top ?? state.shippedOrder;
+  const safe = passed && at.horizonOrder !== null ? at.horizonOrder : at.sent;
+  if (!passed && !stale) return { safe, noted: null };
+  return { safe, noted: { order: now.top ?? at.sent, xact: now.xmax } };
+}
+
+/** The database's transactions now, and the newest order of `tables`. */
+export async function snapshotOf(
+  db: Database,
+  tables: readonly string[],
+): Promise<Snapshot | null> {
+  const { rows } = await sql<Snapshot>`select
+      pg_snapshot_xmin(pg_current_snapshot())::text as "xmin",
+      pg_snapshot_xmax(pg_current_snapshot())::text as "xmax",
+      greatest(${sql.join(
+        tables.map(
+          (table) => sql`(select max(write_order) from ${sql.table(table)})`,
+        ),
+      )})::text as "top"`.execute(db);
+  return rows[0] ?? null;
+}
+
+/** How far batches may go now, the horizon noted when it needs one. */
+async function safeOrder(
+  db: Database,
+  state: ShippingState,
+): Promise<{ safe: string; state: ShippingState }> {
+  const now = await snapshotOf(
+    db,
+    TRAIL_TABLES.map(([table]) => table),
+  );
+  if (!now) return { safe: state.shippedOrder, state };
+  const { safe, noted } = nextHorizon(
+    {
+      sent: state.shippedOrder,
+      horizonOrder: state.horizonOrder,
+      horizonXact: state.horizonXact,
+    },
+    now,
+  );
+  if (!noted) return { safe, state };
   await sql`update trail_shipping
-    set horizon_order = ${horizonOrder}::bigint, horizon_xact = ${now.xmax}::xid8
+    set horizon_order = ${noted.order}::bigint, horizon_xact = ${noted.xact}::xid8
     where id`.execute(db);
-  return { safe, state: { ...state, horizonOrder, horizonXact: now.xmax } };
+  return {
+    safe,
+    state: { ...state, horizonOrder: noted.order, horizonXact: noted.xact },
+  };
 }
 
 /** The events after `after`, up to `upTo`, in the order they were written. */
@@ -299,13 +334,20 @@ async function earlyEvents(db: Database): Promise<TrailRow[]> {
   return rows;
 }
 
-/** Whether every index the batches are read by exists and can be used. */
-export async function trailOrderIndexed(db: Database): Promise<boolean> {
-  const names = Object.keys(TRAIL_INDEXES);
+/** Whether every index named exists and can be used. */
+export async function indexesValid(
+  db: Database,
+  names: readonly string[],
+): Promise<boolean> {
   const { rows } = await sql<{ name: string }>`select c.relname as "name"
     from pg_index i join pg_class c on c.oid = i.indexrelid
     where c.relname = any(${names}::text[]) and i.indisvalid`.execute(db);
   return names.every((name) => rows.some((row) => row.name === name));
+}
+
+/** Whether every index the batches are read by exists and can be used. */
+export function trailOrderIndexed(db: Database): Promise<boolean> {
+  return indexesValid(db, Object.keys(TRAIL_INDEXES));
 }
 
 export type ShipDeps = {

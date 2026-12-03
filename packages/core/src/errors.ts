@@ -295,6 +295,7 @@ export const ERRORS = {
   restore_points_full: [BAD, "Too many restore points"],
   unknown_restore_point: [BAD, "Unknown restore point"],
   export_too_large: [BAD, "Too many rows to export"],
+  export_xlsx_rows: [BAD, "Too many rows for one XLSX sheet"],
   /** A view past what one print holds (`print.rows`), refused whole. */
   print_too_large: [BAD, "Too many rows to print"],
   /** Nothing the reader may see in this table or view: no file to write. */
