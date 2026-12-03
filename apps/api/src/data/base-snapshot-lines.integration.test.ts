@@ -5,7 +5,7 @@
  * they keep.
  */
 import { randomBytes } from "node:crypto";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Database } from "@anygriddb/db";
@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
-import { importBaseSnapshot } from "./base-snapshot.js";
+import { importBaseSnapshot, writeBaseSnapshot } from "./base-snapshot.js";
 import { loadEngine } from "./engine.js";
 import { addRelation } from "./relations.js";
 import { insertRows } from "./rows.js";
@@ -311,4 +311,44 @@ describe("snapshots read and written line by line", () => {
       await written.close();
     }
   }, 120_000);
+
+  it("reads every table at one instant, whatever is written meanwhile", async () => {
+    const { tasks } = await tablesOf(baseId);
+    const t = await storage(tasks);
+    const folder = await mkdtemp(join(tmpdir(), "anygriddb-instant-"));
+    let added: string[] = [];
+    try {
+      const written = await writeBaseSnapshot(db, files, baseId, {
+        withData: true,
+        folder,
+        maxRows: 1_000_000,
+        // Once the snapshot has begun, before the tasks are read.
+        onProgress: async () => {
+          if (added.length > 0) return;
+          added = await insertRows(
+            db,
+            t.engine,
+            {
+              userId: owner,
+              tableId: tasks,
+              physicalName: t.physical,
+              baseId,
+              reason: null,
+              source: "test",
+            },
+            [{ title: "Written meanwhile" }],
+          );
+        },
+      });
+      expect(added).toHaveLength(1);
+      expect(written.rows).toBe(3 + TASKS - 3);
+    } finally {
+      await withAudit(db, { userId: owner, tableId: tasks }, (tx) =>
+        sql`delete from ${sql.table(t.physical)} where "title" = 'Written meanwhile'`.execute(
+          tx,
+        ),
+      );
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
 });
