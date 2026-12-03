@@ -18,7 +18,6 @@ import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refused } from "../shell/dialogs";
 import { AccountHandoff } from "./account-handoff";
-import { useStepUp } from "./step-up";
 
 /** What an account action needs to know of the account it acts on. */
 export type AccountTarget = {
@@ -114,7 +113,6 @@ export function useAccountActions({
   const queryClient = useQueryClient();
   const session = useSession();
   const copy = useCopy();
-  const stepUp = useStepUp();
   const viewerIsAdmin = session.data?.isAdmin === true;
   const viewerIsSupport = session.data?.isSupport === true;
   const viewerManagesAccounts =
@@ -334,18 +332,10 @@ export function useAccountActions({
   }
 
   /**
-   * Asked right before a sensitive action goes to the server (ROADMAP
-   * #28), once what was typed is in order: the password or the second
-   * factor again, unless one was given in the last five minutes. Whether
-   * it was given: a person who gives up is back on the dialog, as it was.
-   */
-  const proved = (): Promise<boolean> => stepUp.ensure();
-
-  /**
    * What the dialog confirms. A refusal of the server is thrown on to the
-   * dialog, which says it and stays open; what is said here (a name typed
-   * wrong, a proof given up) answers `false`, and the dialog stays open
-   * too.
+   * dialog, which says it and stays open (a proof given up included);
+   * what is said here (a name typed wrong) answers `false`, and the dialog
+   * stays open too.
    */
   async function confirm(): Promise<boolean | undefined> {
     if (!open) return;
@@ -370,7 +360,6 @@ export function useAccountActions({
         break;
       }
       case "disable":
-        if (!(await proved())) return false;
         await trpc.admin.setDisabled.mutate({
           userId,
           disabled: !target.disabled,
@@ -383,12 +372,10 @@ export function useAccountActions({
         break;
       case "admin":
         // Giving or taking away administration asks for the proof.
-        if (!(await proved())) return false;
         await trpc.admin.setAdmin.mutate({ userId, admin: !target.isAdmin });
         toast.success(t`Saved`);
         break;
       case "support":
-        if (!(await proved())) return false;
         await trpc.admin.setSupport.mutate({
           userId,
           support: !target.isSupport,
@@ -396,7 +383,6 @@ export function useAccountActions({
         toast.success(t`Saved`);
         break;
       case "auditor":
-        if (!(await proved())) return false;
         await trpc.admin.setAuditor.mutate({
           userId,
           auditor: !target.isAuditor,
@@ -407,7 +393,6 @@ export function useAccountActions({
       case "sourceManager": {
         const role = PART_OF[action];
         if (!role) return;
-        if (!(await proved())) return false;
         await trpc.admin.setInstanceRole.mutate({
           userId,
           role,
@@ -421,17 +406,14 @@ export function useAccountActions({
         toast.success(t`Done`);
         break;
       case "factors":
-        if (!(await proved())) return false;
         await trpc.admin.clearFactors.mutate({ userId });
         toast.success(t`Done`);
         break;
       case "signOn":
-        if (!(await proved())) return false;
         await trpc.admin.unlinkSignOn.mutate({ userId });
         toast.success(t`Done`);
         break;
       case "tokens":
-        if (!(await proved())) return false;
         await trpc.admin.revokeTokens.mutate({ userId });
         toast.success(t`Done`);
         break;
@@ -444,7 +426,6 @@ export function useAccountActions({
         if (handsOver && erase.successor.trim() === "") {
           throw new Refused(t`Type the new owner's email`);
         }
-        if (!(await proved())) return false;
         await trpc.admin.erase.mutate({
           userId,
           email: erase.typed.trim(),
@@ -676,7 +657,6 @@ export function useAccountActions({
       ) : null}
       <HandedLink handed={handed} onClose={() => setHanded(null)} copy={copy} />
       <AccountHandoff target={handoff} onClose={() => setHandoff(null)} />
-      {stepUp.dialog}
     </>
   );
 

@@ -15,10 +15,12 @@ import { Refusal, useRefusal } from "../shell/dialogs";
 import { stepUpFields, type StepUpNeed } from "./step-up-model";
 
 /**
- * Ensures the session's Administration step-up is fresh (five minutes).
- * Opens a dialog for the password or authenticator when it is not.
+ * Asks the person for the proof, once the server refused a change for
+ * want of it: the password or the second factor, which stays fresh for
+ * five minutes. A session opened by single sign-on proves itself by a
+ * new sign-in, which only the person can do.
  */
-export function useStepUp() {
+function useStepUp() {
   const { t } = useLingui();
   const [pending, setPending] = useState<{
     needs: StepUpNeed;

@@ -15,7 +15,6 @@ import { RuledSection } from "../shell/notebook-page";
 import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
-import { useStepUp } from "./step-up";
 
 /**
  * Provisioning by an identity provider (SCIM 2.0): its address, the tokens
@@ -28,7 +27,6 @@ export function ScimTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const settings = useQuery(api.admin.scim.settings.queryOptions());
   const [name, setName] = useState("");
   const needs = useNeeds();
@@ -197,7 +195,6 @@ export function ScimTab() {
             if (!named) return;
             void (async () => {
               try {
-                if (!(await stepUp.ensure())) return;
                 const created = await trpc.admin.scim.createToken.mutate({
                   name,
                 });
@@ -260,12 +257,10 @@ export function ScimTab() {
         danger
         onConfirm={async () => {
           if (!revoking) return;
-          if (!(await stepUp.ensure())) return false;
           await trpc.admin.scim.revokeToken.mutate({ tokenId: revoking.id });
           await refresh();
         }}
       />
-      {stepUp.dialog}
     </div>
   );
 }

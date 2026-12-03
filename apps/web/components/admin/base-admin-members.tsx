@@ -21,7 +21,6 @@ import {
 } from "./account-choices";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
-import { useStepUp } from "./step-up";
 
 type Member = {
   userId: string;
@@ -58,7 +57,6 @@ export function BaseAdminMembers({
   const api = useTRPC();
   const queryClient = useQueryClient();
   const session = useSession();
-  const stepUp = useStepUp();
   const roleLabel = useRoleLabel();
   const canChange = session.data?.isAdmin === true;
   const [removing, setRemoving] = useState<Member | null>(null);
@@ -94,7 +92,6 @@ export function BaseAdminMembers({
   async function setOn(userId: string, next: string): Promise<boolean> {
     setBusy(true);
     try {
-      if (!(await stepUp.ensure())) return false;
       if (!(await giving.give({ userId, baseId, role: next }))) return false;
       await refresh();
       return true;
@@ -300,7 +297,6 @@ export function BaseAdminMembers({
           description={t`They lose their own role on the base and its tables at once, and their open pages reload. A role a group gives them stays.`}
           confirmLabel={t`Remove`}
           onConfirm={async () => {
-            if (!(await stepUp.ensure())) return;
             await trpc.admin.removeBaseRole.mutate({
               userId: removing.userId,
               baseId,
@@ -312,7 +308,6 @@ export function BaseAdminMembers({
           }}
         />
       ) : null}
-      {stepUp.dialog}
       {giving.dialogs}
     </section>
   );

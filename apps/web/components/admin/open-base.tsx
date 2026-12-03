@@ -9,7 +9,6 @@ import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { PromptDialog } from "../shell/dialogs";
 import { useInvalidateCatalog } from "../shell/sidebar";
-import { useStepUp } from "./step-up";
 import { useWhen } from "../../lib/i18n";
 
 type Opening = {
@@ -41,7 +40,6 @@ export function OpenBase({
   const queryClient = useQueryClient();
   const invalidateCatalog = useInvalidateCatalog();
   const session = useSession();
-  const stepUp = useStepUp();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const me = session.data?.id;
@@ -118,18 +116,13 @@ export function OpenBase({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() =>
-                void (async () => {
-                  if (await stepUp.ensure()) setAsking(true);
-                })()
-              }
+              onClick={() => setAsking(true)}
             >
               {t`Open it to read, for an hour`}
             </Button>
           )}
         </div>
       )}
-      {stepUp.dialog}
       <PromptDialog
         open={asking}
         onOpenChange={setAsking}

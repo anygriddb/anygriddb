@@ -14,7 +14,6 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { useGiveBaseRole } from "./give-base-role";
 import { BaseName, useBaseChoices, type BaseChoice } from "./base-choices";
 import { EffectiveRights } from "./effective-rights";
-import { useStepUp } from "./step-up";
 
 type Membership = {
   id: string;
@@ -47,7 +46,6 @@ export function AccountBases({
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const roleLabel = useRoleLabel();
   const [removing, setRemoving] = useState<Membership | null>(null);
   const [picking, setPicking] = useState(false);
@@ -71,7 +69,6 @@ export function AccountBases({
   async function setOn(baseId: string, next: string): Promise<boolean> {
     setBusy(true);
     try {
-      if (!(await stepUp.ensure())) return false;
       if (!(await giving.give({ userId, baseId, role: next }))) return false;
       await refresh();
       return true;
@@ -275,7 +272,6 @@ export function AccountBases({
           description={t`They lose their own role on the base and its tables at once, and their open pages reload. A role a group gives them stays.`}
           confirmLabel={t`Remove`}
           onConfirm={async () => {
-            if (!(await stepUp.ensure())) return;
             await trpc.admin.removeBaseRole.mutate({
               userId,
               baseId: removing.id,
@@ -285,7 +281,6 @@ export function AccountBases({
           }}
         />
       ) : null}
-      {stepUp.dialog}
       {giving.dialogs}
     </section>
   );

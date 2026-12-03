@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { toast } from "sonner";
 import { PERSON_CHANNELS } from "@anygriddb/core";
-import { useStepUp } from "./step-up";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useErrorText } from "../../lib/errors";
 import { RuledSection } from "../shell/notebook-page";
@@ -17,14 +16,12 @@ export function NotificationDefaultsSection() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const defaults = useQuery(api.admin.notificationDefaults.get.queryOptions());
 
   const { events: labels, channels: channelLabel } = usePersonEventLabels();
 
   return (
     <>
-      {stepUp.dialog}
       <RuledSection
         title={t`Person notification defaults`}
         description={t`What each account inherits until they change their own preferences. Security notices keep immediate email.`}
@@ -67,7 +64,6 @@ export function NotificationDefaultsSection() {
                                   );
                               void (async () => {
                                 try {
-                                  if (!(await stepUp.ensure())) return;
                                   await trpc.admin.notificationDefaults.set.mutate(
                                     {
                                       event: event.id,
