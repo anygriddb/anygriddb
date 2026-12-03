@@ -344,6 +344,12 @@ export const LIMITS = {
     "session",
     "protocol",
   ),
+  "protocol.signature_sign_in_ms": fixed(
+    "milliseconds",
+    600_000,
+    "session",
+    "protocol",
+  ),
   "protocol.install_token_ms": fixed(
     "milliseconds",
     3_600_000,

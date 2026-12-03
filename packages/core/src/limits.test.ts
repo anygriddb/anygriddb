@@ -81,6 +81,7 @@ describe("the catalogue of limits", () => {
       "protocol.sign_on_state_ms": 600_000,
       "protocol.provider_discovery_ms": 3_600_000,
       "protocol.erase_sign_in_ms": 600_000,
+      "protocol.signature_sign_in_ms": 600_000,
       "protocol.install_token_ms": 3_600_000,
       "protocol.reset_link_ms": 3_600_000,
       "protocol.admin_reset_link_ms": 86_400_000,

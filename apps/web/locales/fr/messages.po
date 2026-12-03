@@ -2070,8 +2070,16 @@ msgid "A sign-in recent enough to erase an account"
 msgstr "Connexion assez récente pour effacer un compte"
 
 #: components/admin/limits-tab.tsx
+msgid "A sign-in recent enough to sign without a password"
+msgstr "Connexion assez récente pour signer sans mot de passe"
+
+#: components/admin/limits-tab.tsx
 msgid "A sign-up's link"
 msgstr "Lien d’une inscription"
+
+#: lib/errors.ts
+msgid "A signature is its signer's own: the person signs it themselves"
+msgstr "Une signature appartient à qui signe : la personne signe elle-même"
 
 #: components/shell/new-table-dialog.tsx
 msgid "A single Name field."
@@ -4392,6 +4400,10 @@ msgstr "Code par email"
 #: components/settings/account-settings.tsx
 msgid "Code from your authenticator app, or a backup code"
 msgstr "Code de votre application d’authentification, ou code de secours"
+
+#: components/record/take-step.tsx
+msgid "Code of your authenticator"
+msgstr "Code de votre application d’authentification"
 
 #: components/auth/auth-page.tsx
 #: components/settings/second-factor.tsx
@@ -17381,12 +17393,20 @@ msgid "Your sign-in is the proof here: sign out, sign in again, and delete withi
 msgstr "Votre connexion sert ici de preuve : déconnectez-vous, reconnectez-vous, puis supprimez dans les dix minutes."
 
 #: components/record/take-step.tsx
+msgid "Your signature commits you: enter a code of your authenticator."
+msgstr "Votre signature vous engage : saisissez un code de votre application d’authentification."
+
+#: components/record/take-step.tsx
 msgid "Your signature commits you: enter your password again, or a code of your authenticator."
 msgstr "Votre signature vous engage : saisissez à nouveau votre mot de passe, ou un code de votre application d’authentification."
 
 #: components/record/take-step.tsx
 msgid "Your signature commits you: enter your password again."
 msgstr "Votre signature vous engage : saisissez de nouveau votre mot de passe."
+
+#: components/record/take-step.tsx
+msgid "Your signature commits you: your sign-in is its proof, when it is less than ten minutes old. Otherwise sign out, sign in again, and sign."
+msgstr "Votre signature vous engage : votre connexion en est la preuve, si elle date de moins de dix minutes. Sinon, déconnectez-vous, reconnectez-vous, puis signez."
 
 #: components/auth/auth-frame.tsx
 msgid "Your SQL tables, read and written like a page of a notebook."

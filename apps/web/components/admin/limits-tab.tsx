@@ -129,6 +129,7 @@ function useLimitNames(): Record<LimitId, string> {
     "protocol.sign_on_state_ms": t`A single sign-on under way`,
     "protocol.provider_discovery_ms": t`An identity provider's settings, read again`,
     "protocol.erase_sign_in_ms": t`A sign-in recent enough to erase an account`,
+    "protocol.signature_sign_in_ms": t`A sign-in recent enough to sign without a password`,
     "protocol.install_token_ms": t`The installation token`,
     "protocol.reset_link_ms": t`A reset link asked for`,
     "protocol.admin_reset_link_ms": t`A reset link an administrator sends`,
