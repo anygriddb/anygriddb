@@ -18,11 +18,22 @@ export const signupInputSchema = z.object({
   installToken: z.string().max(200).optional(),
 });
 
-/** Opening a sign-up's link: the password chosen at sign-up, again. */
-export const confirmSignupSchema = z.object({
-  token: z.string().max(100),
-  password: z.string().min(1).max(128),
-});
+/**
+ * Opening a sign-up's link: the password chosen at sign-up, again, or a
+ * password and a name the mailbox's holder chooses there, whoever signed
+ * up (ADR 0176).
+ */
+export const confirmSignupSchema = z.union([
+  z.strictObject({
+    token: z.string().max(100),
+    password: z.string().min(1).max(128),
+  }),
+  z.strictObject({
+    token: z.string().max(100),
+    newPassword: z.string().min(12).max(128),
+    displayName: labelSchema,
+  }),
+]);
 
 /** Proves the person before a second factor is replaced or a passkey added. */
 export const factorProofSchema = z.object({

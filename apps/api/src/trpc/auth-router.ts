@@ -565,7 +565,8 @@ export const authRouter = t.router({
    * The policy holds when the account is made: a link whose sign-up the
    * instance would now refuse (sign-up closed since, the address's domain
    * no longer taken, password sign-in off) says why before a password is
-   * asked for nothing. Only the mailbox that got the link reads it.
+   * asked for nothing. Only the mailbox that got the link reads it, and
+   * the length a password chosen there must have.
    */
   signupLink: asking({ exception: "signIn" })
     .input(z.object({ token: z.string().max(100) }))
@@ -575,12 +576,16 @@ export const authRouter = t.router({
       return {
         valid: true as const,
         email: request.email,
+        passwordMinLength: (await readSettings(ctx.db)).passwordMinLength,
         refusal: await signupRefusal(ctx, request.email),
       };
     }),
   /**
    * Public: opens a sign-up's link. The password chosen at sign-up proves
-   * the person who opens it made the sign-up; the account is made, every
+   * the person who opens it made the sign-up; or the mailbox's holder
+   * chooses a password and a name there (ADR 0176), so that sign-ups
+   * someone else made with the address never keep its holder out, and
+   * their password is never the account's. The account is made, every
    * other request for the address goes, and the person is signed in.
    */
   confirmSignup: asking({ exception: "signIn" })
@@ -591,7 +596,16 @@ export const authRouter = t.router({
       assertPasswordSignupAllowed(settings);
       const request = await findSignupRequest(ctx.db, input.token);
       if (!request) throw new AppError("invalid_signup_link");
-      if (!(await verifyPassword(request.passwordHash, input.password))) {
+      let { displayName, passwordHash } = request;
+      if ("newPassword" in input) {
+        // The link proves the mailbox, as a reset link does: its holder
+        // sets the password, and none chosen at sign-up is kept.
+        assertPasswordPolicy(input.newPassword, settings);
+        passwordHash = await hashPassword(input.newPassword);
+        displayName = input.displayName;
+      } else if (
+        !(await verifyPassword(request.passwordHash, input.password))
+      ) {
         throw new AppError("invalid_credentials");
       }
       // The policy may have changed since: it holds when the account is made.
@@ -605,8 +619,8 @@ export const authRouter = t.router({
       }
       const userId = await accountFromSignup(ctx.db, {
         email: request.email,
-        displayName: request.displayName,
-        passwordHash: request.passwordHash,
+        displayName,
+        passwordHash,
         isAdmin: decision.isAdmin,
       });
       await issueSession(ctx, userId, "signup");

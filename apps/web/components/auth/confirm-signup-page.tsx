@@ -11,8 +11,10 @@ import { AuthFrame } from "./auth-frame";
 /**
  * Opening the link a sign-up mailed (ADR 0058). The address is proved by
  * the link, the person by the password chosen at sign-up: the account is
- * made then, and the person signed in. A link the instance's policy now
- * refuses says so at once.
+ * made then, and the person signed in. Whoever holds the mailbox may
+ * instead choose a password and a name here (ADR 0176): a sign-up someone
+ * else made with the address does not keep its holder out. A link the
+ * instance's policy now refuses says so at once.
  */
 export function ConfirmSignupPage({ token }: { token: string }) {
   const { t } = useLingui();
@@ -24,10 +26,14 @@ export function ConfirmSignupPage({ token }: { token: string }) {
     ...api.auth.signupLink.queryOptions({ token }),
     retry: false,
   });
+  const [choosing, setChoosing] = useState(false);
   const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const email = link.data?.valid ? link.data.email : "";
+  const minLength = link.data?.valid ? link.data.passwordMinLength : 12;
   return (
     <AuthFrame>
       <h1 className="mb-6 text-2xl font-semibold">{t`Confirm your address`}</h1>
@@ -64,10 +70,18 @@ export function ConfirmSignupPage({ token }: { token: string }) {
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
+            if (choosing && password !== again) {
+              setError(t`The two passwords differ`);
+              return;
+            }
             setBusy(true);
             setError("");
             trpc.auth.confirmSignup
-              .mutate({ token, password })
+              .mutate(
+                choosing
+                  ? { token, newPassword: password, displayName: name }
+                  : { token, password },
+              )
               .then(async () => {
                 await queryClient.invalidateQueries();
                 await navigate({ to: "/welcome", replace: true });
@@ -76,21 +90,77 @@ export function ConfirmSignupPage({ token }: { token: string }) {
               .finally(() => setBusy(false));
           }}
         >
-          <p className="text-sm">
-            {t`To create the account of ${email}, enter the password you chose when signing up.`}
-          </p>
-          <Label htmlFor="confirm-password">{t`Password`}</Label>
-          <Input
-            id="confirm-password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          {choosing ? (
+            <>
+              <p className="text-sm">
+                {t`To create the account of ${email}, choose its display name and password. Any password given when signing up is not kept.`}
+              </p>
+              <Label htmlFor="confirm-name">{t`Display name`}</Label>
+              <Input
+                id="confirm-name"
+                autoComplete="name"
+                required
+                maxLength={80}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <Label htmlFor="confirm-new-password">{t`New password`}</Label>
+              <Input
+                id="confirm-new-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={minLength}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <Label htmlFor="confirm-again">{t`New password, again`}</Label>
+              <Input
+                id="confirm-again"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={minLength}
+                value={again}
+                onChange={(event) => setAgain(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t`At least ${{ minLength }} characters.`}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm">
+                {t`To create the account of ${email}, enter the password you chose when signing up.`}
+              </p>
+              <Label htmlFor="confirm-password">{t`Password`}</Label>
+              <Input
+                id="confirm-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </>
+          )}
           <Button type="submit" disabled={busy}>
             {t`Create my account`}
           </Button>
+          <button
+            type="button"
+            className="self-start text-sm text-primary hover:underline"
+            onClick={() => {
+              setChoosing(!choosing);
+              setPassword("");
+              setAgain("");
+              setError("");
+            }}
+          >
+            {choosing
+              ? t`Enter the password given when signing up instead`
+              : t`Signed up by someone else, or forgot that password? Choose one here`}
+          </button>
         </form>
       ) : null}
       {error ? (

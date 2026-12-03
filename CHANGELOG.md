@@ -304,6 +304,12 @@ first.
   a redirect's included, and its name's lookup was not counted: a slow
   name server or a redirect held it longer than said. The ten seconds now
   hold for the whole call, from the first lookup to the last answer.
+- Three sign-ups made by anyone with someone's address used up its links
+  for a day: that person's own sign-up then mailed nothing, and each link
+  in their mailbox asked for a password they never chose. A sign-up's
+  link now lets whoever holds the mailbox choose the password and the
+  display name there (ADR 0176), as a reset link would; the password
+  given at sign-up is then not kept. The mail says so.
 
 ## 0.18.3 - 2026-12-01
 
