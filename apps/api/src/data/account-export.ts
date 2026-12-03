@@ -283,9 +283,15 @@ const LISTS = [
 type ListKey = (typeof LISTS)[number];
 export type AccountDataCounts = Record<ListKey, number>;
 
-/** Whether either column names the account. */
-function eitherIs(userId: string, first: string, second: string) {
-  return sql<boolean>`(${sql.ref(first)} = ${userId} or ${sql.ref(second)} = ${userId})`;
+/** Whether any of the columns names the account. */
+function namesAccount(userId: string, columns: readonly string[]) {
+  const each = columns.map((column) => sql`${sql.ref(column)} = ${userId}`);
+  return sql<boolean>`(${sql.join(each, sql` or `)})`;
+}
+
+/** Where a line's row is: its table, by id and by name. */
+function onTable<T>(row: { tableId: T; tableName: string | null }) {
+  return { tableId: row.tableId, tableName: row.tableName };
 }
 
 /** An attribution `b` given to the account, or to a group it is in. */
@@ -309,259 +315,266 @@ function pageAfter(at: string, id: string, after: After, limit: number) {
       .limit(limit);
 }
 
+/** A page of a list, as `linesOf` asks it of a query. */
+type Paging = <DB, TB extends keyof DB, O>(
+  query: SelectQueryBuilder<DB, TB, O>,
+) => SelectQueryBuilder<DB, TB, O>;
+
+/**
+ * A list's reader: a page of the rows whose columns `by` name the account,
+ * newest first by their `instant` (of `table`, when the query names it
+ * so), each a line that begins with its id and that instant, followed by
+ * what `line` says of it.
+ */
+function linesOf<K extends string, R extends { id: string } & Record<K, Date>>(
+  userId: string,
+  order: { table?: string; instant: K; by: readonly string[] },
+  page: (paged: Paging) => Promise<R[]>,
+  line: (row: R) => object,
+): (after: After, limit: number) => Promise<Line[]> {
+  const column = (name: string) =>
+    order.table === undefined ? name : `${order.table}.${name}`;
+  return async (after, limit) =>
+    (
+      await page((query) =>
+        pageAfter(
+          column(order.instant),
+          column("id"),
+          after,
+          limit,
+        )(query.where(namesAccount(userId, order.by.map(column)))),
+      )
+    ).map((row) => ({
+      at: row[order.instant],
+      id: row.id,
+      line: {
+        id: row.id,
+        [order.instant]: row[order.instant].toISOString(),
+        ...line(row),
+      },
+    }));
+}
+
 /** How each long list of an account's file reads a page of it. */
 function listReaders(
   db: Database,
   userId: string,
 ): Record<ListKey, (after: After, limit: number) => Promise<Line[]>> {
   return {
-    signIns: async (after, limit) => {
-      const rows = await db
-        .selectFrom("authEvents")
-        .select([
-          "id",
-          "occurredAt",
-          "action",
-          "method",
-          "detail",
-          "ip",
-          "userId",
-          "actorId",
-        ])
-        .where(eitherIs(userId, "userId", "actorId"))
-        .$call(pageAfter("occurredAt", "id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.occurredAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          occurredAt: row.occurredAt.toISOString(),
-          action: row.action,
-          method: row.method,
-          detail: row.detail,
-          ip: row.ip,
-          asAuthor: row.actorId === userId,
-          asSubject: row.userId === userId,
-        },
-      }));
-    },
-    comments: async (after, limit) => {
-      const rows = await db
-        .selectFrom("comments as c")
-        .leftJoin("dataTables as t", "t.id", "c.tableId")
-        .select([
-          "c.id",
-          "c.tableId",
-          "t.name as tableName",
-          "c.rowId",
-          "c.authorId",
-          "c.createdAt",
-          "c.resolvedBy",
-          "c.resolvedAt",
-          "c.deletedAt",
-        ])
-        .where(eitherIs(userId, "c.authorId", "c.resolvedBy"))
-        .$call(pageAfter("c.createdAt", "c.id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.createdAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          tableId: row.tableId,
-          tableName: row.tableName,
-          rowId: row.rowId,
-          createdAt: row.createdAt.toISOString(),
-          deletedAt: row.deletedAt?.toISOString() ?? null,
-          asAuthor: row.authorId === userId,
-          resolvedAt:
-            row.resolvedBy === userId
-              ? (row.resolvedAt?.toISOString() ?? null)
-              : null,
-        },
-      }));
-    },
-    writes: async (after, limit) => {
-      const rows = await db
-        .selectFrom("auditEvents as e")
-        .leftJoin("dataTables as t", "t.id", "e.tableId")
-        .leftJoin("bases as b", "b.id", "t.baseId")
-        .select([
-          "e.id",
-          "e.occurredAt",
-          "e.action",
-          "e.tableId",
-          "t.name as tableName",
-          "b.name as baseName",
-          "e.recordId",
-          "e.source",
-          "e.userId",
-          "e.oldValue",
-          "e.newValue",
-        ])
-        .where(eitherIs(userId, "e.userId", "e.impersonatedUserId"))
-        .$call(pageAfter("e.occurredAt", "e.id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.occurredAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          occurredAt: row.occurredAt.toISOString(),
-          action: row.action,
-          tableId: row.tableId,
-          tableName: row.tableName,
-          baseName: row.baseName,
-          recordId: row.recordId,
-          source: row.source,
-          fields: changedFields(row.oldValue, row.newValue),
-          // Made by an administrator acting as the account (ADR 0091).
-          byAdministratorActing: row.userId !== userId,
-        },
-      }));
-    },
-    signatures: async (after, limit) => {
-      const rows = await db
-        .selectFrom("rowSignatures as s")
-        .leftJoin("dataTables as t", "t.id", "s.tableId")
-        .select([
-          "s.id",
-          "s.signedAt",
-          "s.tableId",
-          "t.name as tableName",
-          "s.recordId",
-          "s.meaning",
-        ])
-        .where("s.userId", "=", userId)
-        .$call(pageAfter("s.signedAt", "s.id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.signedAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          signedAt: row.signedAt.toISOString(),
-          tableId: row.tableId,
-          tableName: row.tableName,
-          recordId: row.recordId,
-          meaning: row.meaning,
-        },
-      }));
-    },
-    clientWrites: async (after, limit) => {
-      const rows = await db
-        .selectFrom("externalWrites as w")
-        .leftJoin("dataTables as t", "t.id", "w.tableId")
-        .select([
-          "w.id",
-          "w.requestedAt",
-          "w.action",
-          "w.tableId",
-          "t.name as tableName",
-          "w.rowId",
-          "w.source",
-          "w.oldValue",
-          "w.newValue",
-        ])
-        .where("w.userId", "=", userId)
-        .$call(pageAfter("w.requestedAt", "w.id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.requestedAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          requestedAt: row.requestedAt.toISOString(),
-          action: row.action,
-          tableId: row.tableId,
-          tableName: row.tableName,
-          rowId: row.rowId,
-          source: row.source,
-          fields: changedFields(row.oldValue, row.newValue),
-        },
-      }));
-    },
-    clientSteps: async (after, limit) => {
-      const rows = await db
-        .selectFrom("externalStatusEvents as e")
-        .leftJoin("dataTables as t", "t.id", "e.tableId")
-        .select([
-          "e.id",
-          "e.at",
-          "e.action",
-          "e.tableId",
-          "t.name as tableName",
-          "e.rowId",
-        ])
-        .where("e.userId", "=", userId)
-        .$call(pageAfter("e.at", "e.id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.at,
-        id: row.id,
-        line: {
-          id: row.id,
-          at: row.at.toISOString(),
-          action: row.action,
-          tableId: row.tableId,
-          tableName: row.tableName,
-          rowId: row.rowId,
-        },
-      }));
-    },
-    automationRuns: async (after, limit) => {
-      const rows = await db
-        .selectFrom("automationRuns as r")
-        .leftJoin("automations as a", "a.id", "r.automationId")
-        .select([
-          "r.id",
-          "r.startedAt",
-          "r.trigger",
-          "r.status",
-          "r.automationId",
-          "a.name as automationName",
-          "a.tableId",
-          "r.rowId",
-        ])
-        .where("r.triggeredBy", "=", userId)
-        .$call(pageAfter("r.startedAt", "r.id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.startedAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          startedAt: row.startedAt.toISOString(),
-          trigger: row.trigger,
-          status: row.status,
-          automationId: row.automationId,
-          automationName: row.automationName,
-          tableId: row.tableId,
-          rowId: row.rowId,
-        },
-      }));
-    },
-    notifications: async (after, limit) => {
-      const rows = await db
-        .selectFrom("notifications")
-        .select(["id", "createdAt", "kind", "readAt", "tableId", "rowId"])
-        .where("userId", "=", userId)
-        .$call(pageAfter("createdAt", "id", after, limit))
-        .execute();
-      return rows.map((row) => ({
-        at: row.createdAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          createdAt: row.createdAt.toISOString(),
-          kind: row.kind,
-          readAt: row.readAt?.toISOString() ?? null,
-          tableId: row.tableId,
-          rowId: row.rowId,
-        },
-      }));
-    },
+    signIns: linesOf(
+      userId,
+      { instant: "occurredAt", by: ["userId", "actorId"] },
+      (paged) =>
+        db
+          .selectFrom("authEvents")
+          .select([
+            "id",
+            "occurredAt",
+            "action",
+            "method",
+            "detail",
+            "ip",
+            "userId",
+            "actorId",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        action: row.action,
+        method: row.method,
+        detail: row.detail,
+        ip: row.ip,
+        asAuthor: row.actorId === userId,
+        asSubject: row.userId === userId,
+      }),
+    ),
+    comments: linesOf(
+      userId,
+      { table: "c", instant: "createdAt", by: ["authorId", "resolvedBy"] },
+      (paged) =>
+        db
+          .selectFrom("comments as c")
+          .leftJoin("dataTables as t", "t.id", "c.tableId")
+          .select([
+            "c.id",
+            "c.tableId",
+            "t.name as tableName",
+            "c.rowId",
+            "c.authorId",
+            "c.createdAt",
+            "c.resolvedBy",
+            "c.resolvedAt",
+            "c.deletedAt",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        ...onTable(row),
+        rowId: row.rowId,
+        deletedAt: row.deletedAt?.toISOString() ?? null,
+        asAuthor: row.authorId === userId,
+        resolvedAt:
+          row.resolvedBy === userId
+            ? (row.resolvedAt?.toISOString() ?? null)
+            : null,
+      }),
+    ),
+    writes: linesOf(
+      userId,
+      {
+        table: "e",
+        instant: "occurredAt",
+        by: ["userId", "impersonatedUserId"],
+      },
+      (paged) =>
+        db
+          .selectFrom("auditEvents as e")
+          .leftJoin("dataTables as t", "t.id", "e.tableId")
+          .leftJoin("bases as b", "b.id", "t.baseId")
+          .select([
+            "e.id",
+            "e.occurredAt",
+            "e.action",
+            "e.tableId",
+            "t.name as tableName",
+            "b.name as baseName",
+            "e.recordId",
+            "e.source",
+            "e.userId",
+            "e.oldValue",
+            "e.newValue",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        action: row.action,
+        ...onTable(row),
+        baseName: row.baseName,
+        recordId: row.recordId,
+        source: row.source,
+        fields: changedFields(row.oldValue, row.newValue),
+        // Made by an administrator acting as the account (ADR 0091).
+        byAdministratorActing: row.userId !== userId,
+      }),
+    ),
+    signatures: linesOf(
+      userId,
+      { table: "s", instant: "signedAt", by: ["userId"] },
+      (paged) =>
+        db
+          .selectFrom("rowSignatures as s")
+          .leftJoin("dataTables as t", "t.id", "s.tableId")
+          .select([
+            "s.id",
+            "s.signedAt",
+            "s.tableId",
+            "t.name as tableName",
+            "s.recordId",
+            "s.meaning",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        ...onTable(row),
+        recordId: row.recordId,
+        meaning: row.meaning,
+      }),
+    ),
+    clientWrites: linesOf(
+      userId,
+      { table: "w", instant: "requestedAt", by: ["userId"] },
+      (paged) =>
+        db
+          .selectFrom("externalWrites as w")
+          .leftJoin("dataTables as t", "t.id", "w.tableId")
+          .select([
+            "w.id",
+            "w.requestedAt",
+            "w.action",
+            "w.tableId",
+            "t.name as tableName",
+            "w.rowId",
+            "w.source",
+            "w.oldValue",
+            "w.newValue",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        action: row.action,
+        ...onTable(row),
+        rowId: row.rowId,
+        source: row.source,
+        fields: changedFields(row.oldValue, row.newValue),
+      }),
+    ),
+    clientSteps: linesOf(
+      userId,
+      { table: "e", instant: "at", by: ["userId"] },
+      (paged) =>
+        db
+          .selectFrom("externalStatusEvents as e")
+          .leftJoin("dataTables as t", "t.id", "e.tableId")
+          .select([
+            "e.id",
+            "e.at",
+            "e.action",
+            "e.tableId",
+            "t.name as tableName",
+            "e.rowId",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        action: row.action,
+        ...onTable(row),
+        rowId: row.rowId,
+      }),
+    ),
+    automationRuns: linesOf(
+      userId,
+      { table: "r", instant: "startedAt", by: ["triggeredBy"] },
+      (paged) =>
+        db
+          .selectFrom("automationRuns as r")
+          .leftJoin("automations as a", "a.id", "r.automationId")
+          .select([
+            "r.id",
+            "r.startedAt",
+            "r.trigger",
+            "r.status",
+            "r.automationId",
+            "a.name as automationName",
+            "a.tableId",
+            "r.rowId",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        trigger: row.trigger,
+        status: row.status,
+        automationId: row.automationId,
+        automationName: row.automationName,
+        tableId: row.tableId,
+        rowId: row.rowId,
+      }),
+    ),
+    notifications: linesOf(
+      userId,
+      { instant: "createdAt", by: ["userId"] },
+      (paged) =>
+        db
+          .selectFrom("notifications")
+          .select(["id", "createdAt", "kind", "readAt", "tableId", "rowId"])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        kind: row.kind,
+        readAt: row.readAt?.toISOString() ?? null,
+        tableId: row.tableId,
+        rowId: row.rowId,
+      }),
+    ),
   };
 }
 
@@ -656,7 +669,7 @@ async function readAboutAccount(db: Database, userId: string, most: number) {
         "l.userId",
         "l.answeredBy",
       ])
-      .where(eitherIs(userId, "l.userId", "l.answeredBy"))
+      .where(namesAccount(userId, ["l.userId", "l.answeredBy"]))
       .orderBy("r.startedAt", "desc")
       .orderBy("l.place")
       .limit(most)
