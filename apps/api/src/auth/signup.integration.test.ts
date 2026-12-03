@@ -152,6 +152,7 @@ describe("sign-up", () => {
     expect(await other.call().auth.signupLink({ token })).toEqual({
       valid: true,
       email,
+      passwordMinLength: 12,
       refusal: null,
     });
     expect(
@@ -205,6 +206,7 @@ describe("sign-up", () => {
       expect(await page.call().auth.signupLink({ token })).toEqual({
         valid: true,
         email,
+        passwordMinLength: 12,
         refusal: "signup_closed",
       });
       expect(
@@ -255,6 +257,88 @@ describe("sign-up", () => {
       await linkFor(email);
     }
     await expect(smtp.next(email, 300)).rejects.toThrow("no mail");
+  });
+
+  it("lets the mailbox's holder finish a sign-up someone else made, with a password of their own", async () => {
+    mailOn();
+    const email = `taken-${suffix}@example.org`;
+    const own = "a password of the mailbox's own";
+    // Someone else uses up the address's links, with a password they know.
+    for (let index = 0; index < MAX_PENDING_PER_ADDRESS; index += 1) {
+      await browser()
+        .call()
+        .auth.signup({ email, displayName: "Mallory", password: PASSWORD });
+    }
+    const tokens: string[] = [];
+    for (let index = 0; index < MAX_PENDING_PER_ADDRESS; index += 1) {
+      tokens.push(await linkFor(email));
+    }
+    // The holder's own sign-up mails nothing more...
+    expect(
+      await browser()
+        .call()
+        .auth.signup({ email, displayName: "Grace", password: own }),
+    ).toEqual({ status: "verify" });
+    await expect(smtp.next(email, 300)).rejects.toThrow("no mail");
+
+    // ...and a link they hold makes their account, with a password chosen
+    // there, as long as the instance's policy for a password.
+    const holder = browser();
+    const [first = "", second = ""] = tokens;
+    expect(
+      await errorCode(
+        holder.call().auth.confirmSignup({
+          token: first,
+          newPassword: "too short",
+          displayName: "Grace",
+        }),
+      ),
+    ).toBe("BAD_REQUEST");
+    await admin.call().admin.updateSettings({ passwordMinLength: 40 });
+    try {
+      expect(
+        await errorCode(
+          holder.call().auth.confirmSignup({
+            token: first,
+            newPassword: own,
+            displayName: "Grace",
+          }),
+        ),
+      ).toBe("password_too_short");
+    } finally {
+      await admin.call().admin.updateSettings({ passwordMinLength: 12 });
+    }
+    expect(
+      await errorCode(
+        holder.call().auth.confirmSignup({
+          token: first,
+          password: own,
+        }),
+      ),
+    ).toBe("invalid_credentials");
+    expect(
+      await holder.call().auth.confirmSignup({
+        token: second,
+        newPassword: own,
+        displayName: "Grace",
+      }),
+    ).toEqual({ status: "session" });
+    expect(await accountOf(email)).toMatchObject({
+      displayName: "Grace",
+      isAdmin: false,
+    });
+    expect(await holder.call().session.current()).toMatchObject({ email });
+    expect(await pending(email)).toBe(0);
+
+    // The password given at sign-up was not kept: only the one chosen opens it.
+    expect(
+      await errorCode(
+        browser().call().auth.login({ email, password: PASSWORD }),
+      ),
+    ).toBe("invalid_credentials");
+    expect(
+      await errorCode(browser().call().auth.login({ email, password: own })),
+    ).toBe("ok");
   });
 
   it("counts sign-ups that race for an address no request names yet", async () => {

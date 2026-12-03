@@ -3434,6 +3434,7 @@ msgid "Assigned to a row"
 msgstr "Assigned to a row"
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
 msgid "At least {minLength} characters."
 msgstr "At least {minLength} characters."
@@ -5546,6 +5547,7 @@ msgstr "Display condition of {field}: {count}"
 #: components/admin/accounts-tab.tsx
 #: components/admin/sign-in-trail.tsx
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
 #: components/settings/profile-form.tsx
 msgid "Display name"
 msgstr "Display name"
@@ -6012,6 +6014,10 @@ msgstr "Enter the install token."
 #: components/auth/auth-page.tsx
 msgid "Enter the name others will see."
 msgstr "Enter the name others will see."
+
+#: components/auth/confirm-signup-page.tsx
+msgid "Enter the password given when signing up instead"
+msgstr "Enter the password given when signing up instead"
 
 #: components/auth/auth-page.tsx
 msgid "Enter your address: we send a link to choose a new password. Your second factor stays as it is."
@@ -9267,11 +9273,13 @@ msgstr "New option"
 msgid "New owner's email"
 msgstr "New owner's email"
 
+#: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
 #: components/settings/account-settings.tsx
 msgid "New password"
 msgstr "New password"
 
+#: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
 #: components/settings/account-settings.tsx
 msgid "New password, again"
@@ -13292,6 +13300,10 @@ msgstr "Signed out"
 msgid "Signed out at the identity provider"
 msgstr "Signed out at the identity provider"
 
+#: components/auth/confirm-signup-page.tsx
+msgid "Signed up by someone else, or forgot that password? Choose one here"
+msgstr "Signed up by someone else, or forgot that password? Choose one here"
+
 #: components/table/circuit-editor.tsx
 msgid "Signed with the password"
 msgstr "Signed with the password"
@@ -15067,6 +15079,7 @@ msgstr "The true value."
 msgid "The two new passwords differ"
 msgstr "The two new passwords differ"
 
+#: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
 msgid "The two passwords differ"
 msgstr "The two passwords differ"
@@ -15986,6 +15999,10 @@ msgstr "To change a second factor"
 #: components/admin/sign-in-trail.tsx
 msgid "To change their password"
 msgstr "To change their password"
+
+#: components/auth/confirm-signup-page.tsx
+msgid "To create the account of {email}, choose its display name and password. Any password given when signing up is not kept."
+msgstr "To create the account of {email}, choose its display name and password. Any password given when signing up is not kept."
 
 #: components/auth/confirm-signup-page.tsx
 msgid "To create the account of {email}, enter the password you chose when signing up."

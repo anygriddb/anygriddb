@@ -1,6 +1,6 @@
 # 0058 — A sign-up proves its address before the account exists
 
-- Status: Accepted; amended by 0164
+- Status: Accepted; amended by 0164, 0176
 - Date: 2026-11-11
 
 ## Context

@@ -299,11 +299,22 @@ first.
   export now stops before it starts (`export_xlsx_rows`) and says to
   export as CSV or to filter the view; CSV and JSON keep the instance's
   ceiling.
+- The list of addresses allowed to sign in was asked at the password
+  step and at the end of a single sign-on, not at the second factor after
+  them: a sign-in begun on an allowed network could be finished from any
+  other, and a list made narrower meanwhile did not hold until the next
+  sign-in. Each second step now asks it too.
 - A call to an outside address (a webhook, an automation's, a
   notification channel, a collector) waited ten seconds for each request,
   a redirect's included, and its name's lookup was not counted: a slow
   name server or a redirect held it longer than said. The ten seconds now
   hold for the whole call, from the first lookup to the last answer.
+- Three sign-ups made by anyone with someone's address used up its links
+  for a day: that person's own sign-up then mailed nothing, and each link
+  in their mailbox asked for a password they never chose. A sign-up's
+  link now lets whoever holds the mailbox choose the password and the
+  display name there (ADR 0176), as a reset link would; the password
+  given at sign-up is then not kept. The mail says so.
 - A table's circuit saved at the moment a step was taking a row into a
   state that seals could loosen that state: the step had not committed,
   so the state was counted empty, and the row ended in a state that no

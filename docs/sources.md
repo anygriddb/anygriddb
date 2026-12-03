@@ -316,7 +316,10 @@ grant select on schema::dbo to anygriddb;
 ```
 
 Force encryption (`mssql.conf` on Linux: `tlscert` / `tlskey` /
-`forceencryption = 1`). No read-only txn — grants enforce reads.
+`forceencryption = 1`). AnyGridDB connects in TDS 7.4 with TLS required and
+the certificate verified, never in strict encryption (TDS 8.0): a server
+set to accept strict connections only cannot be a source (ADR 0026). No
+read-only txn — grants enforce reads.
 
 - `money`/`smallmoney` four decimals; `datetime2(7)` / `datetimeoffset(7)`
   keep 7 fractional digits.
