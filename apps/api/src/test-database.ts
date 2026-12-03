@@ -5,7 +5,7 @@
  * (ADR 0119); `owner` is for what a test does in a migration's place.
  */
 import { randomBytes } from "node:crypto";
-import { createDb } from "@anygriddb/db";
+import { createDb, SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 import { inject } from "vitest";
 
@@ -40,4 +40,19 @@ export async function createTestDatabase(prefix: string) {
       await owner.close();
     },
   };
+}
+
+/**
+ * A pool of a test's own on its database, for the queue's runner, signed
+ * in as the application signs in: the test server's defaults are not
+ * AnyGridDB's (`postgres-global.ts`).
+ */
+export function applicationPool(url: string, max: number): pg.Pool {
+  const pool = new pg.Pool({
+    connectionString: url,
+    max,
+    options: SESSION_OPTIONS,
+  });
+  pool.on("error", () => undefined);
+  return pool;
 }

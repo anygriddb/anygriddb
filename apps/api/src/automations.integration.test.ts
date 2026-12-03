@@ -37,7 +37,7 @@ import {
   loadRowScope,
   updateRows,
 } from "./services/rows.js";
-import { createTestDatabase } from "./test-database.js";
+import { applicationPool, createTestDatabase } from "./test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
 const key = randomBytes(32);
@@ -57,8 +57,7 @@ describe("automations run by the queue", () => {
     const created = await createTestDatabase("automations");
     db = created.db;
     close = created.close;
-    pool = new pg.Pool({ connectionString: created.url, max: 4 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(created.url, 4);
     const person = await db
       .insertInto("users")
       .values({ email: `owner-${suffix}@example.com`, displayName: "Owner" })

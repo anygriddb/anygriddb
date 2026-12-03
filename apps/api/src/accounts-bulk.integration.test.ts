@@ -22,7 +22,7 @@ import { fakeSmtp, mailText } from "./mail.test-helpers.js";
 import { runJobs } from "./queue/run-once.test-helpers.js";
 import { taskGroups } from "./queue/tasks.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
-import { createTestDatabase } from "./test-database.js";
+import { applicationPool, createTestDatabase } from "./test-database.js";
 import {
   browserFactory,
   enrollTotp,
@@ -81,8 +81,7 @@ describe("accounts by the dozen", () => {
     const created = await createTestDatabase("accounts-bulk");
     db = created.db;
     close = created.close;
-    pool = new pg.Pool({ connectionString: created.url, max: 4 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(created.url, 4);
     smtp = await fakeSmtp();
     env.SMTP_HOST = "127.0.0.1";
     env.SMTP_PORT = smtp.port;

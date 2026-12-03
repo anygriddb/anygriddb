@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:tls";
-import { type Database, SESSION_OPTIONS } from "@anygriddb/db";
+import type { Database } from "@anygriddb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -22,7 +22,7 @@ import { DiskStore } from "../files/index.js";
 import { runJobs } from "../queue/run-once.test-helpers.js";
 import { taskGroups } from "../queue/tasks.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
-import { createTestDatabase } from "../test-database.js";
+import { applicationPool, createTestDatabase } from "../test-database.js";
 import { issueAuthority, issueServer } from "../tls/certificate.js";
 import { withAudit } from "../data/audit-context.js";
 import { setRelaxation } from "../relaxations.js";
@@ -84,12 +84,7 @@ describe("sign-in events to a syslog collector", () => {
     const created = await createTestDatabase("syslog");
     db = created.db;
     close = created.close;
-    pool = new pg.Pool({
-      connectionString: created.url,
-      max: 4,
-      options: SESSION_OPTIONS,
-    });
-    pool.on("error", () => undefined);
+    pool = applicationPool(created.url, 4);
 
     const commonName = "AnyGridDB syslog test";
     const authority = issueAuthority({ commonName, names: ["localhost"] });

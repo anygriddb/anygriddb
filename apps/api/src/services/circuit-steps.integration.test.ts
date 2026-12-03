@@ -24,7 +24,7 @@ import { runJobs } from "../queue/run-once.test-helpers.js";
 import { taskGroups } from "../queue/tasks.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { requestActor } from "../auth/access.js";
-import { createTestDatabase } from "../test-database.js";
+import { applicationPool, createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
   enrollTotp,
@@ -184,8 +184,7 @@ describe("the steps of a table's circuit", () => {
     ownerDb = created.owner.db;
     url = created.url;
     close = created.close;
-    pool = new pg.Pool({ connectionString: url, max: 4 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(url, 4);
     const groups = taskGroups({
       db,
       bus: recordingBus().bus,

@@ -36,7 +36,7 @@ import { runJobs } from "./queue/run-once.test-helpers.js";
 import { taskGroups } from "./queue/tasks.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import { createRows, findLiveTable, loadRowScope } from "./services/rows.js";
-import { createTestDatabase } from "./test-database.js";
+import { applicationPool, createTestDatabase } from "./test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
 const { bus } = recordingBus();
@@ -57,8 +57,7 @@ describe("an automation past its limit of runs", () => {
     const created = await createTestDatabase("pace");
     db = created.db;
     close = created.close;
-    pool = new pg.Pool({ connectionString: created.url, max: 8 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(created.url, 8);
     owner = (
       await db
         .insertInto("users")
