@@ -304,6 +304,12 @@ first.
   a redirect's included, and its name's lookup was not counted: a slow
   name server or a redirect held it longer than said. The ten seconds now
   hold for the whole call, from the first lookup to the last answer.
+- A table's circuit saved at the moment a step was taking a row into a
+  state that seals could loosen that state: the step had not committed,
+  so the state was counted empty, and the row ended in a state that no
+  longer sealed, its values open to change. A save that loosens a sealed
+  state now waits for the steps under way on that table, and refuses
+  when one of them filled the state (migration 0179).
 
 ## 0.18.3 - 2026-12-01
 

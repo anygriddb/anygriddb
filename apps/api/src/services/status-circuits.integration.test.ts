@@ -4,10 +4,12 @@
  * it drops moved on the trail, and a sealed row that no change frees.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database, Tx } from "@anygriddb/db";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
+import { withAudit } from "../data/audit-context.js";
+import { loadTableCircuit, saveTableCircuit } from "../data/status-circuits.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -41,6 +43,55 @@ async function applyTemplate(
     circuit: definitionOf(template),
     remap: input.remap,
   });
+}
+
+/**
+ * A transaction left open once `work` is done, as a step under way:
+ * `release` lets it commit, and `done` ends with it.
+ */
+async function openStep(
+  db: Database,
+  context: Parameters<typeof withAudit>[1],
+  work: (tx: Tx) => Promise<unknown>,
+) {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let begun: () => void = () => undefined;
+  const started = new Promise<void>((resolve) => {
+    begun = resolve;
+  });
+  const done = withAudit(db, context, async (tx) => {
+    await work(tx);
+    begun();
+    await held;
+  });
+  await started;
+  return { release, done };
+}
+
+/**
+ * Waits until `answer` has come, or until a statement of this database
+ * waits on a lock: a save that waits for a step, or one that answered
+ * without waiting.
+ */
+async function settledOrWaiting(db: Database, answer: Promise<string>) {
+  let settled = false;
+  void answer.then(() => {
+    settled = true;
+  });
+  await vi.waitFor(
+    async () => {
+      if (settled) return;
+      const { rows } = await sql<{ n: number }>`
+        select count(*)::int as n from pg_stat_activity
+         where datname = current_database() and wait_event_type = 'Lock'
+      `.execute(db);
+      expect(rows[0]?.n).toBeGreaterThan(0);
+    },
+    { timeout: 10_000, interval: 50 },
+  );
 }
 
 const suffix = randomBytes(6).toString("hex");
@@ -226,6 +277,157 @@ describe("a table's status circuit", () => {
     // The circuit stayed as it was: its approved state, sealed.
     const kept = await owner.call().catalog.getCircuit({ tableId });
     expect(kept.name).toBe("Simple review");
+    expect(kept.states.find((state) => state.key === "approved")?.seal).toBe(
+      true,
+    );
+  });
+
+  /** The owner's id, for what a test writes in their name. */
+  const ownerId = async () =>
+    (
+      await db
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", `owner-${suffix}@example.org`)
+        .executeTakeFirstOrThrow()
+    ).id;
+  /** The simple review's circuit, and the same with approved unsealed. */
+  const simpleReview = async () => {
+    const template = (await owner.call().catalog.listCircuitTemplates({})).find(
+      (circuit) => circuit.key === "simple_review",
+    );
+    if (!template) throw new Error("no simple review");
+    const drawn = definitionOf(template);
+    const loosened: CircuitDefinition = {
+      ...drawn,
+      states: drawn.states.map((state) =>
+        state.key === "approved"
+          ? { ...state, seal: false, writable: true }
+          : state,
+      ),
+    };
+    return { drawn, loosened };
+  };
+
+  it("keeps a state sealed while a step into it is under way", async () => {
+    const tableId = await newTable("Raced");
+    await applyTemplate(owner, { tableId, templateKey: "simple_review" });
+    const rowId = await addRow(tableId, "R-1");
+    await owner
+      .call()
+      .rows.transition({ tableId, rowId, transitionKey: "submit" });
+    // The same circuit, its approved state no longer sealed: allowed while
+    // no row is in it.
+    const { loosened } = await simpleReview();
+    const { physicalName } = await db
+      .selectFrom("dataTables")
+      .select("physicalName")
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+
+    // A step into the sealed state, its row moved and not yet committed.
+    const step = await openStep(
+      db,
+      { userId: await ownerId(), tableId, action: "approve" },
+      (tx) =>
+        sql`
+        update ${sql.table(physicalName)} set "ag_status" = 'approved'
+         where id = ${rowId}
+      `.execute(tx),
+    );
+    const saved = errorCode(
+      owner.call().catalog.saveCircuit({ tableId, circuit: loosened }),
+    );
+    await settledOrWaiting(db, saved);
+    step.release();
+    await step.done;
+    expect(await saved).toBe("row_locked");
+    expect(await statusOf(tableId, rowId)).toBe("approved");
+    expect(
+      await errorCode(
+        owner.call().rows.updateMany({
+          tableId,
+          updates: [{ rowId, values: { ref: "R-1, changed" } }],
+        }),
+      ),
+    ).toBe("row_locked");
+    // Its twin, with no step under way: the empty state is loosened.
+    const other = await newTable("Calm");
+    await applyTemplate(owner, {
+      tableId: other,
+      templateKey: "simple_review",
+    });
+    expect(
+      await errorCode(
+        owner.call().catalog.saveCircuit({ tableId: other, circuit: loosened }),
+      ),
+    ).toBe("ok");
+  });
+
+  it("keeps a client table's state sealed while a step into it is under way", async () => {
+    const userId = await ownerId();
+    // A client's table in the catalog: the save never reaches its source.
+    const physicalName = `x_${randomBytes(12).toString("hex")}`;
+    const tableId = await withAudit(
+      db,
+      { userId, source: "web" },
+      async (tx) => {
+        const { rows: sources } = await sql<{ id: string }>`
+        insert into sources
+          (name, engine, host, port, database, username,
+           password_ciphertext, password_nonce)
+        values
+          ('Shop', 'postgres', 'db.example.org', 5432, 'shop', 'reader',
+           '\\x00', '\\x00')
+        returning id
+      `.execute(tx);
+        const { rows: tables } = await sql<{ id: string }>`
+        insert into data_tables
+          (base_id, name, physical_name, storage, source_id,
+           external_schema, external_name, external_key)
+        values
+          (${baseId}, 'Orders', ${physicalName}, 'external',
+           ${sources[0]?.id}, 'public', 'orders', '["id"]'::jsonb)
+        returning id
+      `.execute(tx);
+        return tables[0]?.id ?? "";
+      },
+    );
+    const { drawn, loosened } = await simpleReview();
+    const save = (circuit: CircuitDefinition) =>
+      errorCode(
+        saveTableCircuit(db, {
+          userId,
+          tableId,
+          circuit,
+          physicalName,
+          storage: "external",
+          keyed: true,
+        }),
+      );
+    expect(await save(drawn)).toBe("ok");
+    await withAudit(db, { userId, tableId }, (tx) =>
+      tx
+        .insertInto("externalStatuses")
+        .values({ tableId, rowId: "1", status: "in_review", updatedBy: userId })
+        .execute(),
+    );
+
+    // A step into the sealed state, its entry moved and not yet committed.
+    const step = await openStep(db, { userId, tableId }, (tx) =>
+      tx
+        .updateTable("externalStatuses")
+        .set({ status: "approved" })
+        .where("tableId", "=", tableId)
+        .where("rowId", "=", "1")
+        .execute(),
+    );
+    const saved = save(loosened);
+    await settledOrWaiting(db, saved);
+    step.release();
+    await step.done;
+    expect(await saved).toBe("row_locked");
+    const kept = await loadTableCircuit(db, tableId);
     expect(kept.states.find((state) => state.key === "approved")?.seal).toBe(
       true,
     );
