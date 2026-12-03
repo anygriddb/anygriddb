@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+### Added
+
+- An account with no password, one its identity provider signs in or one
+  with a passkey alone, signs a row or a step with its own sign-in when
+  it is less than ten minutes old (ADR 0171): before, it could sign
+  nothing. A step signed `step_up` still takes a code of its
+  authenticator when it has one. The sign dialog asks only what the
+  account can give. An administrator acting as someone no longer signs,
+  even with their own password (`acting_signs_nothing`): the step is
+  taken with the person's roles, and the person signs it.
+
 ### Breaking
 
 - The start and `anygriddb database prepare` stop on connections that

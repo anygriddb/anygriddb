@@ -1,7 +1,7 @@
 # 0130 — Taking a circuit's step is a permission, and a step names its roles
 
 - Status: Accepted; that a client's table keeps compliance is superseded by
-  0137; amended by 0133
+  0137; amended by 0133, 0171
 - Date: 2026-11-25
 - Amends: 0124 (who takes a step)
 - Relates to: 0127 (permissions of a base), 0128 (made roles), 0129 (rows leave by export)

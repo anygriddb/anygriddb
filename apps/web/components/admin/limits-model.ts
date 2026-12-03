@@ -105,6 +105,7 @@ export const FAMILY_OF = {
   "protocol.sign_on_state_ms": "access",
   "protocol.provider_discovery_ms": "access",
   "protocol.erase_sign_in_ms": "access",
+  "protocol.signature_sign_in_ms": "access",
   "protocol.install_token_ms": "access",
   "protocol.reset_link_ms": "access",
   "protocol.admin_reset_link_ms": "access",
