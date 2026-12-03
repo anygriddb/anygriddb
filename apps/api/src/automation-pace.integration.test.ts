@@ -13,6 +13,7 @@ import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadBindings } from "./auth/access.js";
+import { keyRing } from "./auth/key-ring.js";
 import { paceIn, reserveMinute, startRun } from "./automation-pace.js";
 
 /** The pace as shipped. */
@@ -26,6 +27,7 @@ import {
   saveAutomation,
   setAutomationEnabled,
 } from "./automations.js";
+import { withAudit } from "./data/audit-context.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { readEnv } from "./env.js";
 import { DiskStore } from "./files/index.js";
@@ -387,6 +389,61 @@ describe("an automation past its limit of runs", () => {
     await expect(
       runAutomation(deps, row, { depth: 0, trigger: "button" }),
     ).resolves.toEqual({ status: "skipped", error: "Rate limit" });
+  });
+
+  it("queues a due schedule's run with its claim, and beats as it runs", async () => {
+    const saved = await automation(
+      { type: "schedule", every: "hour", at: "09:00", timeZone: "UTC" },
+      [{ type: "create_record", tableId: logId, values: { note: "tick" } }],
+    );
+    await db
+      .updateTable("automations")
+      .set({ nextRunAt: new Date(Date.now() - 1_000) })
+      .where("id", "=", saved.id)
+      .execute();
+    // A heartbeat watches it: with no address, each beat is noted failed,
+    // which is enough to see it given.
+    const channel = await withAudit(
+      db,
+      { userId: owner, source: "web" },
+      async (tx) => {
+        const { id } = await tx
+          .insertInto("instanceIntegrations")
+          .values({ name: "Beat", provider: "heartbeat" })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await tx
+          .insertInto("integrationSchedules")
+          .values({ integrationId: id, schedule: `automation:${saved.id}` })
+          .execute();
+        return id;
+      },
+    );
+    const before = deps;
+    deps = { ...deps, key: keyRing(randomBytes(32)) };
+    try {
+      expect(await runDueSchedules(deps)).toBe(1);
+      // Claimed with its run queued: the process that claimed it may stop.
+      const claimed = { runs: await runsOf(saved.id), queued: await waiting() };
+      await drain();
+      const beats = await db
+        .selectFrom("deliveries")
+        .select("event")
+        .where("integrationId", "=", channel)
+        .orderBy("createdAt")
+        .execute();
+      expect({
+        claimed,
+        runs: (await runsOf(saved.id)).map((run) => run.status),
+        beats: beats.map((beat) => beat.event),
+      }).toEqual({
+        claimed: { runs: [], queued: 1 },
+        runs: ["success"],
+        beats: ["heartbeat.start", "heartbeat.success"],
+      });
+    } finally {
+      deps = before;
+    }
   });
 
   it("makes a schedule that finds its minute full wait for the next", async () => {
