@@ -732,9 +732,10 @@ cleartext.
 
 ## The change trail to a collector
 
-DB trail is rewritable by the table-owning role. Administration → Security →
-Change trail → **Send to the collectors** ships batches (ADRs 0120, 0121):
-metadata only, ≤ 25 events / ≤ 8 KiB syslog msgid `trail`, chained digests.
+DB trails are rewritable by the table-owning role. Administration → Security →
+Change trail → **Send to the collectors** ships batches (ADRs 0120, 0121,
+0174): the change trail, signatures, and clients' tables' writes and steps,
+metadata only, ≤ 20 events / ≤ 8 KiB syslog msgid `trail`, chained digests.
 Needs indexes: `docker compose run --rm indexes` when the app does not own
 tables. Admin shows last batch / waiting count (caps at 100k).
 

@@ -1,12 +1,15 @@
 /**
- * The change trail's copy where the database cannot reach it (ADR 0120).
- * Each event leaves for the instance's collectors as a fingerprint: what it
- * is (its id, order, time, action and authors) and a keyed digest of all it
- * holds, never a value. The whole trail goes, oldest first: the events from
- * before the write order by their date, then the others in the order they
- * were written. They go in numbered batches that each carry the digest of the batch before, so that
- * a batch lost or changed on the way shows at the collector, and an event
- * later rewritten in the database shows against it (`trail-verify.ts`).
+ * The trails' copy where the database cannot reach it (ADRs 0120, 0174):
+ * the change trail, the signatures, and a client's table's writes, their
+ * steps and its rows' steps. Each event leaves for the instance's
+ * collectors as a fingerprint: what it is (its trail, id, order, time,
+ * action and authors) and a keyed digest of all it holds, never a value.
+ * The whole of them goes, oldest first: the rows from before the write
+ * order by their date, then the others in the order they were written.
+ * They go in numbered batches that each carry the digest of the batch
+ * before, so that a batch lost or changed on the way shows at the
+ * collector, and an event later rewritten in the database shows against it
+ * (`trail-verify.ts`).
  */
 import { createHash, createHmac } from "node:crypto";
 import type { Database } from "@anygriddb/db";
@@ -18,28 +21,61 @@ import { loadSiemRow, postToSiem } from "./siem.js";
 import { sendTrailToSyslog, syslogNamed } from "./syslog.js";
 
 /** Events in one batch: its syslog line stays under 8 KiB. */
-export const BATCH_EVENTS = 25;
+export const BATCH_EVENTS = 20;
 /** How long one run sends: the next minute's run takes up from there. */
 const RUN_MS = 45_000;
+/** The tables of the trails, with the column that dates their rows. */
+const TRAIL_TABLES = [
+  ["audit_events", "occurred_at"],
+  ["row_signatures", "signed_at"],
+  ["external_writes", "requested_at"],
+  ["external_write_steps", "at"],
+  ["external_status_events", "at"],
+] as const;
+
 /**
- * The indexes the batches are read by (migrations 0133, 0134): a long trail
- * gets them after the start (`trail-index.ts`).
+ * The indexes the batches are read by (migrations 0133, 0134, 0177), two a
+ * trail: a long trail gets them after the start (`trail-index.ts`).
  */
-export const TRAIL_INDEXES = {
-  audit_events_write_order: "(write_order) where write_order is not null",
-  audit_events_early: "(occurred_at, id) where write_order is null",
-} as const;
+export const TRAIL_INDEXES: Readonly<
+  Record<string, { table: string; columns: string }>
+> = Object.fromEntries(
+  TRAIL_TABLES.flatMap(([table, written]) => [
+    [
+      `${table}_write_order`,
+      { table, columns: "(write_order) where write_order is not null" },
+    ],
+    [
+      `${table}_early`,
+      { table, columns: `(${written}, id) where write_order is null` },
+    ],
+  ]),
+);
+
+/** The trails beside the change trail, as an entry names them. */
+export const TRAIL_NAMES = [
+  "signature",
+  "client_write",
+  "client_write_step",
+  "client_step",
+] as const;
+export type TrailName = (typeof TRAIL_NAMES)[number];
 
 /** One event as a collector gets it. */
 export type TrailEntry = {
+  /** Its trail; none for the change trail, as before ADR 0174. */
+  trail?: TrailName;
   id: string;
   /** Its write order, as a decimal text: a bigint. None before 0.6.1. */
   order: string | null;
   /** When its transaction began, UTC, to the microsecond. */
   at: string;
   action: string;
-  userId: string;
+  /** Null for a step of a client's write, which has no author. */
+  userId: string | null;
   actedAs: string | null;
+  /** A signer's name, as an HMAC-SHA-256 under the batch's key. */
+  name?: string;
   /** HMAC-SHA-256 of everything the event holds, under the batch's key. */
   fingerprint: string;
 };
@@ -59,19 +95,64 @@ export type TrailBatch = {
 };
 
 /** An event as the database gives it, all it holds in one text. */
-export type TrailRow = Omit<TrailEntry, "fingerprint"> & { content: string };
+export type TrailRow = Omit<TrailEntry, "fingerprint" | "trail" | "name"> & {
+  trail: TrailName | null;
+  /** A signer's name as the signature holds it. */
+  signer: string | null;
+  content: string;
+};
+
+/** A time in UTC to the microsecond, the same text on every server. */
+const atOf = (column: string) =>
+  sql`to_char(${sql.ref(column)} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 /**
- * An event's columns, the same text on every server: its time in UTC to
- * the microsecond, its values as PostgreSQL writes JSON.
+ * The five trails as one (ADR 0174), each row in the same columns: its
+ * trail (none for the change trail), id, order, when it was written, its
+ * action, its authors, a signer's name, and all it holds in one text, its
+ * values as PostgreSQL writes JSON. An event of the change trail holds
+ * what it always did: the batches sent before keep their fingerprints.
  */
-const AT = sql`to_char(occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-export const TRAIL_ROW = sql`id::text as "id", write_order::text as "order",
-  ${AT} as "at", action::text as "action", user_id::text as "userId",
-  impersonated_user_id::text as "actedAs",
-  json_build_array(id, ${AT}, action, table_id, record_id, catalog_table,
-    reason, source, old_value, new_value, write_order, xact_id::text
-  )::text as "content"`;
+export const TRAILS = sql`(
+  select null::text as trail, id, write_order, occurred_at as written_at,
+    action::text as action, user_id, impersonated_user_id as acted_as,
+    null::text as signer,
+    json_build_array(id, ${atOf("occurred_at")}, action, table_id, record_id,
+      catalog_table, reason, source, old_value, new_value, write_order,
+      xact_id::text)::text as content
+  from audit_events
+  union all
+  select 'signature', id, write_order, signed_at, 'sign', user_id, null,
+    display_name,
+    json_build_array(id, ${atOf("signed_at")}, table_id, record_id, meaning,
+      fingerprint, write_order, xact_id::text)::text
+  from row_signatures
+  union all
+  select 'client_write', id, write_order, requested_at, action::text,
+    user_id, null, null,
+    json_build_array(id, ${atOf("requested_at")}, action, source_id,
+      table_id, row_id, old_value, new_value, reason, source, restores,
+      write_order, xact_id::text)::text
+  from external_writes
+  union all
+  select 'client_write_step', id, write_order, at, step::text, null, null,
+    null,
+    json_build_array(id, write_id, step, ${atOf("at")}, detail, write_order,
+      xact_id::text)::text
+  from external_write_steps
+  union all
+  select 'client_step', id, write_order, at, action, user_id, null, null,
+    json_build_array(id, ${atOf("at")}, action, table_id, row_id,
+      fingerprint, detail, reason, source, write_order, xact_id::text)::text
+  from external_status_events
+) as trail`;
+
+/** A row of `TRAILS` as the copy reads it. */
+export const TRAIL_ROW = sql`trail.trail as "trail", trail.id::text as "id",
+  trail.write_order::text as "order", ${atOf("trail.written_at")} as "at",
+  trail.action as "action", trail.user_id::text as "userId",
+  trail.acted_as::text as "actedAs", trail.signer as "signer",
+  trail.content as "content"`;
 
 /** The fingerprint of an event's content under a key of the trail. */
 export function fingerprint(key: Buffer, content: string): string {
@@ -90,6 +171,8 @@ export function batchDigest(
     event.userId,
     event.actedAs,
     event.fingerprint,
+    // Only where there is one: a batch from before keeps its digest.
+    ...(event.trail === undefined ? [] : [event.trail, event.name ?? null]),
   ]);
   return createHash("sha256")
     .update(JSON.stringify([batch.batch, batch.previous, batch.key, events]))
@@ -103,10 +186,14 @@ export function buildBatch(
   number: number,
   previous: string | null,
 ): TrailBatch {
-  const events = rows.map(({ content, ...event }) => ({
-    ...event,
-    fingerprint: fingerprint(key.key, content),
-  }));
+  const events = rows.map(
+    ({ trail, signer, content, ...event }): TrailEntry => ({
+      ...(trail === null ? {} : { trail }),
+      ...event,
+      ...(signer === null ? {} : { name: fingerprint(key.key, signer) }),
+      fingerprint: fingerprint(key.key, content),
+    }),
+  );
   const fields = { batch: number, previous, key: key.id, events };
   return {
     source: "anygriddb",
@@ -160,7 +247,11 @@ async function safeOrder(
     top: string | null;
   }>`select pg_snapshot_xmin(pg_current_snapshot())::text as "xmin",
       pg_snapshot_xmax(pg_current_snapshot())::text as "xmax",
-      (select max(write_order) from audit_events)::text as "top"`.execute(db);
+      greatest(${sql.join(
+        TRAIL_TABLES.map(
+          ([table]) => sql`(select max(write_order) from ${sql.table(table)})`,
+        ),
+      )})::text as "top"`.execute(db);
   const now = rows[0];
   if (!now) return { safe: state.shippedOrder, state };
   const noted = state.horizonXact === null ? null : BigInt(state.horizonXact);
@@ -186,9 +277,10 @@ async function eventsAfter(
   after: string,
   upTo: string,
 ): Promise<TrailRow[]> {
-  const { rows } = await sql<TrailRow>`select ${TRAIL_ROW} from audit_events
-    where write_order > ${after}::bigint and write_order <= ${upTo}::bigint
-    order by write_order limit ${BATCH_EVENTS}`.execute(db);
+  const { rows } = await sql<TrailRow>`select ${TRAIL_ROW} from ${TRAILS}
+    where trail.write_order > ${after}::bigint
+      and trail.write_order <= ${upTo}::bigint
+    order by trail.write_order limit ${BATCH_EVENTS}`.execute(db);
   return rows;
 }
 
@@ -198,12 +290,12 @@ async function eventsAfter(
  * owner could write one without an order.
  */
 async function earlyEvents(db: Database): Promise<TrailRow[]> {
-  const { rows } = await sql<TrailRow>`select ${TRAIL_ROW} from audit_events
-    where write_order is null
-      and (occurred_at, id) > (
+  const { rows } = await sql<TrailRow>`select ${TRAIL_ROW} from ${TRAILS}
+    where trail.write_order is null
+      and (trail.written_at, trail.id) > (
         select coalesce(early_at, '-infinity'), coalesce(early_id, '00000000-0000-0000-0000-000000000000')
           from trail_shipping where id)
-    order by occurred_at, id limit ${BATCH_EVENTS}`.execute(db);
+    order by trail.written_at, trail.id limit ${BATCH_EVENTS}`.execute(db);
   return rows;
 }
 
@@ -398,14 +490,14 @@ export async function trailShippingStatus(
     // microseconds a date in this process would lose. Each part stops one
     // past what is shown.
     const { rows } = await sql<{ waiting: string }>`select (
-        (select count(*) from (select 1 from audit_events
-          where write_order > coalesce(
+        (select count(*) from (select 1 from ${TRAILS}
+          where trail.write_order > coalesce(
             (select shipped_order from trail_shipping where id), 0)
           limit ${WAITING_COUNTED + 1}) ordered)
-        + (select count(*) from (select 1 from audit_events e
-            where e.write_order is null
+        + (select count(*) from (select 1 from ${TRAILS}
+            where trail.write_order is null
               and not coalesce((select early_done from trail_shipping where id), false)
-              and (e.occurred_at, e.id) > (
+              and (trail.written_at, trail.id) > (
                 select coalesce(t.early_at, '-infinity'),
                        coalesce(t.early_id, '00000000-0000-0000-0000-000000000000')
                   from (select 1) one

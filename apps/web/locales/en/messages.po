@@ -9093,6 +9093,10 @@ msgstr "Move west"
 msgid "moved the row"
 msgstr "moved the row"
 
+#: components/record/record-panel.tsx
+msgid "moved the row to another state when the table's circuit changed"
+msgstr "moved the row to another state when the table's circuit changed"
+
 #: components/admin/base-admin-page.tsx
 msgid "Moved to the trash"
 msgstr "Moved to the trash"

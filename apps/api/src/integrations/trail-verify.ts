@@ -1,6 +1,6 @@
 /**
- * What the collectors hold of the change trail, compared with the database
- * (ADR 0120): `anygriddb trail verify < <file>`. The file is what a collector
+ * What the collectors hold of the trails, compared with the database (ADRs
+ * 0120, 0174): `anygriddb trail verify < <file>`. The file is what a collector
  * kept, one batch a line, as the HTTPS collector got it or as a syslog
  * line. A batch lost or changed, an event changed, deleted outside a
  * purge, given another author, or never sent, is said.
@@ -13,11 +13,13 @@ import { POLICY_BOUNDS } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { keyOf, type KeyRing } from "../auth/key-ring.js";
-import { ERASED_USER_ID } from "../data/erasure.js";
+import { ERASED_SIGNER, ERASED_USER_ID } from "../data/erasure.js";
 import {
   batchDigest,
   fingerprint,
+  TRAIL_NAMES,
   TRAIL_ROW,
+  TRAILS,
   type TrailBatch,
   type TrailEntry,
   type TrailRow,
@@ -61,7 +63,7 @@ export type VerifyReport = {
 const LISTED = 1_000;
 /** Events read from the database at once. */
 const CHUNK = 1_000;
-/** The longest line read: a batch of 25 events stays under 8 KiB. */
+/** The longest line read: a batch of 20 events stays under 8 KiB. */
 export const LINE_BYTES = 1024 * 1024;
 
 /** Findings as they come: the first thousand listed, the others counted. */
@@ -128,12 +130,17 @@ function isEntry(value: unknown): value is TrailEntry {
   if (!value || typeof value !== "object") return false;
   const entry = value as Partial<TrailEntry>;
   return (
+    (entry.trail === undefined ||
+      (TRAIL_NAMES as readonly unknown[]).includes(entry.trail)) &&
     typeof entry.id === "string" &&
     textOrNull(entry.order) &&
     typeof entry.at === "string" &&
     typeof entry.action === "string" &&
-    typeof entry.userId === "string" &&
+    // An event of the change trail always has an author.
+    (typeof entry.userId === "string" ||
+      (entry.trail !== undefined && entry.userId === null)) &&
     textOrNull(entry.actedAs) &&
+    (entry.name === undefined || typeof entry.name === "string") &&
     typeof entry.fingerprint === "string"
   );
 }
@@ -395,6 +402,22 @@ function author(
   return "changed";
 }
 
+/**
+ * A signer's name as sent against the signature's: the same, or the one an
+ * erasure leaves, once it gave the signature to the erased account.
+ */
+function signerHolds(
+  entry: TrailEntry,
+  row: TrailRow,
+  key: Buffer,
+  erased: boolean,
+): boolean {
+  if (row.trail !== "signature") return entry.name === undefined;
+  if (row.signer === null) return false;
+  if (entry.name === fingerprint(key, row.signer)) return true;
+  return erased && row.signer === ERASED_SIGNER;
+}
+
 /** What an event sent says against what the database holds of it. */
 export function verdictOf(
   entry: TrailEntry,
@@ -403,13 +426,17 @@ export function verdictOf(
   context: EventContext,
 ): EventVerdict {
   if (!row) {
-    return context.purgedBefore !== null && entry.at < context.purgedBefore
+    // Only the change trail is purged; the others keep every row.
+    return entry.trail === undefined &&
+      context.purgedBefore !== null &&
+      entry.at < context.purgedBefore
       ? "purged"
       : "event_deleted";
   }
   const key = context.key(keyId);
   if (!key) return "key_unknown";
   const same =
+    (row.trail ?? undefined) === entry.trail &&
     fingerprint(key, row.content) === entry.fingerprint &&
     row.order === entry.order &&
     row.at === entry.at &&
@@ -420,16 +447,19 @@ export function verdictOf(
     author(entry.actedAs, row.actedAs, context),
   ];
   if (authors.includes("changed")) return "author_changed";
+  if (!signerHolds(entry, row, key, authors[0] === "erased")) {
+    return "author_changed";
+  }
   return authors.includes("erased") ? "erased" : "matched";
 }
 
-/** The trail's events of these ids, by id. */
+/** The trails' events of these ids, by id. */
 async function rowsOf(
   db: Database,
   ids: readonly string[],
 ): Promise<Map<string, TrailRow>> {
-  const { rows } = await sql<TrailRow>`select ${TRAIL_ROW} from audit_events
-    where id = any(${ids}::uuid[])`.execute(db);
+  const { rows } = await sql<TrailRow>`select ${TRAIL_ROW} from ${TRAILS}
+    where trail.id = any(${ids}::uuid[])`.execute(db);
   return new Map(rows.map((row) => [row.id, row]));
 }
 
@@ -592,11 +622,11 @@ async function notSent(
     const { rows } = await sql<{
       id: string;
       order: string;
-    }>`select id::text as "id",
-        write_order::text as "order" from audit_events
-      where write_order > ${after}::bigint
-        and write_order <= ${last}::bigint
-      order by write_order limit ${CHUNK}`.execute(db);
+    }>`select trail.id::text as "id",
+        trail.write_order::text as "order" from ${TRAILS}
+      where trail.write_order > ${after}::bigint
+        and trail.write_order <= ${last}::bigint
+      order by trail.write_order limit ${CHUNK}`.execute(db);
     for (const row of rows) {
       if (!sent.has(Number(row.order), row.id)) {
         findings.add({ kind: "event_not_sent", id: row.id });
@@ -626,15 +656,15 @@ async function earlyNotSent(
     const { rows } = await sql<{
       id: string;
       at: string;
-    }>`select id::text as "id",
-        to_char(occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "at"
-      from audit_events
-      where write_order is null
-        and ((occurred_at, id) > (${after[0]}::timestamptz, ${after[1]}::uuid)
+    }>`select trail.id::text as "id",
+        to_char(trail.written_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "at"
+      from ${TRAILS}
+      where trail.write_order is null
+        and ((trail.written_at, trail.id) > (${after[0]}::timestamptz, ${after[1]}::uuid)
           or (${inclusive}::boolean
-            and (occurred_at, id) = (${after[0]}::timestamptz, ${after[1]}::uuid)))
-        and (occurred_at, id) <= (${last[0]}::timestamptz, ${last[1]}::uuid)
-      order by occurred_at, id limit ${CHUNK}`.execute(db);
+            and (trail.written_at, trail.id) = (${after[0]}::timestamptz, ${after[1]}::uuid)))
+        and (trail.written_at, trail.id) <= (${last[0]}::timestamptz, ${last[1]}::uuid)
+      order by trail.written_at, trail.id limit ${CHUNK}`.execute(db);
     for (const row of rows) {
       if (!sent.has(microsOf(row.at), row.id)) {
         findings.add({ kind: "event_not_sent", id: row.id });

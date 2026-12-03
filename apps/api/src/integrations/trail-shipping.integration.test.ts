@@ -272,3 +272,215 @@ describe("the change trail's copy at the collectors", () => {
     });
   });
 });
+
+describe("the other trails' copy at the collectors", () => {
+  const ring = keyRing(randomBytes(32), "test");
+  const sent: TrailBatch[] = [];
+  let db: Database;
+  let pool: pg.Pool;
+  let ownerPool: pg.Pool;
+  let close: (() => Promise<void>) | undefined;
+  let alice = "";
+  let carol = "";
+  /** The id of each row written, by what it is. */
+  const ids: Record<string, string> = {};
+
+  const ship = () =>
+    shipTrail({
+      db,
+      key: ring,
+      syslog: undefined,
+      send: async (batch) => {
+        sent.push(batch);
+      },
+      runMs: 10_000,
+    });
+  const sentIds = () =>
+    sent.flatMap((batch) => batch.events.map((event) => event.id));
+  const file = () => sent.map((batch) => JSON.stringify(batch)).join("\n");
+  /** Writes one row of each trail beside the change trail. */
+  const writeTrails = async (
+    client: pg.Pool,
+    userId: string,
+    name: string,
+    unordered: boolean,
+  ) => {
+    // The owner of the trails writes what a version before wrote: no order.
+    const none = unordered ? ", null, null" : "";
+    const columns = unordered ? ", write_order, xact_id" : "";
+    const one = async (key: string, text: string, values: unknown[]) => {
+      const { rows } = await client.query<{ id: string }>(text, values);
+      ids[`${name}:${key}`] = rows[0]?.id ?? "";
+      return rows[0]?.id ?? "";
+    };
+    await one(
+      "signature",
+      `insert into row_signatures
+         (user_id, table_id, record_id, display_name, meaning${columns})
+       values ($1, gen_random_uuid(), gen_random_uuid(), $2, 'Approved'${none})
+       returning id::text as id`,
+      [userId, name],
+    );
+    const write = await one(
+      "write",
+      `insert into external_writes
+         (user_id, table_id, source_id, row_id, action, new_value${columns})
+       values ($1, gen_random_uuid(), gen_random_uuid(), '7', 'update',
+         '{"amount": 1}'${none})
+       returning id::text as id`,
+      [userId],
+    );
+    await one(
+      "step",
+      `insert into external_write_steps (write_id, step${columns})
+       values ($1, 'applied'${none}) returning id::text as id`,
+      [write],
+    );
+    await one(
+      "status",
+      `insert into external_status_events
+         (user_id, table_id, row_id, action, fingerprint${columns})
+       values ($1, gen_random_uuid(), '7', 'sign', repeat('f', 64)${none})
+       returning id::text as id`,
+      [userId],
+    );
+  };
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("trail_others");
+    db = created.db;
+    pool = created.pool;
+    ownerPool = created.owner.pool;
+    close = created.close;
+    const account = async (name: string) =>
+      (
+        await db
+          .insertInto("users")
+          .values({ email: `${name}@example.org`, displayName: name })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    alice = await account("Alice");
+    carol = await account("Carol");
+    await writeTrails(ownerPool, alice, "early", true);
+    await writeTrails(pool, alice, "alice", false);
+    await writeTrails(pool, carol, "carol", false);
+    await pool.query(
+      `insert into instance_settings (key, value, updated_by)
+       values ('trailToCollector', 'true', $1)`,
+      [alice],
+    );
+  });
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("gives each row the database's order, whatever the application's insert said", async () => {
+    const { rows } = await pool.query<{ ordered: boolean }>(
+      `insert into row_signatures
+         (user_id, table_id, record_id, display_name, meaning, write_order, xact_id)
+       values ($1, gen_random_uuid(), gen_random_uuid(), 'Alice', 'Seen', 1, null)
+       returning write_order > 1 and xact_id is not null as ordered`,
+      [alice],
+    );
+    expect(rows[0]?.ordered).toBe(true);
+  });
+
+  it("sends every trail, the rows from before first, and finds the copy whole", async () => {
+    const all = Object.values(ids);
+    for (let tries = 0; tries < 100; tries += 1) {
+      await ship();
+      if (all.every((id) => sentIds().includes(id))) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(sentIds()).toEqual(expect.arrayContaining(all));
+    const events = sent.flatMap((batch) => batch.events);
+    const early = events.filter((event) => event.order === null);
+    expect(early.map((event) => event.id).sort()).toEqual(
+      ["signature", "write", "step", "status"]
+        .map((key) => ids[`early:${key}`])
+        .sort(),
+    );
+    expect(
+      events.find((event) => event.id === ids["alice:signature"]),
+    ).toMatchObject({
+      trail: "signature",
+      action: "sign",
+      userId: alice,
+    });
+    expect(
+      events.find((event) => event.id === ids["alice:step"]),
+    ).toMatchObject({
+      trail: "client_write_step",
+      action: "applied",
+      userId: null,
+    });
+    const report = await verifyTrail(db, ring, file());
+    expect(report.findings).toEqual([]);
+    expect(report.matched).toBe(events.length);
+  });
+
+  it("takes an erasure of a signer for one", async () => {
+    await pool.query("select ag_erase_account($1)", [carol]);
+    const report = await verifyTrail(db, ring, file());
+    expect(report.findings).toEqual([]);
+    // Carol's signature, client write and client row's step.
+    expect(report.erased).toBe(3);
+  });
+
+  it("names what the owner rewrote in each trail", async () => {
+    const owner = await ownerPool.connect();
+    const tables = [
+      "row_signatures",
+      "external_writes",
+      "external_write_steps",
+      "external_status_events",
+    ];
+    try {
+      await owner.query("begin");
+      for (const table of tables) {
+        await owner.query(`alter table ${table} disable trigger user`);
+      }
+      await owner.query(
+        "update row_signatures set meaning = 'Rejected' where id = $1",
+        [ids["alice:signature"]],
+      );
+      await owner.query(
+        "update row_signatures set display_name = 'Mallory' where id = $1",
+        [ids["early:signature"]],
+      );
+      await owner.query(
+        `update external_writes set new_value = '{"amount": 2}' where id = $1`,
+        [ids["alice:write"]],
+      );
+      await owner.query("delete from external_write_steps where id = $1", [
+        ids["alice:step"],
+      ]);
+      await owner.query(
+        "update external_status_events set user_id = null where id = $1",
+        [ids["alice:status"]],
+      );
+      for (const table of tables) {
+        await owner.query(`alter table ${table} enable trigger user`);
+      }
+      await owner.query("commit");
+    } finally {
+      owner.release();
+    }
+    const report = await verifyTrail(db, ring, file());
+    const found = (kind: string) =>
+      report.findings
+        .filter((finding) => finding.kind === kind)
+        .map((finding) => finding.id)
+        .sort();
+    expect(found("event_altered")).toEqual(
+      [ids["alice:signature"], ids["alice:write"]].sort(),
+    );
+    expect(found("author_changed")).toEqual(
+      [ids["early:signature"], ids["alice:status"]].sort(),
+    );
+    expect(found("event_deleted")).toEqual([ids["alice:step"]]);
+    expect(report.findings).toHaveLength(5);
+  });
+});

@@ -10,6 +10,18 @@ first.
 
 ### Added
 
+- The trails' copy at the collectors (ADR 0174) carries, beside the
+  change trail, the signatures and a client's table's trails: the writes
+  asked of it, what became of each, and its rows' steps and seals.
+  `anygriddb trail verify` names a signature, or a client's step, that
+  the owner of the tables changed, gave another author or removed; a
+  signer's name goes as a fingerprint, and an erasure of the signer is
+  taken for one. The copy sends its early events again, so that these
+  trails' rows from before the upgrade go too: an event of the change
+  trail from before 0.6.1 may reach a collector twice. A batch holds 20
+  events, so that a syslog line stays under 8 KiB. A long trail gets its
+  new indexes after the start (`anygriddb database indexes`); nothing is
+  sent until they exist.
 - An account with no password, one its identity provider signs in or one
   with a passkey alone, signs a row or a step with its own sign-in when
   it is less than ten minutes old (ADR 0171): before, it could sign
@@ -42,6 +54,24 @@ first.
 
 ### Fixed
 
+- A MySQL or MariaDB table a DBA held (`ALTER TABLE`, `LOCK TABLES`) kept
+  a write waiting until the lock went, and every request behind it waited
+  for a connection with no end. A server, or a network, that stopped
+  answering without closing anything held a read or a write on
+  PostgreSQL, MySQL or MariaDB for ever. A lock on a table's definition is
+  now waited for as long as one on a row (the source's limit, 10 s at
+  most); a request waits 10 s at most for a free connection, as on SQL
+  Server and Oracle; a statement left unanswered 5 s past the source's
+  limit frees its request, and its connection is closed. On MariaDB, a
+  statement past the source's limit now says it ran out of time (it said
+  the query failed).
+- A circuit saved without a state its client's rows were in moved them
+  to another without a word on their own trail: a client row's history
+  showed its last step, then another state. Each row moved is now on its
+  trail, "moved the row to another state when the table's circuit
+  changed", with who saved the circuit (migration 0176), as a row of
+  AnyGridDB's is on the change trail. It counts as no one's step where a
+  step asks two people.
 - A change of someone's attributes was told to a base's owners only where
   a row rule names them (ADR 0143): a rule that gives a field on the rows
   where an attribute matches (ADR 0145), "Diagnosis on the reader's ward's

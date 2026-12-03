@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isAdministrator, mysqlTls, serverFlavor } from "./mysql.js";
+import {
+  isAdministrator,
+  mysqlSourceError,
+  mysqlTls,
+  serverFlavor,
+} from "./mysql.js";
 
 describe("isAdministrator", () => {
   it("tells a reader's grants from an administrator's", () => {
@@ -68,5 +73,33 @@ describe("mysqlTls", () => {
       verifyIdentity: true,
       ca: undefined,
     });
+  });
+});
+
+describe("mysqlSourceError", () => {
+  /** A server's error as mysql2 raises it: MariaDB's codes it cannot name. */
+  const raised = (errno: number, code?: string) =>
+    Object.assign(new Error("refused"), { errno, code, sqlState: "HY000" });
+
+  it("says a statement ran out of time on either engine, or waited too long on a lock", () => {
+    for (const error of [
+      raised(3024, "ER_QUERY_TIMEOUT"),
+      raised(1969),
+      raised(1205, "ER_LOCK_WAIT_TIMEOUT"),
+      Object.assign(new Error("Query inactivity timeout"), {
+        code: "PROTOCOL_SEQUENCE_TIMEOUT",
+      }),
+    ]) {
+      expect(mysqlSourceError(error).code).toBe("source_timeout");
+    }
+  });
+
+  it("does not take another refusal for one", () => {
+    expect(mysqlSourceError(raised(1146, "ER_NO_SUCH_TABLE")).code).toBe(
+      "source_unreachable",
+    );
+    expect(mysqlSourceError(raised(1045, "ER_ACCESS_DENIED_ERROR")).code).toBe(
+      "source_auth_failed",
+    );
   });
 });

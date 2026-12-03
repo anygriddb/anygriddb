@@ -19,7 +19,7 @@ import type { Database } from "@anygriddb/db";
 import mysql from "mysql2/promise";
 import pg from "pg";
 import { decryptSecret } from "../auth/crypto.js";
-import { mysqlSourceError, mysqlTls } from "./mysql.js";
+import { mysqlOptions, mysqlSourceError } from "./mysql.js";
 import { postgresSourceError } from "./postgres.js";
 import {
   openSqlServer,
@@ -39,6 +39,7 @@ import type { Connection as OracleConnection } from "oracledb";
 import type { SourceSettings } from "./types.js";
 import { copyConnector, type CopyRequest, type CopyRow } from "./copy/index.js";
 import { connectionQueue } from "./connection-queue.js";
+import { ANSWER_GRACE_MS, Watched } from "./answer-limit.js";
 import { writeError } from "./write-errors.js";
 import { measureSource } from "../observability.js";
 import { plaintextColumn } from "../relaxations.js";
@@ -193,7 +194,9 @@ function postgresBackend(
     application_name: "AnyGridDB",
     max: row.connectionLimit,
     idleTimeoutMillis: 60_000,
+    // Both a new connection and the wait for a free one.
     connectionTimeoutMillis: 10_000,
+    query_timeout: row.queryTimeoutMs + ANSWER_GRACE_MS,
     ssl: plaintext
       ? false
       : { rejectUnauthorized: true, ca: row.tlsCa ?? undefined },
@@ -205,67 +208,81 @@ function postgresBackend(
   pool.on("connect", (client) => {
     client.on("error", log);
   });
+  /** A pooled connection, watched, and its statements. */
+  const session = async (failed: (error: unknown) => AppError) => {
+    let client: pg.PoolClient;
+    try {
+      client = await pool.connect();
+    } catch (error) {
+      throw failed(error);
+    }
+    const watched = new Watched();
+    const query = (text: string, values: readonly unknown[] = []) =>
+      watched.send(() => client.query(text, [...values]));
+    return {
+      query,
+      rollback: () => watched.rollback(() => client.query("rollback")),
+      release: () => {
+        client.release(watched.lost);
+      },
+    };
+  };
   return {
     async read(body, readLog) {
-      let client: pg.PoolClient;
+      const { query, rollback, release } = await session((error) =>
+        postgresReadError(error, readLog),
+      );
       try {
-        client = await pool.connect();
-      } catch (error) {
-        throw postgresReadError(error, readLog);
-      }
-      try {
-        await client.query("begin read only");
-        await client.query(
+        await query("begin read only");
+        await query(
           `set local statement_timeout = ${String(row.queryTimeoutMs)}`,
         );
         // Instants add and subtract in UTC, as on every engine (ADR 0005).
-        await client.query("set local time zone 'UTC'");
+        await query("set local time zone 'UTC'");
         // A float's text is its shortest exact form, whatever the role sets.
-        await client.query("set local extra_float_digits = 1");
-        const result = await body(async (statement) => {
-          const answer = await client.query(statement.text, [
-            ...statement.values,
-          ]);
-          return answer.rows as Record<string, unknown>[];
-        });
-        await client.query("commit");
+        await query("set local extra_float_digits = 1");
+        const result = await body(
+          async (statement) =>
+            (await query(statement.text, statement.values)).rows as Record<
+              string,
+              unknown
+            >[],
+        );
+        await query("commit");
         return result;
       } catch (error) {
-        await client.query("rollback").catch(() => undefined);
+        await rollback().catch(() => undefined);
         throw postgresReadError(error, readLog);
       } finally {
-        client.release();
+        release();
       }
     },
     async write(body, writeLog) {
-      let client: pg.PoolClient;
-      try {
-        client = await pool.connect();
-      } catch (error) {
-        throw postgresReadError(error, writeLog);
-      }
+      const { query, rollback, release } = await session((error) =>
+        postgresReadError(error, writeLog),
+      );
       const mapped = (error: unknown) =>
         writeError("postgres", error) ?? postgresReadError(error, writeLog);
       try {
-        await client.query("begin");
+        await query("begin");
         return await inWrite(
           async () => {
-            await client.query(
+            await query(
               `set local statement_timeout = ${String(row.queryTimeoutMs)}`,
             );
-            await client.query(
+            await query(
               `set local lock_timeout = ${String(Math.min(row.queryTimeoutMs, LOCK_WAIT_MS))}`,
             );
-            await client.query("set local time zone 'UTC'");
-            await client.query("set local extra_float_digits = 1");
+            await query("set local time zone 'UTC'");
+            await query("set local extra_float_digits = 1");
             return body(
               async (statement) =>
-                (await client.query(statement.text, [...statement.values]))
-                  .rows as Record<string, unknown>[],
+                (await query(statement.text, statement.values)).rows as Record<
+                  string,
+                  unknown
+                >[],
               async (statement) => {
-                const answer = await client.query(statement.text, [
-                  ...statement.values,
-                ]);
+                const answer = await query(statement.text, statement.values);
                 return {
                   rows: answer.rows as Record<string, unknown>[],
                   affected: answer.rowCount ?? 0,
@@ -273,14 +290,14 @@ function postgresBackend(
               },
             );
           },
-          () => client.query("commit"),
-          () => client.query("rollback"),
+          () => query("commit"),
+          rollback,
           mapped,
         );
       } catch (error) {
         throw mapped(error);
       } finally {
-        client.release();
+        release();
       }
     },
     end: () => pool.end(),
@@ -338,120 +355,146 @@ export function toOracle(statement: Statement): {
   return { text, values };
 }
 
+type MysqlAnswer = mysql.RowDataPacket[] | mysql.ResultSetHeader;
+
 function mysqlBackend(row: SourceRow, plaintext: boolean, log: Log): Backend {
   const mariadb = row.engine === "mariadb";
-  const pool = mysql.createPool({
-    host: row.host,
-    port: row.port,
-    database: row.database,
-    user: row.username,
-    password: row.password,
-    connectionLimit: row.connectionLimit,
-    connectTimeout: 10_000,
-    idleTimeout: 60_000,
-    maxIdle: row.connectionLimit,
-    connectAttributes: { program_name: "AnyGridDB" },
-    ssl: plaintext ? undefined : mysqlTls(row.tlsCa),
-    supportBigNumbers: true,
-    bigNumberStrings: true,
-    decimalNumbers: false,
-    dateStrings: true,
-    timezone: "Z",
-    // Each page is its own statement: keep few prepared on a connection.
-    maxPreparedStatements: 64,
-  });
+  const timeout = row.queryTimeoutMs + ANSWER_GRACE_MS;
   // Every connection reads as the engine expects (see dialect.ts):
   // quoted identifiers, `||`, literal backslashes, UTC, long link lists,
   // and the source's time limit.
   const timeLimit = mariadb
     ? `max_statement_time = ${String(row.queryTimeoutMs / 1000)}`
     : `max_execution_time = ${String(row.queryTimeoutMs)}`;
-  // A value a column cannot hold is refused, never cut or clamped.
+  // A value a column cannot hold is refused, never cut or clamped. A lock
+  // on a row, and one on a table's definition (a DBA's ALTER TABLE or LOCK
+  // TABLES), is waited for no longer than the source's limit.
   const lockWait = Math.max(
     1,
     Math.ceil(Math.min(row.queryTimeoutMs, LOCK_WAIT_MS) / 1000),
   );
-  pool.pool.on("connection", (connection) => {
-    connection.query(
-      `set session sql_mode = concat_ws(',', @@session.sql_mode, 'ANSI_QUOTES', 'PIPES_AS_CONCAT', 'NO_BACKSLASH_ESCAPES', 'STRICT_ALL_TABLES'), time_zone = '+00:00', group_concat_max_len = 16777216, div_precision_increment = 30, innodb_lock_wait_timeout = ${String(lockWait)}, ${timeLimit}`,
-      (error: unknown) => {
-        if (error) log(error);
-      },
-    );
+  const settings = `set session sql_mode = concat_ws(',', @@session.sql_mode, 'ANSI_QUOTES', 'PIPES_AS_CONCAT', 'NO_BACKSLASH_ESCAPES', 'STRICT_ALL_TABLES'), time_zone = '+00:00', group_concat_max_len = 16777216, div_precision_increment = 30, innodb_lock_wait_timeout = ${String(lockWait)}, lock_wait_timeout = ${String(lockWait)}, ${timeLimit}`;
+  // A connection the server ended, or one a statement left unanswered.
+  const ended = new WeakSet<mysql.Connection>();
+  const queue = connectionQueue<mysql.Connection>(row.connectionLimit, {
+    open: async () => {
+      const connection = await mysql.createConnection({
+        ...mysqlOptions(row, plaintext),
+        // Each page is its own statement: keep few prepared on a connection.
+        maxPreparedStatements: 64,
+      });
+      const end = () => {
+        ended.add(connection);
+        queue.drop(connection);
+      };
+      // One the server ends between two statements fails the next one,
+      // never the process.
+      connection.on("error", (error: unknown) => {
+        log(error);
+        end();
+      });
+      connection.on("end", end);
+      try {
+        await connection.query({ sql: settings, timeout });
+      } catch (error) {
+        connection.destroy();
+        throw error;
+      }
+      return connection;
+    },
+    usable: (connection) => !ended.has(connection),
+    close: (connection) =>
+      ended.has(connection)
+        ? connection.destroy()
+        : connection.end().catch(() => connection.destroy()),
   });
+  /** A connection of the queue, watched, and its statements. */
+  const session = async (failed: (error: unknown) => AppError) => {
+    let connection: mysql.Connection;
+    try {
+      connection = await queue.acquire();
+    } catch (error) {
+      throw failed(error);
+    }
+    const watched = new Watched();
+    const query = (sql: string) =>
+      watched.send(() => connection.query({ sql, timeout }));
+    /** A statement of the read engine, prepared. */
+    const execute = async (statement: Statement) => {
+      const positional = toPositional(statement);
+      const [answer] = await watched.send(() =>
+        connection.execute<MysqlAnswer>(
+          { sql: positional.text, timeout },
+          positional.values as never,
+        ),
+      );
+      return answer;
+    };
+    return {
+      query,
+      execute,
+      rollback: () =>
+        watched.rollback(() => connection.query({ sql: "rollback", timeout })),
+      release: () => {
+        if (watched.lost) ended.add(connection);
+        queue.release(connection, watched.lost);
+      },
+    };
+  };
   return {
     async read(body, readLog) {
-      let connection: mysql.PoolConnection;
+      const { query, execute, rollback, release } = await session((error) =>
+        mysqlReadError(error, readLog),
+      );
       try {
-        connection = await pool.getConnection();
-      } catch (error) {
-        throw mysqlReadError(error, readLog);
-      }
-      try {
-        await connection.query("start transaction read only");
+        await query("start transaction read only");
         const result = await body(async (statement) => {
-          const positional = toPositional(statement);
-          const [rows] = await connection.execute<mysql.RowDataPacket[]>(
-            positional.text,
-            positional.values as never,
-          );
           // A result row comes as one JSON object (see dialect.ts): JSON
           // already on MySQL, its text on MariaDB.
+          const rows = (await execute(statement)) as mysql.RowDataPacket[];
           return rows.map(unpacked);
         });
-        await connection.query("commit");
+        await query("commit");
         return result;
       } catch (error) {
-        await connection.query("rollback").catch(() => undefined);
+        await rollback().catch(() => undefined);
         throw mysqlReadError(error, readLog);
       } finally {
-        connection.release();
+        release();
       }
     },
     async write(body, writeLog) {
-      let connection: mysql.PoolConnection;
-      try {
-        connection = await pool.getConnection();
-      } catch (error) {
-        throw mysqlReadError(error, writeLog);
-      }
+      const { query, execute, rollback, release } = await session((error) =>
+        mysqlReadError(error, writeLog),
+      );
       const engine = mariadb ? "mariadb" : "mysql";
       const mapped = (error: unknown) =>
         writeError(engine, error) ?? mysqlReadError(error, writeLog);
-      const execute = async (statement: Statement) => {
-        const positional = toPositional(statement);
-        const [result] = await connection.execute(
-          positional.text,
-          positional.values as never,
-        );
-        return Array.isArray(result)
-          ? {
-              rows: (result as mysql.RowDataPacket[]).map(unpacked),
-              affected: result.length,
-            }
-          : { rows: [], affected: result.affectedRows };
+      const changed = async (statement: Statement) => {
+        const answer = await execute(statement);
+        return Array.isArray(answer)
+          ? { rows: answer.map(unpacked), affected: answer.length }
+          : { rows: [], affected: answer.affectedRows };
       };
       try {
         // Each statement reads what committed last: the rows it changes
         // are locked first, so nothing moves under the comparison.
-        await connection.query(
-          "set transaction isolation level read committed",
-        );
-        await connection.query("start transaction");
+        await query("set transaction isolation level read committed");
+        await query("start transaction");
         return await inWrite(
           () =>
-            body(async (statement) => (await execute(statement)).rows, execute),
-          () => connection.query("commit"),
-          () => connection.query("rollback"),
+            body(async (statement) => (await changed(statement)).rows, changed),
+          () => query("commit"),
+          rollback,
           mapped,
         );
       } catch (error) {
         throw mapped(error);
       } finally {
-        connection.release();
+        release();
       }
     },
-    end: () => pool.end(),
+    end: () => queue.end(),
   };
 }
 

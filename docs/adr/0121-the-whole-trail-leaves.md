@@ -1,6 +1,6 @@
 # 0121 — The whole trail leaves, and an event's place in it is the database's
 
-- Status: Accepted (amends 0120)
+- Status: Accepted (amends 0120); amended by 0174
 - Date: 2026-11-24
 
 ## Context
