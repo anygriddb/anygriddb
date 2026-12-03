@@ -8,6 +8,7 @@ import {
   knownMigrations,
   migrateDb,
 } from "@anygriddb/db";
+import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import { migrationsCurrent } from "./readiness.js";
 import { migrateQueue, type QueueLog } from "./queue/worker.js";
@@ -19,6 +20,65 @@ export class DatabaseNotPrepared extends Error {
       "This database has not been brought to this version, and the role AnyGridDB signs in as cannot do it. Run `anygriddb database prepare` with the owner's address (docs/operations.md).",
     );
     this.name = "DatabaseNotPrepared";
+  }
+}
+
+/** How long a message sent on one connection may take to reach another. */
+const SESSION_PROBE_MS = 10_000;
+
+/** The database is reached through a pooler that lends a server for each transaction. */
+export class PooledConnection extends Error {
+  constructor() {
+    super(
+      "AnyGridDB needs connections that keep their session on PostgreSQL: a message sent on one did not reach another that listened, as happens behind a pooler that lends a server for each transaction (PgBouncer in transaction mode, a provider's pooled address). Give DATABASE_URL the server's own address, or a pooler's in session mode (docs/operations.md).",
+    );
+    this.name = "PooledConnection";
+  }
+}
+
+/**
+ * Refuses connections that keep no session (ADR 0172). The bus hears what
+ * other processes send, and the migrations, the queue's workers and a
+ * copy's refresh hold locks as long as their session lasts: behind a
+ * pooler that lends a server for each transaction, a connection that
+ * listens hears nothing another sends, and a lock goes with a server the
+ * pooler closes.
+ */
+export async function assertSessionConnection(
+  pool: { connect(): Promise<pg.PoolClient> },
+  waitMs = SESSION_PROBE_MS,
+): Promise<void> {
+  const channel = `anygriddb_probe_${randomBytes(8).toString("hex")}`;
+  const listener = await pool.connect();
+  let timer: NodeJS.Timeout | undefined;
+  let hear: (message: pg.Notification) => void = () => undefined;
+  const heard = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(false);
+    }, waitMs);
+    hear = (message) => {
+      if (message.channel === channel) resolve(true);
+    };
+  });
+  listener.on("notification", hear);
+  try {
+    await listener.query(`listen ${channel}`);
+    const sender = await pool.connect();
+    try {
+      await sender.query("select pg_notify($1, '')", [channel]);
+    } finally {
+      sender.release();
+    }
+    if (!(await heard)) throw new PooledConnection();
+    await listener.query(`unlisten ${channel}`);
+    listener.release();
+  } catch (error) {
+    // A connection left listening, or lent by a pooler, is not given back.
+    listener.release(true);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    listener.off("notification", hear);
   }
 }
 

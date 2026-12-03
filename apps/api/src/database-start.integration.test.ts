@@ -1,9 +1,11 @@
 import { DatabaseNewer, grantRuntimeRole, migrateDb } from "@anygriddb/db";
-import type pg from "pg";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   assertPrepared,
+  assertSessionConnection,
   DatabaseNotPrepared,
+  PooledConnection,
   signsInAsOwner,
 } from "./database-start.js";
 import { createTestDatabase } from "./test-database.js";
@@ -12,11 +14,13 @@ describe("what a process checks of its database at the start", () => {
   let application: pg.Pool;
   let owner: pg.Pool;
   let close: (() => Promise<void>) | undefined;
+  let ownerUrl = "";
 
   beforeAll(async () => {
     const created = await createTestDatabase("database_start");
     application = created.pool;
     owner = created.owner.pool;
+    ownerUrl = created.owner.url;
     close = created.close;
   });
 
@@ -27,6 +31,39 @@ describe("what a process checks of its database at the start", () => {
   it("tells the owner from the role that owns nothing", async () => {
     expect(await signsInAsOwner(owner)).toBe(true);
     expect(await signsInAsOwner(application)).toBe(false);
+  });
+
+  it("takes connections that keep their session", async () => {
+    await expect(assertSessionConnection(application)).resolves.toBeUndefined();
+    // The connection that listened goes back to the pool listening to nothing.
+    const { rows } = await application.query<{ channels: string }>(
+      "select count(*) as channels from pg_listening_channels()",
+    );
+    expect(rows[0]?.channels).toBe("0");
+  });
+
+  it("refuses connections where what one sends does not reach another", async () => {
+    // Behind a pooler that lends a server for each transaction, the sender
+    // is lent a session the listener is not on: as here, where it is lent
+    // one of another database, whose notices never reach this one.
+    const elsewhere = new URL(ownerUrl);
+    elsewhere.pathname = "/postgres";
+    const other = new pg.Pool({
+      connectionString: elsewhere.toString(),
+      max: 1,
+    });
+    let lent = 0;
+    const pooler = {
+      connect: () =>
+        (lent += 1) === 1 ? application.connect() : other.connect(),
+    };
+    try {
+      await expect(assertSessionConnection(pooler, 500)).rejects.toThrow(
+        PooledConnection,
+      );
+    } finally {
+      await other.end();
+    }
   });
 
   it("takes a database at this version", async () => {

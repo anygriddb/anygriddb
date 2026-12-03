@@ -569,6 +569,11 @@ docker compose -f compose.managed.yml up -d --build
 ```
 
 - PostgreSQL ≥ 16 (17/18 recommended); no extension.
+- The server's own address, or a pooler's in session mode. A pooler that
+  lends a server for each transaction (PgBouncer in transaction mode, a
+  provider's pooled address) is refused at the start and by `prepare`:
+  it breaks the bus and the locks the queue and the migrations hold
+  (ADR 0172).
 - TLS: `sslmode=verify-full` (or `verify-ca` / `require` / `ssl=true`
   without `uselibpqcompat=true`). Refused otherwise (ADR 0030).
 - Account owns the DB; creates tables + `graphile_worker` / `ag_sync`. Alone
