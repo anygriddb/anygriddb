@@ -176,6 +176,37 @@ describe("single sign-on only", () => {
       expect(row.failedSignIns).toBe(1);
     });
 
+    it("gives a locked administrator the same answer, and keeps the lock on the trail", async () => {
+      const locked = await person("admin-locked", true);
+      await db
+        .updateTable("users")
+        .set({ lockedAt: new Date(), failedSignIns: 10 })
+        .where("id", "=", locked.id)
+        .execute();
+      const typo = await person("admin-typo-twin", true);
+      await saveInstanceSettings(deps(), actor(), { ssoOnly: true });
+      const right = await signIn(locked.email);
+      const wrong = await signIn(locked.email, "another password!");
+      const unlocked = await signIn(typo.email, "another password!");
+      expect(right.answer).toBe("password_sign_in_disabled");
+      expect(wrong.answer).toBe(right.answer);
+      expect(unlocked.answer).toBe(right.answer);
+      expect(right.page.jar[SESSION_COOKIE]).toBeFalsy();
+      const trail = await db
+        .selectFrom("authEvents")
+        .select("detail")
+        .where("userId", "=", locked.id)
+        .where("action", "=", "login_failure")
+        .execute();
+      expect(trail.map((row) => row.detail)).toEqual([
+        "account_locked",
+        "account_locked",
+      ]);
+      // Without single sign-on only, the lock says what it is.
+      await writeSettings(db, adminId, { ssoOnly: false });
+      expect((await signIn(locked.email)).answer).toBe("account_locked");
+    });
+
     it("still lets an administrator in", async () => {
       const second = await person("admin-in", true);
       await saveInstanceSettings(deps(), actor(), { ssoOnly: true });
