@@ -293,7 +293,7 @@ function useFamilyNames(): Record<
     },
     files: {
       title: t`Imports, exports, copies and files`,
-      description: t`The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings.`,
+      description: t`The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings. A restore, a copy or a base brought from a file counts its files as sent by whoever makes it: a quota of an account below a base's files keeps that base from being restored or copied.`,
     },
     reads: {
       title: t`What a page reads and shows`,

@@ -49,6 +49,13 @@ first.
   base at one instant, in one read-only transaction, then copy its files.
   A snapshot holds one of `DATABASE_POOL_MAX`'s connections while it
   reads: keep `JOB_CONCURRENCY` below it.
+- A restore, a copy of a base, or a base brought from a file, refused
+  because its files would take its maker past the account's storage quota,
+  said "This file would take your files past the storage…": the files are
+  the base's, sent by anyone, and count as whoever brings them back (ADR
+  0136). It now says so (`snapshot_storage_full`), and that an
+  administrator raises the quota in Limits and usage, whose section of
+  files says the same.
 - A scheduled automation was run by the process that found it due,
   outside the queue: a process stopped then lost the run without a word,
   and a heartbeat watching the automation was pinged only when the run

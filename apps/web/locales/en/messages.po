@@ -14238,6 +14238,10 @@ msgstr "The base's alone ({role})"
 msgid "The base's file, as {format}"
 msgstr "The base's file, as {format}"
 
+#: lib/errors.ts
+msgid "The base's files would take it, or your files, past the storage an administrator allows: a restore, a copy or a base brought from a file counts its files as sent by whoever makes it. Ask an administrator to raise the quota in Limits and usage"
+msgstr "The base's files would take it, or your files, past the storage an administrator allows: a restore, a copy or a base brought from a file counts its files as sent by whoever makes it. Ask an administrator to raise the quota in Limits and usage"
+
 #: components/admin/reviews-tab.tsx
 msgid "The bases chosen"
 msgstr "The bases chosen"
@@ -14859,8 +14863,8 @@ msgid "The rows of a table of this base, named as it is here: 100 at a time, 1,0
 msgstr "The rows of a table of this base, named as it is here: 100 at a time, 1,000 at most."
 
 #: components/admin/limits-tab.tsx
-msgid "The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings."
-msgstr "The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings."
+msgid "The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings. A restore, a copy or a base brought from a file counts its files as sent by whoever makes it: a quota of an account below a base's files keeps that base from being restored or copied."
+msgstr "The rows one file brings in, and one export writes out, are set here unless the instance's environment fixes them; the largest file in a cell, in Settings. A restore, a copy or a base brought from a file counts its files as sent by whoever makes it: a quota of an account below a base's files keeps that base from being restored or copied."
 
 #: components/fields/link-selection.tsx
 msgid "The rows that match a filter"

@@ -13,6 +13,7 @@ import { MAX_SNAPSHOT_TABLES } from "@anygriddb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "../attachments.js";
 import { DiskStore, readFile as readStored } from "../files/index.js";
+import { accountStorage } from "../files/release.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import { listTableAcls } from "./acl.js";
@@ -420,6 +421,66 @@ describe("snapshots with files and people", () => {
         members: 0,
       });
     } finally {
+      await folder.remove();
+    }
+  });
+
+  it("says a base's files count as whoever brings them back, past a quota", async () => {
+    const { folder, packed } = await exported();
+    const { tableId } = await rowsOf(baseId);
+    const filler = `filler-${suffix}`;
+    const liveBases = async () =>
+      (
+        await db
+          .selectFrom("bases")
+          .select("id")
+          .where("deletedAt", "is", null)
+          .execute()
+      ).length;
+    try {
+      if (packed.kind !== "zip") throw new Error("not an archive");
+      const staged = await stageSnapshotFile(db, files, {
+        userId: owner,
+        path: packed.path,
+        size: packed.size,
+        filename: packed.filename,
+      });
+      const opened = await openStagedSnapshot(
+        db,
+        files,
+        staged.snapshotId,
+        owner,
+      );
+      // One MiB for each account, the owner's nearly all held already.
+      await db
+        .insertInto("attachments")
+        .values({
+          key: filler,
+          tableId,
+          filename: "filler.bin",
+          mime: "application/octet-stream",
+          size: 1024 * 1024 - (await accountStorage(db, owner)) - 1,
+          createdBy: owner,
+        })
+        .execute();
+      await writeSettings(db, owner, { limits: { "storage.account_mib": 1 } });
+      const before = await liveBases();
+      await expect(
+        importBaseSnapshot(db, files, owner, opened.snapshot, {
+          readFile: opened.readFile,
+          readLines: opened.readLines,
+          maxRows: 1_000_000,
+        }).finally(opened.close),
+      ).rejects.toMatchObject({ code: "snapshot_storage_full" });
+      // Nothing of the base is left behind.
+      expect(await liveBases()).toBe(before);
+    } finally {
+      await writeSettings(db, owner, { limits: {} });
+      await db
+        .updateTable("attachments")
+        .set({ releasedAt: new Date() })
+        .where("key", "=", filler)
+        .execute();
       await folder.remove();
     }
   });
