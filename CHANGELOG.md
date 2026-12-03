@@ -21,6 +21,11 @@ first.
   button greyed, for a dialog the page never showed. It asks for the
   proof as every other page of Administration does, then makes the
   change.
+- An empty table offered to import a file to whoever may write its rows,
+  as the import asks whoever may import: a role made to write without
+  importing was offered it, then refused, and one made to import without
+  writing found it in the toolbar only. The empty table offers it as the
+  toolbar does.
 
 ## 0.19.0 - 2026-12-03
 

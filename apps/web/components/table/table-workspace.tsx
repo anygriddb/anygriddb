@@ -1,4 +1,4 @@
-import { isCopySourceEngine, type PageSettings } from "@anygriddb/core";
+import { isCopySourceEngine } from "@anygriddb/core";
 import { Button, Spinner } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,42 +9,32 @@ import { useNarrowScreen } from "../../lib/narrow-screen";
 import { useChannel, usePresence } from "../../lib/realtime";
 import { useCatalog, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
-import {
-  type CatalogColumn,
-  type Collaborator,
-  grants,
-  type Permission,
-  type RowItem,
-} from "../../lib/types";
-import { FieldEditor, type FieldEditorTarget } from "../fields/field-editor";
+import type { CatalogColumn, Collaborator, RowItem } from "../../lib/types";
+import type { FieldEditorTarget } from "../fields/field-editor";
 import { useCircuitStates } from "../fields/use-row-states";
 import { GridTips } from "../grid/grid-tips";
 import { GridView } from "../grid/grid-view";
-import { RowsError } from "../grid/rows-error";
 import { RecordPanel } from "../record/record-panel";
 import { LoadFailed } from "../shell/load-failed";
-import { CalendarView } from "../views/calendar-view";
-import { FormView } from "../views/form-view";
-import { GalleryView } from "../views/gallery-view";
-import { KanbanView } from "../views/kanban-view";
-import { ListView } from "../views/list-view";
-import { MapView } from "../views/map-view";
 import { RowCards } from "../views/row-cards";
-import { TimelineView } from "../views/timeline-view";
-import { AutomationsDialog } from "./automations-dialog";
-import { CircuitEditor } from "./circuit-editor";
+import type { ViewProps } from "../views/view-common";
 import { DEFAULT_FROZEN, orderColumns, visibleColumns } from "./column-layout";
-import { DeleteFieldDialog } from "./delete-field-dialog";
 import { EmptyTableHint } from "./empty-table-hint";
 import { emptyTableHint } from "./empty-table-hint-model";
-import { fieldMenuPatch } from "./field-menu";
-import { ImportDialog } from "./import-dialog";
+import {
+  aggregatePatch,
+  fieldMenuPatch,
+  orderPatch,
+  widthPatch,
+} from "./field-menu";
 import { NewRowDialog } from "./new-row-dialog";
 import { ReasonDialog } from "./reason-dialog";
-import { RowTrashDialog } from "./row-trash-dialog";
 import { resolveRowTint } from "./row-tint";
+import { RowViews } from "./row-views";
 import { TableContext, type TableContextValue } from "./table-context";
+import { type TableDialog, TableDialogs } from "./table-dialogs";
 import { CopyNote, TableHeader, ViewNotes } from "./table-header";
+import { tableRights } from "./table-rights";
 import { useAggregates } from "./use-aggregates";
 import { useFieldChanges } from "./use-field-changes";
 import { useNewRow } from "./use-new-row";
@@ -57,6 +47,7 @@ import { useViewPrint } from "./use-view-print";
 import { useViewRows } from "./use-view-rows";
 import { useViewSettings } from "./use-view-settings";
 import { PrintedView } from "./view-print";
+import { shownSettings } from "./view-read";
 import { ViewToolbar, type ViewPatch } from "./view-toolbar";
 
 /** A table not read yet has no field: one list, the same every time. */
@@ -160,23 +151,16 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const settings = useViewSettings({ tableId, view: activeView, role });
   const { config } = settings;
   const patchView = settings.patch;
-  // What the person may do to its rows. A client's table is read where
-  // it lives, and written only as an administrator enabled it: editing,
-  // adding, and deleting apart.
+  // What the person may do on the page, and to its rows.
   const external = table?.external ?? null;
-  // Fields AnyGridDB added to a client's table are edited even when the
-  // client's own fields are read-only (ADR 0032); each field says which.
-  const hasSide = table?.columns.some((column) => column.side) ?? false;
-  const may = (permission: Permission) => grants(role, permission);
-  const writable =
-    may("rows.write") && (!external || external.writes.update || hasSide);
-  const canAdd = may("rows.write") && (!external || external.writes.insert);
-  const canDelete = may("rows.delete") && (!external || external.writes.delete);
-  const shape = may("schema.manage");
-  // AnyGridDB's own rows keep the order people give them, which a view
-  // shows when it sorts nothing (ADR 0060); a client's keep its database's.
-  const byHand =
-    external === null && may("rows.write") && (config.sort?.length ?? 0) === 0;
+  const rights = tableRights({
+    role,
+    external,
+    // Each field says whether AnyGridDB keeps it beside a client's.
+    hasSide: table?.columns.some((column) => column.side) ?? false,
+    sorted: (config.sort?.length ?? 0) > 0,
+  });
+  const { writable, canAdd, canDelete, byHand } = rights;
   const [search, setSearch] = useState("");
   const viewType = activeView?.viewType ?? "grid";
   const isGrid = viewType === "grid";
@@ -266,7 +250,6 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   });
 
   // What an empty grid says under its last line.
-  const canImport = writable && external === null;
   const hint = emptyTableHint({
     total: rows.total,
     loading: rows.loading,
@@ -275,7 +258,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     filtered:
       !config.filtersDisabled && (config.filter?.conditions.length ?? 0) > 0,
     canAdd,
-    canImport,
+    canImport: rights.import,
     copyPending:
       external?.synced != null &&
       external.synced.at === null &&
@@ -283,43 +266,15 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   });
 
   // The dialogs the page opens.
-  const [fieldEditor, setFieldEditor] = useState<FieldEditorTarget | null>(
-    null,
-  );
-  const [deleteColumn, setDeleteColumn] = useState<CatalogColumn | null>(null);
+  const [dialog, setDialog] = useState<TableDialog | null>(null);
+  const editField = (target: FieldEditorTarget) =>
+    setDialog({ kind: "field", target });
+  const openDialog = (kind: "circuit" | "automations" | "import" | "trash") =>
+    setDialog({ kind });
   const [filterOpen, setFilterOpen] = useState(false);
-  const [trashOpen, setTrashOpen] = useState(false);
-  const [automationsOpen, setAutomationsOpen] = useState(false);
-  const [circuitOpen, setCircuitOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const fields = useFieldChanges({ tableId, refreshRows: rows.refresh });
-  // A print and a file hold what the page shows: the fields and figures
-  // it holds, and the rows it chooses when it holds its own filter or
-  // order, as its reads say them (`rowsQuery`).
-  const { local } = settings;
-  const ownRows =
-    local.filter !== undefined ||
-    local.sort !== undefined ||
-    local.groupBy !== undefined ||
-    local.filtersDisabled !== undefined;
-  const shown: PageSettings = {
-    layout: {
-      fieldOrder: config.fieldOrder,
-      hiddenFields: config.hiddenFields,
-      // Only a grid has a footer to total its rows.
-      aggregations: isGrid ? config.aggregations : undefined,
-    },
-    ...(ownRows
-      ? {
-          rows: {
-            filter: config.filter,
-            filtersDisabled: config.filtersDisabled,
-            sort: config.sort,
-            groupBy: isGrid ? config.groupBy : undefined,
-          },
-        }
-      : {}),
-  };
+  // A print and a file hold what the page shows.
+  const shown = shownSettings(config, settings.local, isGrid);
   const exportView = useViewExport({
     tableId,
     tableName: table?.name ?? "",
@@ -347,7 +302,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     switch (action) {
       case "insert-left":
       case "insert-right":
-        setFieldEditor({
+        editField({
           mode: "create",
           position: column.position + (action === "insert-right" ? 1 : 0),
         });
@@ -359,7 +314,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         fields.duplicate(column);
         return;
       case "delete":
-        setDeleteColumn(column);
+        setDialog({ kind: "delete-field", column });
         return;
     }
   }
@@ -412,14 +367,14 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
 
   const tintOf = (row: RowItem) =>
     resolveRowTint(row, visible, config.color, tintContext);
-  const viewProps = {
+  const viewProps: ViewProps = {
     rows: loaded,
     total: rows.total,
     rowAt: rows.rowAt,
     ensure: rows.ensure,
     columns: visible,
     allColumns: ordered,
-    config: config as Record<string, unknown>,
+    config,
     canEdit: writable,
     onPatch: (patch: ViewPatch) => void patchView(patch),
     // A form fills its own fields; a card or a day added elsewhere opens
@@ -433,8 +388,8 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     groups: rows.groups,
     ...(read.counts ? { counts: read.counts } : {}),
     ...(read.dayQuery ? { dayQuery: read.dayQuery } : {}),
-    ...(shape && !external
-      ? { onOpenFieldEditor: () => setFieldEditor({ mode: "create" }) }
+    ...(rights.manage && !external
+      ? { onOpenFieldEditor: () => editField({ mode: "create" }) }
       : {}),
   };
   const openRow = record.row;
@@ -464,36 +419,22 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           canRedo={writes.canRedo}
           onUndo={writes.undo}
           onRedo={writes.redo}
-          onExport={may("data.export") ? exportView : undefined}
+          onExport={rights.export ? exportView : undefined}
           onPrint={
-            may("data.export") && viewType !== "form"
+            rights.export && viewType !== "form"
               ? () => void viewPrint.printView()
               : undefined
           }
-          // Imports, the row trash, and automations stay with AnyGridDB's
-          // own tables for now.
-          onImport={
-            !external && may("data.import")
-              ? () => setImportOpen(true)
-              : undefined
-          }
-          onTrash={
-            !external && may("rows.delete")
-              ? () => setTrashOpen(true)
-              : undefined
-          }
+          onImport={rights.import ? () => openDialog("import") : undefined}
+          onTrash={rights.trash ? () => openDialog("trash") : undefined}
           onAutomations={
-            !external && may("automations.manage")
-              ? () => setAutomationsOpen(true)
-              : undefined
+            rights.automations ? () => openDialog("automations") : undefined
           }
           // A client's rows have states when a key names them (ADR 0137);
           // without one, the editor says why.
-          onCircuit={
-            may("schema.manage") ? () => setCircuitOpen(true) : undefined
-          }
+          onCircuit={rights.manage ? () => openDialog("circuit") : undefined}
           onAddField={
-            shape ? () => setFieldEditor({ mode: "create" }) : undefined
+            rights.manage ? () => editField({ mode: "create" }) : undefined
           }
           // A form adds its own rows, and draws none.
           onNewRow={
@@ -544,7 +485,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                 canEdit={writable}
                 canAdd={canAdd}
                 canDelete={canDelete}
-                canManage={shape}
+                canManage={rights.manage}
                 tableKeepsValues={!external || external.enrichable}
                 aggregations={aggregates.aggregations}
                 aggregateValues={aggregates.values}
@@ -557,8 +498,8 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                   hint ? (
                     <EmptyTableHint
                       hint={hint}
-                      canImport={canImport}
-                      onImport={() => setImportOpen(true)}
+                      canImport={rights.import}
+                      onImport={() => openDialog("import")}
                     />
                   ) : null
                 }
@@ -570,73 +511,30 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                 onInsertBeside={byHand && canAdd ? newRow.addBeside : undefined}
                 onMoveRows={byHand ? moveRows : undefined}
                 onResize={(column, width) =>
-                  void patchView({
-                    columnWidths: {
-                      ...(config.columnWidths ?? {}),
-                      [column]: width,
-                    },
-                  })
+                  void patchView(widthPatch(config, column, width))
                 }
                 onReorder={(from, to) => {
-                  const order = ordered.map((column) => column.name);
-                  const fromIndex = order.indexOf(from);
-                  const toIndex = order.indexOf(to);
-                  if (fromIndex < 0 || toIndex < 0) return;
-                  order.splice(toIndex, 0, ...order.splice(fromIndex, 1));
-                  void patchView({ fieldOrder: order });
+                  const patch = orderPatch(ordered, from, to);
+                  if (patch) void patchView(patch);
                 }}
-                onAggregate={(column, fn) => {
-                  const next = { ...aggregates.aggregations };
-                  if (fn) next[column] = fn;
-                  else Reflect.deleteProperty(next, column);
-                  void patchView({
-                    aggregations:
-                      Object.keys(next).length > 0 ? (next as never) : null,
-                  });
-                }}
+                onAggregate={(column, fn) =>
+                  void patchView(aggregatePatch(config, column, fn))
+                }
                 onAddField={(position) =>
-                  setFieldEditor({ mode: "create", position })
+                  editField({ mode: "create", position })
                 }
-                onEditField={(column) =>
-                  setFieldEditor({ mode: "edit", column })
-                }
+                onEditField={(column) => editField({ mode: "edit", column })}
                 onHeaderAction={onHeaderAction}
               />
-            ) : rows.error ? (
-              <RowsError
-                error={rows.error}
-                onRetry={rows.refresh}
-                tableId={table.external ? table.id : undefined}
-              />
-            ) : rows.loading ? (
-              <div className="flex flex-1 items-center justify-center">
-                <Spinner />
-              </div>
-            ) : viewType === "kanban" ? (
-              <KanbanView {...viewProps} />
-            ) : viewType === "gallery" ? (
-              <GalleryView {...viewProps} />
-            ) : viewType === "list" ? (
-              <ListView {...viewProps} />
-            ) : viewType === "calendar" ? (
-              <CalendarView
-                {...viewProps}
-                month={read.calendarMonth}
-                onMonth={read.setCalendarMonth}
-                pickedDay={read.pickedDay}
-                onPickDay={read.setPickedDay}
-                {...(activeView ? { viewId: activeView.id } : {})}
-              />
-            ) : viewType === "timeline" ? (
-              <TimelineView
-                {...viewProps}
-                focus={read.timelineFocus}
-                onFocus={read.setTimelineFocus}
-              />
-            ) : viewType === "form" ? (
-              <FormView {...viewProps} canEdit={canAdd} />
             ) : (
-              <MapView {...viewProps} />
+              <RowViews
+                viewType={viewType}
+                viewId={activeView?.id}
+                view={viewProps}
+                read={read}
+                clientTableId={table.external ? table.id : undefined}
+                canAdd={canAdd}
+              />
             )}
           </div>
           {openRow ? (
@@ -664,57 +562,18 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         </div>
       </div>
 
-      {fieldEditor ? (
-        <FieldEditor
-          open
-          onOpenChange={(open) => !open && setFieldEditor(null)}
-          target={fieldEditor}
-          table={table}
-          tables={base.tables}
-        />
-      ) : null}
-      {deleteColumn ? (
-        <DeleteFieldDialog
-          column={deleteColumn}
-          onClose={() => setDeleteColumn(null)}
-          onDelete={fields.remove}
-        />
-      ) : null}
+      <TableDialogs
+        dialog={dialog}
+        onClose={() => setDialog(null)}
+        table={table}
+        tables={base.tables}
+        canManage={rights.manage}
+        removeField={fields.remove}
+        readCatalog={fields.readCatalog}
+        refreshRows={rows.refresh}
+        askReason={() => reason.ask(reason.everyField)}
+      />
       {reason.asking ? <ReasonDialog onAnswer={reason.answer} /> : null}
-      {circuitOpen ? (
-        <CircuitEditor
-          tableId={table.id}
-          onClose={() => setCircuitOpen(false)}
-        />
-      ) : null}
-      {automationsOpen ? (
-        <AutomationsDialog onClose={() => setAutomationsOpen(false)} />
-      ) : null}
-      {importOpen ? (
-        <ImportDialog
-          open
-          onOpenChange={setImportOpen}
-          target={{
-            kind: "existing",
-            tableId,
-            columns: allColumns,
-            canManage: shape,
-            external: table.external !== null,
-          }}
-          onDone={() => {
-            void fields.readCatalog();
-            rows.refresh();
-          }}
-        />
-      ) : null}
-      {trashOpen ? (
-        <RowTrashDialog
-          tableId={tableId}
-          askReason={() => reason.ask(reason.everyField)}
-          onClose={() => setTrashOpen(false)}
-          onRestored={() => rows.refresh()}
-        />
-      ) : null}
       {viewPrint.printed ? (
         <PrintedView
           printed={viewPrint.printed.sheet}

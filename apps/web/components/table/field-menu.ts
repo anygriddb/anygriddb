@@ -1,4 +1,5 @@
 import {
+  type AggregateFn,
   MAX_FROZEN_COLUMNS,
   MAX_VIEW_GROUPS,
   MAX_VIEW_SORTS,
@@ -69,4 +70,45 @@ export function fieldMenuPatch(
     default:
       return undefined;
   }
+}
+
+/** A field's column drawn at the width the person dragged it to. */
+export function widthPatch(
+  config: ViewConfig,
+  column: string,
+  width: number,
+): ViewPatch {
+  return { columnWidths: { ...(config.columnWidths ?? {}), [column]: width } };
+}
+
+/**
+ * The view's fields with one moved to where another stood, the others in
+ * their order; nothing when either is not a field of the view.
+ */
+export function orderPatch(
+  ordered: readonly { name: string }[],
+  from: string,
+  to: string,
+): ViewPatch | undefined {
+  const order = ordered.map((column) => column.name);
+  const fromIndex = order.indexOf(from);
+  const toIndex = order.indexOf(to);
+  if (fromIndex < 0 || toIndex < 0) return undefined;
+  order.splice(toIndex, 0, ...order.splice(fromIndex, 1));
+  return { fieldOrder: order };
+}
+
+/**
+ * The figure under a field changed, or taken away: a view left with none
+ * stores none.
+ */
+export function aggregatePatch(
+  config: ViewConfig,
+  column: string,
+  fn: AggregateFn | null,
+): ViewPatch {
+  const next = { ...(config.aggregations ?? {}) };
+  if (fn) next[column] = fn;
+  else Reflect.deleteProperty(next, column);
+  return { aggregations: Object.keys(next).length > 0 ? next : null };
 }

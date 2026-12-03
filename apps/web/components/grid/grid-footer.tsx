@@ -1,4 +1,4 @@
-import { aggregatesOfField } from "@anygriddb/core";
+import { type AggregateFn, aggregatesOfField } from "@anygriddb/core";
 import {
   cn,
   DropdownMenu,
@@ -31,7 +31,7 @@ export function GridFooter(props: {
   estimated?: { onCount: () => void };
   aggregations: Readonly<Record<string, string>>;
   values: ReadonlyArray<unknown> | undefined;
-  onAggregate: (column: string, fn: string | null) => void;
+  onAggregate: (column: string, fn: AggregateFn | null) => void;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
