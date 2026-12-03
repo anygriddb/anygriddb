@@ -137,6 +137,12 @@ first.
   days after its last attempt (`retention.failed_tasks_days`, under
   Administration › Limits), and at once at the erasure of an account it
   names.
+- Single sign-on only keeps administrators a password, the way in if the
+  provider fails (ADR 0053), yet it turned on with no active administrator
+  holding one, and a provider could deactivate or remove the last of them
+  through SCIM. It now turns on only while one has a password
+  (`sso_password_admin_required`), and SCIM is refused that one as
+  Administration is. An instance already in that mode stays as it is.
 - An administrator acting as someone (ADR 0091) was named alone on an
   open of a table and on a print: the trail did not say whose rights were
   used, as it does for every change. Both now name the person, and an
