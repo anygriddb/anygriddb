@@ -1,0 +1,163 @@
+/**
+ * A probe of the instance (metrics, errors, traces): one of a kind, set
+ * on a card of its own, or by its operator where the instance runs.
+ */
+import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type SubmitEvent } from "react";
+import { toast } from "sonner";
+import { useErrorText } from "../../lib/errors";
+import { trpc, useTRPC } from "../../lib/trpc";
+import { RuledSection } from "../shell/notebook-page";
+import {
+  ProviderFieldInput,
+  RemoveIntegrationDialog,
+  saveIntegration,
+  useProviderHelp,
+  useSavedNotice,
+  useTestText,
+} from "./notify-common";
+import { fieldTexts, type Integration, type Provider } from "./notify-model";
+
+export function ProbeCard({
+  provider,
+  row,
+  held,
+  ready,
+  title,
+}: {
+  provider: Provider;
+  /** The probe saved on this page, if one is. */
+  row: Integration | undefined;
+  /** Set where the instance runs: this page does not change it. */
+  held: boolean;
+  /** Whether it is known yet if the probe is held. */
+  ready: boolean;
+  title: string;
+}) {
+  const { t } = useLingui();
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  const errorText = useErrorText();
+  const providerHelp = useProviderHelp();
+  const savedNotice = useSavedNotice();
+  const testText = useTestText();
+  const [name, setName] = useState(row?.name ?? title);
+  const [values, setValues] = useState(() => fieldTexts(provider.fields, row));
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [remove, setRemove] = useState(false);
+
+  function save(event: SubmitEvent) {
+    event.preventDefault();
+    setBusy(true);
+    void saveIntegration({
+      id: row?.id ?? null,
+      provider,
+      name,
+      events: [],
+      schedules: [],
+      values,
+    })
+      .then(async (saved) => {
+        setNotice(savedNotice(saved.restartRequired, provider.id));
+        await queryClient.invalidateQueries({
+          queryKey: api.admin.notify.list.queryKey(),
+        });
+        toast.success(row ? t`Integration updated` : t`Integration saved`);
+      })
+      .catch((error: unknown) => toast.error(errorText(error)))
+      .finally(() => setBusy(false));
+  }
+
+  function sendTest(id: string) {
+    void trpc.admin.notify.test
+      .mutate({ id })
+      .then((result) => setNotice(testText(result)))
+      .catch((error: unknown) => setNotice(errorText(error)));
+  }
+
+  return (
+    <RuledSection title={title} description={providerHelp(provider.id)}>
+      <p className="mb-3 text-xs text-muted-foreground">
+        <a
+          className="text-primary underline"
+          href={provider.docsUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          {t`Documentation`}
+        </a>
+      </p>
+      {!ready ? (
+        <Spinner />
+      ) : held ? (
+        <p className="text-xs text-muted-foreground">
+          {row
+            ? t`Its operator changes it where the instance is installed. What was saved on this page before is not used.`
+            : t`Its operator changes it where the instance is installed.`}
+        </p>
+      ) : (
+        <form className="flex max-w-lg flex-col gap-3" onSubmit={save}>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`probe-name-${provider.id}`}>{t`Name`}</Label>
+            <Input
+              id={`probe-name-${provider.id}`}
+              required
+              maxLength={80}
+              autoComplete="off"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          {provider.fields.map((field) => (
+            <ProviderFieldInput
+              key={field.key}
+              field={field}
+              value={values[field.key] ?? ""}
+              kept={row?.secretsSet.includes(field.key) === true}
+              onChange={(value) =>
+                setValues((current) => ({ ...current, [field.key]: value }))
+              }
+            />
+          ))}
+          {row?.lastError ? (
+            <p className="text-sm text-danger">{errorText(row.lastError)}</p>
+          ) : null}
+          {notice ? <p className="text-sm">{notice}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy}>
+              {row ? t`Save changes` : t`Add integration`}
+            </Button>
+            {row && provider.id === "sentry" ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => sendTest(row.id)}
+              >
+                {t`Send a test`}
+              </Button>
+            ) : null}
+            {row ? (
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => setRemove(true)}
+              >
+                {t`Remove`}
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      )}
+      <RemoveIntegrationDialog
+        id={remove && row ? row.id : null}
+        onClose={() => setRemove(false)}
+        onRemoved={(restartRequired) => {
+          if (restartRequired) setNotice(savedNotice(true));
+        }}
+      />
+    </RuledSection>
+  );
+}
