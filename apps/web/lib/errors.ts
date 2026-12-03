@@ -297,6 +297,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   external_table_synced: msg`This table is a copy refreshed on a schedule: change it in the client's database`,
   source_sync_too_large: msg`This table has over a million rows: read it live rather than from a copy`,
   source_copy_too_large: msg`This table has over a million rows: AnyGridDB copies a million at most`,
+  source_copy_ids_taken: msg`Two rows of this table read as the same id, even with their key's type: rename one in the client's store`,
   source_copy_only: msg`This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica`,
   source_conflict: msg`This value changed in the client's database since you read it: the current value now shows, make your change again if needed`,
   row_conflict: msg`Someone changed this value while you were changing it: the current value now shows, make your change again if needed`,

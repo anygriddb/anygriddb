@@ -125,7 +125,10 @@ db.getSiblingDB("erp").createUser({
 Refuses deployment/account admin roles when the server reports them.
 Collection → table; `_id` → row; top-level field → column. Types from 200
 newest docs. Nested/list → JSON. Skip: name > 63 bytes / control chars,
-fields past 300, collections past 1,000.
+fields past 300, collections past 1,000. Two `_id`s that read alike (`1`
+and `"1"`, an ObjectId and a text of its digits) stay two rows: the first
+in MongoDB's order of types keeps the text, the other a digest of its type
+and text, the same at every copy.
 
 ### OpenSearch
 

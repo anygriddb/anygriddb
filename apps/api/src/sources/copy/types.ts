@@ -20,8 +20,18 @@ export type ConnectOptions = {
 /** One value of a row, as JSON carries it: a date as its ISO text. */
 export type CopyValue = string | number | boolean | null;
 
-/** A row as its store gave it: `id` names it, its values by field name. */
-export type CopyRow = { id: string; values: Record<string, CopyValue> };
+/**
+ * A row as its store gave it: `id` names it, its values by field name.
+ * `otherwise` names it when another row of the same read already holds
+ * `id`: a store whose keys hold values of several types gives it, so that
+ * two of its rows whose keys read alike, `1` and `"1"`, stay two. A row
+ * without one that meets its id again was read twice, and is kept once.
+ */
+export type CopyRow = {
+  id: string;
+  otherwise?: string;
+  values: Record<string, CopyValue>;
+};
 
 /** The table a refresh copies, as the catalog holds it. */
 export type CopyRequest = {

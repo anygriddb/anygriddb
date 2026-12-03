@@ -423,6 +423,7 @@ export const ERRORS = {
   ],
   source_sync_too_large: [BAD, "Table too large to copy: read it live"],
   source_copy_too_large: [BAD, "Table too large to copy"],
+  source_copy_ids_taken: [BAD, "Two rows of the store take the same id"],
   source_copy_only: [BAD, "This source is read from a copy only"],
   source_conflict: [409, "Row changed in the source since it was read"],
   row_conflict: [409, "Value changed since it was read"],

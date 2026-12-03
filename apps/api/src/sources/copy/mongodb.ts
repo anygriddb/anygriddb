@@ -47,6 +47,7 @@ import {
   FieldSample,
   isCopyableName,
   rowId,
+  typedRowId,
   type ValueKind,
 } from "./values.js";
 
@@ -282,11 +283,20 @@ function describe(value: unknown): Described | null {
   return null;
 }
 
-/** A document's `_id` as the text that names its row. */
-function idOf(value: unknown): string | number | boolean {
+/**
+ * What names a document's row: its `_id` as text, and, for when another
+ * document's `_id` reads the same (`1` and `"1"`, an ObjectId and a text of
+ * its digits), its `_id`'s type with it. A read sorted by `_id` meets
+ * MongoDB's order of types, numbers before texts before ObjectIds: the
+ * first keeps the text.
+ */
+function idOf(value: unknown): { id: string; otherwise: string } {
   const described = describe(value);
-  if (!described || described.value === null) return "";
-  return described.value;
+  const text = described?.value ?? "";
+  return {
+    id: rowId([text]),
+    otherwise: typedRowId(described?.native ?? "null", String(text)),
+  };
 }
 
 async function collectionTable(
@@ -468,10 +478,11 @@ async function* rows(
       for (const name of request.fields) {
         values[name] = describe(document[name])?.value ?? null;
       }
-      page.push({
-        id: keyed ? rowId([idOf(document._id)]) : contentId(values),
-        values,
-      });
+      page.push(
+        keyed
+          ? { ...idOf(document._id), values }
+          : { id: contentId(values), values },
+      );
       if (page.length >= request.pageSize) {
         yield page;
         page = [];

@@ -54,6 +54,14 @@ first.
 
 ### Fixed
 
+- A MongoDB collection whose `_id`s hold values of several types kept one
+  row for two documents whose `_id`s read alike, `1` and `"1"`, or an
+  ObjectId and a text of its digits: the other was left out of the copy,
+  and nothing said so. Each is now a row: the first in MongoDB's order of
+  types keeps the text as its id, the other takes a digest of its type
+  and text, the same at every copy. No id that names one document
+  changes. A copy that cannot give a document an id of its own stops with
+  `source_copy_ids_taken` and keeps the one before.
 - A circuit saved without a state its client's rows were in moved them
   to another without a word on their own trail: a client row's history
   showed its last step, then another state. Each row moved is now on its

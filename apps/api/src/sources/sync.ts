@@ -731,11 +731,62 @@ async function loadStored(
     const rows = page.map((item) => {
       const { row, misfits } = copyStoredRow(columns, item.id, item.values);
       leftOut += misfits;
-      return row;
+      return { row, id: item.id, otherwise: item.otherwise };
     });
-    await runStatement(deps.db, buildCopyInsert(tableId, columns, rows));
+    await insertStored(deps.db, tableId, columns, rows);
   }
   return { rows: read, leftOut };
+}
+
+/**
+ * Puts a page of a store's rows into the next copy. A row whose id a row
+ * already holds, in this page or an earlier one, takes its other id when
+ * its store gives one; one without was read twice, and is kept once. A row
+ * whose other id is taken too stops the copy rather than leave it out.
+ */
+type StoredRow = {
+  row: Record<string, unknown>;
+  id: string;
+  otherwise: string | undefined;
+};
+
+async function insertStored(
+  db: Database,
+  tableId: string,
+  columns: readonly CopyColumn[],
+  rows: readonly StoredRow[],
+): Promise<void> {
+  const insert = async (batch: ReadonlyArray<Record<string, unknown>>) =>
+    new Set(
+      (
+        await runStatement<{ ag_id: string }>(
+          db,
+          buildCopyInsert(tableId, columns, batch),
+        )
+      ).map((kept) => kept.ag_id),
+    );
+  const ids = new Set<string>();
+  const first: StoredRow[] = [];
+  const moved: Array<Record<string, unknown>> = [];
+  const move = (item: StoredRow) => {
+    if (item.otherwise !== undefined) {
+      moved.push({ ...item.row, ag_id: item.otherwise });
+    }
+  };
+  for (const item of rows) {
+    if (ids.has(item.id)) move(item);
+    else {
+      ids.add(item.id);
+      first.push(item);
+    }
+  }
+  const kept = await insert(first.map((item) => item.row));
+  for (const item of first) {
+    if (!kept.has(item.id)) move(item);
+  }
+  if (moved.length === 0) return;
+  const again = await insert(moved);
+  if (again.size < moved.length) throw new AppError("source_copy_ids_taken");
 }
 
 async function loadNext(

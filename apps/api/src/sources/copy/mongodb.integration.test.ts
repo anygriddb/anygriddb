@@ -37,6 +37,7 @@ import {
 } from "../sources.js";
 import { runSync, setTableSync } from "../sync.js";
 import type { SourceConnection, SourceSettings } from "../types.js";
+import { typedRowId } from "./values.js";
 
 const settings: SourceSettings = {
   allows: (host) => host === "localhost" || host === "127.0.0.1",
@@ -469,5 +470,100 @@ describe("a MongoDB-protocol source, read from a copy", () => {
     // Its interval is the one thing an administrator sets.
     await setTableSync(db, admin, { tableId: invoicesId, intervalMinutes: 30 });
     expect(await runSync(syncDeps, invoicesId)).toBe(30 * 60);
+  });
+
+  it("keeps two documents whose `_id`s read alike, each with an id of its own", async () => {
+    const deps = { db, key, settings };
+    const object = new ObjectId();
+    const hex = object.toHexString();
+    const codes = client?.db("erp").collection("codes");
+    // A client's application wrote keys of several types.
+    await codes?.insertMany([
+      { _id: 7 as unknown as ObjectId, name: "number seven" },
+      { _id: "7" as unknown as ObjectId, name: "text seven" },
+      { _id: object, name: "object" },
+      { _id: hex as unknown as ObjectId, name: "text of an object" },
+      { _id: true as unknown as ObjectId, name: "yes" },
+      { _id: "true" as unknown as ObjectId, name: "text yes" },
+      // Past a page of numbers, `"7"` meets `7` in another page.
+      ...Array.from({ length: 1_000 }, (_, index) => ({
+        _id: (100 + index) as unknown as ObjectId,
+        name: `filler ${String(index)}`,
+      })),
+    ]);
+    const source = await createSource(deps, admin, {
+      name: "ERP codes",
+      ...connection(),
+      connectionLimit: 2,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Codes" });
+    const {
+      tableIds: [codesId = ""],
+    } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: [{ schema: "erp", name: "codes" }],
+    });
+    const syncDeps = { db, bus: recordingBus().bus, log: () => undefined };
+    // Each document read by the id it should have, and how many there are.
+    const named = async (rowIds: readonly string[]) => {
+      const { engine } = await loadEngine(db, codesId, () => true);
+      const page = await readPage(
+        db,
+        engine,
+        { limit: 50, timeZone: "UTC", rowIds: [...rowIds] },
+        { total: false, exact: false },
+      );
+      const all = await readPage(
+        db,
+        engine,
+        { limit: 1, timeZone: "UTC" },
+        { total: true, exact: true },
+      );
+      const name = columnOf(engine, "name");
+      return {
+        total: all.total,
+        ids: Object.fromEntries(
+          page.rows.map((row) => [String(row[name]), row.id]),
+        ),
+      };
+    };
+
+    expect(await runSync(syncDeps, codesId)).toBe(60 * 60);
+    // Numbers come before texts, and texts before ObjectIds and booleans,
+    // in MongoDB's order: the first keeps the text, the other its type too.
+    const ids = {
+      "number seven": "7",
+      "text seven": typedRowId("string", "7"),
+      "text of an object": hex,
+      object: typedRowId("objectId", hex),
+      "text yes": "true",
+      yes: typedRowId("bool", "true"),
+    };
+    expect(await named(Object.values(ids))).toEqual({ total: 1_006, ids });
+    // The same rows at the next copy, under the same ids.
+    expect(await runSync(syncDeps, codesId)).toBe(60 * 60);
+    expect(await named(Object.values(ids))).toEqual({ total: 1_006, ids });
+
+    // A text that takes an ObjectId's other id leaves it none: the copy
+    // stops, and keeps the one before, rather than lose a document.
+    const taken = typedRowId("objectId", hex);
+    await codes?.insertOne({
+      _id: taken as unknown as ObjectId,
+      name: "taken",
+    });
+    await runSync(syncDeps, codesId);
+    const exposures = await exposedIn(db, source.id);
+    expect(exposures.get("erp.codes")?.[0]?.sync).toMatchObject({
+      errorCode: "source_copy_ids_taken",
+    });
+    expect(await named(Object.values(ids))).toEqual({ total: 1_006, ids });
+    await codes?.deleteOne({ _id: taken as unknown as ObjectId });
+    await runSync(syncDeps, codesId);
+    expect(
+      (await exposedIn(db, source.id)).get("erp.codes")?.[0]?.sync,
+    ).toMatchObject({ errorCode: null });
+    expect(await named(Object.values(ids))).toEqual({ total: 1_006, ids });
   });
 });

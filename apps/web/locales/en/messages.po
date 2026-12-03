@@ -16278,6 +16278,10 @@ msgstr "Turn public links off?"
 msgid "Turned off after {count} failures in a row."
 msgstr "Turned off after {count} failures in a row."
 
+#: lib/errors.ts
+msgid "Two rows of this table read as the same id, even with their key's type: rename one in the client's store"
+msgstr "Two rows of this table read as the same id, even with their key's type: rename one in the client's store"
+
 #: components/dashboards/dashboard-board.tsx
 #: components/fields/field-editor.tsx
 #: components/settings/api-docs.tsx
