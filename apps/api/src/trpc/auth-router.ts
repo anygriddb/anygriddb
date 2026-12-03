@@ -1,4 +1,4 @@
-import { giveOwnInstanceRole, isAdminOf } from "../auth/instance-roles.js";
+import { isAdminOf } from "../auth/instance-roles.js";
 import { z } from "zod";
 import {
   AppError,
@@ -83,6 +83,7 @@ import {
 } from "../auth/security-mail.js";
 import {
   createSignupRequest,
+  accountFromSignup,
   findSignupRequest,
 } from "../auth/signup-requests.js";
 import {
@@ -125,8 +126,7 @@ import {
   revokeApiToken,
   tokenDays,
 } from "../auth/tokens.js";
-import { saveTotpSecret, readTotpRow } from "../auth/totp.js";
-import { decryptSecret } from "../auth/crypto.js";
+import { consumeTotpCode, saveTotpSecret } from "../auth/totp.js";
 import {
   acceptedTotpStep,
   generateTotpSecret,
@@ -149,7 +149,6 @@ import { resolveOidc } from "../integrations/oidc.js";
 import { resolveSaml } from "../integrations/saml.js";
 import { readGateSettings, readSettings } from "../settings.js";
 import { eraseAccount, eraseAccountInputSchema } from "../data/erasure.js";
-import { isUniqueViolation } from "../data/schema-ops.js";
 import { useInstallToken } from "../auth/installation-token.js";
 import type { Context } from "./context.js";
 import {
@@ -437,55 +436,6 @@ function mailLocaleOf(
   return first === "en" || first === "fr" ? first : null;
 }
 
-/**
- * Makes an account whose address is proved, with its password, and lets
- * go of every sign-up still waiting for that address.
- */
-async function createAccount(
-  ctx: Context,
-  input: {
-    email: string;
-    displayName: string;
-    passwordHash: string;
-    isAdmin: boolean;
-  },
-): Promise<string> {
-  try {
-    return await ctx.db.transaction().execute(async (tx) => {
-      const inserted = await tx
-        .insertInto("users")
-        .values({ email: input.email, displayName: input.displayName })
-        .returning("id")
-        .executeTakeFirst();
-      const id = inserted?.id;
-      if (!id) {
-        throw new AppError("no_row");
-      }
-      if (input.isAdmin) {
-        await giveOwnInstanceRole(tx, {
-          userId: id,
-          role: "administrator",
-          source: "signup",
-        });
-      }
-      await tx
-        .insertInto("passwordHashes")
-        .values({ userId: id, hash: input.passwordHash })
-        .execute();
-      await tx
-        .deleteFrom("signupRequests")
-        .where("email", "=", input.email)
-        .execute();
-      return id;
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new AppError("account_already_exists");
-    }
-    throw error;
-  }
-}
-
 export const authRouter = t.router({
   /**
    * Public: how sign-up works here, the default language, and what the
@@ -569,7 +519,7 @@ export const authRouter = t.router({
         (input.invitation !== undefined &&
           (await invitedAddress(ctx, input.invitation)) === email)
       ) {
-        const userId = await createAccount(ctx, {
+        const userId = await accountFromSignup(ctx.db, {
           email,
           displayName: input.displayName,
           passwordHash,
@@ -653,7 +603,7 @@ export const authRouter = t.router({
       if (!decision.allowed) {
         throw new AppError(decision.refusal ?? "signup_closed");
       }
-      const userId = await createAccount(ctx, {
+      const userId = await accountFromSignup(ctx.db, {
         email: request.email,
         displayName: request.displayName,
         passwordHash: request.passwordHash,
@@ -828,43 +778,15 @@ export const authRouter = t.router({
       .input(totpCodeSchema)
       .mutation(async ({ ctx, input }) => {
         const challenge = await requireChallenge(ctx);
-        const row = await readTotpRow(ctx.db, challenge.userId);
-        const secret =
-          row?.confirmedAt === null || row?.confirmedAt === undefined
-            ? null
-            : decryptSecret(
-                row.ciphertext,
-                row.nonce,
-                ctx.env.AUTH_ENCRYPTION_KEY,
-                "totp",
-              );
-        const step =
-          secret === null
-            ? null
-            : acceptedTotpStep(
-                secret,
-                input.code,
-                Date.now(),
-                row?.lastStep ?? null,
-              );
-        // The step is recorded only if newer, in one statement, so a code
-        // replayed in parallel cannot open two sessions.
-        const recorded =
-          step === null || !row
-            ? undefined
-            : await ctx.db
-                .updateTable("totpSecrets")
-                .set({ lastStep: step })
-                .where("userId", "=", challenge.userId)
-                .where((eb) =>
-                  eb.or([
-                    eb("lastStep", "is", null),
-                    eb("lastStep", "<", step),
-                  ]),
-                )
-                .returning("userId")
-                .executeTakeFirst();
-        if (!recorded) {
+        // A code is taken once, so one replayed in parallel cannot open
+        // two sessions.
+        const accepted = await consumeTotpCode(
+          ctx.db,
+          challenge.userId,
+          input.code,
+          ctx.env.AUTH_ENCRYPTION_KEY,
+        );
+        if (!accepted) {
           await failLoginChallenge(ctx.db, challenge.id);
           await signInFailed(ctx, "totp", challenge.userId, "mfa_failed");
           await failedAttempt(ctx, challenge.userId);

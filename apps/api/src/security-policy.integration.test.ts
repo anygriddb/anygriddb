@@ -52,6 +52,7 @@ import {
   browserFactory,
   enrollTotp,
   errorCode as code,
+  nextTotp,
   signUpProved,
 } from "./trpc/caller.test-helpers.js";
 
@@ -336,6 +337,22 @@ describe("the security policy", () => {
         "account_locked",
       );
       expect((await signIn(target.email)).result).toBe("account_locked");
+    });
+
+    it("takes an authenticator's code once: a second sign-in with it is refused", async () => {
+      const target = await account("Lin");
+      const secret = await enrollTotp(target.page);
+      const once = nextTotp(secret);
+      const first = browser();
+      expect((await signIn(target.email, PASSWORD, first)).result).toBe("ok");
+      expect(await first.call().auth.totp.verify({ code: once })).toEqual({
+        status: "session",
+      });
+      const second = browser();
+      expect((await signIn(target.email, PASSWORD, second)).result).toBe("ok");
+      expect(await code(second.call().auth.totp.verify({ code: once }))).toBe(
+        "UNAUTHORIZED",
+      );
     });
 
     it("never locks an administrator for good", async () => {

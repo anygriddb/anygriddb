@@ -10,6 +10,9 @@ import { trimEndRun, ceilingOf } from "@anygriddb/core";
 import { createHash, randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
+import { AppError } from "@anygriddb/core";
+import { isUniqueViolation } from "../data/schema-ops.js";
+import { giveOwnInstanceRole } from "./instance-roles.js";
 
 /** A link works for a day. */
 const SIGNUP_LINK_TTL_MS = ceilingOf("protocol.sign_up_link_ms");
@@ -98,4 +101,53 @@ export async function purgeSignupRequests(db: Database): Promise<number> {
 /** Where the link sends the person. */
 export function signupLinkUrl(publicUrl: string, token: string): string {
   return `${trimEndRun(publicUrl, "/")}/signup/${token}`;
+}
+
+/**
+ * Makes an account whose address is proved, with its password, and lets
+ * go of every sign-up still waiting for that address.
+ */
+export async function accountFromSignup(
+  db: Database,
+  input: {
+    email: string;
+    displayName: string;
+    passwordHash: string;
+    isAdmin: boolean;
+  },
+): Promise<string> {
+  try {
+    return await db.transaction().execute(async (tx) => {
+      const inserted = await tx
+        .insertInto("users")
+        .values({ email: input.email, displayName: input.displayName })
+        .returning("id")
+        .executeTakeFirst();
+      const id = inserted?.id;
+      if (!id) {
+        throw new AppError("no_row");
+      }
+      if (input.isAdmin) {
+        await giveOwnInstanceRole(tx, {
+          userId: id,
+          role: "administrator",
+          source: "signup",
+        });
+      }
+      await tx
+        .insertInto("passwordHashes")
+        .values({ userId: id, hash: input.passwordHash })
+        .execute();
+      await tx
+        .deleteFrom("signupRequests")
+        .where("email", "=", input.email)
+        .execute();
+      return id;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new AppError("account_already_exists");
+    }
+    throw error;
+  }
 }
