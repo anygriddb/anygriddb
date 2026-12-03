@@ -999,7 +999,7 @@ function SiemSection() {
   return (
     <RuledSection
       title={t`SIEM webhook`}
-      description={t`Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token.`}
+      description={t`Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token. An address of a private network is refused unless private networks are allowed, under Notifications.`}
     >
       <form
         className="flex max-w-lg flex-col gap-3"

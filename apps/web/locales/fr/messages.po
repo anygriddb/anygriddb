@@ -10396,8 +10396,8 @@ msgid "Option name"
 msgstr "Nom de l’option"
 
 #: components/admin/integrations-tab.tsx
-msgid "Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token."
-msgstr "Point HTTPS optionnel qui reçoit certains événements de connexion et d’administration. Le corps ne contient jamais d’email, de mot de passe ni de jeton."
+msgid "Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token. An address of a private network is refused unless private networks are allowed, under Notifications."
+msgstr "Point HTTPS optionnel qui reçoit certains événements de connexion et d’administration. Le corps ne contient jamais d’email, de mot de passe ni de jeton. Une adresse d’un réseau privé est refusée, sauf si les réseaux privés sont autorisés, sous Notifications."
 
 #: components/admin/accounts-tab.tsx
 msgid "Optional: the bases they reach from the start, and their role on each. Any base of the instance; each role is on the change trail under your name."

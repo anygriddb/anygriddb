@@ -56,6 +56,15 @@ export type OutboundCall = {
   timeoutMs?: number;
 };
 
+/**
+ * Where a caller may reach beyond the public network, and how a test
+ * reaches its own listener: the rest of a call is the service's.
+ */
+export type OutboundReach = Pick<
+  OutboundCall,
+  "allowPrivate" | "resolve" | "lookup" | "agent" | "ca"
+>;
+
 export type OutboundAnswer = {
   status: number;
   headers: Record<string, string>;
@@ -295,6 +304,7 @@ export async function postOutbound(
   url: string,
   body: string,
   headers: Record<string, string>,
+  reach: OutboundReach = {},
 ): Promise<number> {
   const answer = await requestOutbound({
     url,
@@ -303,6 +313,7 @@ export async function postOutbound(
     body,
     maxBytes: 0,
     tooLarge: "cut",
+    ...reach,
   });
   return answer.status;
 }
