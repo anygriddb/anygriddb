@@ -259,34 +259,59 @@ function followWith(status: number, call: OutboundCall): OutboundCall | null {
 }
 
 /**
+ * Waits for `work` until `deadline`, and fails with "Timeout" past it. A
+ * lookup that is cut goes on in the background: what it answers is no
+ * longer read.
+ */
+function before<T>(deadline: number, work: () => Promise<T>): Promise<T> {
+  const left = deadline - Date.now();
+  if (left <= 0) return Promise.reject(new Error("Timeout"));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timeout")), left);
+    work().then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
+/**
  * One HTTPS request, address pinned against SSRF and DNS rebinding, at
- * most one redirect on the same origin (checked again), body capped,
- * timed out. The certificate is verified (ADR 0030, 0125).
+ * most one redirect on the same origin (checked again), body capped. The
+ * certificate is verified (ADR 0030, 0125). The call's time limit holds
+ * for the whole of it: each lookup, the request, and a redirect's.
  */
 export async function requestOutbound(
   call: OutboundCall,
 ): Promise<OutboundAnswer> {
   const allowPrivate = call.allowPrivate === true;
-  const url = await assertOutboundTarget(call.url, {
-    allowPrivate,
-    resolve: call.resolve,
-  });
-  let response = await requestOnce(url, call, allowPrivate);
+  const deadline = Date.now() + (call.timeoutMs ?? OUTBOUND_TIMEOUT_MS);
+  // A request closes its socket at what is left of the call's time.
+  const once = (url: URL, step: OutboundCall) => {
+    const left = deadline - Date.now();
+    if (left <= 0) return Promise.reject(new Error("Timeout"));
+    return requestOnce(url, { ...step, timeoutMs: left }, allowPrivate);
+  };
+  const url = await before(deadline, () =>
+    assertOutboundTarget(call.url, { allowPrivate, resolve: call.resolve }),
+  );
+  let response = await once(url, call);
   const follow = REDIRECT.has(response.status)
     ? followWith(response.status, call)
     : null;
   if (follow && response.location && response.location.length < 2_000) {
     const within = redirectWithinOrigin(url, response.location);
     if (within !== null) {
-      const next = await assertOutboundTarget(within, {
-        allowPrivate,
-        resolve: call.resolve,
-      });
-      response = await requestOnce(
-        next,
-        { ...follow, url: within },
-        allowPrivate,
+      const next = await before(deadline, () =>
+        assertOutboundTarget(within, { allowPrivate, resolve: call.resolve }),
       );
+      response = await once(next, { ...follow, url: within });
     }
   }
   return {
