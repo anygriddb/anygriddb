@@ -305,6 +305,8 @@ export interface AuthEvents {
   method: string | null;
   occurredAt: Generated<Timestamp>;
   userId: string | null;
+  writeOrder: Generated<Int8 | null>;
+  xactId: Generated<string | null>;
 }
 
 export interface AutomationMatches {
@@ -1080,6 +1082,18 @@ export interface SignInFailures {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface SignInFeeds {
+  collector: string;
+  earlyAt: Timestamp | null;
+  earlyDone: Generated<boolean>;
+  earlyId: string | null;
+  failedAt: Timestamp | null;
+  horizonOrder: Int8 | null;
+  horizonXact: string | null;
+  sentAt: Timestamp | null;
+  sentOrder: Int8;
+}
+
 export interface SignupRequests {
   createdAt: Generated<Timestamp>;
   displayName: string;
@@ -1386,6 +1400,7 @@ export interface DB {
   rowSignatures: RowSignatures;
   sessions: Sessions;
   signInFailures: SignInFailures;
+  signInFeeds: SignInFeeds;
   signupRequests: SignupRequests;
   sourceLoadMinute: SourceLoadMinute;
   sources: Sources;

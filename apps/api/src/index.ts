@@ -19,7 +19,6 @@ import {
 } from "./database-start.js";
 import { databasePasswordHint, isLoopback, readEnv } from "./env.js";
 import { createFileStore } from "./files/index.js";
-import { watchSyslog } from "./integrations/syslog.js";
 import { loggedError, loggedFields } from "./logged-error.js";
 import { processLog } from "./process-log.js";
 import { metricsBearer } from "./notify/metrics-token.js";
@@ -39,8 +38,7 @@ import {
   stopCurrentTracing,
 } from "./notify/tracing.js";
 import { buildFileIndexes, fileIndexesMissing } from "./data/file-indexes.js";
-import { buildTrailIndex } from "./data/trail-index.js";
-import { trailOrderIndexed } from "./integrations/trail-shipping.js";
+import { buildTrailIndex, trailsIndexed } from "./data/trail-index.js";
 import { loadTls, TlsKeyUnreadable } from "./tls/authority.js";
 import { listeningText } from "./tls/listener.js";
 
@@ -114,10 +112,6 @@ if (await databaseRoleIsSuperuser(db)) {
     "AnyGridDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own.",
   );
 }
-// Sign-in events also go to the operator's syslog collector, if one is
-// named (ADR 0084).
-watchSyslog(env.SYSLOG);
-
 // A folder that cannot be written stops the start: better than failing
 // on the first upload. A remote S3 service may come up later.
 const files = createFileStore(env);
@@ -214,11 +208,11 @@ if (ownsTables) {
     },
   );
 } else {
-  void trailOrderIndexed(db)
+  void trailsIndexed(db)
     .then((indexed) => {
       if (indexed) return;
       app.log.warn(
-        "the change trail lacks the index its copy to the collectors is read by: run `anygriddb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
+        "a trail lacks the index its copy to the collectors is read by: run `anygriddb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
       );
     })
     .catch((error: unknown) => {

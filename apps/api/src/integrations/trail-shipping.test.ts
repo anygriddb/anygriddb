@@ -6,6 +6,7 @@ import {
   batchDigest,
   buildBatch,
   fingerprint,
+  nextHorizon,
   type TrailRow,
 } from "./trail-shipping.js";
 
@@ -157,5 +158,36 @@ describe("an entry of another trail", () => {
       null,
     );
     expect(other.digest).not.toBe(before);
+  });
+});
+
+describe("nextHorizon", () => {
+  const at = { sent: "10", horizonOrder: "20", horizonXact: "500" };
+
+  it("reaches the order noted once every transaction open then has ended", () => {
+    expect(nextHorizon(at, { xmin: "500", xmax: "520", top: "30" })).toEqual({
+      safe: "20",
+      noted: { order: "30", xact: "520" },
+    });
+  });
+
+  it("stays where it is while a transaction open then may still write below", () => {
+    expect(nextHorizon(at, { xmin: "499", xmax: "520", top: "30" })).toEqual({
+      safe: "10",
+      noted: null,
+    });
+  });
+
+  it("notes one when it has none, and again after a restore elsewhere", () => {
+    const none = { sent: "10", horizonOrder: null, horizonXact: null };
+    expect(nextHorizon(none, { xmin: "5", xmax: "9", top: null })).toEqual({
+      safe: "10",
+      noted: { order: "10", xact: "9" },
+    });
+    // Noted past the cluster's own: it is noted again, nothing reached.
+    expect(nextHorizon(at, { xmin: "100", xmax: "120", top: "12" })).toEqual({
+      safe: "10",
+      noted: { order: "12", xact: "120" },
+    });
   });
 });

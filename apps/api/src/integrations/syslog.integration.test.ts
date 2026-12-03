@@ -1,8 +1,8 @@
 /**
- * Sign-in events to a syslog collector (ADR 0084), against a real
- * database and queue: an event the collectors get is queued when the
- * process has a collector, delivered by the worker over verified TLS, and
- * rolled back with the transaction that made it.
+ * Sign-in events to a syslog collector (ADR 0084, 0175), against a real
+ * database and queue: the collector reads the trail after the last event
+ * it took, over verified TLS; it keeps its place while it is away, and
+ * gets what it missed once back. An event rolled back is never sent.
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { createPrivateKey, X509Certificate } from "node:crypto";
@@ -28,15 +28,15 @@ import { withAudit } from "../data/audit-context.js";
 import { setRelaxation } from "../relaxations.js";
 import { shipTrail } from "./trail-shipping.js";
 import { verifyTrail } from "./trail-verify.js";
+import { feedSignIns } from "./sign-in-feed.js";
 import {
   clearSyslog,
-  deliverSyslogEvent,
   publicSyslog,
   saveSyslog,
+  sendSignInToSyslog,
   sendSyslogLine,
   sendSyslogTest,
   syslogUpdateSchema,
-  watchSyslog,
   type SyslogReach,
 } from "./syslog.js";
 
@@ -53,16 +53,31 @@ describe("sign-in events to a syslog collector", () => {
     PUBLIC_URL: "https://grid.example.org",
   } as unknown as Env;
 
-  /** The syslog jobs waiting, by the action each carries. */
-  async function waiting(): Promise<string[]> {
-    const result = await pool.query<{ payload: { action: string } }>(
-      `select p.payload
-         from graphile_worker.jobs j
-         join graphile_worker._private_jobs p on p.id = j.id
-        where j.task_identifier = 'syslog_event'
-        order by j.id`,
+  /** What the collector was sent, each message's JSON. */
+  const messages = () =>
+    received.map(
+      (frame) =>
+        JSON.parse(frame.slice(frame.indexOf("{"))) as Record<string, unknown>,
     );
-    return result.rows.map((row) => row.payload.action);
+  /** The collectors' run, as the minute's schedule starts it. */
+  const feed = () =>
+    feedSignIns({ db, key: env.AUTH_ENCRYPTION_KEY, syslog: env.SYSLOG });
+  /**
+   * Runs it until `done`: the horizon is the cluster's, which the other
+   * tests' transactions hold back too.
+   */
+  async function feedUntil(done: () => boolean): Promise<void> {
+    for (let tries = 0; tries < 100 && !done(); tries += 1) {
+      await feed();
+      if (!done()) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  /** Each collector's place, by its name. */
+  async function places(): Promise<string[]> {
+    const result = await pool.query<{ collector: string }>(
+      "select collector from sign_in_feeds order by collector",
+    );
+    return result.rows.map((row) => row.collector);
   }
 
   beforeAll(async () => {
@@ -116,67 +131,118 @@ describe("sign-in events to a syslog collector", () => {
   }, 120_000);
 
   afterAll(async () => {
-    watchSyslog(undefined);
     server.close();
     await pool.end();
     await close?.();
   });
 
-  it("queues nothing while the process has no collector", async () => {
-    watchSyslog(undefined);
+  it("sends nothing while the process has no collector, and keeps no place", async () => {
+    delete env.SYSLOG;
     await recordAuthEvent(db, { action: "login_failure", ip: "192.0.2.10" });
-    expect(await waiting()).toEqual([]);
+    // The run the event asked for.
+    await runJobs(pool, tasks);
+    expect(received).toEqual([]);
+    expect(await places()).toEqual([]);
   });
 
-  it("queues the events a collector gets, with the transaction that made them", async () => {
-    watchSyslog(collector);
+  it("sends what it watches from when it is named, over the collector's verified certificate", async () => {
+    env.SYSLOG = collector;
+    await feed();
+    expect(await places()).toEqual(["syslog"]);
+    // Named from now: the failure before is not sent.
     await recordAuthEvent(db, {
       action: "login_failure",
       method: "password",
       detail: "invalid_credentials",
       ip: "192.0.2.10",
     });
+    const { rows: written } = await pool.query<{ id: string; at: Date }>(
+      `select id::text as id, occurred_at as at from auth_events
+        where detail = 'invalid_credentials' order by write_order desc limit 1`,
+    );
+    const failure = written[0];
     // A sign-in that went well is on the trail, and sent nowhere.
     await recordAuthEvent(db, { action: "login_success", method: "password" });
-    expect(await waiting()).toEqual(["login_failure"]);
-
-    // An event of a transaction that fails leaves no job behind it.
+    // An event of a transaction that fails is never sent.
     await expect(
       db.transaction().execute(async (tx) => {
         await recordAuthEvent(tx, { action: "account_locked" });
         throw new Error("rolled back");
       }),
     ).rejects.toThrow("rolled back");
-    expect(await waiting()).toEqual(["login_failure"]);
-  });
-
-  it("is delivered by the worker, over the collector's verified certificate", async () => {
-    env.SYSLOG = collector;
     await runJobs(pool, tasks);
-    expect(await waiting()).toEqual([]);
+    await feedUntil(() => received.length > 0);
     expect(received).toHaveLength(1);
     const [frame = ""] = received;
     const space = frame.indexOf(" ");
     const line = frame.slice(space + 1);
     expect(Number(frame.slice(0, space))).toBe(Buffer.byteLength(line));
     expect(line).toMatch(/^<133>1 \S+ \S+ anygriddb - auth - \{/);
-    expect(JSON.parse(line.slice(line.indexOf("{")))).toMatchObject({
+    const [sent] = messages();
+    expect(sent).toMatchObject({
       source: "anygriddb",
+      id: failure?.id,
       action: "login_failure",
       method: "password",
       detail: "invalid_credentials",
       ip: "192.0.2.10",
       userId: null,
     });
+    // The time it was written, not the time it was sent.
+    expect(sent?.occurredAt).toBe(failure?.at.toISOString());
   });
 
-  it("drops an event queued for a collector the environment no longer names", async () => {
-    await recordAuthEvent(db, { action: "account_locked" });
-    expect(await waiting()).toEqual(["account_locked"]);
+  it("keeps its place while the collector is away, and sends what it missed once back", async () => {
+    received.length = 0;
+    const { createServer: createPlain } = await import("node:net");
+    const closed = createPlain();
+    await new Promise<void>((resolve) =>
+      closed.listen(0, "127.0.0.1", resolve),
+    );
+    const { port } = closed.address() as AddressInfo;
+    await new Promise<void>((resolve) => closed.close(() => resolve()));
+    env.SYSLOG = { ...collector, host: "127.0.0.1", port };
+    await recordAuthEvent(db, { action: "account_locked", detail: "first" });
+    await recordAuthEvent(db, { action: "account_unlocked", detail: "second" });
+    let refused: unknown;
+    for (let tries = 0; tries < 100 && refused === undefined; tries += 1) {
+      refused = await feed().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      if (refused === undefined) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    expect(refused).toMatchObject({ code: "invalid_delivery" });
+    const { rows } = await pool.query<{ failed: boolean }>(
+      "select failed_at is not null as failed from sign_in_feeds where collector = 'syslog'",
+    );
+    expect(rows[0]?.failed).toBe(true);
+    // Back: what it missed, in the order it was written, and only once.
+    env.SYSLOG = collector;
+    await feedUntil(() => received.length >= 2);
+    await feed();
+    expect(messages().map((message) => message.detail)).toEqual([
+      "first",
+      "second",
+    ]);
+  });
+
+  it("forgets its place when the environment no longer names it", async () => {
+    received.length = 0;
     delete env.SYSLOG;
-    await runJobs(pool, tasks);
-    expect(await waiting()).toEqual([]);
-    expect(received).toHaveLength(1);
+    await feed();
+    expect(await places()).toEqual([]);
+    await recordAuthEvent(db, { action: "account_locked", detail: "unnamed" });
+    // Named again: it starts from then.
+    env.SYSLOG = collector;
+    await feed();
+    await recordAuthEvent(db, { action: "account_locked", detail: "named" });
+    await feedUntil(() => received.length > 0);
+    expect(messages().map((message) => message.detail)).toEqual(["named"]);
+    delete env.SYSLOG;
+    await feed();
   });
 
   describe("named in Administration", () => {
@@ -187,14 +253,7 @@ describe("sign-in events to a syslog collector", () => {
       send: (_named, line) => sendSyslogLine(collector, line),
     });
     const named = syslogUpdateSchema.parse({ host: "logs.example.org" });
-    /** Forgets the jobs waiting: what an earlier test queued. */
-    const drain = () =>
-      pool.query(
-        `select graphile_worker.complete_jobs(array(select id from graphile_worker.jobs))`,
-      );
-
     beforeAll(async () => {
-      watchSyslog(undefined);
       delete env.SYSLOG;
       const person = await db
         .insertInto("users")
@@ -272,7 +331,6 @@ describe("sign-in events to a syslog collector", () => {
 
     it("is saved once it took an event, then gets the trail's events", async () => {
       received.length = 0;
-      await drain();
       const saved = await saveSyslog(db, undefined, admin, named, {
         ip: "192.0.2.20",
         reach: reach("203.0.113.10"),
@@ -288,15 +346,12 @@ describe("sign-in events to a syslog collector", () => {
       // The event sent to try it, before anything was saved.
       expect(received).toHaveLength(1);
       expect(received[0]).toContain('"detail":"syslog"');
-      // Saving is on the trail, and the trail's events are queued from then.
-      expect(await waiting()).toEqual(["settings_changed"]);
-      await drain();
-      await recordAuthEvent(db, { action: "account_locked" });
-      expect(await waiting()).toEqual(["account_locked"]);
-      await deliverSyslogEvent(
+      // The trail's events go to the collector saved.
+      await sendSignInToSyslog(
         db,
         undefined,
         {
+          id: null,
           action: "account_locked",
           userId: null,
           actorId: null,
@@ -329,9 +384,19 @@ describe("sign-in events to a syslog collector", () => {
         configured: false,
         saved: false,
       });
-      await drain();
-      await recordAuthEvent(db, { action: "account_locked" });
-      expect(await waiting()).toEqual([]);
+      // Nothing named: the trail's events go nowhere.
+      expect(
+        await sendSignInToSyslog(db, undefined, {
+          id: null,
+          action: "account_locked",
+          userId: null,
+          actorId: null,
+          method: null,
+          detail: null,
+          ip: null,
+          occurredAt: new Date().toISOString(),
+        }),
+      ).toBe(false);
       await expect(sendSyslogTest(db, undefined, admin)).rejects.toMatchObject({
         code: "not_found",
       });

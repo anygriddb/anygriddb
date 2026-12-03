@@ -714,7 +714,12 @@ stdout.
 ## Sign-in events to a collector
 
 Failed sign-ins, locks, account/role/settings/token events: ids and codes,
-never email/secret.
+never email/secret. Each collector reads the sign-in trail after the last
+event it took (ADR 0175): one that is away keeps its place and gets what
+it missed once back, in order. An event may arrive twice, with the same
+`id`; `occurredAt` is when it was written. Needs the index
+`auth_events_write_order`: `docker compose run --rm indexes` when the app
+does not own tables.
 
 - **HTTPS webhook** (ADR 0056): Administration → Connections.
 - **Syslog over TLS** RFC 5425 (ADR 0084): host/port (default 6514), optional
@@ -727,8 +732,7 @@ SYSLOG_PORT=6514
 SYSLOG_CA_FILE=/run/secrets/syslog_ca
 ```
 
-Facility `local0`, app `anygriddb`, msgid `auth`; queued and retried. No
-cleartext.
+Facility `local0`, app `anygriddb`, msgid `auth`. No cleartext.
 
 ## The change trail to a collector
 
