@@ -1,6 +1,7 @@
 import { AppError, cutAt } from "@anygriddb/core";
 import mysql from "mysql2/promise";
 import type { SourceCheck, SourceConnection } from "./types.js";
+import { ANSWER_GRACE_MS, unanswered } from "./answer-limit.js";
 
 /**
  * The oldest servers supported: window functions and JSON_TABLE; on MySQL,
@@ -66,6 +67,38 @@ export function mysqlTls(tlsCa: string | null | undefined) {
   };
 }
 
+/** How AnyGridDB connects to a MySQL or MariaDB source, to check or read. */
+export function mysqlOptions(
+  source: Omit<SourceConnection, "engine" | "queryTimeoutMs">,
+  allowPlaintext: boolean,
+): mysql.ConnectionOptions {
+  return {
+    host: source.host,
+    port: source.port,
+    database: source.database,
+    user: source.username,
+    password: source.password,
+    connectTimeout: 10_000,
+    connectAttributes: { program_name: "AnyGridDB" },
+    // No switch turns verification off (ADR 0026): only the operator's
+    // development flag connects without TLS at all.
+    ssl: allowPlaintext ? undefined : mysqlTls(source.tlsCa),
+    supportBigNumbers: true,
+    bigNumberStrings: true,
+    decimalNumbers: false,
+    dateStrings: true,
+    timezone: "Z",
+  };
+}
+
+/** A statement outside the pools, answered within the source's limit. */
+export function limitedStatement(
+  source: Pick<SourceConnection, "queryTimeoutMs">,
+  sql: string,
+): mysql.QueryOptions {
+  return { sql, timeout: source.queryTimeoutMs + ANSWER_GRACE_MS };
+}
+
 /**
  * Signs in to a MySQL or MariaDB source the way every read does: verified
  * TLS (with the pasted certificate when there is one), the program name
@@ -79,27 +112,16 @@ export async function connectMysql(
 ): Promise<{ connection: mysql.Connection; serverVersion: string }> {
   let connection: mysql.Connection | undefined;
   try {
-    connection = await mysql.createConnection({
-      host: source.host,
-      port: source.port,
-      database: source.database,
-      user: source.username,
-      password: source.password,
-      connectTimeout: 10_000,
-      connectAttributes: { program_name: "AnyGridDB" },
-      // No switch turns verification off (ADR 0026): only the operator's
-      // development flag connects without TLS at all.
-      ssl: options.allowPlaintext ? undefined : mysqlTls(source.tlsCa),
-      supportBigNumbers: true,
-      bigNumberStrings: true,
-      decimalNumbers: false,
-      dateStrings: true,
-      timezone: "Z",
-    });
+    connection = await mysql.createConnection(
+      mysqlOptions(source, options.allowPlaintext),
+    );
     // A connection that drops reports through the query that waits on it.
     connection.on("error", () => undefined);
     const [rows] = await connection.query<mysql.RowDataPacket[]>(
-      "select version() as version, current_role() as roles, convert_tz('2000-01-01 00:00:00', '+00:00', 'Europe/Paris') is not null as zones",
+      limitedStatement(
+        source,
+        "select version() as version, current_role() as roles, convert_tz('2000-01-01 00:00:00', '+00:00', 'Europe/Paris') is not null as zones",
+      ),
     );
     const version = String(rows[0]?.version ?? "");
     const flavor = serverFlavor(version);
@@ -109,7 +131,7 @@ export async function connectMysql(
     if (!flavor.supported) {
       throw new AppError("source_version_unsupported", version);
     }
-    if (isAdministrator(await grantsOf(connection, flavor.engine, rows[0]))) {
+    if (isAdministrator(await grantsOf(connection, source, rows[0]))) {
       throw new AppError("source_admin_account");
     }
     // Named zones need the server's time zone tables (mysql_tzinfo_to_sql):
@@ -127,9 +149,11 @@ export async function connectMysql(
 /** The account's grants, with those of its active roles. */
 async function grantsOf(
   connection: mysql.Connection,
-  engine: "mysql" | "mariadb",
+  source: SourceConnection,
   session: mysql.RowDataPacket | undefined,
 ): Promise<string[]> {
+  // The server's own: a mismatch was refused before.
+  const { engine } = source;
   const roles: unknown = session?.roles;
   // MariaDB lists the current role's grants with the user's own; MySQL
   // shows a role's only when asked to use it.
@@ -139,7 +163,9 @@ async function grantsOf(
       : engine === "mysql"
         ? "show grants for current_user()"
         : "show grants";
-  const [rows] = await connection.query<mysql.RowDataPacket[]>(statement);
+  const [rows] = await connection.query<mysql.RowDataPacket[]>(
+    limitedStatement(source, statement),
+  );
   return rows.map((row) => String(Object.values(row)[0] ?? ""));
 }
 
@@ -187,8 +213,14 @@ export function mysqlSourceError(error: unknown): AppError {
     return new AppError("source_auth_failed");
   if (code === "ER_BAD_DB_ERROR" || code === "ER_DBACCESS_DENIED_ERROR")
     return new AppError("source_unknown_database");
-  // MySQL's and MariaDB's statement time limits.
-  if (code === "ER_QUERY_TIMEOUT" || code === "ER_STATEMENT_TIMEOUT")
+  const errno =
+    error && typeof error === "object" && "errno" in error
+      ? Number(error.errno)
+      : undefined;
+  // MySQL's statement time limit (3024) and MariaDB's (1969, which mysql2
+  // does not name), a lock waited for past it (1205: a write says the row
+  // is busy before this), or no answer within it.
+  if (errno === 3024 || errno === 1969 || errno === 1205 || unanswered(error))
     return new AppError("source_timeout");
   if (code === "HANDSHAKE_NO_SSL_SUPPORT" || /secure connection/i.test(message))
     return new AppError("source_tls_unavailable");

@@ -6,7 +6,7 @@
  */
 import { checkChoices, mapMysqlType, withChoices } from "@anygriddb/core";
 import type mysql from "mysql2/promise";
-import { connectMysql, mysqlSourceError } from "./mysql.js";
+import { connectMysql, limitedStatement, mysqlSourceError } from "./mysql.js";
 import { cutTables, TABLES_READ } from "./table-scope.js";
 import type {
   SourceConnection,
@@ -52,7 +52,12 @@ export async function introspectMysql(
 ): Promise<SourceListing> {
   const { connection, serverVersion } = await connectMysql(source, options);
   try {
-    return await readSchema(connection, /mariadb/i.test(serverVersion), scope);
+    return await readSchema(
+      connection,
+      source,
+      /mariadb/i.test(serverVersion),
+      scope,
+    );
   } catch (error) {
     throw mysqlSourceError(error);
   } finally {
@@ -62,14 +67,18 @@ export async function introspectMysql(
 
 async function rows<T>(
   connection: mysql.Connection,
+  source: SourceConnection,
   statement: string,
 ): Promise<T[]> {
-  const [result] = await connection.query<mysql.RowDataPacket[]>(statement);
+  const [result] = await connection.query<mysql.RowDataPacket[]>(
+    limitedStatement(source, statement),
+  );
   return result as T[];
 }
 
 async function readSchema(
   connection: mysql.Connection,
+  source: SourceConnection,
   mariadb: boolean,
   scope: TableScope,
 ): Promise<SourceListing> {
@@ -88,13 +97,16 @@ async function readSchema(
       ? ""
       : " and locate(lower(?), lower(concat(table_schema, '.', table_name))) > 0";
   const [listed] = await connection.execute<mysql.RowDataPacket[]>(
-    `select table_schema as \`schema\`, table_name as name, table_type as type,
+    limitedStatement(
+      source,
+      `select table_schema as \`schema\`, table_name as name, table_type as type,
             nullif(table_comment, '') as comment, table_rows as estimate
        from information_schema.tables
       where table_schema = database()
         and table_type in ('BASE TABLE', 'VIEW', 'SYSTEM VERSIONED')${named}${searched}
       order by table_name
       limit ${String(TABLES_READ)}`,
+    ),
     [
       ...(scope.only ?? []).flatMap((table) => [table.schema, table.name]),
       ...(scope.search === undefined ? [] : [scope.search]),
@@ -104,6 +116,7 @@ async function readSchema(
   if (tables.length === 0) return { tables: [], truncated: false };
   const columns = await rows<ColumnRow>(
     connection,
+    source,
     `select table_name as \`table\`, column_name as name, column_type as type,
             is_nullable as nullable, nullif(column_comment, '') as comment,
             extra as extra, privileges as privileges
@@ -116,6 +129,7 @@ async function readSchema(
   // a foreign key names the table it references.
   const keys = await rows<KeyRow>(
     connection,
+    source,
     `select table_name as \`table\`, constraint_name as \`constraint\`,
             case when constraint_name = 'PRIMARY' then 'PRIMARY KEY'
                  else 'FOREIGN KEY' end as kind,
@@ -132,6 +146,7 @@ async function readSchema(
   // rights also show per column.
   const deletable = await rows<PrivilegeRow>(
     connection,
+    source,
     `select privilege_type as privilege, null as \`table\`
        from information_schema.user_privileges
       where privilege_type = 'DELETE'
@@ -147,6 +162,7 @@ async function readSchema(
   // through TABLE_CONSTRAINTS.
   const checks = await rows<{ table: string; clause: string }>(
     connection,
+    source,
     mariadb
       ? `select table_name as \`table\`, check_clause as clause
            from information_schema.check_constraints

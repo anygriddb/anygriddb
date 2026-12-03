@@ -6,11 +6,13 @@
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
+import { AppError } from "@anygriddb/core";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { createTestDatabase } from "../test-database.js";
 import { SourcePools } from "./pools.js";
+import { settledWithin, startRelay } from "./relay.test-helpers.js";
 import { createSource } from "./sources.js";
 
 const settings = { allows: () => true, allowedHosts: [], allowPlaintext: true };
@@ -22,6 +24,7 @@ describe("source pools", () => {
   let close: (() => Promise<void>) | undefined;
   let pools: SourcePools | undefined;
   let sourceId = "";
+  let actor = "";
   const name = `erp_${randomBytes(4).toString("hex")}`;
 
   beforeAll(async () => {
@@ -33,7 +36,7 @@ describe("source pools", () => {
     const control = await createTestDatabase("pools");
     db = control.db;
     close = control.close;
-    const actor = (
+    actor = (
       await db
         .insertInto("users")
         .values({
@@ -102,4 +105,69 @@ describe("source pools", () => {
       process.off("uncaughtException", uncaught);
     }
   });
+
+  it("frees a read and a write whose server stops answering, at the source's limit", async () => {
+    const url = new URL(inject("adminUrl"));
+    const relay = await startRelay({
+      host: url.hostname,
+      port: Number(url.port),
+    });
+    const limited = new SourcePools({
+      db,
+      key,
+      settings,
+      log: () => undefined,
+    });
+    const codeOf = (outcome: Promise<unknown>) =>
+      settledWithin(
+        outcome.then(
+          () => "ok",
+          (error: unknown) =>
+            error instanceof AppError ? error.code : String(error),
+        ),
+        20_000,
+      );
+    try {
+      const { id } = await createSource({ db, key, settings }, actor, {
+        name: "Frozen ERP",
+        engine: "postgres",
+        host: "127.0.0.1",
+        port: relay.port,
+        database: name,
+        username: "pools_reader",
+        password: "readerpass",
+        tlsCa: null,
+        allowPlaintext: true,
+        connectionLimit: 2,
+        queryTimeoutMs: 1_000,
+        timeZone: "UTC",
+      });
+      const one = { text: "select 1 as one", values: [] };
+      // Both connections open, then nothing comes back on them.
+      const pause = { text: "select pg_sleep(0.3), 1 as one", values: [] };
+      await Promise.all([
+        limited.read(id, (run) => run(pause)),
+        limited.read(id, (run) => run(pause)),
+      ]);
+      relay.freeze();
+      const frozenAt = Date.now();
+      const lost = await Promise.all([
+        codeOf(limited.read(id, (run) => run(one))),
+        codeOf(limited.write(id, (run) => run(one))),
+      ]);
+      expect(lost).toEqual(["source_timeout", "source_timeout"]);
+      expect(Date.now() - frozenAt).toBeLessThan(10_000);
+      relay.thaw();
+      // The connections lost were closed, not given back.
+      expect(
+        await settledWithin(
+          limited.read(id, (run) => run(one)),
+          20_000,
+        ),
+      ).toEqual([{ one: 1 }]);
+    } finally {
+      await relay.close();
+      await limited.close();
+    }
+  }, 60_000);
 });
