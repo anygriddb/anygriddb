@@ -384,12 +384,12 @@ msgid "{0, plural, one {# formula, imported as its value} other {# formulas, imp
 msgstr "{0, plural, one {# formula, imported as its value} other {# formulas, imported as their values}}"
 
 #. placeholder {0}: chip.count
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "{0, plural, one {# grouped condition} other {# grouped conditions}}"
 msgstr "{0, plural, one {# grouped condition} other {# grouped conditions}}"
 
 #. placeholder {0}: hidden.size
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "{0, plural, one {# hidden field} other {# hidden fields}}"
 msgstr "{0, plural, one {# hidden field} other {# hidden fields}}"
 
@@ -855,7 +855,7 @@ msgstr "{field}: {value}"
 msgid "{file}: {0, plural, one {# row found} other {# rows found}}."
 msgstr "{file}: {0, plural, one {# row found} other {# rows found}}."
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "{filterCount, plural, one {# filter} other {# filters}}"
 msgstr "{filterCount, plural, one {# filter} other {# filters}}"
 
@@ -2473,7 +2473,7 @@ msgstr "Actions inside a condition or a loop"
 msgid "Active"
 msgstr "Active"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Active filters"
 msgstr "Active filters"
 
@@ -2529,7 +2529,7 @@ msgid "Add a date field to show the timeline."
 msgstr "Add a date field to show the timeline."
 
 #: components/grid/grid-header.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 #: components/views/view-common.tsx
 msgid "Add a field"
 msgstr "Add a field"
@@ -3189,7 +3189,7 @@ msgstr "An XLSX file holds about a million rows at most: export this view as CSV
 
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "and"
 msgstr "and"
 
@@ -3369,7 +3369,7 @@ msgid "Applications"
 msgstr "Applications"
 
 #: components/grid/number-prompt.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Apply"
 msgstr "Apply"
 
@@ -3553,7 +3553,7 @@ msgstr "Automation you authored failed"
 #: components/admin/account-handoff.tsx
 #: components/admin/permission-labels.ts
 #: components/admin/security-tab.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Automations"
 msgstr "Automations"
 
@@ -3571,7 +3571,7 @@ msgstr "Autonumber"
 
 #: components/dashboards/dashboard-board.tsx
 #: components/fields/field-link-settings.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 #: lib/aggregate-labels.ts
 msgid "Average"
 msgstr "Average"
@@ -3878,7 +3878,7 @@ msgstr "By"
 msgid "By an administrator"
 msgstr "By an administrator"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "By field"
 msgstr "By field"
 
@@ -3886,7 +3886,7 @@ msgstr "By field"
 msgid "By invitation to a base"
 msgstr "By invitation to a base"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "By rules"
 msgstr "By rules"
 
@@ -4172,7 +4172,7 @@ msgstr "Checkbox"
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "checked"
 msgstr "checked"
 
@@ -4284,12 +4284,12 @@ msgid "Circular formula: it depends on itself"
 msgstr "Circular formula: it depends on itself"
 
 #: components/admin/integrations-tab.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Clear"
 msgstr "Clear"
 
 #: components/admin/logs-tab.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Clear filters"
 msgstr "Clear filters"
 
@@ -4466,7 +4466,7 @@ msgstr "Collector address"
 
 #: components/fields/field-meta.tsx
 #: components/fields/field-settings.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Colour"
 msgstr "Colour"
 
@@ -5759,7 +5759,7 @@ msgstr "Edit a cell, or just type in it; a double-click edits too. Esc cancels."
 msgid "Edit automation"
 msgstr "Edit automation"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Edit colour rules"
 msgstr "Edit colour rules"
 
@@ -6313,15 +6313,15 @@ msgstr "Export schema only"
 msgid "Export the review"
 msgstr "Export the review"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Export view as CSV"
 msgstr "Export view as CSV"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Export view to Excel"
 msgstr "Export view to Excel"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Export view to JSON"
 msgstr "Export view to JSON"
 
@@ -6353,7 +6353,7 @@ msgstr "Extend it to the start or end of the row"
 msgid "Extend the selection"
 msgstr "Extend the selection"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Extra tall"
 msgstr "Extra tall"
 
@@ -6427,7 +6427,7 @@ msgstr "field"
 #: components/admin/sources-tab.tsx
 #: components/admin/trails.tsx
 #: components/table/filter-builder.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Field"
 msgstr "Field"
 
@@ -6484,7 +6484,7 @@ msgstr "field_name"
 #: components/admin/trails.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/shell/new-table-dialog.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Fields"
 msgstr "Fields"
 
@@ -6627,7 +6627,7 @@ msgid "Filled: {filled} of {cells}"
 msgstr "Filled: {filled} of {cells}"
 
 #: components/history/earlier.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Filter"
 msgstr "Filter"
 
@@ -7276,7 +7276,7 @@ msgstr "Hide"
 msgid "Hide {0, plural, one {# hidden field} other {# hidden fields}}"
 msgstr "Hide {0, plural, one {# hidden field} other {# hidden fields}}"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Hide all"
 msgstr "Hide all"
 
@@ -7453,7 +7453,7 @@ msgstr "Import {name}"
 
 #: components/shell/sidebar.tsx
 #: components/table/empty-table-hint.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Import a file"
 msgstr "Import a file"
 
@@ -8807,7 +8807,7 @@ msgstr "MCP (AI)"
 
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Me"
 msgstr "Me"
 
@@ -8958,7 +8958,7 @@ msgstr "Month"
 
 #: components/admin/account-page.tsx
 #: components/record/record-panel.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "More actions"
 msgstr "More actions"
 
@@ -9844,7 +9844,7 @@ msgstr "Node.js, up for"
 #: components/dashboards/dashboard-board.tsx
 #: components/fields/field-settings.tsx
 #: components/grid/grid-footer.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 #: components/views/view-common.tsx
 msgid "None"
 msgstr "None"
@@ -10425,7 +10425,7 @@ msgstr "Options an import adds to a field"
 
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "or"
 msgstr "or"
 
@@ -10446,7 +10446,7 @@ msgid "Orange"
 msgstr "Orange"
 
 #: components/dashboards/dashboard-board.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Order"
 msgstr "Order"
 
@@ -10886,7 +10886,7 @@ msgstr "Primary field"
 msgid "Print the row"
 msgstr "Print the row"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Print the view"
 msgstr "Print the view"
 
@@ -11392,7 +11392,7 @@ msgstr "Reload the page"
 #: components/settings/base-settings.tsx
 #: components/settings/notification-preferences.tsx
 #: components/table/automations-dialog.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Remove"
 msgstr "Remove"
 
@@ -11450,7 +11450,7 @@ msgstr "Remove administration"
 msgid "Remove condition"
 msgstr "Remove condition"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Remove filter"
 msgstr "Remove filter"
 
@@ -12104,7 +12104,7 @@ msgstr "Row counts are the database's estimates: a table gets one once it has be
 msgid "Row details"
 msgstr "Row details"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Row height"
 msgstr "Row height"
 
@@ -12135,7 +12135,7 @@ msgid "Row title"
 msgstr "Row title"
 
 #: components/table/row-trash-dialog.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Row trash"
 msgstr "Row trash"
 
@@ -12370,7 +12370,7 @@ msgstr "Save and verify"
 msgid "Save changes"
 msgstr "Save changes"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Save failed"
 msgstr "Save failed"
 
@@ -12417,7 +12417,7 @@ msgstr "Save the name and the note"
 msgid "Saved"
 msgstr "Saved"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Saved at {time}"
 msgstr "Saved at {time}"
 
@@ -12446,7 +12446,7 @@ msgid "Saved. Restart the process before traces use this endpoint."
 msgstr "Saved. Restart the process before traces use this endpoint."
 
 #: components/grid/grid-cell.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Saving…"
 msgstr "Saving…"
 
@@ -13027,7 +13027,7 @@ msgctxt "keyboard key"
 msgid "Shift"
 msgstr "Shift"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Short"
 msgstr "Short"
 
@@ -13048,7 +13048,7 @@ msgstr "Show {0, plural, one {# hidden field} other {# hidden fields}}"
 msgid "Show {field} on a condition"
 msgstr "Show {field} on a condition"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Show all"
 msgstr "Show all"
 
@@ -13667,7 +13667,7 @@ msgid "Status change refused"
 msgstr "Status change refused"
 
 #: components/table/circuit-editor.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-actions.tsx
 msgid "Status circuit"
 msgstr "Status circuit"
 
@@ -14027,7 +14027,7 @@ msgstr "Take the steps of a table's circuit that name this role, or the role of 
 msgid "Taken away since the review began"
 msgstr "Taken away since the review began"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Tall"
 msgstr "Tall"
 
@@ -14057,7 +14057,7 @@ msgstr "Tell administrators"
 msgid "Tell me about"
 msgstr "Tell me about"
 
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "Temporarily disable filters"
 msgstr "Temporarily disable filters"
 
@@ -16345,7 +16345,7 @@ msgstr "Unchanged"
 #: components/fields/cell-value.tsx
 #: components/table/filter-builder.tsx
 #: components/table/view-print.tsx
-#: components/table/view-toolbar.tsx
+#: components/table/view-tools.tsx
 msgid "unchecked"
 msgstr "unchecked"
 

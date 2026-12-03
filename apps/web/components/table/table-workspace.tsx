@@ -455,8 +455,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         ) : null}
         <ViewToolbar
           config={config}
-          columns={visible}
-          allColumns={ordered}
+          columns={ordered}
           people={people}
           search={search}
           onSearch={setSearch}
