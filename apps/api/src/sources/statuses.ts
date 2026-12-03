@@ -625,7 +625,8 @@ async function assertOtherHand(db: Database, input: StepInput): Promise<void> {
     .where("tableId", "=", input.table.id)
     .where("rowId", "=", input.rowId)
     .where("userId", "is not", null)
-    .where("action", "not in", ["changed", "restored", "resealed"])
+    // A check's findings, and a circuit's change, are no one's step.
+    .where("action", "not in", ["changed", "restored", "resealed", "remapped"])
     .orderBy("at", "desc")
     .orderBy("id", "desc")
     .executeTakeFirst();

@@ -3666,8 +3666,11 @@ describe("conformance of formulas across engines", () => {
           step("reopen", "approved", "draft"),
         ],
       };
-      /** Saves the circuit without a state, its rows moved where told. */
-      const save = (without = "", remap: Record<string, string> = {}) =>
+      /** Saves a circuit, its rows moved where told. */
+      const saveAs = (
+        shape: CircuitDefinition,
+        remap: Record<string, string> = {},
+      ) =>
         codeOf(
           saveTableCircuit(db, {
             userId: actorId,
@@ -3675,15 +3678,21 @@ describe("conformance of formulas across engines", () => {
             physicalName: table.physicalName,
             storage: "external",
             keyed: true,
-            circuit: {
-              ...circuit,
-              states: circuit.states.filter((item) => item.key !== without),
-              steps: circuit.steps.filter(
-                (item) => item.from !== without && item.to !== without,
-              ),
-            },
+            circuit: shape,
             remap,
           }),
+        );
+      /** Saves the circuit without a state, its rows moved where told. */
+      const save = (without = "", remap: Record<string, string> = {}) =>
+        saveAs(
+          {
+            ...circuit,
+            states: circuit.states.filter((item) => item.key !== without),
+            steps: circuit.steps.filter(
+              (item) => item.from !== without && item.to !== without,
+            ),
+          },
+          remap,
         );
       expect(await save(), engine).toBe("ok");
       const services = { db, bus: recordingBus().bus, log: () => undefined };
@@ -3802,6 +3811,29 @@ describe("conformance of formulas across engines", () => {
         (await entry())?.status,
         await write({ [field("amount")]: 2 }),
       );
+      // A move by the circuit is no one's step: the reviewer sent the row,
+      // the owner moved it to a check of its own, and may then take the
+      // step that asks two people.
+      trace.push(await save(), await take("1", "send", reviewer));
+      trace.push(
+        await saveAs(
+          {
+            ...circuit,
+            states: circuit.states.map((item) =>
+              item.key === "review" ? { ...item, key: "check" } : item,
+            ),
+            steps: circuit.steps.map((item) =>
+              item.key === "send"
+                ? { ...item, to: "check" }
+                : item.key === "approve"
+                  ? { ...item, from: "check" }
+                  : item,
+            ),
+          },
+          { review: "check" },
+        ),
+        await take("1", "approve", actorId, "Checked again"),
+      );
       const events = await db
         .selectFrom("externalStatusEvents")
         .select(["action", "userId", "fingerprint", "reason", "detail"])
@@ -3850,12 +3882,22 @@ describe("conformance of formulas across engines", () => {
         "ok",
         "draft",
         "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
         [
           ["transition", "actor", null, null, "review"],
           ["transition", "reviewer", true, "Checked", "approved"],
           ["changed", "check", null, null, null],
           ["transition", "actor", true, null, "draft"],
           ["transition", "actor", null, null, "review"],
+          // Moved by the circuit saved without its state, on its trail too.
+          ["remapped", "actor", null, null, "draft"],
+          ["transition", "reviewer", null, null, "review"],
+          ["remapped", "actor", null, null, "check"],
+          // Sealed again, over the values the row holds now.
+          ["transition", "actor", false, "Checked again", "approved"],
         ],
       ]);
     },
