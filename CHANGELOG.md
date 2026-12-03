@@ -53,6 +53,13 @@ first.
   limit frees its request, and its connection is closed. On MariaDB, a
   statement past the source's limit now says it ran out of time (it said
   the query failed).
+- A circuit saved without a state its client's rows were in moved them
+  to another without a word on their own trail: a client row's history
+  showed its last step, then another state. Each row moved is now on its
+  trail, "moved the row to another state when the table's circuit
+  changed", with who saved the circuit (migration 0176), as a row of
+  AnyGridDB's is on the change trail. It counts as no one's step where a
+  step asks two people.
 - A change of someone's attributes was told to a base's owners only where
   a row rule names them (ADR 0143): a rule that gives a field on the rows
   where an attribute matches (ADR 0145), "Diagnosis on the reader's ward's

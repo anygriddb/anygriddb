@@ -550,6 +550,7 @@ const ACTION_LABELS: Record<string, MessageDescriptor> = {
   changed: msg`found a change made outside AnyGridDB`,
   restored: msg`found the sealed values back`,
   resealed: msg`renewed the seal after an update, the values unchanged`,
+  remapped: msg`moved the row to another state when the table's circuit changed`,
 };
 
 const MOVED = msg`moved the row`;
