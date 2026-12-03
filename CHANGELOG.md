@@ -42,6 +42,17 @@ first.
 
 ### Fixed
 
+- A MySQL or MariaDB table a DBA held (`ALTER TABLE`, `LOCK TABLES`) kept
+  a write waiting until the lock went, and every request behind it waited
+  for a connection with no end. A server, or a network, that stopped
+  answering without closing anything held a read or a write on
+  PostgreSQL, MySQL or MariaDB for ever. A lock on a table's definition is
+  now waited for as long as one on a row (the source's limit, 10 s at
+  most); a request waits 10 s at most for a free connection, as on SQL
+  Server and Oracle; a statement left unanswered 5 s past the source's
+  limit frees its request, and its connection is closed. On MariaDB, a
+  statement past the source's limit now says it ran out of time (it said
+  the query failed).
 - A change of someone's attributes was told to a base's owners only where
   a row rule names them (ADR 0143): a rule that gives a field on the rows
   where an attribute matches (ADR 0145), "Diagnosis on the reader's ward's

@@ -6,6 +6,7 @@
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import dns from "node:dns";
+import mysql from "mysql2/promise";
 import { AppError, describeColumns } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import {
@@ -23,9 +24,10 @@ import { createTestDatabase } from "../test-database.js";
 import { exposeTables } from "./expose.js";
 import { exerciseHostedBase } from "./host-table.test-helpers.js";
 import { startStandIn } from "./mysql-stand-in.test-helpers.js";
-import { isAdministrator } from "./mysql.js";
+import { isAdministrator, mysqlTls } from "./mysql.js";
 import { introspectMysql } from "./mysql-schema.js";
 import { setSourcePools, SourcePools, toPositional } from "./pools.js";
+import { settledWithin, startRelay } from "./relay.test-helpers.js";
 import { checkConnection, createSource } from "./sources.js";
 import type { SourceConnection, SourceSettings } from "./types.js";
 
@@ -638,6 +640,106 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
       },
     });
   });
+
+  it("stops at the source's limit what a lock holds, and what its server leaves unanswered", async () => {
+    const deps = { db, key, settings };
+    const relay = await startRelay({ host: "localhost", port });
+    const limited = new SourcePools({
+      db,
+      key,
+      settings,
+      log: () => undefined,
+    });
+    // A DBA's session that holds the table, as an ALTER TABLE does.
+    const dba = await mysql.createConnection({
+      host: "localhost",
+      port,
+      user: "root",
+      password: "rootpass",
+      database: "erp",
+      ssl: mysqlTls(certificate),
+    });
+    const codeOf = (outcome: Promise<unknown>) =>
+      settledWithin(
+        outcome.then(
+          () => "ok",
+          (error: unknown) =>
+            error instanceof AppError ? error.code : String(error),
+        ),
+        20_000,
+      );
+    try {
+      const sourceOf = async (name: string, patch: Partial<SourceConnection>) =>
+        (
+          await createSource(deps, admin, {
+            name: `${name} ${flavor.engine}`,
+            ...connection({ queryTimeoutMs: 1_000, ...patch }),
+            connectionLimit: 2,
+            timeZone: "UTC",
+          })
+        ).id;
+      const locked = await sourceOf("Locked", {});
+      const one = { text: "select 'yes' as answer", values: [] };
+      await dba.query("lock tables invoices write");
+      const lockedAt = Date.now();
+      const read = await codeOf(
+        limited.read(locked, (run) =>
+          run({ text: "select id from invoices", values: [] }),
+        ),
+      );
+      const write = await codeOf(
+        limited.write(locked, (run) =>
+          run({
+            text: "update invoices set status = 'sent' where id = 1001",
+            values: [],
+          }),
+        ),
+      );
+      expect(read).toBe("source_timeout");
+      // MariaDB's time limit and its lock wait end in the same second:
+      // either says the write could not wait.
+      expect(["source_row_busy", "source_timeout"]).toContain(write);
+      // Each at the lock's own limit, well before an answer is given up.
+      expect(Date.now() - lockedAt).toBeLessThan(5_000);
+      await dba.query("unlock tables");
+      expect(await limited.read(locked, (run) => run(one))).toEqual([
+        { answer: "yes" },
+      ]);
+
+      // A server that stops answering, its connections left open: both
+      // connections are open, then nothing comes back.
+      const frozen = await sourceOf("Frozen", {
+        host: "127.0.0.1",
+        port: relay.port,
+      });
+      const pause = { text: "select sleep(0.3) as one", values: [] };
+      await Promise.all([
+        limited.read(frozen, (run) => run(pause)),
+        limited.read(frozen, (run) => run(pause)),
+      ]);
+      relay.freeze();
+      const frozenAt = Date.now();
+      const lost = await Promise.all([
+        codeOf(limited.read(frozen, (run) => run(one))),
+        codeOf(limited.write(frozen, (run) => run(one))),
+      ]);
+      expect(lost).toEqual(["source_timeout", "source_timeout"]);
+      expect(Date.now() - frozenAt).toBeLessThan(10_000);
+      relay.thaw();
+      // The connections lost were closed, not given back.
+      expect(
+        await settledWithin(
+          limited.read(frozen, (run) => run(one)),
+          20_000,
+        ),
+      ).toEqual([{ answer: "yes" }]);
+    } finally {
+      await dba.query("unlock tables").catch(() => undefined);
+      await dba.end();
+      await relay.close();
+      await limited.close();
+    }
+  }, 120_000);
 });
 
 describe("placeholders for MySQL", () => {
