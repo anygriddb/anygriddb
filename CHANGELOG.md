@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- An Oracle table keyed by several columns, one a `DATE` or a
+  `TIMESTAMP`, refused every write to a row (`ORA-01861`), and a synced
+  copy of it stopped after its first page: the row's id holds the day as
+  JSON writes it, which the session's format did not read. It is read
+  either way.
+
 ## 0.19.0 - 2026-12-03
 
 **Before upgrading, if `DATABASE_URL` is a pooler's address in transaction
