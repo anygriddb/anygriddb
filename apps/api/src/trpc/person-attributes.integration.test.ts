@@ -72,6 +72,31 @@ describe("a person's attributes in a row rule", () => {
       userId: ids[who],
       values: { ward: values },
     });
+  /** An account made an owner of a base, to read what it is told. */
+  const ownerOf = async (base: string, name: string) => {
+    const { id } = await db
+      .insertInto("users")
+      .values({ email: `${name}-${suffix}@example.org`, displayName: name })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await setMemberRole(db, ids.admin, {
+      baseId: base,
+      userId: id,
+      role: "owner",
+    });
+    return id;
+  };
+  /** The roles and values an owner was told of, oldest first. */
+  const toldTo = async (userId: string) =>
+    (
+      await db
+        .selectFrom("notifications")
+        .select("data")
+        .where("userId", "=", userId)
+        .where("kind", "=", "role_given")
+        .orderBy("createdAt")
+        .execute()
+    ).map((notice) => notice.data);
 
   beforeAll(async () => {
     const created = await createTestDatabase("person_attributes");
@@ -249,24 +274,8 @@ describe("a person's attributes in a row rule", () => {
   });
 
   it("tells the base's owners of values a rule reads, and asks an administrator's own a reason", async () => {
-    const olga = (
-      await db
-        .insertInto("users")
-        .values({ email: `olga-${suffix}@example.org`, displayName: "Olga" })
-        .returning("id")
-        .executeTakeFirstOrThrow()
-    ).id;
-    await setMemberRole(db, ids.admin, { baseId, userId: olga, role: "owner" });
-    const told = async () =>
-      (
-        await db
-          .selectFrom("notifications")
-          .select("data")
-          .where("userId", "=", olga)
-          .where("kind", "=", "role_given")
-          .orderBy("createdAt")
-          .execute()
-      ).map((notice) => notice.data);
+    const olga = await ownerOf(baseId, "olga");
+    const told = () => toldTo(olga);
     // Nate moved to ward 3: his ward is read by the nurses' rule.
     await setWard("nate", ["3"]);
     expect(await told()).toEqual([
@@ -302,6 +311,38 @@ describe("a person's attributes in a row rule", () => {
       values: { ward: ["3"] },
     });
     expect(await told()).toHaveLength(2);
+  });
+
+  it("tells the owners of values a field's rows read, though its rule keeps every row", async () => {
+    const clinic = (await insertBase(db, ids.admin, { name: "Clinic" })).id;
+    const notes = (
+      await insertTable(db, ids.admin, {
+        baseId: clinic,
+        name: "Notes",
+        columns: [
+          { name: "ward", label: "Ward", fieldType: "text" },
+          { name: "diagnosis", label: "Diagnosis", fieldType: "text" },
+        ],
+      })
+    ).id;
+    const oscar = await ownerOf(clinic, "oscar");
+    const own = await asPerson("admin");
+    await own.catalog.setTableRole({ tableId: notes, groupId, role: "viewer" });
+    // Every note, the diagnosis on the reader's ward's alone (ADR 0145).
+    await own.catalog.setTableAcl({
+      tableId: notes,
+      groupId,
+      rowFilter: null,
+      columns: [{ column: "diagnosis", access: "read", rows: byWard }],
+    });
+    await setWard("nate", ["4"]);
+    expect(await toldTo(oscar)).toEqual([
+      expect.objectContaining({
+        baseId: clinic,
+        name: "nate",
+        attributes: "Ward",
+      }),
+    ]);
   });
 
   it("keeps no row once the catalogue loses the attribute", async () => {
