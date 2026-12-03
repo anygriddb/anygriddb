@@ -42,6 +42,11 @@ first.
 
 ### Fixed
 
+- A change of someone's attributes was told to a base's owners only where
+  a row rule names them (ADR 0143): a rule that gives a field on the rows
+  where an attribute matches (ADR 0145), "Diagnosis on the reader's ward's
+  rows", let a change of ward open a field to them with no owner told. It
+  is now told there too, as a role given is.
 - A restore point, a base's export and a base's copy read the base a
   statement at a time: a write made meanwhile was in some of their reads
   and not in others, and a link could name a row the snapshot did not
