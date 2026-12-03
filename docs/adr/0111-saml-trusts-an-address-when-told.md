@@ -36,4 +36,8 @@ factor is left to the provider.
 
 With a provider that sends transient or address NameIDs, nobody who has an
 account signs in until the administrator turns it on. An administrator locked
-out that way sets `SAML_TRUST_ADDRESSES`, or uses the recovery command.
+out that way uses the recovery command, which gives an administrator a
+password (ADR 0082, `--create`), and turns it on in Administration.
+`SAML_TRUST_ADDRESSES` turns it on only for a provider the environment names
+whole (`SAML_*`): beside one saved in Administration it is half a setting, and
+changes nothing (ADR 0083).

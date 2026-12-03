@@ -20,9 +20,12 @@ break-glass path for administrators.
   Test button runs the same checks without writing. A successful save
   does not replace a real person signing in through the provider.
 - **SSO-only.** An instance setting `ssoOnly` (default false) refuses
-  password sign-up, password sign-in, and self-service password reset for
-  non-administrators. Administrators keep a password so the instance is
-  not locked out if the provider fails. Turning `ssoOnly` on requires
+  password sign-up and password sign-in for non-administrators, and
+  self-service password reset for everyone: offered to administrators
+  alone, it would say which addresses administer the instance. An
+  administrator who forgot theirs is given a link by another, or by the
+  recovery command (ADR 0082). Administrators keep a password so the
+  instance is not locked out if the provider fails. Turning `ssoOnly` on requires
   OIDC or SAML to already be ready (`sso_required` otherwise).
 - **SCIM unchanged.** Provisioned accounts still have no password and
   sign in through SSO.

@@ -300,6 +300,7 @@ async function refuseLocked(
   ctx: Context,
   account: LockedAccount,
   method: AuthMethod,
+  answer: "account_locked" | "password_sign_in_disabled",
 ): Promise<void> {
   const lock = await currentLock(
     ctx.db,
@@ -308,7 +309,7 @@ async function refuseLocked(
   );
   if (lock.locked) {
     await signInFailed(ctx, method, account.id, "account_locked");
-    throw new AppError("account_locked");
+    throw new AppError(answer);
   }
 }
 
@@ -694,7 +695,18 @@ export const authRouter = t.router({
         );
         throw new AppError("password_sign_in_disabled");
       }
-      if (user) await refuseLocked(ctx, user, "password");
+      // Under single sign-on only, the lock answers as every address does
+      // (ADR 0114): only an administrator's password is still asked, so a
+      // lock would tell which addresses administer the instance. The trail
+      // keeps that it was the lock.
+      if (user) {
+        await refuseLocked(
+          ctx,
+          user,
+          "password",
+          settings.ssoOnly ? "password_sign_in_disabled" : "account_locked",
+        );
+      }
       // An address with no account locks as an account does, so that the
       // lock tells nothing of whether it has one. The trail keeps what
       // happened: a sign-in that failed on an address nobody has.

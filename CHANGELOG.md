@@ -54,6 +54,12 @@ first.
 
 ### Fixed
 
+- Under single sign-on only, a password sign-in on a locked
+  administrator's address answered that the account was locked, while
+  every other address answered that password sign-in was off: a few
+  wrong passwords told which addresses administer the instance. A lock
+  now answers as every address does there; the sign-in trail still says
+  it was the lock (ADR 0114).
 - The sign-in events sent to the HTTPS collector or to syslog were lost
   when the collector was away for more than a few seconds: each was a
   task of its own, given up after three or five tries, and nothing said
