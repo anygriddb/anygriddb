@@ -59,7 +59,7 @@ export const TRAIL_NAMES = [
   "client_write_step",
   "client_step",
 ] as const;
-export type TrailName = (typeof TRAIL_NAMES)[number];
+type TrailName = (typeof TRAIL_NAMES)[number];
 
 /** One event as a collector gets it. */
 export type TrailEntry = {
@@ -346,7 +346,7 @@ export async function indexesValid(
 }
 
 /** Whether every index the batches are read by exists and can be used. */
-export function trailOrderIndexed(db: Database): Promise<boolean> {
+function trailOrderIndexed(db: Database): Promise<boolean> {
   return indexesValid(db, Object.keys(TRAIL_INDEXES));
 }
 

@@ -33,7 +33,7 @@ export async function saveTotpSecret(
     .execute();
 }
 
-export async function readTotpRow(db: Database, userId: string) {
+async function readTotpRow(db: Database, userId: string) {
   const row = await db
     .selectFrom("totpSecrets")
     .selectAll()

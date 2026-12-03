@@ -20,7 +20,7 @@ import {
 import { sendSignInToSyslog, syslogNamed } from "./syslog.js";
 import { indexesValid, nextHorizon, snapshotOf } from "./trail-shipping.js";
 
-export const FEED_COLLECTORS = ["siem", "syslog"] as const;
+const FEED_COLLECTORS = ["siem", "syslog"] as const;
 export type FeedCollector = (typeof FEED_COLLECTORS)[number];
 
 /** The index the collectors read the trail by (migration 0178). */
