@@ -17,7 +17,7 @@ import { createWriteStream, type WriteStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { AppError, compareCodeUnits, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { sql } from "kysely";
+import { type SelectQueryBuilder, sql } from "kysely";
 import { z } from "zod";
 import { ERASED_USER_ID } from "./erasure.js";
 import { liveBase, liveTable } from "./live.js";
@@ -283,11 +283,30 @@ const LISTS = [
 type ListKey = (typeof LISTS)[number];
 export type AccountDataCounts = Record<ListKey, number>;
 
-/** The lines newest first, after the last one a page read. */
-function olderThan(at: string, id: string, after: After) {
-  return after === null
-    ? sql<boolean>`true`
-    : sql<boolean>`(${sql.ref(at)}, ${sql.ref(id)}) < (${after.at}, ${after.id})`;
+/** Whether either column names the account. */
+function eitherIs(userId: string, first: string, second: string) {
+  return sql<boolean>`(${sql.ref(first)} = ${userId} or ${sql.ref(second)} = ${userId})`;
+}
+
+/** An attribution `b` given to the account, or to a group it is in. */
+function heldBy(userId: string) {
+  return sql<boolean>`(${sql.ref("b.userId")} = ${userId} or ${sql.ref("b.groupId")} in (select ${sql.ref("groupId")} from ${sql.table("groupMembers")} where ${sql.ref("userId")} = ${userId}))`;
+}
+
+/** A page of a list: its lines newest first, after the last one read. */
+function pageAfter(at: string, id: string, after: After, limit: number) {
+  return <DB, TB extends keyof DB, O>(
+    query: SelectQueryBuilder<DB, TB, O>,
+  ): SelectQueryBuilder<DB, TB, O> =>
+    query
+      .where(
+        after === null
+          ? sql<boolean>`true`
+          : sql<boolean>`(${sql.ref(at)}, ${sql.ref(id)}) < (${after.at}, ${after.id})`,
+      )
+      .orderBy(sql.ref(at), "desc")
+      .orderBy(sql.ref(id), "desc")
+      .limit(limit);
 }
 
 /** How each long list of an account's file reads a page of it. */
@@ -309,13 +328,8 @@ function listReaders(
           "userId",
           "actorId",
         ])
-        .where((eb) =>
-          eb.or([eb("userId", "=", userId), eb("actorId", "=", userId)]),
-        )
-        .where(olderThan("occurredAt", "id", after))
-        .orderBy("occurredAt", "desc")
-        .orderBy("id", "desc")
-        .limit(limit)
+        .where(eitherIs(userId, "userId", "actorId"))
+        .$call(pageAfter("occurredAt", "id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.occurredAt,
@@ -347,16 +361,8 @@ function listReaders(
           "c.resolvedAt",
           "c.deletedAt",
         ])
-        .where((eb) =>
-          eb.or([
-            eb("c.authorId", "=", userId),
-            eb("c.resolvedBy", "=", userId),
-          ]),
-        )
-        .where(olderThan("c.createdAt", "c.id", after))
-        .orderBy("c.createdAt", "desc")
-        .orderBy("c.id", "desc")
-        .limit(limit)
+        .where(eitherIs(userId, "c.authorId", "c.resolvedBy"))
+        .$call(pageAfter("c.createdAt", "c.id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.createdAt,
@@ -394,16 +400,8 @@ function listReaders(
           "e.oldValue",
           "e.newValue",
         ])
-        .where((eb) =>
-          eb.or([
-            eb("e.userId", "=", userId),
-            eb("e.impersonatedUserId", "=", userId),
-          ]),
-        )
-        .where(olderThan("e.occurredAt", "e.id", after))
-        .orderBy("e.occurredAt", "desc")
-        .orderBy("e.id", "desc")
-        .limit(limit)
+        .where(eitherIs(userId, "e.userId", "e.impersonatedUserId"))
+        .$call(pageAfter("e.occurredAt", "e.id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.occurredAt,
@@ -436,10 +434,7 @@ function listReaders(
           "s.meaning",
         ])
         .where("s.userId", "=", userId)
-        .where(olderThan("s.signedAt", "s.id", after))
-        .orderBy("s.signedAt", "desc")
-        .orderBy("s.id", "desc")
-        .limit(limit)
+        .$call(pageAfter("s.signedAt", "s.id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.signedAt,
@@ -470,10 +465,7 @@ function listReaders(
           "w.newValue",
         ])
         .where("w.userId", "=", userId)
-        .where(olderThan("w.requestedAt", "w.id", after))
-        .orderBy("w.requestedAt", "desc")
-        .orderBy("w.id", "desc")
-        .limit(limit)
+        .$call(pageAfter("w.requestedAt", "w.id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.requestedAt,
@@ -503,10 +495,7 @@ function listReaders(
           "e.rowId",
         ])
         .where("e.userId", "=", userId)
-        .where(olderThan("e.at", "e.id", after))
-        .orderBy("e.at", "desc")
-        .orderBy("e.id", "desc")
-        .limit(limit)
+        .$call(pageAfter("e.at", "e.id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.at,
@@ -536,10 +525,7 @@ function listReaders(
           "r.rowId",
         ])
         .where("r.triggeredBy", "=", userId)
-        .where(olderThan("r.startedAt", "r.id", after))
-        .orderBy("r.startedAt", "desc")
-        .orderBy("r.id", "desc")
-        .limit(limit)
+        .$call(pageAfter("r.startedAt", "r.id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.startedAt,
@@ -561,10 +547,7 @@ function listReaders(
         .selectFrom("notifications")
         .select(["id", "createdAt", "kind", "readAt", "tableId", "rowId"])
         .where("userId", "=", userId)
-        .where(olderThan("createdAt", "id", after))
-        .orderBy("createdAt", "desc")
-        .orderBy("id", "desc")
-        .limit(limit)
+        .$call(pageAfter("createdAt", "id", after, limit))
         .execute();
       return rows.map((row) => ({
         at: row.createdAt,
@@ -673,9 +656,7 @@ async function readAboutAccount(db: Database, userId: string, most: number) {
         "l.userId",
         "l.answeredBy",
       ])
-      .where((eb) =>
-        eb.or([eb("l.userId", "=", userId), eb("l.answeredBy", "=", userId)]),
-      )
+      .where(eitherIs(userId, "l.userId", "l.answeredBy"))
       .orderBy("r.startedAt", "desc")
       .orderBy("l.place")
       .limit(most)
@@ -847,19 +828,7 @@ export async function writeAccountDataFile(
         "m.name as madeName",
         "g.displayName as viaGroup",
       ])
-      .where((eb) =>
-        eb.or([
-          eb("b.userId", "=", userId),
-          eb(
-            "b.groupId",
-            "in",
-            eb
-              .selectFrom("groupMembers")
-              .select("groupId")
-              .where("userId", "=", userId),
-          ),
-        ]),
-      )
+      .where(heldBy(userId))
       .where("b.scope", "=", "base")
       .where(liveBase("base"))
       .orderBy("base.name", "asc")
@@ -878,19 +847,7 @@ export async function writeAccountDataFile(
         "m.name as madeName",
         "g.displayName as viaGroup",
       ])
-      .where((eb) =>
-        eb.or([
-          eb("b.userId", "=", userId),
-          eb(
-            "b.groupId",
-            "in",
-            eb
-              .selectFrom("groupMembers")
-              .select("groupId")
-              .where("userId", "=", userId),
-          ),
-        ]),
-      )
+      .where(heldBy(userId))
       .where("b.scope", "=", "table")
       .where(liveTable("t"))
       .where(liveBase("base"))
