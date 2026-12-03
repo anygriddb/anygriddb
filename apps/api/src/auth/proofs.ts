@@ -9,6 +9,7 @@
  * sign-in does, which proves every factor the account has.
  */
 import { AppError } from "@anygriddb/core";
+import { actingUserId } from "../data/acting-context.js";
 import { readGateSettings } from "../settings.js";
 import type { Context } from "../trpc/context.js";
 import { verifyPassword } from "./argon2.js";
@@ -17,7 +18,9 @@ import { inTurn } from "./guess-turns.js";
 import { alertLock } from "./lock-alerts.js";
 import { countFailure, lockOf } from "./lockout.js";
 import { sendSecurityNotice } from "./security-mail.js";
-import { proveStepUp } from "./step-up.js";
+import { sessionStartedAt } from "./erase-proof.js";
+import { SESSION_COOKIE } from "./session.js";
+import { proveSignature } from "./signature-proof.js";
 
 /** What a person gives: a password, a code, or both. */
 export type GivenProof = {
@@ -104,10 +107,11 @@ function factorOf(given: GivenProof): "password" | "totp" | null {
 }
 
 /**
- * Whoever signs proves it is them: with their password, or for a step
- * signed `step_up` with their password or second factor. A wrong or
- * missing proof is `invalid_credentials`. A token signs nothing: a
- * signature is its signer's proof.
+ * Whoever signs proves it is them, as `proveSignature` says (ADR 0171). A
+ * wrong or missing proof is `invalid_credentials`, a sign-in too old to
+ * stand for one `fresh_sign_in_required`. A signature is its signer's own
+ * proof: a token signs nothing, nor does an administrator acting as
+ * someone, whose session is theirs (ADR 0091).
  */
 export async function proveSigner(
   ctx: Context,
@@ -116,15 +120,20 @@ export async function proveSigner(
   given: GivenProof,
 ): Promise<void> {
   if (ctx.tokenScope) throw new AppError("signature_in_app");
-  const found = await compareProof(ctx, userId, "signature", given, () =>
-    signature === "step_up"
-      ? proveStepUp(ctx.db, ctx.env.AUTH_ENCRYPTION_KEY, {
-          userId,
-          startedAt: null,
-          proof: given,
-        })
-      : ownPassword(ctx, userId, given.password),
+  if (actingUserId()) throw new AppError("acting_signs_nothing");
+  const startedAt = await sessionStartedAt(
+    ctx.db,
+    ctx.req.cookies[SESSION_COOKIE],
   );
+  const found = await compareProof(ctx, userId, "signature", given, () =>
+    proveSignature(ctx.db, ctx.env.AUTH_ENCRYPTION_KEY, {
+      userId,
+      signature,
+      startedAt,
+      proof: given,
+    }),
+  );
+  if (found === "stale") throw new AppError("fresh_sign_in_required");
   if (found !== "ok") throw new AppError("invalid_credentials");
 }
 

@@ -11,12 +11,15 @@ import { createTestDatabase } from "../test-database.js";
 import {
   enrollTotp,
   errorCode,
+  joinBase,
   nextTotp,
   plainBrowsers,
   type TestBrowser,
 } from "../trpc/caller.test-helpers.js";
 import { MFA_COOKIE } from "./challenge.js";
 import { MAX_WAITING_GUESSES } from "./guess-turns.js";
+import { createSession, SESSION_COOKIE } from "./session.js";
+import { FRESH_SIGNATURE_SIGN_IN_MS } from "./signature-proof.js";
 
 const PASSWORD = "correct horse battery staple";
 const WRONG = "not the password at all";
@@ -180,6 +183,83 @@ describe("proofs of a signed-in person", () => {
         call.rows.transition({ tableId, rowId, transitionKey: "submit" }),
       ),
     ).toBe("ok");
+  });
+
+  it("lets an account with no password sign with its recent sign-in, and nobody acting as it", async () => {
+    // An account with a passkey and no password: nothing to type.
+    const { id: erinId } = await db
+      .insertInto("users")
+      .values({
+        email: `erin-${randomBytes(4).toString("hex")}@example.org`,
+        displayName: "Erin",
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const { baseId } = await db
+      .selectFrom("dataTables")
+      .select("baseId")
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("webauthnCredentials")
+      .values({
+        userId: erinId,
+        credentialId: randomBytes(16).toString("base64url"),
+        publicKey: randomBytes(32),
+      })
+      .execute();
+    await joinBase(db, { baseId, userId: erinId, role: "owner" });
+    const erin = browser();
+    erin.jar[SESSION_COOKIE] = (await createSession(db, erinId)).token;
+    const signedInAgo = (ms: number) =>
+      db
+        .updateTable("sessions")
+        .set({ createdAt: new Date(Date.now() - ms) })
+        .where("userId", "=", erinId)
+        .execute();
+    const sign = (who: TestBrowser, rowId: string, password?: string) =>
+      errorCode(
+        who.call().rows.transition({
+          tableId,
+          rowId,
+          transitionKey: "sign",
+          meaning: "Approved",
+          ...(password ? { password } : {}),
+        }),
+      );
+    const answers: Record<string, string> = {};
+    for (const signature of ["password", "step_up"] as const) {
+      await asks(signature);
+      const rowId = await lockedRow();
+      await signedInAgo(FRESH_SIGNATURE_SIGN_IN_MS + 60_000);
+      answers[`${signature}, signed in long ago`] = await sign(erin, rowId);
+      await signedInAgo(0);
+      answers[`${signature}, signed in now`] = await sign(erin, rowId);
+    }
+    // An administrator acting as them signs nothing, not even with their
+    // own password: the step is the person's, by the person's roles.
+    const rowId = await lockedRow();
+    await person.call().admin.stepUp({ password: PASSWORD });
+    await person
+      .call()
+      .admin.startActing({ userId: erinId, reason: "Support" });
+    answers["acting as them"] = await sign(person, rowId, PASSWORD);
+    await person.call().admin.stopActing();
+    const signed = await db
+      .selectFrom("rowSignatures")
+      .select("meaning")
+      .where("userId", "=", erinId)
+      .execute();
+    expect({ answers, signed: signed.length }).toEqual({
+      answers: {
+        "password, signed in long ago": "fresh_sign_in_required",
+        "password, signed in now": "ok",
+        "step_up, signed in long ago": "fresh_sign_in_required",
+        "step_up, signed in now": "ok",
+        "acting as them": "acting_signs_nothing",
+      },
+      signed: 2,
+    });
   });
 
   it("counts nothing for a proof left out", async () => {

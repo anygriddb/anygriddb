@@ -2070,8 +2070,16 @@ msgid "A sign-in recent enough to erase an account"
 msgstr "A sign-in recent enough to erase an account"
 
 #: components/admin/limits-tab.tsx
+msgid "A sign-in recent enough to sign without a password"
+msgstr "A sign-in recent enough to sign without a password"
+
+#: components/admin/limits-tab.tsx
 msgid "A sign-up's link"
 msgstr "A sign-up's link"
+
+#: lib/errors.ts
+msgid "A signature is its signer's own: the person signs it themselves"
+msgstr "A signature is its signer's own: the person signs it themselves"
 
 #: components/shell/new-table-dialog.tsx
 msgid "A single Name field."
@@ -4392,6 +4400,10 @@ msgstr "Code by email"
 #: components/settings/account-settings.tsx
 msgid "Code from your authenticator app, or a backup code"
 msgstr "Code from your authenticator app, or a backup code"
+
+#: components/record/take-step.tsx
+msgid "Code of your authenticator"
+msgstr "Code of your authenticator"
 
 #: components/auth/auth-page.tsx
 #: components/settings/second-factor.tsx
@@ -17381,12 +17393,20 @@ msgid "Your sign-in is the proof here: sign out, sign in again, and delete withi
 msgstr "Your sign-in is the proof here: sign out, sign in again, and delete within ten minutes."
 
 #: components/record/take-step.tsx
+msgid "Your signature commits you: enter a code of your authenticator."
+msgstr "Your signature commits you: enter a code of your authenticator."
+
+#: components/record/take-step.tsx
 msgid "Your signature commits you: enter your password again, or a code of your authenticator."
 msgstr "Your signature commits you: enter your password again, or a code of your authenticator."
 
 #: components/record/take-step.tsx
 msgid "Your signature commits you: enter your password again."
 msgstr "Your signature commits you: enter your password again."
+
+#: components/record/take-step.tsx
+msgid "Your signature commits you: your sign-in is its proof, when it is less than ten minutes old. Otherwise sign out, sign in again, and sign."
+msgstr "Your signature commits you: your sign-in is its proof, when it is less than ten minutes old. Otherwise sign out, sign in again, and sign."
 
 #: components/auth/auth-frame.tsx
 msgid "Your SQL tables, read and written like a page of a notebook."

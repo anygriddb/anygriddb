@@ -12,11 +12,13 @@ import { useLingui } from "@lingui/react/macro";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import { reasonOf, useErrorText } from "../../lib/errors";
+import { useSession } from "../../lib/session";
 import { trpc } from "../../lib/trpc";
 import type { RowItem } from "../../lib/types";
 import { PromptDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { useTable } from "../table/table-context";
 import { circuitWord } from "./circuit-labels";
+import { signatureAsks, type SignatureAsks } from "./signature-asks";
 
 /** A step to take: of which row, along which circuit, which one. */
 type Step = {
@@ -204,19 +206,27 @@ function SignDialog(props: {
   onConfirm: (signed: Signed) => Promise<void>;
 }) {
   const { t, i18n } = useLingui();
+  const account = useSession().data;
+  const asks = signatureAsks(
+    account ?? { hasPassword: true, mfaMethods: [] },
+    props.transition.signature === "step_up" ? "step_up" : "password",
+  );
+  const description: Record<SignatureAsks, string> = {
+    password: t`Your signature commits you: enter your password again.`,
+    password_or_code: t`Your signature commits you: enter your password again, or a code of your authenticator.`,
+    code: t`Your signature commits you: enter a code of your authenticator.`,
+    sign_in: t`Your signature commits you: your sign-in is its proof, when it is less than ten minutes old. Otherwise sign out, sign in again, and sign.`,
+  };
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent
         title={circuitWord(i18n, "transition", props.transition)}
-        description={
-          props.transition.signature === "step_up"
-            ? t`Your signature commits you: enter your password again, or a code of your authenticator.`
-            : t`Your signature commits you: enter your password again.`
-        }
+        description={description[asks]}
       >
         {props.open ? (
           <SignForm
             transition={props.transition}
+            asks={asks}
             onOpenChange={props.onOpenChange}
             onConfirm={props.onConfirm}
           />
@@ -228,6 +238,7 @@ function SignDialog(props: {
 
 function SignForm(props: {
   transition: StatusTransition;
+  asks: SignatureAsks;
   onOpenChange: (open: boolean) => void;
   onConfirm: (signed: Signed) => Promise<void>;
 }) {
@@ -239,9 +250,14 @@ function SignForm(props: {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const refusal = useRefusal();
-  const byCode = props.transition.signature === "step_up";
+  const byPassword =
+    props.asks === "password" || props.asks === "password_or_code";
+  const byCode = props.asks === "password_or_code" || props.asks === "code";
   const asksReason = props.transition.requireReason;
-  const proved = password.length >= 12 || (byCode && code.trim().length >= 6);
+  const typed =
+    (byPassword && password.length >= 12) ||
+    (byCode && code.trim().length >= 6);
+  const proved = props.asks === "sign_in" || typed;
   const ready =
     meaning.trim() !== "" && proved && (!asksReason || reason.trim() !== "");
   async function submit(event: SubmitEvent) {
@@ -252,7 +268,11 @@ function SignForm(props: {
     const signed: Signed = {
       meaning: meaning.trim(),
       ...(asksReason ? { reason: reason.trim() } : {}),
-      ...(password.length >= 12 ? { password } : { factorCode: code.trim() }),
+      ...(props.asks === "sign_in"
+        ? {}
+        : byPassword && password.length >= 12
+          ? { password }
+          : { factorCode: code.trim() }),
     };
     try {
       await props.onConfirm(signed);
@@ -290,17 +310,25 @@ function SignForm(props: {
           />
         </>
       ) : null}
-      <Label htmlFor="sign-password">{t`Password`}</Label>
-      <Input
-        id="sign-password"
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
+      {byPassword ? (
+        <>
+          <Label htmlFor="sign-password">{t`Password`}</Label>
+          <Input
+            id="sign-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </>
+      ) : null}
       {byCode ? (
         <>
-          <Label htmlFor="sign-code">{t`Or a code of your authenticator`}</Label>
+          <Label htmlFor="sign-code">
+            {byPassword
+              ? t`Or a code of your authenticator`
+              : t`Code of your authenticator`}
+          </Label>
           <Input
             id="sign-code"
             inputMode="numeric"

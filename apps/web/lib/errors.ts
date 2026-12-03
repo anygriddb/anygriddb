@@ -19,6 +19,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   access_denied: msg`Access denied`,
   acting_as: msg`Stop acting as this person before using Administration`,
   acting_no_job: msg`Stop acting as this person before starting this: it would run with your own rights`,
+  acting_signs_nothing: msg`A signature is its signer's own: the person signs it themselves`,
   cannot_act_as: msg`You cannot act as this person`,
   already_acting: msg`Stop acting as the other person first`,
   mfa_enrollment_required: msg`Turn on a second factor in your settings`,
