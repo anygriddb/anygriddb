@@ -635,7 +635,7 @@ msgid "{0, plural, one {With a comma for decimals, # value such as 1.234 reads t
 msgstr "{0, plural, one {With a comma for decimals, # value such as 1.234 reads two ways and will be refused: write it 1234 or 1,234.} other {With a comma for decimals, # values such as 1.234 read two ways and will be refused: write them 1234 or 1,234.}}"
 
 #. placeholder {0}: row.events.length
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "{0} events"
 msgstr "{0} events"
 
@@ -1400,11 +1400,11 @@ msgstr "9 months"
 msgid "90 days"
 msgstr "90 days"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "A background job failed"
 msgstr "A background job failed"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "A background job finished"
 msgstr "A background job finished"
 
@@ -1412,11 +1412,11 @@ msgstr "A background job finished"
 msgid "A background task that failed for good"
 msgstr "A background task that failed for good"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "A backup failed"
 msgstr "A backup failed"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "A backup finished"
 msgstr "A backup finished"
 
@@ -1577,7 +1577,7 @@ msgstr "A CSV file downloaded"
 msgid "A CSV or text file imported"
 msgstr "A CSV or text file imported"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "A database migration failed"
 msgstr "A database migration failed"
 
@@ -2117,11 +2117,11 @@ msgstr "A snapshot's archive"
 msgid "A source already has this name"
 msgstr "A source already has this name"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "A source is reachable again"
 msgstr "A source is reachable again"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "A source is unreachable"
 msgstr "A source is unreachable"
 
@@ -2259,7 +2259,7 @@ msgstr "Access granted"
 msgid "Access reviews"
 msgstr "Access reviews"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Access token"
 msgstr "Access token"
 
@@ -2438,7 +2438,7 @@ msgstr "actions"
 #: components/admin/accounts-tab.tsx
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/invitations-panel.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/relaxations-tab.tsx
 #: components/admin/sessions-tab.tsx
 #: components/admin/sources-tab.tsx
@@ -2667,7 +2667,8 @@ msgstr "Add every row"
 msgid "Add from a file"
 msgstr "Add from a file"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
+#: components/admin/notify-probe.tsx
 msgid "Add integration"
 msgstr "Add integration"
 
@@ -2717,7 +2718,7 @@ msgid "Adding rows is not allowed on this table: an administrator can enable it 
 msgstr "Adding rows is not allowed on this table: an administrator can enable it in its source"
 
 #: components/admin/logs-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/sign-in-trail.tsx
 #: components/admin/sources-tab.tsx
 #: components/history/earlier.tsx
@@ -3006,15 +3007,15 @@ msgstr "An account dedicated to AnyGridDB, never an administrator. The connectio
 msgid "An account that locks: whether you hear of it, and how, is one of your notification preferences."
 msgstr "An account that locks: whether you hear of it, and how, is one of your notification preferences."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "An account was created"
 msgstr "An account was created"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "An account was deleted"
 msgstr "An account was deleted"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "An account was locked after failed sign-ins"
 msgstr "An account was locked after failed sign-ins"
 
@@ -3155,7 +3156,7 @@ msgstr "An export's file kept"
 msgid "An identity provider's settings, read again"
 msgstr "An identity provider's settings, read again"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "An import failed"
 msgstr "An import failed"
 
@@ -3167,7 +3168,7 @@ msgstr "An import waiting for its job"
 msgid "An import's working folder"
 msgstr "An import's working folder"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "An integration is failing"
 msgstr "An integration is failing"
 
@@ -3264,7 +3265,7 @@ msgstr "AnyGridDB forgets this source and its password. The client's database is
 msgid "AnyGridDB is free software: you may use it, study it, share it, and change it under the GNU Affero General Public License, version 3 or any later version."
 msgstr "AnyGridDB is free software: you may use it, study it, share it, and change it under the GNU Affero General Public License, version 3 or any later version."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 msgstr "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 
@@ -3463,7 +3464,7 @@ msgstr "Attachment"
 msgid "attachments carried over by name: the files are not copied"
 msgstr "attachments carried over by name: the files are not copied"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/support-tab.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Attempts"
@@ -3640,7 +3641,7 @@ msgstr "Backup failed"
 msgid "Backup late"
 msgstr "Backup late"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Backup report"
 msgstr "Backup report"
 
@@ -3916,11 +3917,11 @@ msgstr "Call a URL"
 msgid "Calls of public links in one request"
 msgstr "Calls of public links in one request"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Calls one address when a job starts, one when it succeeds, and one when it fails."
 msgstr "Calls one address when a job starts, one when it succeeds, and one when it fails."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Calls the push address of an Uptime Kuma monitor, with status up or down."
 msgstr "Calls the push address of an Uptime Kuma monitor, with status up or down."
 
@@ -3933,7 +3934,7 @@ msgstr "Calls the push address of an Uptime Kuma monitor, with status up or down
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
 #: components/admin/limits-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 #: components/admin/people-file-dialog.tsx
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
@@ -4064,7 +4065,7 @@ msgstr "Change trail"
 msgid "Change trail kept for"
 msgstr "Change trail kept for"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Change trail purge"
 msgstr "Change trail purge"
 
@@ -4112,7 +4113,7 @@ msgstr "Changes not saved yet are not in this preview."
 msgid "Channel"
 msgstr "Channel"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "Channels"
 msgstr "Channels"
 
@@ -4235,7 +4236,7 @@ msgstr "Choose another image"
 msgid "Choose at least one person to notify."
 msgstr "Choose at least one person to notify."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "Choose at least one schedule, or the monitor will never be pinged by a job."
 msgstr "Choose at least one schedule, or the monitor will never be pinged by a job."
 
@@ -4460,7 +4461,7 @@ msgstr "Collapse column {name}"
 msgid "Collections or indices listed"
 msgstr "Collections or indices listed"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Collector address"
 msgstr "Collector address"
 
@@ -5487,13 +5488,13 @@ msgstr "Destination"
 msgid "Destination of {name}"
 msgstr "Destination of {name}"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Destination URLs"
 msgstr "Destination URLs"
 
 #: components/admin/account-actions.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Disable"
 msgstr "Disable"
 
@@ -5527,7 +5528,7 @@ msgstr "Disabled on {date}, unused"
 msgid "Disk"
 msgstr "Disk"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "Disk space is low"
 msgstr "Disk space is low"
 
@@ -5556,7 +5557,8 @@ msgstr "Display name"
 msgid "Division"
 msgstr "Division"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
+#: components/admin/notify-probe.tsx
 msgid "Documentation"
 msgstr "Documentation"
 
@@ -5633,7 +5635,7 @@ msgstr "Drop files here"
 msgid "Dropped: it waited more than a day for its turn"
 msgstr "Dropped: it waited more than a day for its turn"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "DSN"
 msgstr "DSN"
 
@@ -5733,7 +5735,7 @@ msgstr "Earliest date"
 #: components/admin/account-actions.tsx
 #: components/admin/change-labels.ts
 #: components/admin/group-page.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/sources-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/record/record-panel.tsx
@@ -5809,7 +5811,7 @@ msgstr "Editors"
 #: components/admin/account-actions.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/invitations-panel.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/sign-in-trail.tsx
 #: components/auth/auth-page.tsx
 #: components/fields/field-meta.tsx
@@ -5908,7 +5910,7 @@ msgid "Empty: the row as JSON"
 msgstr "Empty: the row as JSON"
 
 #: components/admin/account-actions.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Enable"
 msgstr "Enable"
 
@@ -6041,7 +6043,7 @@ msgstr "Environment"
 
 #: components/admin/health-tab.tsx
 #: components/admin/logs-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/support-tab.tsx
 msgid "Error"
 msgstr "Error"
@@ -6057,7 +6059,7 @@ msgstr "error, {error}"
 
 #: components/admin/health-tab.tsx
 #: components/admin/logs-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Errors"
 msgstr "Errors"
 
@@ -6075,7 +6077,7 @@ msgid "European (31/12/2026)"
 msgstr "European (31/12/2026)"
 
 #: components/admin/notification-defaults-section.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/sign-in-trail.tsx
 #: components/admin/support-tab.tsx
 #: components/settings/notification-preferences.tsx
@@ -6083,7 +6085,7 @@ msgstr "European (31/12/2026)"
 msgid "Event"
 msgstr "Event"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 #: components/history/earlier.tsx
 #: components/settings/webhooks-panel.tsx
 #: lib/known-text.ts
@@ -6126,7 +6128,7 @@ msgstr "Every base of its author"
 msgid "Every day"
 msgstr "Every day"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/table/automations-dialog.tsx
 msgid "Every hour"
 msgstr "Every hour"
@@ -6400,11 +6402,11 @@ msgstr "Failed sign-ins"
 msgid "Failed: {error}"
 msgstr "Failed: {error}"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Failing"
 msgstr "Failing"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Failure address"
 msgstr "Failure address"
 
@@ -6541,7 +6543,7 @@ msgstr "File ready: {summary}. You can change the name above."
 msgid "File storage"
 msgstr "File storage"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "File sweep"
 msgstr "File sweep"
 
@@ -6631,7 +6633,7 @@ msgstr "Filled: {filled} of {cells}"
 msgid "Filter"
 msgstr "Filter"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "Filter by name"
 msgstr "Filter by name"
 
@@ -7216,7 +7218,7 @@ msgstr "has none of"
 msgid "Header value"
 msgstr "Header value"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Headers"
 msgstr "Headers"
 
@@ -7228,11 +7230,11 @@ msgstr "Health"
 msgid "Heart"
 msgstr "Heart"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Heartbeat URL"
 msgstr "Heartbeat URL"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "Heartbeats"
 msgstr "Heartbeats"
 
@@ -7300,7 +7302,7 @@ msgstr "Hiring"
 msgid "Histogram"
 msgstr "Histogram"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/record/record-panel.tsx
 msgid "History"
 msgstr "History"
@@ -7318,7 +7320,7 @@ msgctxt "keyboard key"
 msgid "Home"
 msgstr "Home"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Homeserver"
 msgstr "Homeserver"
 
@@ -7339,7 +7341,7 @@ msgstr "Host not allowed"
 msgid "Host the secret is sent to"
 msgstr "Host the secret is sent to"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Hourly purge"
 msgstr "Hourly purge"
 
@@ -7379,7 +7381,7 @@ msgstr "How many values in all, blanks included."
 msgid "HTTP header"
 msgstr "HTTP header"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "HTTPS only. Example: https://hooks.example.com/anygriddb"
 msgstr "HTTPS only. Example: https://hooks.example.com/anygriddb"
 
@@ -7633,11 +7635,13 @@ msgstr "Instance"
 msgid "Integration errors"
 msgstr "Integration errors"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
+#: components/admin/notify-probe.tsx
 msgid "Integration saved"
 msgstr "Integration saved"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
+#: components/admin/notify-probe.tsx
 msgid "Integration updated"
 msgstr "Integration updated"
 
@@ -7990,7 +7994,7 @@ msgstr "It stops at once. Its steps, the secrets it keeps, and the record of its
 msgid "It stops opening at once, for everyone who has it. A link is not made again: another has another address."
 msgstr "It stops opening at once, for everyone who has it. A link is not made again: another has another address."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "It stops receiving events. Past deliveries are kept until they expire."
 msgstr "It stops receiving events. Past deliveries are kept until they expire."
 
@@ -8036,12 +8040,12 @@ msgid "Its name, its trash, its copies, restore points and backups."
 msgstr "Its name, its trash, its copies, restore points and backups."
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-probe.tsx
 msgid "Its operator changes it where the instance is installed."
 msgstr "Its operator changes it where the instance is installed."
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-probe.tsx
 msgid "Its operator changes it where the instance is installed. What was saved on this page before is not used."
 msgstr "Its operator changes it where the instance is installed. What was saved on this page before is not used."
 
@@ -8239,11 +8243,11 @@ msgstr "Last checked {date}"
 msgid "Last day"
 msgstr "Last day"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Last delivery"
 msgstr "Last delivery"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Last error"
 msgstr "Last error"
 
@@ -8332,7 +8336,7 @@ msgstr "Leave blank to keep the current password"
 msgid "Leave blank to keep the current secret"
 msgstr "Leave blank to keep the current secret"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Leave blank to keep the current value"
 msgstr "Leave blank to keep the current value"
 
@@ -8897,7 +8901,7 @@ msgstr "Messages waiting for a connection"
 msgid "Metric"
 msgstr "Metric"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Metrics"
 msgstr "Metrics"
 
@@ -9140,7 +9144,9 @@ msgstr "N days ago"
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
 #: components/admin/identity-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
+#: components/admin/notify-form.tsx
+#: components/admin/notify-probe.tsx
 #: components/admin/oauth-clients-tab.tsx
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
@@ -9188,7 +9194,7 @@ msgstr "Name the review."
 msgid "Name, Notes, and a Status list."
 msgstr "Name, Notes, and a Status list."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Name: value"
 msgstr "Name: value"
 
@@ -9206,7 +9212,7 @@ msgstr "Network failure"
 
 #: components/admin/access-tab.tsx
 #: components/admin/alerts-section.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/security-tab.tsx
 #: components/settings/base-links.tsx
 msgid "Never"
@@ -9541,7 +9547,7 @@ msgstr "No deliveries yet."
 msgid "No delivery has failed. A webhook's or a notification channel's delivery shows here once it gives up after its retries, with the error it got."
 msgstr "No delivery has failed. A webhook's or a notification channel's delivery shows here once it gives up after its retries, with the error it got."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "No delivery yet."
 msgstr "No delivery yet."
 
@@ -9562,7 +9568,7 @@ msgstr "No end for the role of {name}"
 msgid "No end for the role on {base}"
 msgstr "No end for the role on {base}"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "No event"
 msgstr "No event"
 
@@ -9602,7 +9608,7 @@ msgstr "No group yet. Create one, or connect an identity provider under Provisio
 msgid "No host is allowed: the operator sets ANYGRIDDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
 msgstr "No host is allowed: the operator sets ANYGRIDDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "No integration yet. Add one above and send a test."
 msgstr "No integration yet. Add one above and send a test."
 
@@ -9747,7 +9753,7 @@ msgstr "No running tasks"
 msgid "No runs yet."
 msgstr "No runs yet."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "No schedule"
 msgstr "No schedule"
 
@@ -10078,7 +10084,7 @@ msgstr "Numbers"
 msgid "Object storage (S3)"
 msgstr "Object storage (S3)"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/security-tab.tsx
 msgid "Off"
 msgstr "Off"
@@ -10105,7 +10111,7 @@ msgstr "OIDC settings saved"
 msgid "Older"
 msgstr "Older"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "On"
 msgstr "On"
 
@@ -10170,7 +10176,7 @@ msgstr "On this instance, whoever has this address is an administrator: only an 
 msgid "On this phone? Open it in your authenticator app."
 msgstr "On this phone? Open it in your authenticator app."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Once a day"
 msgstr "Once a day"
 
@@ -10379,7 +10385,7 @@ msgstr "OpenID Connect"
 msgid "OpenID discovery answered"
 msgstr "OpenID discovery answered"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Opens /metrics for a bearer token. The environment token wins when it is set."
 msgstr "Opens /metrics for a bearer token. The environment token wins when it is set."
 
@@ -10559,7 +10565,7 @@ msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an
 
 #: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/sources-tab.tsx
 #: components/admin/step-up.tsx
 #: components/auth/auth-page.tsx
@@ -10773,11 +10779,11 @@ msgstr "Pick up where you left off"
 msgid "Pin {name}"
 msgstr "Pin {name}"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Ping address"
 msgstr "Ping address"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Pings a Healthchecks address: /start when a job starts, the address itself when it succeeds, /fail when it fails."
 msgstr "Pings a Healthchecks address: /start when a job starts, the address itself when it succeeds, /fail when it fails."
 
@@ -10819,23 +10825,23 @@ msgstr "Positions"
 msgid "PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle, over TLS. Its tables become tables here; the rights stay in the database."
 msgstr "PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle, over TLS. Its tables become tables here; the rights stay in the database."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Posts a message to your Gotify server with the application token."
 msgstr "Posts a message to your Gotify server with the application token."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Posts an alert to the Alertmanager API."
 msgstr "Posts an alert to the Alertmanager API."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Posts the message to a generic incoming webhook. The address contains the key and is a secret."
 msgstr "Posts the message to a generic incoming webhook. The address contains the key and is a secret."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Posts the message to an incoming webhook. The address is a secret."
 msgstr "Posts the message to an incoming webhook. The address is a secret."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Posts to an Apprise API. The destination URLs are a secret and are sent in the body."
 msgstr "Posts to an Apprise API. The destination URLs are a secret and are sent in the body."
 
@@ -10938,7 +10944,8 @@ msgstr "Proof refused"
 msgid "Protect your account"
 msgstr "Protect your account"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
+#: components/admin/notify-form.tsx
 msgid "Provider"
 msgstr "Provider"
 
@@ -11003,7 +11010,7 @@ msgstr "PUBLIC_URL is an IP address: HTTPS and TOTP work; passkeys need a DNS ho
 msgid "Publish"
 msgstr "Publish"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Publishes the message to a topic. The topic is a secret. An optional token is sent as a bearer."
 msgstr "Publishes the message to a topic. The topic is a secret. An optional token is sent as a bearer."
 
@@ -11020,7 +11027,7 @@ msgstr "purged on {date}"
 msgid "Purple"
 msgstr "Purple"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Push address"
 msgstr "Push address"
 
@@ -11219,7 +11226,7 @@ msgstr "Recent writes"
 msgid "Recently opened"
 msgstr "Recently opened"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/support-tab.tsx
 #: components/table/automations-dialog.tsx
 msgid "Recipients"
@@ -11385,7 +11392,9 @@ msgstr "Reload the page"
 #: components/admin/attributes-tab.tsx
 #: components/admin/base-admin-members.tsx
 #: components/admin/integrations-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
+#: components/admin/notify-common.tsx
+#: components/admin/notify-probe.tsx
 #: components/admin/settings-tab.tsx
 #: components/fields/cell-editor.tsx
 #: components/reviews/review-lines.tsx
@@ -11539,7 +11548,7 @@ msgstr "Remove the support role"
 msgid "Remove their second factors"
 msgstr "Remove their second factors"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Remove this integration?"
 msgstr "Remove this integration?"
 
@@ -11815,7 +11824,7 @@ msgstr "Restrictions cleared"
 msgid "Result"
 msgstr "Result"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Resume"
 msgstr "Resume"
 
@@ -12058,7 +12067,7 @@ msgstr "Rollup"
 msgid "rollup carried over as values: Airtable's API does not give its calculation"
 msgstr "rollup carried over as values: Airtable's API does not give its calculation"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Room"
 msgstr "Room"
 
@@ -12366,7 +12375,8 @@ msgstr "Save allowlist"
 msgid "Save and verify"
 msgstr "Save and verify"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
+#: components/admin/notify-probe.tsx
 msgid "Save changes"
 msgstr "Save changes"
 
@@ -12441,7 +12451,7 @@ msgstr "Saved once the collector took a test event, over TLS with its certificat
 msgid "Saved SAML cleared"
 msgstr "Saved SAML cleared"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Saved. Restart the process before traces use this endpoint."
 msgstr "Saved. Restart the process before traces use this endpoint."
 
@@ -12466,11 +12476,11 @@ msgstr "Scale"
 msgid "Scan this code with your authenticator app."
 msgstr "Scan this code with your authenticator app."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "Scheduled automations"
 msgstr "Scheduled automations"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "Schedules"
 msgstr "Schedules"
 
@@ -12740,7 +12750,8 @@ msgstr "Send a reset link"
 msgid "Send a table's changes to an address outside the instance."
 msgstr "Send a table's changes to an address outside the instance."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
+#: components/admin/notify-probe.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Send a test"
 msgstr "Send a test"
@@ -12809,11 +12820,11 @@ msgstr "Send to the collectors"
 msgid "Sender name"
 msgstr "Sender name"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Sends a text message to a room with an access token."
 msgstr "Sends a text message to a room with an access token."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Sends internal errors to a Sentry-compatible DSN. No restart is required."
 msgstr "Sends internal errors to a Sentry-compatible DSN. No restart is required."
 
@@ -12821,11 +12832,11 @@ msgstr "Sends internal errors to a Sentry-compatible DSN. No restart is required
 msgid "Sends to"
 msgstr "Sends to"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Sends to these addresses through the mail relay configured under Connections."
 msgstr "Sends to these addresses through the mail relay configured under Connections."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Sends traces to an OTLP HTTP collector. A restart is asked for only when a live reload fails."
 msgstr "Sends traces to an OTLP HTTP collector. A restart is asked for only when a live reload fails."
 
@@ -12865,7 +12876,7 @@ msgstr "Series are drawn"
 msgid "Series of a chart"
 msgstr "Series of a chart"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Server"
 msgstr "Server"
 
@@ -13316,7 +13327,7 @@ msgstr "Signed with the password or a second factor"
 msgid "Signing in, codes and links"
 msgstr "Signing in, codes and links"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Signing secret"
 msgstr "Signing secret"
 
@@ -13596,7 +13607,7 @@ msgstr "Start"
 msgid "Start a review"
 msgstr "Start a review"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Start address"
 msgstr "Start address"
 
@@ -13642,7 +13653,7 @@ msgstr "starts with"
 
 #: components/admin/access-tab.tsx
 #: components/admin/accesses-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "State"
 msgstr "State"
 
@@ -13794,7 +13805,7 @@ msgstr "Subscribe to this calendar"
 msgid "Succeeded"
 msgstr "Succeeded"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Success address"
 msgstr "Success address"
 
@@ -13904,7 +13915,7 @@ msgstr "Syslog collector saved"
 msgid "System"
 msgstr "System"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "System jobs"
 msgstr "System jobs"
 
@@ -14083,7 +14094,7 @@ msgstr "Test event sent"
 msgid "Test failed: {error}"
 msgstr "Test failed: {error}"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Test failed. {failure} {detail}"
 msgstr "Test failed. {failure} {detail}"
 
@@ -14095,7 +14106,7 @@ msgstr "Test issuer"
 msgid "Test sent ({status})"
 msgstr "Test sent ({status})"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Test sent. {status} {detail}"
 msgstr "Test sent. {status} {detail}"
 
@@ -14690,7 +14701,7 @@ msgstr "The memory of a script's process"
 msgid "The minutes."
 msgstr "The minutes."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-form.tsx
 msgid "The monitor is pinged only when a selected schedule runs. After saving, use Send a test on the row below to check the address now."
 msgstr "The monitor is pinged only when a selected schedule runs. After saving, use Send a test on the row below to check the address now."
 
@@ -16037,7 +16048,7 @@ msgstr "Today"
 msgid "Today's date, in the reader's time zone."
 msgstr "Today's date, in the reader's time zone."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Token"
 msgstr "Token"
 
@@ -16119,7 +16130,7 @@ msgstr "Too much is being read right now. Try again in a moment."
 msgid "Tools: list_bases, list_tables, get_openapi, list_records, get_record, create_records, update_records, delete_records."
 msgstr "Tools: list_bases, list_tables, get_openapi, list_records, get_record, create_records, update_records, delete_records."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Topic"
 msgstr "Topic"
 
@@ -16131,11 +16142,11 @@ msgstr "Total"
 msgid "Total estimated by the client's database: click to count exactly"
 msgstr "Total estimated by the client's database: click to count exactly"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Traces"
 msgstr "Traces"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Traces are being sent."
 msgstr "Traces are being sent."
 
@@ -16156,7 +16167,7 @@ msgstr "Trash kept for"
 msgid "Trash of {name}"
 msgstr "Trash of {name}"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "Trash purge"
 msgstr "Trash purge"
 
@@ -16581,7 +16592,7 @@ msgid "Used {when}"
 msgstr "Used {when}"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/sources-tab.tsx
 msgid "Username"
 msgstr "Username"
@@ -16749,7 +16760,7 @@ msgstr "Watched fields (none: all)"
 msgid "Watched table"
 msgstr "Watched table"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Watches"
 msgstr "Watches"
 
@@ -16757,7 +16768,7 @@ msgstr "Watches"
 msgid "Web pages and SVG images"
 msgstr "Web pages and SVG images"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/trails.tsx
 msgid "Webhook"
 msgstr "Webhook"
@@ -16768,7 +16779,7 @@ msgstr "Webhook {name} on {table} was turned off after repeated failures"
 
 #: components/admin/accesses-tab.tsx
 #: components/admin/base-admin-page.tsx
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/trails.tsx
 #: components/table/automations-dialog.tsx
 msgid "Webhook address"
@@ -16966,12 +16977,12 @@ msgstr "What you typed: {text}"
 msgid "Whatever uses this token is refused from now on. A token is not made again: you can make another."
 msgstr "Whatever uses this token is refused from now on. A token is not made again: you can make another."
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/table/automations-dialog.tsx
 msgid "When"
 msgstr "When"
 
-#: components/admin/notifications-tab.tsx
+#: components/admin/notify-common.tsx
 msgid "When a backup is reported"
 msgstr "When a backup is reported"
 
