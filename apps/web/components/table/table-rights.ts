@@ -61,5 +61,3 @@ export function tableRights(input: {
     automations: own && may("automations.manage"),
   };
 }
-
-export type TableRights = ReturnType<typeof tableRights>;
