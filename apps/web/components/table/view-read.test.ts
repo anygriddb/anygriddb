@@ -3,10 +3,12 @@ import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import {
   countsByDay,
   kanbanStack,
+  keepsOwnRows,
   prefillForDays,
   prefillFromFilter,
   rowsLayout,
   rowsQuery,
+  shownSettings,
 } from "./view-read";
 
 const columns = [
@@ -349,5 +351,48 @@ describe("prefillForDays", () => {
     expect(
       prefillForDays(field({}), march, new Date(2026, 2, 17, 10), "2026-04-01"),
     ).toEqual({ due: "2026-03-17" });
+  });
+});
+
+describe("shownSettings", () => {
+  const config = {
+    fieldOrder: ["stage", "name"],
+    hiddenFields: ["tags"],
+    aggregations: { name: "count_filled" },
+    filter: { conjunction: "and", conditions: [] },
+    filtersDisabled: true,
+    sort: [{ column: "name", direction: "asc" }],
+    groupBy: [{ column: "stage", direction: "asc" }],
+  } as unknown as ViewConfig;
+
+  it("prints the fields and figures shown, and the view's own rows as stored", () => {
+    expect(shownSettings(config, {}, true)).toEqual({
+      layout: {
+        fieldOrder: ["stage", "name"],
+        hiddenFields: ["tags"],
+        aggregations: { name: "count_filled" },
+      },
+    });
+  });
+
+  it("says the rows when the page holds its own choice of them", () => {
+    expect(keepsOwnRows({})).toBe(false);
+    // A row height or a width is not a choice of rows.
+    expect(keepsOwnRows({ rowHeight: "tall" })).toBe(false);
+    expect(keepsOwnRows({ filtersDisabled: false })).toBe(true);
+    expect(keepsOwnRows({ groupBy: null })).toBe(true);
+    expect(shownSettings(config, { sort: [] }, true).rows).toEqual({
+      filter: config.filter,
+      filtersDisabled: true,
+      sort: config.sort,
+      groupBy: config.groupBy,
+    });
+  });
+
+  it("totals and groups only a grid's rows", () => {
+    const shown = shownSettings(config, { sort: [] }, false);
+    expect(shown.layout?.aggregations).toBeUndefined();
+    expect(shown.rows?.groupBy).toBeUndefined();
+    expect(shown.rows?.sort).toEqual(config.sort);
   });
 });

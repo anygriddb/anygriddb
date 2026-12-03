@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
-import { fieldMenuPatch } from "./field-menu";
+import {
+  aggregatePatch,
+  fieldMenuPatch,
+  orderPatch,
+  widthPatch,
+} from "./field-menu";
 
 function column(name: string): CatalogColumn {
   return {
@@ -108,5 +113,46 @@ describe("fieldMenuPatch", () => {
     expect(
       fieldMenuPatch("freeze", column("hidden"), { config, visible }),
     ).toBeUndefined();
+  });
+});
+
+describe("the grid's gestures on a field", () => {
+  it("keeps the other columns' widths", () => {
+    const config = { columnWidths: { name: 200 } } as unknown as ViewConfig;
+    expect(widthPatch(config, "notes", 320)).toEqual({
+      columnWidths: { name: 200, notes: 320 },
+    });
+    expect(widthPatch({}, "notes", 90)).toEqual({
+      columnWidths: { notes: 90 },
+    });
+  });
+
+  it("moves a field to where another stood, either way", () => {
+    expect(orderPatch(visible, "status", "name")).toEqual({
+      fieldOrder: ["status", "name", "notes"],
+    });
+    expect(orderPatch(visible, "name", "status")).toEqual({
+      fieldOrder: ["notes", "status", "name"],
+    });
+  });
+
+  it("moves nothing when either field is not the view's", () => {
+    expect(orderPatch(visible, "gone", "name")).toBeUndefined();
+    expect(orderPatch(visible, "name", "gone")).toBeUndefined();
+  });
+
+  it("sets a field's figure, and stores none once the last is taken away", () => {
+    const config = {
+      aggregations: { name: "count_filled" },
+    } as unknown as ViewConfig;
+    expect(aggregatePatch(config, "notes", "count_empty")).toEqual({
+      aggregations: { name: "count_filled", notes: "count_empty" },
+    });
+    expect(aggregatePatch(config, "notes", null)).toEqual({
+      aggregations: { name: "count_filled" },
+    });
+    expect(aggregatePatch(config, "name", null)).toEqual({
+      aggregations: null,
+    });
   });
 });

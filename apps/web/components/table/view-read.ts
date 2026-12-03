@@ -1,4 +1,8 @@
-import { assertCellValue, type FilterGroup } from "@anygriddb/core";
+import {
+  assertCellValue,
+  type FilterGroup,
+  type PageSettings,
+} from "@anygriddb/core";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import { isEditableColumn } from "../grid/grid-clipboard";
 import type { Groups, RowsLayout, RowsQuery } from "../grid/use-rows";
@@ -6,6 +10,50 @@ import { dayToAdd, dayValue, type ShownDays } from "../views/view-days";
 import { stackField } from "./field-roles";
 import type { CellValue } from "./table-context";
 import type { ViewPatch } from "./view-toolbar";
+
+/**
+ * Whether the page holds its own choice of rows (a filter, an order,
+ * groups, its filter set aside): not stored yet, or a person's own on a
+ * view they may not change. Its reads, prints and files then say it.
+ */
+export function keepsOwnRows(local: ViewPatch): boolean {
+  return (
+    local.filter !== undefined ||
+    local.sort !== undefined ||
+    local.groupBy !== undefined ||
+    local.filtersDisabled !== undefined
+  );
+}
+
+/**
+ * What a print or a file of the page holds: the fields and figures it
+ * shows, and the rows it chooses when it holds its own choice of them,
+ * as its reads say them (`rowsQuery`). Only a grid totals its rows in a
+ * footer and groups them.
+ */
+export function shownSettings(
+  config: ViewConfig,
+  local: ViewPatch,
+  isGrid: boolean,
+): PageSettings {
+  return {
+    layout: {
+      fieldOrder: config.fieldOrder,
+      hiddenFields: config.hiddenFields,
+      aggregations: isGrid ? config.aggregations : undefined,
+    },
+    ...(keepsOwnRows(local)
+      ? {
+          rows: {
+            filter: config.filter,
+            filtersDisabled: config.filtersDisabled,
+            sort: config.sort,
+            groupBy: isGrid ? config.groupBy : undefined,
+          },
+        }
+      : {}),
+  };
+}
 
 /**
  * What a read of a view's rows asks the server. Settings kept locally
@@ -22,11 +70,7 @@ export function rowsQuery(input: {
   scope: FilterGroup | undefined;
 }): RowsQuery {
   const { config, local, scope } = input;
-  const kept =
-    local.filter !== undefined ||
-    local.sort !== undefined ||
-    local.groupBy !== undefined ||
-    local.filtersDisabled !== undefined;
+  const kept = keepsOwnRows(local);
   const own = config.filtersDisabled ? undefined : config.filter;
   const filter = kept
     ? own && scope

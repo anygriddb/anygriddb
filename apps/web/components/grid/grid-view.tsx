@@ -1,3 +1,4 @@
+import type { AggregateFn } from "@anygriddb/core";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -111,7 +112,7 @@ type GridProps = {
   ) => Promise<void>;
   onResize: (column: string, width: number) => void;
   onReorder: (from: string, to: string) => void;
-  onAggregate: (column: string, fn: string | null) => void;
+  onAggregate: (column: string, fn: AggregateFn | null) => void;
   onAddField: (position?: number) => void;
   /** Said under the last line when no row is shown (`empty-table-hint`). */
   emptyHint?: ReactNode;
