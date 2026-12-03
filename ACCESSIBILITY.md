@@ -34,7 +34,9 @@ UI changes under `apps/web` or `packages/ui`:
 - Do at least one keyboard-only pass on new interactive UI.
 - Name every field with a visible label; wire descriptions and required state
   through `aria-describedby` / `aria-required`.
-- Drag-and-drop (kanban, calendar) must stay usable by keyboard.
+- What drag-and-drop does stays doable from the keyboard: a kanban's card
+  is carried by its handle; a calendar's event is dragged by the pointer
+  only, and from the keyboard its date is edited in the row's panel.
 
 Details: [`CONTRIBUTING.md`](CONTRIBUTING.md), the pull request checklist, and
 the product's UI accessibility conventions.

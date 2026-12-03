@@ -1,6 +1,6 @@
 # 0006 — External sources: live reads and writes on the client's databases
 
-- Status: Accepted; amended by 0046, 0102; its sign-in and TLS lines
+- Status: Accepted; amended by 0046, 0102, 0126; its sign-in and TLS lines
   superseded by 0026
 - Date: 2026-11-07
 
@@ -12,8 +12,8 @@
 | --------------------------- | --------------------------------------------- | ---------- |
 | PostgreSQL                  | `pg`                                          | MIT        |
 | MySQL 8+, MariaDB           | `mysql2`                                      | MIT        |
-| SQL Server 2019+, Azure SQL | `tedious`                                     | MIT        |
-| Oracle (later)              | `node-oracledb`, thin mode (no Oracle client) | Apache-2.0 |
+| SQL Server 2017+, Azure SQL | `tedious`                                     | MIT        |
+| Oracle                      | `node-oracledb`, thin mode (no Oracle client) | Apache-2.0 |
 
 `tedious` covers SQL, NTLM, and Entra ID sign-in. Kerberos is to be validated.
 

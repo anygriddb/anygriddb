@@ -1,6 +1,6 @@
 # 0108 — A base's snapshot carries its dashboards
 
-- Status: Accepted
+- Status: Accepted; amended by 0122
 - Date: 2026-11-20
 - Amends: 0039 (what a snapshot holds), 0077 (what a restore point keeps)
 - Relates to: 0076 (snapshot rows as lines), 0035 (dashboard charts)

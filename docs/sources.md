@@ -3,7 +3,8 @@
 PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle live (ADRs 0006, 0026).
 Stores without SQL: [from a copy](#stores-that-speak-no-sql).
 
-**Before declaring a source**
+**Before declaring a source** (Administration › Sources: an administrator,
+or a source manager, ADR 0126)
 
 1. **Dedicated non-admin account.** Refused: PostgreSQL superuser; MySQL /
    MariaDB any grant on `*.*` but `USAGE` (grant it database by database);
@@ -103,9 +104,11 @@ Source page → Lecture → **Copie dans AnyGridDB** + interval (ADR 0034).
   add/change/delete. No watch column needed. Read-only; live until first
   copy; cap 1M rows. Link to a still-live table shows empty — copy both.
 - **Incremental**: change column (`updated_at` / SQL Server `rowversion`);
-  full copy every N refreshes (default 24) to catch deletes. As a watch: a
-  pass stops at the engine's clock, copies rows dated ahead without moving
-  its mark, and reads again the 2 min behind it for late commits.
+  full copy every N refreshes (default 24) to catch deletes. As a watch: on
+  a date, a pass stops at the engine's clock, copies rows dated ahead
+  without moving its mark, and reads again the 2 min behind it for late
+  commits; a `rowversion` stops short of open transactions, so nothing
+  lands behind it.
 
 ## Stores that speak no SQL
 

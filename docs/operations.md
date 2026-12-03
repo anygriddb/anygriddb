@@ -307,9 +307,13 @@ clients share one rate-limit/sign-in address.
 
 ### Offline
 
-No outbound calls at runtime except Airtable import (token-scoped) and
-optional release check (Health / daily job). Offline, those two fail; rest
-works.
+Nothing leaves the instance unless an operator or an administrator points
+it somewhere: mail, single sign-on, an object store, client databases,
+webhooks and automations' calls, notification channels, the trails'
+collectors, traces (OTLP), the release check (Health, off by default), and
+the map's tiles (fetched by the browser, none by default). An import from
+Airtable calls it with the token the person gives. Offline, those fail;
+the rest works.
 
 ```sh
 ../scripts/build-image.sh
@@ -355,9 +359,10 @@ docker compose exec app anygriddb scripts check
 
 ### What takes rows out of a base
 
-Reading rows and taking them out are two permissions (ADR 0129). The four
-shipped roles give both **Export** (`data.export`) and **Reach by a token**
-(`api.access`); a made role gives them only when ticked, since a permission
+Reading rows and taking them out are two permissions (ADR 0129). Owner,
+editor, commenter and viewer give both **Export** (`data.export`) and
+**Reach by a token** (`api.access`); reader, contributor and validator give
+neither (ADR 0131); a made role gives them only when ticked, since a permission
 a version adds goes to no made role. What is made in someone's name acts by
 their roles when it runs: it pauses while they lack what it asks or are
 disabled, and is never deleted for it. A token never decides who

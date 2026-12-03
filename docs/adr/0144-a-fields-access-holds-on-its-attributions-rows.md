@@ -42,6 +42,6 @@ another attribution let them change.
   on fewer rows than before**: on exactly those its rules give it on.
   Nobody sees more.
 - A field hidden on a row reads as empty there, as a field hidden whole
-  does: the page does not yet tell an empty value from a hidden one.
+  does. Since 0.15.4 the page says "Hidden" there, not an empty value.
 - Reading a field shown on some rows only costs one more condition per
   such field in the query that reads them.
