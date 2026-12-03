@@ -200,8 +200,9 @@ grant select on erp.orders to anygriddb;
 ```
 
 TLS over TCPS (2484 typical); paste listener CA. Client cert not required
-(`SSL_CLIENT_AUTHENTICATION = FALSE`). Session: UTC, `.` decimal, code-point
-compare.
+(`SSL_CLIENT_AUTHENTICATION = FALSE`). Session, whatever the database or a
+logon trigger sets: UTC, Gregorian calendar, `.` decimal, code-point compare,
+literals as written (`CURSOR_SHARING = EXACT`).
 
 | Quirk                                            | Behaviour                                          |
 | ------------------------------------------------ | -------------------------------------------------- |
@@ -278,6 +279,10 @@ hostssl  erp  anygriddb  10.0.0.0/8  scram-sha-256
 
 Paste CA in the form when not system-trusted.
 
+Each transaction sets its own session, whatever the role or the database
+sets (`ALTER ROLE … SET`): UTC, ISO dates and intervals, hex bytes,
+`standard_conforming_strings = on`, read committed.
+
 ## MySQL (8.0.16 or later) and MariaDB (10.6 or later)
 
 Pick the real engine (checked on save). Older versions refused.
@@ -294,6 +299,11 @@ MySQL cert has no hostname → replace. Time zone tables required:
 ```sh
 mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql
 ```
+
+Each session sets its own character set (`utf8mb4`), SQL modes and UTC, in
+place of the server's and of `init_connect`: a mode such as
+`EMPTY_STRING_IS_NULL` or `PAD_CHAR_TO_FULL_LENGTH` does not change what
+AnyGridDB reads or writes.
 
 - `tinyint(1)` → checkbox; `enum` → single select.
 - `TIME` as text (incl. >24 h / negative); binary/blob → `0x` hex, first 1k B.

@@ -32,6 +32,7 @@ import { issueAuthority, issueServer } from "../tls/certificate.js";
 import { exposeTables, setTableWrites } from "./expose.js";
 import { setSourcePools, SourcePools, toOracle } from "./pools.js";
 import { checkConnection, createSource } from "./sources.js";
+import { oracleSkewedDefaults } from "./source-defaults.test-helpers.js";
 import { introspectOracle } from "./oracle-schema.js";
 import type { SourceConnection, SourceSettings } from "./types.js";
 
@@ -125,6 +126,8 @@ describe("Oracle sources", () => {
     for (const statement of [
       "create user grid identified by Grid_Reader_19",
       "grant create session to grid",
+      // A server whose defaults are not the dialect's (sources/oracle.ts).
+      oracleSkewedDefaults("grid"),
       "grant select on sales.customers to grid",
       "grant update (name, active) on sales.customers to grid",
       "grant select on sales.shipments to grid",

@@ -10,6 +10,37 @@ first.
 
 ### Fixed
 
+- A client database whose server, database, account or logon trigger set
+  other defaults than the usual ones read or wrote some values wrong, or
+  refused them. Each session now sets what AnyGridDB reads and writes
+  with, in place of what was set before it:
+  - **Oracle:** another calendar (`NLS_CALENDAR`, such as the Thai
+    Buddhist one) read dates with that calendar's years, wrote a day typed
+    in the grid as another day, and a filter on a day found nothing.
+    `CURSOR_SHARING = FORCE` refused every formula or filter that reads
+    JSON (`ORA-43918`).
+  - **MySQL and MariaDB:** an `init_connect` that set another character
+    set (`SET NAMES latin1`) garbled accented text both ways, and one that
+    set `sql_select_limit` cut the list of a source's columns, its tables
+    then seen without their key. The server's SQL modes were kept beside
+    AnyGridDB's, and some change what a statement means: MariaDB's
+    `EMPTY_STRING_IS_NULL` emptied joined texts and a date and time just
+    written. A session now runs in AnyGridDB's modes only.
+  - **PostgreSQL:** a role or a database set with
+    `standard_conforming_strings = off` refused every search and some
+    formulas, and read others wrong. Another `DateStyle`, `IntervalStyle`
+    or `bytea_output` changed how days, intervals and bytes read, and the
+    id of a row keyed by one of them: a synced table refreshed by its
+    change column stopped. A default isolation of `serializable` refused
+    a write that waited for a row another application held
+    (`source_row_busy`); it now writes once the row is free.
+
+  On a PostgreSQL source whose role or database sets a `DateStyle` that
+  does not write ISO (`SQL`, `Postgres`, `German`), or an `IntervalStyle`
+  other than `postgres`, a row keyed by a single day, time or interval
+  takes that key's ISO text as its id: a status, a signature or a field
+  AnyGridDB adds that it held under its former id no longer shows on it.
+
 - An Oracle table keyed by several columns, one a `DATE` or a
   `TIMESTAMP`, refused every write to a row (`ORA-01861`), and a synced
   copy of it stopped after its first page: the row's id holds the day as

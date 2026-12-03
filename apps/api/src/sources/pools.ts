@@ -19,7 +19,7 @@ import type { Database } from "@anygriddb/db";
 import mysql from "mysql2/promise";
 import pg from "pg";
 import { decryptSecret } from "../auth/crypto.js";
-import { mysqlOptions, mysqlSourceError } from "./mysql.js";
+import { mysqlOptions, mysqlSession, mysqlSourceError } from "./mysql.js";
 import { postgresSourceError } from "./postgres.js";
 import {
   openSqlServer,
@@ -180,6 +180,35 @@ function mysqlReadError(error: unknown, log: Log): AppError {
   return mapped;
 }
 
+/**
+ * What every transaction on a PostgreSQL source reads and writes with,
+ * whatever the role or the database set (ALTER ROLE … SET): instants
+ * added and subtracted in UTC, as on every engine (ADR 0005), a float's
+ * shortest exact text, ISO dates and intervals as text (a key's text is
+ * its row's id), bytes in hex, a backslash as itself in a literal, each
+ * statement seeing what was committed before it, and the source's time
+ * limit. One round trip with the transaction's start.
+ */
+function postgresBegin(row: SourceRow, mode: "read" | "write"): string {
+  return [
+    mode === "read"
+      ? "begin isolation level read committed read only"
+      : "begin isolation level read committed",
+    `set local statement_timeout = ${String(row.queryTimeoutMs)}`,
+    ...(mode === "write"
+      ? [
+          `set local lock_timeout = ${String(Math.min(row.queryTimeoutMs, LOCK_WAIT_MS))}`,
+        ]
+      : []),
+    "set local time zone 'UTC'",
+    "set local extra_float_digits = 1",
+    "set local datestyle = 'ISO, MDY'",
+    "set local intervalstyle = 'postgres'",
+    "set local bytea_output = 'hex'",
+    "set local standard_conforming_strings = on",
+  ].join("; ");
+}
+
 function postgresBackend(
   row: SourceRow,
   plaintext: boolean,
@@ -233,14 +262,7 @@ function postgresBackend(
         postgresReadError(error, readLog),
       );
       try {
-        await query("begin read only");
-        await query(
-          `set local statement_timeout = ${String(row.queryTimeoutMs)}`,
-        );
-        // Instants add and subtract in UTC, as on every engine (ADR 0005).
-        await query("set local time zone 'UTC'");
-        // A float's text is its shortest exact form, whatever the role sets.
-        await query("set local extra_float_digits = 1");
+        await query(postgresBegin(row, "read"));
         const result = await body(
           async (statement) =>
             (await query(statement.text, statement.values)).rows as Record<
@@ -264,17 +286,10 @@ function postgresBackend(
       const mapped = (error: unknown) =>
         writeError("postgres", error) ?? postgresReadError(error, writeLog);
       try {
-        await query("begin");
         return await inWrite(
           async () => {
-            await query(
-              `set local statement_timeout = ${String(row.queryTimeoutMs)}`,
-            );
-            await query(
-              `set local lock_timeout = ${String(Math.min(row.queryTimeoutMs, LOCK_WAIT_MS))}`,
-            );
-            await query("set local time zone 'UTC'");
-            await query("set local extra_float_digits = 1");
+            // Inside: a setting refused rolls the transaction back.
+            await query(postgresBegin(row, "write"));
             return body(
               async (statement) =>
                 (await query(statement.text, statement.values)).rows as Record<
@@ -360,20 +375,7 @@ type MysqlAnswer = mysql.RowDataPacket[] | mysql.ResultSetHeader;
 function mysqlBackend(row: SourceRow, plaintext: boolean, log: Log): Backend {
   const mariadb = row.engine === "mariadb";
   const timeout = row.queryTimeoutMs + ANSWER_GRACE_MS;
-  // Every connection reads as the engine expects (see dialect.ts):
-  // quoted identifiers, `||`, literal backslashes, UTC, long link lists,
-  // and the source's time limit.
-  const timeLimit = mariadb
-    ? `max_statement_time = ${String(row.queryTimeoutMs / 1000)}`
-    : `max_execution_time = ${String(row.queryTimeoutMs)}`;
-  // A value a column cannot hold is refused, never cut or clamped. A lock
-  // on a row, and one on a table's definition (a DBA's ALTER TABLE or LOCK
-  // TABLES), is waited for no longer than the source's limit.
-  const lockWait = Math.max(
-    1,
-    Math.ceil(Math.min(row.queryTimeoutMs, LOCK_WAIT_MS) / 1000),
-  );
-  const settings = `set session sql_mode = concat_ws(',', @@session.sql_mode, 'ANSI_QUOTES', 'PIPES_AS_CONCAT', 'NO_BACKSLASH_ESCAPES', 'STRICT_ALL_TABLES'), time_zone = '+00:00', group_concat_max_len = 16777216, div_precision_increment = 30, innodb_lock_wait_timeout = ${String(lockWait)}, lock_wait_timeout = ${String(lockWait)}, ${timeLimit}`;
+  const settings = mysqlSession(row, LOCK_WAIT_MS);
   // A connection the server ended, or one a statement left unanswered.
   const ended = new WeakSet<mysql.Connection>();
   const queue = connectionQueue<mysql.Connection>(row.connectionLimit, {
