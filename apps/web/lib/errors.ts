@@ -212,6 +212,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   restore_points_full: msg`This base keeps as many restore points as it may: delete one to make another`,
   unknown_restore_point: msg`This restore point no longer exists`,
   export_too_large: msg`This view has more rows than this instance exports at once: filter it first`,
+  export_xlsx_rows: msg`An XLSX file holds about a million rows at most: export this view as CSV, or filter it first`,
   print_too_large: msg`This view has more rows than one print holds: filter it, or export it`,
   export_no_columns: msg`There is no field you can read here, so there is nothing to export`,
   import_too_large: msg`This file has more rows than this instance imports at once: split it first`,

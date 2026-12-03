@@ -286,6 +286,12 @@ first.
   them made with a key the instance no longer holds. `keys status` now
   counts those batches and says to keep the earlier key while they are
   checked; the guide says so too.
+- An XLSX export of a view past about a million rows, which an instance
+  whose export ceiling is set higher allows, wrote a file no spreadsheet
+  opens: a sheet holds 1,048,576 rows, its header included. Such an
+  export now stops before it starts (`export_xlsx_rows`) and says to
+  export as CSV or to filter the view; CSV and JSON keep the instance's
+  ceiling.
 
 ## 0.18.3 - 2026-12-01
 

@@ -85,6 +85,23 @@ const DATETIME_TYPES = new Set([
   "last_modified_time",
 ]);
 const EXCEL_CELL = 32_767;
+/** The rows a sheet holds under its header: 2^20 in all. */
+const XLSX_ROWS = 1_048_575;
+
+/**
+ * How many rows an export may hold, and what it answers past them: the
+ * instance's ceiling, and for a spreadsheet no more than one sheet holds.
+ * A sheet's rows past that are a file no spreadsheet opens.
+ */
+export function exportRowCeiling(
+  format: ExportFormat,
+  maxRows: number,
+): { max: number; over: "export_too_large" | "export_xlsx_rows" } {
+  if (format === "xlsx" && maxRows > XLSX_ROWS) {
+    return { max: XLSX_ROWS, over: "export_xlsx_rows" };
+  }
+  return { max: maxRows, over: "export_too_large" };
+}
 
 const MIME: Record<ExportFormat, string> = {
   csv: "text/csv; charset=utf-8",
@@ -448,7 +465,8 @@ export async function exportTable(
     { total: true, exact: true },
   );
   const total = counted.total ?? 0;
-  if (total > options.maxRows) throw new AppError("export_too_large");
+  const ceiling = exportRowCeiling(query.format, options.maxRows);
+  if (total > ceiling.max) throw new AppError(ceiling.over);
   await options.onProgress?.(0, total);
   const people = new Map(
     (await listCollaborators(deps.db, table.baseId)).map((person) => [
@@ -479,8 +497,8 @@ export async function exportTable(
         await options.onProgress?.(rows, total);
       },
       spec,
-      options.maxRows,
-      "export_too_large",
+      ceiling.max,
+      ceiling.over,
     );
     return { rows, size: await writer.finish() };
   } catch (error) {
@@ -750,6 +768,7 @@ export function registerDataTransferRoutes(
           error instanceof AppError &&
           (error.code === "invalid_view" ||
             error.code === "export_too_large" ||
+            error.code === "export_xlsx_rows" ||
             error.code === "export_no_columns")
         ) {
           return deny(reply, 400, error.code);

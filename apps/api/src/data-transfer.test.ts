@@ -5,6 +5,7 @@ import type { EngineColumn, ExportFormat } from "@anygriddb/core";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   exportQuery,
+  exportRowCeiling,
   exportValue,
   exportWriter,
   sheetName,
@@ -68,6 +69,28 @@ describe("exportValue", () => {
   it("keeps scalars and empty cells", () => {
     expect(exportValue(name, "Acme", people)).toBe("Acme");
     expect(exportValue(name, null, people)).toBeNull();
+  });
+});
+
+describe("exportRowCeiling", () => {
+  it("caps a spreadsheet at what one sheet holds, and says so", () => {
+    expect(exportRowCeiling("xlsx", 10_000_000)).toEqual({
+      max: 1_048_575,
+      over: "export_xlsx_rows",
+    });
+  });
+
+  it("keeps the instance's ceiling where it is lower, and for the other formats", () => {
+    expect(exportRowCeiling("xlsx", 1_000_000)).toEqual({
+      max: 1_000_000,
+      over: "export_too_large",
+    });
+    for (const format of ["csv", "json"] as const) {
+      expect(exportRowCeiling(format, 10_000_000)).toEqual({
+        max: 10_000_000,
+        over: "export_too_large",
+      });
+    }
   });
 });
 
