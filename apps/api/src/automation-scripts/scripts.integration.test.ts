@@ -31,7 +31,7 @@ import { taskGroups } from "../queue/tasks.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createRows, findLiveTable, loadRowScope } from "../services/rows.js";
 import { writeSettings } from "../settings.js";
-import { createTestDatabase } from "../test-database.js";
+import { applicationPool, createTestDatabase } from "../test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
 const key = randomBytes(32);
@@ -52,8 +52,7 @@ describe("scripts in automations", () => {
     const created = await createTestDatabase("scripts");
     db = created.db;
     close = created.close;
-    pool = new pg.Pool({ connectionString: created.url, max: 4 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(created.url, 4);
     const people = await db
       .insertInto("users")
       .values([

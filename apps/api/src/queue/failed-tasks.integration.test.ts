@@ -7,7 +7,7 @@ import type { Database } from "@anygriddb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eraseAccount } from "../data/erasure.js";
-import { createTestDatabase } from "../test-database.js";
+import { applicationPool, createTestDatabase } from "../test-database.js";
 import { purgeFailedTasks, TASKS } from "./jobs.js";
 import { migrateQueue } from "./worker.js";
 
@@ -56,8 +56,7 @@ describe("tasks that failed for good", () => {
     db = created.db;
     close = created.close;
     await migrateQueue(created.url, quiet);
-    pool = new pg.Pool({ connectionString: created.url, max: 2 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(created.url, 2);
   }, 120_000);
 
   afterAll(async () => {

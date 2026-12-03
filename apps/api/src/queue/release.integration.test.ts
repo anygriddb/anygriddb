@@ -8,7 +8,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
-import { createTestDatabase } from "../test-database.js";
+import { applicationPool, createTestDatabase } from "../test-database.js";
 import { TASKS } from "./jobs.js";
 import { holdLiveness, LIVENESS_SPACE, type Liveness } from "./liveness.js";
 import { PROCESS_STOPPED, releaseStoppedWorkers } from "./release.js";
@@ -92,8 +92,7 @@ describe("the jobs of a stopped process", () => {
     url = created.url;
     close = created.close;
     await migrateQueue(url, quiet);
-    pool = new pg.Pool({ connectionString: url, max: 4 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(url, 4);
     const suffix = randomBytes(6).toString("hex");
     const person = await db
       .insertInto("users")

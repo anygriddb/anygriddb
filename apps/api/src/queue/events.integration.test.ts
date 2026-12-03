@@ -21,7 +21,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DiskStore } from "../files/index.js";
-import { createTestDatabase } from "../test-database.js";
+import { applicationPool, createTestDatabase } from "../test-database.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { runJobs } from "./run-once.test-helpers.js";
 import { taskGroups } from "./tasks.js";
@@ -62,8 +62,7 @@ describe("row events in graphile-worker", () => {
     database = created.db;
     ownerDb = created.owner.db;
     close = created.close;
-    pool = new pg.Pool({ connectionString: url, max: 4 });
-    pool.on("error", () => undefined);
+    pool = applicationPool(url, 4);
 
     const person = await database
       .insertInto("users")
