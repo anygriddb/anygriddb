@@ -41,6 +41,17 @@ first.
   moves its next time, and runs as every queued run does: another process
   takes it if this one stops first, its log says so if it stopped midway
   (ADR 0170), and the heartbeat hears its start and its end.
+- An account's data file held what the instance kept of it when the file
+  was first made, and left out without a word what came after: its roles
+  of Administration beyond two, its attributes, its links to an identity
+  provider, its signatures, its writes and steps on clients' tables, the
+  writes an administrator made acting as it, the comments it resolved,
+  the automation runs it set off, its notifications, the reviews of its
+  roles, the accesses it gave beyond API tokens, an administrator's
+  openings of a base, and its own choices. The file holds them now, and
+  every column of the store that names an account is in it or says why
+  not (ADR 0173). Its key `tokens` is now `accesses`, every kind with its
+  kind.
 - A job taken by a process that then stopped (killed, out of memory, a
   container stopped) stayed taken four hours: a webhook's delivery or a
   row's events waited that long, and an automation's run, tried once, was

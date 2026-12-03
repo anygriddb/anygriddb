@@ -17,8 +17,8 @@ import { createWriteStream, type WriteStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { AppError, compareCodeUnits, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { z } from "zod";
-import { listApiTokens } from "../auth/tokens.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { liveBase, liveTable } from "./live.js";
 
@@ -163,17 +163,643 @@ export async function accountDataSummary(db: Database, userId: string) {
   };
 }
 
-type AccountDataCounts = {
-  signIns: number;
-  comments: number;
-  writes: number;
-};
+/** Why a column that names an account stays out of its data file. */
+const SECRET =
+  "the password, a second factor, or a step of a sign-in under way: never written out";
+const PASSING =
+  "state that passes: a connection, a file on its way, a job under way, a digest not yet sent";
+const ON_WRITES =
+  "who made, changed or removed it, kept beside it: the act is among the writes";
+const ON_SIGN_INS =
+  "who changed a setting of the instance last: the change is among the sign-in events";
+const REVIEW =
+  "who started or closed a review of the instance: the review's own record, exported with it (ADR 0150)";
 
 /**
- * Streams one person's archive to `path` as JSON. Long lists are written
- * a page at a time so tens of thousands of trail rows never sit in memory
- * together. Cell values, password hashes, token secrets, and factor
- * material stay out.
+ * Every column of the store that names an account, and what the account's
+ * data file does with it: the key of the file that holds its lines, or why
+ * it holds none. A column a migration adds that names an account fails the
+ * catalog's test until it has its line here.
+ */
+export const ACCOUNT_COLUMNS: Readonly<
+  Record<string, { in: string } | { out: string }>
+> = {
+  "access_review_lines.answered_by": { in: "accessReviews" },
+  "access_review_lines.user_id": { in: "accessReviews" },
+  "access_reviews.closed_by": { out: REVIEW },
+  "access_reviews.started_by": { out: REVIEW },
+  "account_attributes.updated_by": { out: ON_WRITES },
+  "account_attributes.user_id": { in: "attributes" },
+  "alert_optouts.user_id": { in: "preferences" },
+  "attachments.created_by": { out: ON_WRITES },
+  "attributions.given_by": { out: ON_WRITES },
+  "attributions.user_id": { in: "memberships" },
+  "audit_events.impersonated_user_id": { in: "writes" },
+  "audit_events.user_id": { in: "writes" },
+  "auth_events.actor_id": { in: "signIns" },
+  "auth_events.user_id": { in: "signIns" },
+  "automation_runs.triggered_by": { in: "automationRuns" },
+  "automations.created_by": { out: ON_WRITES },
+  "backup_codes.user_id": { out: SECRET },
+  "bases.deleted_by": { out: ON_WRITES },
+  "comments.author_id": { in: "comments" },
+  "comments.resolved_by": { in: "comments" },
+  "data_columns.deleted_by": { out: ON_WRITES },
+  "data_tables.deleted_by": { out: ON_WRITES },
+  "delegated_accesses.author_id": { in: "accesses" },
+  "email_factors.user_id": { out: SECRET },
+  "email_otp_codes.user_id": { out: SECRET },
+  "emergency_access.user_id": { in: "emergencyAccess" },
+  "external_enrichment_values.updated_by": {
+    out: "who changed a client row's own value last: the write is among the client writes",
+  },
+  "external_status_events.user_id": { in: "clientSteps" },
+  "external_statuses.updated_by": {
+    out: "who moved a client row's status last: the step is among the client steps",
+  },
+  "external_syncs.updated_by": { out: ON_WRITES },
+  "external_watches.updated_by": { out: ON_WRITES },
+  "external_writes.user_id": { in: "clientWrites" },
+  "group_members.user_id": { in: "memberships" },
+  "instance_integrations.updated_by": { out: ON_SIGN_INS },
+  "instance_oidc.updated_by": { out: ON_SIGN_INS },
+  "instance_saml.updated_by": { out: ON_SIGN_INS },
+  "instance_settings.updated_by": { out: ON_SIGN_INS },
+  "instance_siem.updated_by": { out: ON_SIGN_INS },
+  "instance_smtp.updated_by": { out: ON_SIGN_INS },
+  "instance_syslog.updated_by": { out: ON_SIGN_INS },
+  "invitations.invited_by": { out: ON_WRITES },
+  "jobs.user_id": { out: PASSING },
+  "live_sockets.user_id": { out: PASSING },
+  "login_challenges.user_id": { out: SECRET },
+  "made_roles.created_by": { out: ON_WRITES },
+  "notification_defaults.updated_by": { out: ON_SIGN_INS },
+  "notification_digest_items.user_id": { out: PASSING },
+  "notification_mutes.user_id": { in: "preferences" },
+  "notification_preferences.user_id": { in: "preferences" },
+  "notifications.actor_id": {
+    out: "the change of theirs that told someone else: it is among the writes",
+  },
+  "notifications.user_id": { in: "notifications" },
+  "oauth_authorization_codes.user_id": { out: SECRET },
+  "oauth_clients.created_by": { out: ON_SIGN_INS },
+  "oauth_refresh_tokens.user_id": { out: SECRET },
+  "password_hashes.user_id": { out: SECRET },
+  "password_resets.created_by": { out: PASSING },
+  "password_resets.user_id": { out: SECRET },
+  "person_attributes.created_by": { out: ON_WRITES },
+  "pins.user_id": { in: "preferences" },
+  "recent_tables.user_id": { in: "preferences" },
+  "relaxations.enabled_by": { out: ON_WRITES },
+  "restore_points.created_by": { out: ON_WRITES },
+  "row_signatures.user_id": { in: "signatures" },
+  "sessions.impersonated_user_id": {
+    out: "an administrator acting as the account: among the sign-in events, the account as their subject",
+  },
+  "sessions.user_id": { in: "sessions" },
+  "sources.created_by": { out: ON_WRITES },
+  "sso_identities.user_id": { in: "signInLinks" },
+  "staged_uploads.user_id": { out: PASSING },
+  "table_folders.deleted_by": { out: ON_WRITES },
+  "totp_secrets.user_id": { out: SECRET },
+  "views.deleted_by": { out: ON_WRITES },
+  "views.owner_id": { in: "preferences" },
+  "webauthn_challenges.user_id": { out: SECRET },
+  "webauthn_credentials.user_id": { out: SECRET },
+  "webhooks.created_by": { out: ON_WRITES },
+};
+
+/** The long lists of the file, in the order it writes them. */
+const LISTS = [
+  "signIns",
+  "comments",
+  "writes",
+  "signatures",
+  "clientWrites",
+  "clientSteps",
+  "automationRuns",
+  "notifications",
+] as const;
+type ListKey = (typeof LISTS)[number];
+export type AccountDataCounts = Record<ListKey, number>;
+
+/** The lines newest first, after the last one a page read. */
+function olderThan(at: string, id: string, after: After) {
+  return after === null
+    ? sql<boolean>`true`
+    : sql<boolean>`(${sql.ref(at)}, ${sql.ref(id)}) < (${after.at}, ${after.id})`;
+}
+
+/** How each long list of an account's file reads a page of it. */
+function listReaders(
+  db: Database,
+  userId: string,
+): Record<ListKey, (after: After, limit: number) => Promise<Line[]>> {
+  return {
+    signIns: async (after, limit) => {
+      const rows = await db
+        .selectFrom("authEvents")
+        .select([
+          "id",
+          "occurredAt",
+          "action",
+          "method",
+          "detail",
+          "ip",
+          "userId",
+          "actorId",
+        ])
+        .where((eb) =>
+          eb.or([eb("userId", "=", userId), eb("actorId", "=", userId)]),
+        )
+        .where(olderThan("occurredAt", "id", after))
+        .orderBy("occurredAt", "desc")
+        .orderBy("id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.occurredAt,
+        id: row.id,
+        line: {
+          id: row.id,
+          occurredAt: row.occurredAt.toISOString(),
+          action: row.action,
+          method: row.method,
+          detail: row.detail,
+          ip: row.ip,
+          asAuthor: row.actorId === userId,
+          asSubject: row.userId === userId,
+        },
+      }));
+    },
+    comments: async (after, limit) => {
+      const rows = await db
+        .selectFrom("comments as c")
+        .leftJoin("dataTables as t", "t.id", "c.tableId")
+        .select([
+          "c.id",
+          "c.tableId",
+          "t.name as tableName",
+          "c.rowId",
+          "c.authorId",
+          "c.createdAt",
+          "c.resolvedBy",
+          "c.resolvedAt",
+          "c.deletedAt",
+        ])
+        .where((eb) =>
+          eb.or([
+            eb("c.authorId", "=", userId),
+            eb("c.resolvedBy", "=", userId),
+          ]),
+        )
+        .where(olderThan("c.createdAt", "c.id", after))
+        .orderBy("c.createdAt", "desc")
+        .orderBy("c.id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.createdAt,
+        id: row.id,
+        line: {
+          id: row.id,
+          tableId: row.tableId,
+          tableName: row.tableName,
+          rowId: row.rowId,
+          createdAt: row.createdAt.toISOString(),
+          deletedAt: row.deletedAt?.toISOString() ?? null,
+          asAuthor: row.authorId === userId,
+          resolvedAt:
+            row.resolvedBy === userId
+              ? (row.resolvedAt?.toISOString() ?? null)
+              : null,
+        },
+      }));
+    },
+    writes: async (after, limit) => {
+      const rows = await db
+        .selectFrom("auditEvents as e")
+        .leftJoin("dataTables as t", "t.id", "e.tableId")
+        .leftJoin("bases as b", "b.id", "t.baseId")
+        .select([
+          "e.id",
+          "e.occurredAt",
+          "e.action",
+          "e.tableId",
+          "t.name as tableName",
+          "b.name as baseName",
+          "e.recordId",
+          "e.source",
+          "e.userId",
+          "e.oldValue",
+          "e.newValue",
+        ])
+        .where((eb) =>
+          eb.or([
+            eb("e.userId", "=", userId),
+            eb("e.impersonatedUserId", "=", userId),
+          ]),
+        )
+        .where(olderThan("e.occurredAt", "e.id", after))
+        .orderBy("e.occurredAt", "desc")
+        .orderBy("e.id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.occurredAt,
+        id: row.id,
+        line: {
+          id: row.id,
+          occurredAt: row.occurredAt.toISOString(),
+          action: row.action,
+          tableId: row.tableId,
+          tableName: row.tableName,
+          baseName: row.baseName,
+          recordId: row.recordId,
+          source: row.source,
+          fields: changedFields(row.oldValue, row.newValue),
+          // Made by an administrator acting as the account (ADR 0091).
+          byAdministratorActing: row.userId !== userId,
+        },
+      }));
+    },
+    signatures: async (after, limit) => {
+      const rows = await db
+        .selectFrom("rowSignatures as s")
+        .leftJoin("dataTables as t", "t.id", "s.tableId")
+        .select([
+          "s.id",
+          "s.signedAt",
+          "s.tableId",
+          "t.name as tableName",
+          "s.recordId",
+          "s.meaning",
+        ])
+        .where("s.userId", "=", userId)
+        .where(olderThan("s.signedAt", "s.id", after))
+        .orderBy("s.signedAt", "desc")
+        .orderBy("s.id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.signedAt,
+        id: row.id,
+        line: {
+          id: row.id,
+          signedAt: row.signedAt.toISOString(),
+          tableId: row.tableId,
+          tableName: row.tableName,
+          recordId: row.recordId,
+          meaning: row.meaning,
+        },
+      }));
+    },
+    clientWrites: async (after, limit) => {
+      const rows = await db
+        .selectFrom("externalWrites as w")
+        .leftJoin("dataTables as t", "t.id", "w.tableId")
+        .select([
+          "w.id",
+          "w.requestedAt",
+          "w.action",
+          "w.tableId",
+          "t.name as tableName",
+          "w.rowId",
+          "w.source",
+          "w.oldValue",
+          "w.newValue",
+        ])
+        .where("w.userId", "=", userId)
+        .where(olderThan("w.requestedAt", "w.id", after))
+        .orderBy("w.requestedAt", "desc")
+        .orderBy("w.id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.requestedAt,
+        id: row.id,
+        line: {
+          id: row.id,
+          requestedAt: row.requestedAt.toISOString(),
+          action: row.action,
+          tableId: row.tableId,
+          tableName: row.tableName,
+          rowId: row.rowId,
+          source: row.source,
+          fields: changedFields(row.oldValue, row.newValue),
+        },
+      }));
+    },
+    clientSteps: async (after, limit) => {
+      const rows = await db
+        .selectFrom("externalStatusEvents as e")
+        .leftJoin("dataTables as t", "t.id", "e.tableId")
+        .select([
+          "e.id",
+          "e.at",
+          "e.action",
+          "e.tableId",
+          "t.name as tableName",
+          "e.rowId",
+        ])
+        .where("e.userId", "=", userId)
+        .where(olderThan("e.at", "e.id", after))
+        .orderBy("e.at", "desc")
+        .orderBy("e.id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.at,
+        id: row.id,
+        line: {
+          id: row.id,
+          at: row.at.toISOString(),
+          action: row.action,
+          tableId: row.tableId,
+          tableName: row.tableName,
+          rowId: row.rowId,
+        },
+      }));
+    },
+    automationRuns: async (after, limit) => {
+      const rows = await db
+        .selectFrom("automationRuns as r")
+        .leftJoin("automations as a", "a.id", "r.automationId")
+        .select([
+          "r.id",
+          "r.startedAt",
+          "r.trigger",
+          "r.status",
+          "r.automationId",
+          "a.name as automationName",
+          "a.tableId",
+          "r.rowId",
+        ])
+        .where("r.triggeredBy", "=", userId)
+        .where(olderThan("r.startedAt", "r.id", after))
+        .orderBy("r.startedAt", "desc")
+        .orderBy("r.id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.startedAt,
+        id: row.id,
+        line: {
+          id: row.id,
+          startedAt: row.startedAt.toISOString(),
+          trigger: row.trigger,
+          status: row.status,
+          automationId: row.automationId,
+          automationName: row.automationName,
+          tableId: row.tableId,
+          rowId: row.rowId,
+        },
+      }));
+    },
+    notifications: async (after, limit) => {
+      const rows = await db
+        .selectFrom("notifications")
+        .select(["id", "createdAt", "kind", "readAt", "tableId", "rowId"])
+        .where("userId", "=", userId)
+        .where(olderThan("createdAt", "id", after))
+        .orderBy("createdAt", "desc")
+        .orderBy("id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        at: row.createdAt,
+        id: row.id,
+        line: {
+          id: row.id,
+          createdAt: row.createdAt.toISOString(),
+          kind: row.kind,
+          readAt: row.readAt?.toISOString() ?? null,
+          tableId: row.tableId,
+          rowId: row.rowId,
+        },
+      }));
+    },
+  };
+}
+
+/**
+ * What the account is beside its lists: its roles, attributes, links to
+ * a provider, what it lets others reach, its reviews and its own choices.
+ * Each is short, and cut at the list's limit.
+ */
+async function readAboutAccount(db: Database, userId: string, most: number) {
+  const [
+    administration,
+    attributes,
+    signInLinks,
+    accesses,
+    emergencyAccess,
+    reviews,
+    notificationChoices,
+    mutes,
+    alertOptOuts,
+    pins,
+    recentTables,
+    views,
+  ] = await Promise.all([
+    db
+      .selectFrom("attributions")
+      .select(["instanceRole", "createdAt", "endsAt"])
+      .where("userId", "=", userId)
+      .where("scope", "=", "instance")
+      .orderBy("instanceRole")
+      .execute(),
+    db
+      .selectFrom("accountAttributes as a")
+      .leftJoin("personAttributes as p", "p.key", "a.key")
+      .select(["a.key", "p.label", "a.values", "a.updatedAt"])
+      .where("a.userId", "=", userId)
+      .orderBy("a.key")
+      .limit(most)
+      .execute(),
+    db
+      .selectFrom("ssoIdentities")
+      .select(["provider", "issuer", "subject", "createdAt", "lastSeenAt"])
+      .where("userId", "=", userId)
+      .orderBy("createdAt")
+      .execute(),
+    db
+      .selectFrom("delegatedAccesses")
+      .select([
+        "id",
+        "kind",
+        "name",
+        "permissions",
+        "createdAt",
+        "endsAt",
+        "revokedAt",
+        "lastUsedAt",
+      ])
+      .where("authorId", "=", userId)
+      .orderBy("createdAt", "desc")
+      .limit(most)
+      .execute(),
+    db
+      .selectFrom("emergencyAccess as e")
+      .leftJoin("bases as b", "b.id", "e.baseId")
+      .select([
+        "e.baseId",
+        "b.name as baseName",
+        "e.reason",
+        "e.openedAt",
+        "e.expiresAt",
+        "e.endedAt",
+      ])
+      .where("e.userId", "=", userId)
+      .orderBy("e.openedAt", "desc")
+      .limit(most)
+      .execute(),
+    db
+      .selectFrom("accessReviewLines as l")
+      .innerJoin("accessReviews as r", "r.id", "l.reviewId")
+      .select([
+        "r.name as review",
+        "r.startedAt",
+        "l.scope",
+        "l.baseName",
+        "l.tableName",
+        "l.groupName",
+        "l.role",
+        "l.madeRoleName",
+        "l.instanceRole",
+        "l.answer",
+        "l.answeredAt",
+        "l.note",
+        "l.userId",
+        "l.answeredBy",
+      ])
+      .where((eb) =>
+        eb.or([eb("l.userId", "=", userId), eb("l.answeredBy", "=", userId)]),
+      )
+      .orderBy("r.startedAt", "desc")
+      .orderBy("l.place")
+      .limit(most)
+      .execute(),
+    db
+      .selectFrom("notificationPreferences")
+      .select(["event", "channels"])
+      .where("userId", "=", userId)
+      .orderBy("event")
+      .execute(),
+    db
+      .selectFrom("notificationMutes")
+      .select(["baseId", "tableId", "createdAt"])
+      .where("userId", "=", userId)
+      .orderBy("createdAt")
+      .limit(most)
+      .execute(),
+    db
+      .selectFrom("alertOptouts")
+      .select("kind")
+      .where("userId", "=", userId)
+      .orderBy("kind")
+      .execute(),
+    db
+      .selectFrom("pins")
+      .select(["baseId", "tableId", "createdAt"])
+      .where("userId", "=", userId)
+      .orderBy("createdAt")
+      .limit(most)
+      .execute(),
+    db
+      .selectFrom("recentTables")
+      .select(["tableId", "openedAt"])
+      .where("userId", "=", userId)
+      .orderBy("openedAt", "desc")
+      .limit(most)
+      .execute(),
+    db
+      .selectFrom("views")
+      .select(["id", "name", "tableId", "viewType"])
+      .where("ownerId", "=", userId)
+      .where("deletedAt", "is", null)
+      .orderBy("createdAt")
+      .limit(most)
+      .execute(),
+  ]);
+  const when = (at: Date | null) => at?.toISOString() ?? null;
+  return {
+    administration: administration.map((row) => ({
+      role: row.instanceRole,
+      givenAt: row.createdAt.toISOString(),
+      endsAt: when(row.endsAt),
+    })),
+    attributes: attributes.map((row) => ({
+      key: row.key,
+      label: row.label,
+      values: row.values,
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    signInLinks: signInLinks.map((row) => ({
+      provider: row.provider,
+      issuer: row.issuer,
+      subject: row.subject,
+      linkedAt: row.createdAt.toISOString(),
+      lastSeenAt: row.lastSeenAt.toISOString(),
+    })),
+    accesses: accesses.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      name: row.name,
+      permissions: row.permissions,
+      createdAt: row.createdAt.toISOString(),
+      endsAt: when(row.endsAt),
+      revokedAt: when(row.revokedAt),
+      lastUsedAt: when(row.lastUsedAt),
+    })),
+    emergencyAccess: emergencyAccess.map((row) => ({
+      baseId: row.baseId,
+      baseName: row.baseName,
+      reason: row.reason,
+      openedAt: row.openedAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+      endedAt: when(row.endedAt),
+    })),
+    accessReviews: reviews.map((row) => ({
+      review: row.review,
+      startedAt: row.startedAt.toISOString(),
+      scope: row.scope,
+      base: row.baseName,
+      table: row.tableName,
+      group: row.groupName,
+      role: row.role ?? row.madeRoleName ?? row.instanceRole,
+      answer: row.answer,
+      answeredAt: when(row.answeredAt),
+      note: row.note,
+      asSubject: row.userId === userId,
+      asReviewer: row.answeredBy === userId,
+    })),
+    preferences: {
+      notifications: notificationChoices,
+      mutes: mutes.map((row) => ({
+        baseId: row.baseId,
+        tableId: row.tableId,
+        since: row.createdAt.toISOString(),
+      })),
+      alertOptOuts: alertOptOuts.map((row) => row.kind),
+      pins: pins.map((row) => ({
+        baseId: row.baseId,
+        tableId: row.tableId,
+        since: row.createdAt.toISOString(),
+      })),
+      recentTables: recentTables.map((row) => ({
+        tableId: row.tableId,
+        openedAt: row.openedAt.toISOString(),
+      })),
+      views,
+    },
+  };
+}
+
+/**
+ * Writes the file of an account's data: what the instance holds about it,
+ * and what was done in its name. Every column that names an account is in
+ * it or says why not (`ACCOUNT_COLUMNS`).
  */
 export async function writeAccountDataFile(
   db: Database,
@@ -208,7 +834,7 @@ export async function writeAccountDataFile(
     .where("id", "=", userId)
     .executeTakeFirstOrThrow();
 
-  const [bases, tables, groups, sessions, tokens] = await Promise.all([
+  const [bases, tables, groups, sessions, about] = await Promise.all([
     db
       .selectFrom("attributions as b")
       .innerJoin("bases as base", "base.id", "b.scopeId")
@@ -286,37 +912,44 @@ export async function writeAccountDataFile(
       .orderBy("createdAt", "desc")
       .limit(200)
       .execute(),
-    listApiTokens(db, userId),
+    readAboutAccount(db, userId, resolved.list),
   ]);
 
-  await onProgress?.(0, 4);
+  const total = LISTS.length + 1;
+  await onProgress?.(0, total);
 
   const stream = createWriteStream(path, { flags: "wx", mode: 0o600 });
-  const lists: Record<keyof AccountDataCounts, ListEnd> = {
-    signIns: { written: 0, complete: true },
-    comments: { written: 0, complete: true },
-    writes: { written: 0, complete: true },
-  };
+  const lists = Object.fromEntries(
+    LISTS.map((key) => [key, { written: 0, complete: true }]),
+  ) as Record<ListKey, ListEnd>;
 
   try {
     const header = {
       exportedAt: new Date().toISOString(),
       about:
-        "The data this instance holds about one account. What the account typed in bases (cell values, comment texts, files) is not in this file: it belongs to those bases.",
+        "The data this instance holds about one account, and what was done in its name. What the account typed in bases (cell values, comment texts, files) is not in this file: it belongs to those bases.",
       includes: [
-        "profile",
+        "profile, and roles of Administration",
         "roles on bases and tables, and groups",
+        "attributes, and links to an identity provider",
         "open sessions",
-        "API tokens (name, limits, dates; never the token)",
+        "accesses it gave: tokens, applications, links, feeds (never their secret)",
+        "openings of a base as an administrator",
+        "access reviews of its roles, or that it answered",
+        "its own choices: notifications, pins, recent tables, personal views",
         "sign-in and account events, as author or as subject",
-        "comments (where and when; not their text)",
-        "writes (table, row, action, names of the fields changed)",
+        "comments it wrote or resolved (where and when; not their text)",
+        "writes, its own and those made acting as it (table, row, action, names of the fields changed)",
+        "signatures, with their meaning",
+        "writes and status steps on clients' tables",
+        "automation runs it set off",
+        "notifications (what and when; not their text)",
       ],
       excludes: [
         "cell values",
         "comment texts",
         "attached files",
-        "password, tokens, and second factors",
+        "the password, second factors, and the secrets of tokens",
       ],
       listLimit: resolved.list,
       profile: {
@@ -334,6 +967,7 @@ export async function writeAccountDataFile(
         deprovisioned: account.deprovisionedAt !== null,
       },
       memberships: {
+        administration: about.administration,
         bases: bases.map((row) => ({
           id: row.id,
           name: row.name,
@@ -353,161 +987,28 @@ export async function writeAccountDataFile(
           displayName: row.displayName,
         })),
       },
+      attributes: about.attributes,
+      signInLinks: about.signInLinks,
       sessions: sessions.map((row) => ({
         id: row.id,
         createdAt: row.createdAt.toISOString(),
         expiresAt: row.expiresAt.toISOString(),
       })),
-      tokens: tokens.map((row) => ({
-        id: row.id,
-        name: row.name,
-        readOnly: row.readOnly,
-        expiresAt: row.expiresAt,
-        lastUsedAt: row.lastUsedAt,
-      })),
+      accesses: about.accesses,
+      emergencyAccess: about.emergencyAccess,
+      accessReviews: about.accessReviews,
+      preferences: about.preferences,
     };
 
     const opening = JSON.stringify(header);
     // Without its closing brace: the long lists follow as its other keys.
-    await writeText(stream, `${opening.slice(0, -1)},"signIns":`);
-
-    lists.signIns = await writeList(stream, resolved, async (after, limit) => {
-      const rows = await db
-        .selectFrom("authEvents")
-        .select([
-          "id",
-          "occurredAt",
-          "action",
-          "method",
-          "detail",
-          "ip",
-          "userId",
-          "actorId",
-        ])
-        .where((eb) =>
-          eb.or([eb("userId", "=", userId), eb("actorId", "=", userId)]),
-        )
-        .$if(after !== null, (query) =>
-          query.where((eb) =>
-            eb(
-              eb.refTuple("occurredAt", "id"),
-              "<",
-              eb.tuple(after?.at ?? new Date(0), after?.id ?? ""),
-            ),
-          ),
-        )
-        .orderBy("occurredAt", "desc")
-        .orderBy("id", "desc")
-        .limit(limit)
-        .execute();
-      return rows.map((row) => ({
-        at: row.occurredAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          occurredAt: row.occurredAt.toISOString(),
-          action: row.action,
-          method: row.method,
-          detail: row.detail,
-          ip: row.ip,
-          asAuthor: row.actorId === userId,
-          asSubject: row.userId === userId,
-        },
-      }));
-    });
-    await onProgress?.(1, 4);
-
-    await writeText(stream, ',"comments":');
-    lists.comments = await writeList(stream, resolved, async (after, limit) => {
-      const rows = await db
-        .selectFrom("comments as c")
-        .leftJoin("dataTables as t", "t.id", "c.tableId")
-        .select([
-          "c.id",
-          "c.tableId",
-          "t.name as tableName",
-          "c.rowId",
-          "c.createdAt",
-          "c.deletedAt",
-        ])
-        .where("c.authorId", "=", userId)
-        .$if(after !== null, (query) =>
-          query.where((eb) =>
-            eb(
-              eb.refTuple("c.createdAt", "c.id"),
-              "<",
-              eb.tuple(after?.at ?? new Date(0), after?.id ?? ""),
-            ),
-          ),
-        )
-        .orderBy("c.createdAt", "desc")
-        .orderBy("c.id", "desc")
-        .limit(limit)
-        .execute();
-      return rows.map((row) => ({
-        at: row.createdAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          tableId: row.tableId,
-          tableName: row.tableName,
-          rowId: row.rowId,
-          createdAt: row.createdAt.toISOString(),
-          deletedAt: row.deletedAt?.toISOString() ?? null,
-        },
-      }));
-    });
-    await onProgress?.(2, 4);
-
-    await writeText(stream, ',"writes":');
-    lists.writes = await writeList(stream, resolved, async (after, limit) => {
-      const rows = await db
-        .selectFrom("auditEvents as e")
-        .leftJoin("dataTables as t", "t.id", "e.tableId")
-        .leftJoin("bases as b", "b.id", "t.baseId")
-        .select([
-          "e.id",
-          "e.occurredAt",
-          "e.action",
-          "e.tableId",
-          "t.name as tableName",
-          "b.name as baseName",
-          "e.recordId",
-          "e.source",
-          "e.oldValue",
-          "e.newValue",
-        ])
-        .where("e.userId", "=", userId)
-        .$if(after !== null, (query) =>
-          query.where((eb) =>
-            eb(
-              eb.refTuple("e.occurredAt", "e.id"),
-              "<",
-              eb.tuple(after?.at ?? new Date(0), after?.id ?? ""),
-            ),
-          ),
-        )
-        .orderBy("e.occurredAt", "desc")
-        .orderBy("e.id", "desc")
-        .limit(limit)
-        .execute();
-      return rows.map((row) => ({
-        at: row.occurredAt,
-        id: row.id,
-        line: {
-          id: row.id,
-          occurredAt: row.occurredAt.toISOString(),
-          action: row.action,
-          tableId: row.tableId,
-          tableName: row.tableName,
-          baseName: row.baseName,
-          recordId: row.recordId,
-          source: row.source,
-          fields: changedFields(row.oldValue, row.newValue),
-        },
-      }));
-    });
-    await onProgress?.(3, 4);
+    await writeText(stream, opening.slice(0, -1));
+    const readers = listReaders(db, userId);
+    for (const [done, key] of LISTS.entries()) {
+      await writeText(stream, `,${JSON.stringify(key)}:`);
+      lists[key] = await writeList(stream, resolved, readers[key]);
+      await onProgress?.(done + 1, total);
+    }
 
     // Last, since it is known last: how many lines each list holds, and
     // whether the list ends there or was cut at the limit.
@@ -521,15 +1022,13 @@ export async function writeAccountDataFile(
     throw error;
   }
 
-  await onProgress?.(4, 4);
+  await onProgress?.(total, total);
   const { size } = await stat(path);
   return {
     size,
-    counts: {
-      signIns: lists.signIns.written,
-      comments: lists.comments.written,
-      writes: lists.writes.written,
-    },
+    counts: Object.fromEntries(
+      LISTS.map((key) => [key, lists[key].written]),
+    ) as AccountDataCounts,
     displayName: account.displayName,
   };
 }
