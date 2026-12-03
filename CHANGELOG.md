@@ -15,6 +15,12 @@ first.
   copy of it stopped after its first page: the row's id holds the day as
   JSON writes it, which the session's format did not read. It is read
   either way.
+- Administration › Notifications did nothing for an administrator who
+  had not given the proof in the last five minutes: adding, changing,
+  switching, testing or removing a channel or a probe stayed waiting, its
+  button greyed, for a dialog the page never showed. It asks for the
+  proof as every other page of Administration does, then makes the
+  change.
 
 ## 0.19.0 - 2026-12-03
 
