@@ -56,6 +56,7 @@ import {
 import {
   addJobs,
   eventPayloadSchema,
+  purgeFailedTasks,
   rowEventsPayloadSchema,
   TASKS,
   type TaskName,
@@ -524,6 +525,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
             "purge of automation runs": () => purgeRuns(deps.db),
             "purge of jobs": () =>
               purgeJobs({ db: deps.db, files: deps.files, log: deps.log }),
+            "purge of failed tasks": () => purgeFailedTasks(deps.db),
             "purge of locks": () => purgeLocks(deps.db),
             "purge of staged uploads": () =>
               purgeStagedUploads(deps.db, deps.files, (error) => {

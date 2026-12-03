@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AppError } from "@anygriddb/core";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import { assertKeepsPasswordAdmin } from "../auth/sso-only.js";
+import { dropFailedTasksOf } from "../queue/jobs.js";
 import { bindRole, soleOwnerBases } from "./members.js";
 import { withTransactionRetry } from "./retry.js";
 
@@ -186,6 +187,8 @@ export async function eraseAccount(
         .set({ deletedBy: null })
         .where("deletedBy", "=", userId)
         .execute();
+      // Background work that failed for good keeps its payload.
+      await dropFailedTasksOf(tx, { id: userId, email: account.email });
       if (admin) {
         // Written with the erasure or not at all. The account's id leaves
         // the event when the row below goes.

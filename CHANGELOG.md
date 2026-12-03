@@ -149,6 +149,12 @@ first.
   history then confirmed it by reading the row as it stayed. A new row
   set aside so is refused with that code too, rather than for a key it
   could not read.
+- A background task that failed for good stayed in the queue's table for
+  ever, with its payload: a welcome's address, a sign-in on its way to a
+  collector, a row's values, the account erased or not. It now goes 30
+  days after its last attempt (`retention.failed_tasks_days`, under
+  Administration › Limits), and at once at the erasure of an account it
+  names.
 - Single sign-on only keeps administrators a password, the way in if the
   provider fails (ADR 0053), yet it turned on with no active administrator
   holding one, and a provider could deactivate or remove the last of them

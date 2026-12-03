@@ -227,6 +227,7 @@ export const LIMITS = {
   "retention.automation_runs_days": enforce("days", 30, "instance"),
   "retention.deliveries_days": enforce("days", 30, "instance"),
   "retention.digest_days": enforce("days", 30, "instance"),
+  "retention.failed_tasks_days": enforce("days", 30, "instance"),
   "retention.source_load_days": enforce("days", 30, "instance"),
   // Set in Settings and Security, between their bounds.
   "retention.trash_days": kept(30, 7, 365, "settings"),
