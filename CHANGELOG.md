@@ -10,6 +10,18 @@ first.
 
 ### Added
 
+- The trails' copy at the collectors (ADR 0174) carries, beside the
+  change trail, the signatures and a client's table's trails: the writes
+  asked of it, what became of each, and its rows' steps and seals.
+  `anygriddb trail verify` names a signature, or a client's step, that
+  the owner of the tables changed, gave another author or removed; a
+  signer's name goes as a fingerprint, and an erasure of the signer is
+  taken for one. The copy sends its early events again, so that these
+  trails' rows from before the upgrade go too: an event of the change
+  trail from before 0.6.1 may reach a collector twice. A batch holds 20
+  events, so that a syslog line stays under 8 KiB. A long trail gets its
+  new indexes after the start (`anygriddb database indexes`); nothing is
+  sent until they exist.
 - An account with no password, one its identity provider signs in or one
   with a passkey alone, signs a row or a step with its own sign-in when
   it is less than ten minutes old (ADR 0171): before, it could sign

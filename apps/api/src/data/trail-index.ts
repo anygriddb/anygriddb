@@ -1,6 +1,6 @@
 /**
- * The indexes the change trail's copy is read by (ADRs 0120, 0121). A short trail
- * got it from its migration. A long one gets it here, beside the writes: a
+ * The indexes the trails' copy is read by (ADRs 0120, 0121, 0174). A short
+ * trail got them from its migration. A long one gets it here, beside the writes: a
  * migration runs in a transaction, where an index cannot be built that way,
  * and built otherwise it would hold every write until it ends.
  */
@@ -55,12 +55,12 @@ export async function buildTrailIndex(
         where c.relname = any($1::text[]) and i.indisvalid`,
       [Object.keys(TRAIL_INDEXES)],
     );
-    for (const [name, columns] of Object.entries(TRAIL_INDEXES)) {
+    for (const [name, { table, columns }] of Object.entries(TRAIL_INDEXES)) {
       if (valid.rows.some((row) => row.name === name)) continue;
       // One left unusable by a build that stopped is built again.
       await client.query(`drop index concurrently if exists "${name}"`);
       await client.query(
-        `create index concurrently "${name}" on audit_events ${columns}`,
+        `create index concurrently "${name}" on "${table}" ${columns}`,
       );
       log.info({ index: name }, "trail index built");
     }
