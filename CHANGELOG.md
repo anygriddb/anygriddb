@@ -299,6 +299,12 @@ first.
   export now stops before it starts (`export_xlsx_rows`) and says to
   export as CSV or to filter the view; CSV and JSON keep the instance's
   ceiling.
+- Three sign-ups made by anyone with someone's address used up its links
+  for a day: that person's own sign-up then mailed nothing, and each link
+  in their mailbox asked for a password they never chose. A sign-up's
+  link now lets whoever holds the mailbox choose the password and the
+  display name there (ADR 0176), as a reset link would; the password
+  given at sign-up is then not kept. The mail says so.
 
 ## 0.18.3 - 2026-12-01
 

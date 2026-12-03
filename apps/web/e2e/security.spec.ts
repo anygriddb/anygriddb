@@ -297,6 +297,59 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
 // In an emergency (ROADMAP #24): every API token revoked at once, and
 // every public link turned off, from one place. It changes instance
 // settings: after the other journeys, before maintenance.
+// A sign-up made with someone else's address (ADR 0176): its link lets
+// whoever holds the mailbox choose the password, so the person who signed
+// up first keeps nobody out, and their password is not the account's.
+test("the holder of an address chooses its password on a sign-up someone else made", async ({
+  browser,
+}) => {
+  const email = `holder-${uniqueStamp()}@example.org`;
+  const own = "the holder's own passphrase";
+  const other = await (
+    await browser.newContext(from("198.51.100.43"))
+  ).newPage();
+  await other.goto("/signup");
+  await other.getByLabel("Email").fill(email);
+  await other.getByLabel("Display name").fill("Mallory");
+  await other.getByLabel("Password").fill("a passphrase they know");
+  await other.getByRole("button", { name: "Create an account" }).click();
+  await expect(
+    other.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+
+  const holder = await (
+    await browser.newContext(from("198.51.100.44"))
+  ).newPage();
+  await holder.goto(await mailedLink(email, "signup"));
+  await holder
+    .getByRole("button", {
+      name: "Signed up by someone else, or forgot that password? Choose one here",
+    })
+    .click();
+  await holder.getByLabel("Display name").fill("Grace");
+  await holder.getByLabel("New password", { exact: true }).fill(own);
+  await holder.getByLabel("New password, again").fill(own);
+  expect(await accessibilityViolations(holder)).toEqual([]);
+  await holder.getByRole("button", { name: "Create my account" }).click();
+  await holder.waitForURL(/\/welcome/);
+
+  // Only the password chosen on the link opens the account.
+  const later = await (
+    await browser.newContext(from("198.51.100.45"))
+  ).newPage();
+  await later.goto("/login");
+  await later.getByLabel("Email").fill(email);
+  await later.getByLabel("Password").fill("a passphrase they know");
+  await later.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(later.getByRole("alert")).toHaveText(
+    "Invalid email or password",
+  );
+  await expect(later).toHaveURL(/\/login/);
+  await later.getByLabel("Password").fill(own);
+  await later.getByRole("button", { name: "Sign in", exact: true }).click();
+  await later.waitForURL((url) => !url.pathname.startsWith("/login"));
+});
+
 test("an administrator revokes every token and turns public links off", async ({
   page,
 }) => {
