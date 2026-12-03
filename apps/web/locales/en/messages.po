@@ -2484,6 +2484,7 @@ msgstr "Activity"
 
 #: components/admin/accounts-tab.tsx
 #: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Add"
 msgstr "Add"
 
@@ -3386,7 +3387,7 @@ msgstr "Approved"
 msgid "Approved once"
 msgstr "Approved once"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Area"
 msgstr "Area"
 
@@ -3402,7 +3403,7 @@ msgstr "As an administrator"
 msgid "As on the base"
 msgstr "As on the base"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "As the field orders them"
 msgstr "As the field orders them"
 
@@ -3570,7 +3571,7 @@ msgstr "Automations one change sets off in turn"
 msgid "Autonumber"
 msgstr "Autonumber"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/fields/field-link-settings.tsx
 #: components/table/view-tools.tsx
 #: lib/aggregate-labels.ts
@@ -3809,7 +3810,7 @@ msgstr "Before the yearly import"
 msgid "Between two codes by email"
 msgstr "Between two codes by email"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Bins"
 msgstr "Bins"
 
@@ -4000,7 +4001,7 @@ msgstr "Card title"
 msgid "Categories of a chart"
 msgstr "Categories of a chart"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Categories shown"
 msgstr "Categories shown"
 
@@ -4153,7 +4154,7 @@ msgstr "characters"
 msgid "Characters of a script"
 msgstr "Characters of a script"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Chart"
 msgstr "Chart"
 
@@ -4504,7 +4505,7 @@ msgstr "Column {column}"
 msgid "Column {column} (suggested)"
 msgstr "Column {column} (suggested)"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Columns"
 msgstr "Columns"
 
@@ -4512,7 +4513,7 @@ msgstr "Columns"
 msgid "Columns by"
 msgstr "Columns by"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Columns by (optional)"
 msgstr "Columns by (optional)"
 
@@ -5137,19 +5138,19 @@ msgstr "date1 minus date2, in days by default; negative when date1 comes first."
 msgid "Dates"
 msgstr "Dates"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Dates grouped by"
 msgstr "Dates grouped by"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Dates of the columns grouped by"
 msgstr "Dates of the columns grouped by"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Dates of the lines grouped by"
 msgstr "Dates of the lines grouped by"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/table/automations-dialog.tsx
 msgid "Day"
 msgstr "Day"
@@ -5713,7 +5714,7 @@ msgstr "Each row is a real row of your database. Each change is signed, dated, a
 msgid "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
 msgstr "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Each total is computed over its rows, not added up from the cells."
 msgstr "Each total is computed over its rows, not added up from the cells."
 
@@ -5873,7 +5874,7 @@ msgstr "Embed code copied"
 msgid "Embedded in {sites}"
 msgstr "Embedded in {sites}"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Embedded view"
 msgstr "Embedded view"
 
@@ -6619,7 +6620,7 @@ msgstr "Fill it for"
 msgid "Fill the issuer of a provider"
 msgstr "Fill the issuer of a provider"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: lib/aggregate-labels.ts
 msgid "Filled"
 msgstr "Filled"
@@ -7124,7 +7125,7 @@ msgstr "Group"
 msgid "group {name}"
 msgstr "group {name}"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Group by"
 msgstr "Group by"
 
@@ -7298,7 +7299,7 @@ msgstr "Hide the tips"
 msgid "Hiring"
 msgstr "Hiring"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Histogram"
 msgstr "Histogram"
 
@@ -7324,7 +7325,7 @@ msgstr "Home"
 msgid "Homeserver"
 msgstr "Homeserver"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Horizontal bars"
 msgstr "Horizontal bars"
 
@@ -7827,7 +7828,7 @@ msgstr "Invalid value for {field}"
 msgid "Invalid value for this type"
 msgstr "Invalid value for this type"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: lib/errors.ts
 msgid "Invalid view"
 msgstr "Invalid view"
@@ -8057,7 +8058,7 @@ msgstr "Its owners are told now, with your name and this reason. You will read e
 msgid "Its requests are described, in OpenAPI 3.1, at:"
 msgstr "Its requests are described, in OpenAPI 3.1, at:"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Its rows are counted in equal bins, from the least value to the greatest."
 msgstr "Its rows are counted in equal bins, from the least value to the greatest."
 
@@ -8212,7 +8213,7 @@ msgstr "Largest attachment"
 msgid "Largest value"
 msgstr "Largest value"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Largest value first"
 msgstr "Largest value first"
 
@@ -8300,7 +8301,7 @@ msgstr "last used {date}"
 msgid "Last used {date}"
 msgstr "Last used {date}"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Last value"
 msgstr "Last value"
 
@@ -8405,7 +8406,7 @@ msgstr "Limits and usage"
 msgid "Limits saved"
 msgstr "Limits saved"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Line"
 msgstr "Line"
 
@@ -8413,7 +8414,7 @@ msgstr "Line"
 msgid "Lines a script logs"
 msgstr "Lines a script logs"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Lines by"
 msgstr "Lines by"
 
@@ -8784,7 +8785,7 @@ msgstr "Maps"
 msgid "Mark all as read"
 msgstr "Mark all as read"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: lib/aggregate-labels.ts
 msgid "Max"
 msgstr "Max"
@@ -8827,11 +8828,11 @@ msgstr "Mean: {mean}"
 msgid "Meaning"
 msgstr "Meaning"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Measure"
 msgstr "Measure"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Measured field"
 msgstr "Measured field"
 
@@ -8897,7 +8898,7 @@ msgstr "Messages before a connection is ready"
 msgid "Messages waiting for a connection"
 msgstr "Messages waiting for a connection"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Metric"
 msgstr "Metric"
 
@@ -8922,7 +8923,7 @@ msgstr "milliseconds"
 msgid "min"
 msgstr "min"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: lib/aggregate-labels.ts
 msgid "Min"
 msgstr "Min"
@@ -8955,7 +8956,7 @@ msgstr "mode"
 msgid "Monday"
 msgstr "Monday"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/views/timeline-view.tsx
 msgid "Month"
 msgstr "Month"
@@ -9847,7 +9848,7 @@ msgstr "Node.js, up for"
 #: components/admin/account-page.tsx
 #: components/admin/health-tab.tsx
 #: components/admin/sources-tab.tsx
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/fields/field-settings.tsx
 #: components/grid/grid-footer.tsx
 #: components/table/view-tools.tsx
@@ -10067,7 +10068,7 @@ msgstr "Now: at most {most} for one base; {past} at the limit."
 msgid "Number"
 msgstr "Number"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Number field"
 msgstr "Number field"
 
@@ -10188,7 +10189,7 @@ msgstr "One line of text"
 msgid "One line per person, at most {PEOPLE_FILE_MAX}. Each gets a link by email to choose their password, valid a week. Nobody becomes an administrator this way."
 msgstr "One line per person, at most {PEOPLE_FILE_MAX}. Each gets a link by email to choose their password, valid a week. Nobody becomes an administrator this way."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "One on another"
 msgstr "One on another"
 
@@ -10451,7 +10452,7 @@ msgstr "Or paste rows copied from a spreadsheet"
 msgid "Orange"
 msgstr "Orange"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/table/view-tools.tsx
 msgid "Order"
 msgstr "Order"
@@ -10795,7 +10796,7 @@ msgstr "Pink"
 msgid "Pinned"
 msgstr "Pinned"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Pivot table"
 msgstr "Pivot table"
 
@@ -11066,7 +11067,7 @@ msgstr "QR code"
 msgid "QR code of {value}"
 msgstr "QR code of {value}"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/views/timeline-view.tsx
 msgid "Quarter"
 msgstr "Quarter"
@@ -12101,7 +12102,7 @@ msgstr "Row and field rules"
 msgid "Row condition (creations, updates, statuses)"
 msgstr "Row condition (creations, updates, statuses)"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Row count"
 msgstr "Row count"
 
@@ -12257,7 +12258,7 @@ msgstr "Rows on which {field} is given"
 msgid "Rows one change writes"
 msgstr "Rows one change writes"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Rows ordered by"
 msgstr "Rows ordered by"
 
@@ -12353,7 +12354,7 @@ msgstr "Saturday"
 #: components/admin/roles-tab.tsx
 #: components/admin/settings-tab.tsx
 #: components/admin/sources-tab.tsx
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/fields/field-editor.tsx
 #: components/record/record-panel.tsx
 #: components/settings/base-settings.tsx
@@ -12864,11 +12865,11 @@ msgstr "Sent to"
 msgid "Sent to people who have not joined yet. Send one again, or withdraw it."
 msgstr "Sent to people who have not joined yet. Send one again, or withdraw it."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Series (optional)"
 msgstr "Series (optional)"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Series are drawn"
 msgstr "Series are drawn"
 
@@ -13021,7 +13022,7 @@ msgstr "Share view"
 msgid "Shared views"
 msgstr "Shared views"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Shares of the total"
 msgstr "Shares of the total"
 
@@ -13095,7 +13096,7 @@ msgstr "Shown on cards"
 msgid "Shown on the sign-in pages, at the top of the app, in the browser's tab, and in mail. Empty: {PRODUCT_NAME}."
 msgstr "Shown on the sign-in pages, at the top of the app, in the browser's tab, and in mail. Empty: {PRODUCT_NAME}."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Side by side"
 msgstr "Side by side"
 
@@ -13749,7 +13750,7 @@ msgstr "Storage nearly full"
 msgid "Structure"
 msgstr "Structure"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Style"
 msgstr "Style"
 
@@ -13813,7 +13814,7 @@ msgstr "Success address"
 msgid "Suggested rows for {field}"
 msgstr "Suggested rows for {field}"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/fields/field-link-settings.tsx
 #: lib/aggregate-labels.ts
 msgid "Sum"
@@ -13932,7 +13933,7 @@ msgstr "table"
 #: components/admin/rights-at.tsx
 #: components/admin/support-tab.tsx
 #: components/admin/trails.tsx
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/settings/api-docs.tsx
 #: components/shell/trash-dialog.tsx
 #: components/table/automations-dialog.tsx
@@ -14500,7 +14501,7 @@ msgstr "The first link of a new account"
 msgid "The first matching rule colours the row."
 msgstr "The first matching rule colours the row."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "The first of that order. Empty: up to {most}."
 msgstr "The first of that order. Empty: up to {most}."
 
@@ -14621,7 +14622,7 @@ msgstr "The last characters."
 msgid "The last error is a short reason, never a secret. Send a test pings a heartbeat once, without waiting for its schedule."
 msgstr "The last error is a short reason, never a secret. Send a test pings a heartbeat once, without waiting for its schedule."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "The last row is the one where this field is greatest and, of several, the one added last. A row where either field is empty is passed over."
 msgstr "The last row is the one where this field is greatest and, of several, the one added last. A row where either field is empty is passed over."
 
@@ -15790,11 +15791,11 @@ msgstr "This source's host is not allowed: the operator must allow it. Rows cann
 msgid "This table does not exist or is not shared with you."
 msgstr "This table does not exist or is not shared with you."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "This table has no date or number field to put its rows in order."
 msgstr "This table has no date or number field to put its rows in order."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "This table has no field this measure can read."
 msgstr "This table has no field this measure can read."
 
@@ -15802,7 +15803,7 @@ msgstr "This table has no field this measure can read."
 msgid "This table has no link yet: add a link to another table first."
 msgstr "This table has no link yet: add a link to another table first."
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "This table has no number field to count in bins."
 msgstr "This table has no number field to count in bins."
 
@@ -15979,7 +15980,7 @@ msgstr "Timeout"
 msgid "Timeouts"
 msgstr "Timeouts"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/history/earlier.tsx
 #: components/table/automations-dialog.tsx
 msgid "Title"
@@ -16314,7 +16315,7 @@ msgstr "Turned off after {count} failures in a row."
 msgid "Two rows of this table read as the same id, even with their key's type: rename one in the client's store"
 msgstr "Two rows of this table read as the same id, even with their key's type: rename one in the client's store"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/fields/field-editor.tsx
 #: components/settings/api-docs.tsx
 #: components/table/import-dialog.tsx
@@ -16663,12 +16664,12 @@ msgid "view"
 msgstr "view"
 
 #: components/admin/trails.tsx
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/fields/link-selection.tsx
 msgid "View"
 msgstr "View"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "View (optional filter)"
 msgstr "View (optional filter)"
 
@@ -16813,7 +16814,7 @@ msgstr "Webhooks and automations"
 msgid "Wednesday"
 msgstr "Wednesday"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Week"
 msgstr "Week"
 
@@ -17110,7 +17111,7 @@ msgstr "Whoever has this address is an administrator: add this person on their o
 msgid "Whoever manages this table sets its rules: no rule narrows them"
 msgstr "Whoever manages this table sets its rules: no rule narrows them"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 msgid "Whole table"
 msgstr "Whole table"
 
@@ -17235,7 +17236,7 @@ msgstr "Wrong passwords and wrong second-factor codes count, per account, whatev
 msgid "Wrong second factor"
 msgstr "Wrong second factor"
 
-#: components/dashboards/dashboard-board.tsx
+#: components/dashboards/widget-form.tsx
 #: components/views/timeline-view.tsx
 msgid "Year"
 msgstr "Year"
