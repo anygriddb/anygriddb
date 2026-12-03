@@ -21,6 +21,7 @@ import { parseIsoInstant } from "./iso-instant";
 import { quoteExternalIdent, SqlParams, type ParameterizedSql } from "./params";
 import { tableSql } from "./storage";
 import { cutAt, trimEndRun } from "../plain-text";
+import { insideConvertedSpan, offsetAt, zoneHistory } from "./zone-history";
 
 /** A client column, with where and how it is stored. */
 export type StoredColumn = EngineColumn & { physical: PhysicalColumn };
@@ -321,6 +322,21 @@ function utcTimestamp(value: string): string {
   return parsed.timestamp;
 }
 
+/**
+ * `utc` (`YYYY-MM-DD HH:MM:SS[.f]`) as the wall clock of `zone`, where
+ * CONVERT_TZ would leave it as it is; undefined inside its span.
+ */
+function wallClockOutsideSpan(utc: string, zone: string): string | undefined {
+  const [whole = "", fraction = ""] = utc.split(".");
+  const at = Date.parse(`${whole.replace(" ", "T")}Z`);
+  const history = zoneHistory(zone);
+  if (!history || Number.isNaN(at) || insideConvertedSpan(at)) {
+    return undefined;
+  }
+  const local = new Date(at + offsetAt(history, at) * 1000).toISOString();
+  return `${local.slice(0, 10)} ${local.slice(11, 19)}${fraction ? `.${fraction}` : ""}`;
+}
+
 function zoneName(zone: string): string {
   if (!isTimeZone(zone)) throw new AppError("invalid_input");
   return zone;
@@ -426,9 +442,13 @@ function writeValue(
             : `cast(from_tz(cast(${instant} as timestamp), '+00:00') at time zone '${zone}' as timestamp(6))`;
       }
       // TIMESTAMP reads and writes in the session's zone, UTC; DATETIME
-      // has none, and is stored in the source's.
+      // has none, and is stored in the source's: by CONVERT_TZ inside the
+      // span it converts, by the zone's history outside it (ADR 0187).
       if (type === "datetime" && zone !== "UTC") {
-        return `convert_tz(${params.bind(utc)}, '+00:00', '${zone}')`;
+        const local = wallClockOutsideSpan(utc, zone);
+        return local === undefined
+          ? `convert_tz(${params.bind(utc)}, '+00:00', '${zone}')`
+          : params.bind(local);
       }
       return params.bind(utc);
     }

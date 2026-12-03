@@ -4,10 +4,10 @@
  * would, and reading what their dedicated account may see.
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import dns from "node:dns";
 import mysql from "mysql2/promise";
-import { AppError, describeColumns } from "@anygriddb/core";
+import { AppError, describeColumns, sealRow, sealText } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import {
   GenericContainer,
@@ -18,10 +18,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "../data/audit-context.js";
 import { loadEngine } from "../data/engine.js";
-import { aggregateRows, readPage } from "../data/rows.js";
+import { aggregateRows, readByIds, readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
 import { createTestDatabase } from "../test-database.js";
-import { exposeTables } from "./expose.js";
+import { loadRowScope, updateRows } from "../services/rows.js";
+import { exposeTables, setTableWrites } from "./expose.js";
+import { checkSeals } from "./statuses.js";
 import { exerciseHostedBase } from "./host-table.test-helpers.js";
 import { startStandIn } from "./mysql-stand-in.test-helpers.js";
 import { isAdministrator, mysqlTls } from "./mysql.js";
@@ -45,12 +47,19 @@ const SETUP = [
   "create table invoices (id bigint primary key, customer_id int, amount decimal(14,2), status enum('draft','sent','it''s paid') not null default 'draft', issued date, sent_at datetime(3), note text, foreign key (customer_id) references customers(id)) comment 'Invoices sent to customers'",
   "create view unpaid as select id, amount from invoices where status <> 'it''s paid'",
   "create table salaries (id int primary key, amount decimal(10,2))",
+  // Dates and times in New York, some outside the range of TIMESTAMP.
+  "create table visits (id int primary key, at datetime(6), day date, said_offset varchar(40), said_local varchar(40))",
+  "insert into visits values (1, '1955-03-10 00:00:00', '1955-03-11', '1955-03-10T20:00:00-05:00', '1955-03-11'), (2, '1955-03-10 18:30:00', '1955-03-11', '1955-03-10T20:00:00-05:00', '1955-03-11'), (3, '2050-07-01 12:00:00', '1955-03-11', '1955-03-10T20:00:00-05:00', '1955-03-11'), (4, '2026-01-10 09:30:00', '1955-03-11', '1955-03-10T20:00:00-05:00', '1955-03-11')",
+  "create table sealed_visits (id int primary key, at datetime(6))",
+  "insert into sealed_visits values (1, '1955-03-10 18:30:00'), (2, '2026-01-10 09:30:00')",
   "insert into customers (name) values ('Ada'), ('Bob')",
   "insert into invoices values (1001, 1, 120.50, 'it''s paid', '2026-01-10', null, null), (1002, 1, 999999999999.99, 'sent', '2026-02-01', '2026-01-10 09:30:00.250', 'Long text')",
   "grant select on erp.customers to 'reader'@'%'",
   "grant select on erp.invoices to 'reader'@'%'",
   "grant select on erp.unpaid to 'reader'@'%'",
   "grant update (status) on erp.invoices to 'reader'@'%'",
+  "grant select, update (at) on erp.visits to 'reader'@'%'",
+  "grant select on erp.sealed_visits to 'reader'@'%'",
 ].join("; ");
 
 const FLAVORS: Array<{
@@ -367,7 +376,9 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
     expect(tables.map((table) => `${table.schema}.${table.name}`)).toEqual([
       "erp.customers",
       "erp.invoices",
+      "erp.sealed_visits",
       "erp.unpaid",
+      "erp.visits",
     ]);
     const invoices = tables.find((table) => table.name === "invoices");
     expect(invoices).toMatchObject({
@@ -588,6 +599,256 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
     // To 15 significant digits, what a double holds.
     expect(roots.rows[0]?.[root.name]).toBe("999999.999999995");
   });
+  it("reads and writes a date and time of any year in the source's zone", async () => {
+    // CONVERT_TZ leaves a value as it is once it falls outside TIMESTAMP's
+    // range: before 1970 on both engines, after 2038 on MariaDB 11.4.
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: `Visits ${flavor.engine}`,
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "America/New_York",
+    });
+    const base = await insertBase(db, admin, { name: "Visits" });
+    const { tableIds } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: [{ schema: "erp", name: "visits" }],
+    });
+    const [tableId = ""] = tableIds;
+    const scopeOf = async () =>
+      loadRowScope(
+        db,
+        {
+          userId: admin,
+          bindings: [{ role: "owner", scope: "base", scopeId: base.id }],
+        },
+        await db
+          .selectFrom("dataTables")
+          .selectAll()
+          .where("id", "=", tableId)
+          .executeTakeFirstOrThrow(),
+      );
+    const instants = async () =>
+      Object.fromEntries(
+        (
+          await readPage(
+            db,
+            (await scopeOf()).engine,
+            {
+              sort: [{ column: "f_id", direction: "asc" }],
+              limit: 10,
+              timeZone: "UTC",
+            },
+            { total: false },
+          )
+        ).rows.map((row) => [row.id, new Date(String(row.at)).toISOString()]),
+      );
+    expect(await instants()).toEqual({
+      "1": "1955-03-10T05:00:00.000Z",
+      "2": "1955-03-10T23:30:00.000Z",
+      "3": "2050-07-01T16:00:00.000Z",
+      "4": "2026-01-10T14:30:00.000Z",
+    });
+    // A day is the reader's: 18:30 in New York is past midnight in Paris.
+    const onDay = async (op: "is" | "is_before") =>
+      (
+        await readPage(
+          db,
+          (await scopeOf()).engine,
+          {
+            filter: {
+              conjunction: "and",
+              conditions: [
+                {
+                  column: "at",
+                  op,
+                  value: { mode: "exact", date: "1955-03-11" },
+                },
+              ],
+            },
+            sort: [{ column: "f_id", direction: "asc" }],
+            limit: 10,
+            timeZone: "Europe/Paris",
+          },
+          { total: false },
+        )
+      ).rows.map((row) => row.id);
+    expect(await onDay("is")).toEqual(["2"]);
+    expect(await onDay("is_before")).toEqual(["1"]);
+
+    // Formulas read in the reader's zone: an hour, a format, a text with
+    // its offset, a text without, and a day as its midnight; a text in a
+    // formula is read here, a text in a field by the engine.
+    const formulas = [
+      "HOUR({at})",
+      "DATETIME_FORMAT({at}, 'YYYY-MM-DD HH:mm')",
+      'IS_BEFORE({at}, "1955-03-10T20:00:00-05:00")',
+      'IS_BEFORE({at}, "1955-03-11")',
+      "IS_BEFORE({at}, {day})",
+      "IS_BEFORE({at}, {said_offset})",
+      "IS_BEFORE({at}, {said_local})",
+    ];
+    const names: string[] = [];
+    for (const [index, formulaSource] of formulas.entries()) {
+      const column = await addColumn(db, admin, tableId, {
+        label: `f${String(index)}`,
+        fieldType: "formula",
+        formulaSource,
+      });
+      names.push(column.name);
+    }
+    const computed = (
+      await readPage(
+        db,
+        (await scopeOf()).engine,
+        {
+          sort: [{ column: "f_id", direction: "asc" }],
+          limit: 10,
+          timeZone: "Europe/Paris",
+        },
+        { total: false },
+      )
+    ).rows.map((row) => names.map((name) => row[name]));
+    expect(computed).toEqual([
+      ["6", "1955-03-10 06:00", true, true, true, true, true],
+      ["0", "1955-03-11 00:30", true, false, false, true, false],
+      ["18", "2050-07-01 18:00", false, false, false, false, false],
+      ["15", "2026-01-10 15:30", false, false, false, false, false],
+    ]);
+
+    // Written back in New York's wall clock, summer and winter.
+    await setTableWrites(deps, admin, {
+      tableId,
+      update: true,
+      insert: false,
+      delete: false,
+    });
+    await updateRows(
+      {
+        db,
+        bus: { publish: () => Promise.resolve() } as never,
+        log: () => undefined,
+      },
+      await scopeOf(),
+      [
+        { rowId: "1", values: { at: "1960-07-04T16:00:00.000Z" } },
+        { rowId: "3", values: { at: "2060-01-15T17:00:00.000Z" } },
+      ],
+      { source: "web" },
+    );
+    const stored = await server?.exec([
+      flavor.client,
+      "-uroot",
+      "-prootpass",
+      "-N",
+      "-B",
+      "erp",
+      "-e",
+      "select id, at from visits where id in (1, 3) order by id",
+    ]);
+    // The client's own warning aside, the rows as stored.
+    const lines = (stored?.output ?? "")
+      .split("\n")
+      .filter((line) => /^\d+\t/.test(line));
+    expect(lines).toEqual([
+      "1\t1960-07-04 12:00:00.000000",
+      "3\t2060-01-15 12:00:00.000000",
+    ]);
+    expect(await instants()).toMatchObject({
+      "1": "1960-07-04T16:00:00.000Z",
+      "3": "2060-01-15T17:00:00.000Z",
+    });
+  });
+
+  it("compares a seal made before by its reading, then seals it in the source's zone", async () => {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: `Sealed visits ${flavor.engine}`,
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "America/New_York",
+    });
+    const base = await insertBase(db, admin, { name: "Sealed visits" });
+    const {
+      tableIds: [tableId = ""],
+    } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: [{ schema: "erp", name: "sealed_visits" }],
+    });
+    const { engine } = await loadEngine(db, tableId, () => true);
+    const instant = (value: unknown) => new Date(String(value)).toISOString();
+    // The version before read 18:30 in New York as 18:30 in UTC.
+    const before = await readByIds(
+      db,
+      { ...engine, secondSealReading: true },
+      ["1", "2"],
+      "UTC",
+    );
+    expect(before.map((row) => instant(row.at))).toEqual([
+      "1955-03-10T18:30:00.000Z",
+      "2026-01-10T14:30:00.000Z",
+    ]);
+    for (const row of before) {
+      const sealed = sealRow(engine.table, row, 2);
+      await db
+        .insertInto("externalStatuses")
+        .values({
+          tableId,
+          rowId: row.id,
+          status: "locked",
+          sealed,
+          fingerprint: createHash("sha256")
+            .update(`anygriddb-seal-2\n${sealText(sealed)}`)
+            .digest("hex"),
+          sealedAt: new Date(),
+          sealFormat: 2,
+          version: 1,
+        })
+        .execute();
+    }
+    const entry = (rowId: string) =>
+      db
+        .selectFrom("externalStatuses")
+        .select(["sealFormat", "sealed", "drift"])
+        .where("tableId", "=", tableId)
+        .where("rowId", "=", rowId)
+        .executeTakeFirstOrThrow();
+    const sealDeps = {
+      db,
+      log: () => undefined,
+      notify: () => Promise.resolve(),
+    };
+    // Found as sealed, by the reading that sealed it, then sealed again.
+    await checkSeals(sealDeps, { tableId, rowIds: ["1", "2"] });
+    const renewed = await entry("1");
+    expect(renewed.drift).toBeNull();
+    expect(renewed.sealFormat).toBe(3);
+    expect(instant((renewed.sealed as Record<string, unknown>).at)).toBe(
+      "1955-03-10T23:30:00.000Z",
+    );
+    expect((await entry("2")).drift).toBeNull();
+
+    // Another application moves the hour: the renewed seal sees it.
+    const moved = await server?.exec([
+      flavor.client,
+      "-uroot",
+      "-prootpass",
+      "erp",
+      "-e",
+      "update sealed_visits set at = '1955-03-10 19:30:00' where id = 1",
+    ]);
+    expect(moved?.exitCode, moved?.output).toBe(0);
+    await checkSeals(sealDeps, { tableId, rowIds: ["1", "2"] });
+    expect((await entry("1")).drift).toMatchObject({ fields: ["at"] });
+    expect((await entry("2")).drift).toBeNull();
+  });
+
   it("holds a base's tables in a database of its own, then drops what it made", async () => {
     // The account reads the client's database, and may create its own
     // beside it: a global CREATE would be refused as an administrator's.

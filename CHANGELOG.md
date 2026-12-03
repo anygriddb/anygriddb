@@ -55,6 +55,15 @@ first.
   it only once the application started again. In the bundled
   composition `prepare` reaches no channel, and the event still waits for
   the application's next start.
+- A MySQL or MariaDB `DATETIME` before 1970, or after 2037, was read in
+  UTC where it is in the source's zone, and written so: `CONVERT_TZ`
+  leaves such a value as it is, and MySQL's zone tables end in 2037. A
+  birth in New York in 1955 read five hours early. The same held for a
+  day, an hour or a format of such an instant in the reader's zone, and
+  for a text that names its offset. Outside 1970 to 2037 the zone's
+  offsets now come from the instance's own zone data (ADR 0187). A seal
+  of such a value made before is compared as it was made, then sealed
+  again in the source's zone, as every seal of format 2 is.
 
 ### Security
 

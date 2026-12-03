@@ -43,6 +43,7 @@ import { ROW_FLOATS } from "./float-text";
 import {
   dialectOf,
   firstSealDialect,
+  secondSealDialect,
   type DateSpan,
   type JsonKind,
   type SqlDialect,
@@ -404,6 +405,7 @@ function rulePredicate(
       get tz() {
         return tz();
       },
+      zone: ctx.zone,
     };
     const columns = new Map<string, ProjectedColumn>();
     for (const name of filterColumns(rule)) {
@@ -428,6 +430,7 @@ function rulePredicate(
         get tz() {
           return tz();
         },
+        zone: ctx.zone,
       },
       rule,
     );
@@ -457,7 +460,9 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
   let zone: string | undefined;
   const d = catalog.firstSealReading
     ? firstSealDialect(dialectOf(catalog.table))
-    : dialectOf(catalog.table);
+    : catalog.secondSealReading
+      ? secondSealDialect(dialectOf(catalog.table))
+      : dialectOf(catalog.table);
   /** The time zone is bound on first use: Postgres rejects an unreferenced parameter. */
   const tz = (): string =>
     (zone ??= d.textParam(params.bind(d.zone(spec.timeZone ?? "UTC"))));
@@ -470,6 +475,7 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
     get tz() {
       return tz();
     },
+    zone: spec.timeZone ?? "UTC",
     ...(access
       ? {
           scope: (table: EngineTable, alias: string) =>
@@ -561,6 +567,7 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
     get tz() {
       return tz();
     },
+    zone: ctx.zone,
   };
   // Do not object-spread `filterContext`: its `tz` getter would run now and
   // bind a time zone Postgres never sees in the SQL (42P18).
@@ -576,6 +583,7 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
         get tz() {
           return filterContext.tz;
         },
+        zone: filterContext.zone,
       }
     : filterContext;
   const clauses = [
@@ -722,7 +730,9 @@ function groupKeySql(
   const d = prepared.d;
   if (ref.kind === "datetime" || (ref.kind === "date" && span)) {
     const day =
-      ref.kind === "datetime" ? d.localDate(x, prepared.filterContext.tz) : x;
+      ref.kind === "datetime"
+        ? d.localDate(x, prepared.filterContext.tz, prepared.filterContext.zone)
+        : x;
     return d.groupKey(span ? d.startOf(day, span) : day, "date");
   }
   // An exact number's key is its canonical text: as a JSON number, two

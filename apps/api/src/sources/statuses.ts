@@ -312,10 +312,11 @@ async function readSealed(
   return row ? sealRow(engine.table, row) : null;
 }
 
-/** A table's catalog as a seal of `format` reads its rows (ADR 0118, 0184). */
+/** A table's catalog as a seal of `format` reads its rows (ADR 0118, 0184, 0187). */
 function readingOf(engine: EngineCatalog, format: SealFormat): EngineCatalog {
   if (format === 1) return { ...engine, firstSealReading: true };
-  return format >= 3 ? { ...engine, timeOfDay: true } : engine;
+  if (format === 2) return { ...engine, secondSealReading: true };
+  return { ...engine, timeOfDay: true };
 }
 
 /** A seal's format as its column holds it, one the current reading is not. */

@@ -68,6 +68,8 @@ export type FilterContext = {
   d: SqlDialect;
   /** Bound time-zone placeholder. */
   tz: string;
+  /** The zone `tz` binds, where it is known (ADR 0187). */
+  zone?: string;
   /** Session user id, substituted for `me`. */
   me?: string;
   columns: ReadonlyMap<string, ColumnRef>;
@@ -217,7 +219,9 @@ function betweenSql(
     };
   } else if (ref.kind === "date" || ref.kind === "datetime") {
     subject =
-      ref.kind === "datetime" ? d.localDate(x, ctx.tz) : (ref.stored ?? x);
+      ref.kind === "datetime"
+        ? d.localDate(x, ctx.tz, ctx.zone)
+        : (ref.stored ?? x);
     bound = (end) => {
       const day = end.slice(0, 10);
       return isIsoDate(day) ? dateParam(ctx, day) : undefined;
@@ -493,7 +497,9 @@ export function compileCondition(
         return unusable(ctx, condition);
       }
       const day =
-        ref.kind === "datetime" ? d.localDate(x, ctx.tz) : (ref.stored ?? x);
+        ref.kind === "datetime"
+          ? d.localDate(x, ctx.tz, ctx.zone)
+          : (ref.stored ?? x);
       const inside = `(${day} >= ${range.start} and ${day} < ${range.end})`;
       switch (op) {
         case "is":

@@ -1,6 +1,6 @@
 # 0184 — A seal keeps the time of day a date's column holds
 
-- Status: Accepted
+- Status: Accepted; amended by 0187
 - Date: 2026-12-02
 - Amends: [0118](0118-a-seal-knows-how-it-was-read.md) (a seal knows how it was read)
 
@@ -20,7 +20,9 @@ did not change when it did.
   out of a stored value that holds a time (an Oracle `DATE`, or a
   `TIMESTAMP` behind a date field) seals `YYYY-MM-DD HH24:MI:SS`, with a
   `TIMESTAMP`'s fractions to nine digits. Every other value seals as in
-  format 2, and the fingerprint's prefix says 3.
+  format 2, and the fingerprint's prefix says 3. A `DATETIME` of MySQL
+  or MariaDB seals as format 3 reads it, in its zone whatever its year
+  ([0187](0187-a-date-and-time-of-any-year.md)).
 - **The time travels only to a seal.** A read gives it, beside the row's
   values, only when a seal asks for it: no page, filter, export or API
   call sees it, and none of them changes.
