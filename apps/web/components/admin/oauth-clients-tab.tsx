@@ -12,7 +12,6 @@ import { useWhen } from "../../lib/i18n";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { useStepUp } from "./step-up";
 
 /**
  * Applications that ask a person for access (ADR 0094): an administrator
@@ -25,7 +24,6 @@ export function OauthClientsTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const listed = useQuery(api.admin.oauthClients.list.queryOptions());
   const [name, setName] = useState("");
   const [redirectUri, setRedirectUri] = useState(
@@ -180,7 +178,6 @@ export function OauthClientsTab() {
             if (!ready) return;
             void (async () => {
               try {
-                if (!(await stepUp.ensure())) return;
                 const created = await trpc.admin.oauthClients.create.mutate({
                   name: name.trim(),
                   redirectUris: [redirectUri.trim()],
@@ -254,14 +251,12 @@ export function OauthClientsTab() {
         danger
         onConfirm={async () => {
           if (!revoking) return;
-          if (!(await stepUp.ensure())) return false;
           await trpc.admin.oauthClients.revoke.mutate({
             clientId: revoking.id,
           });
           await refresh();
         }}
       />
-      {stepUp.dialog}
     </div>
   );
 }

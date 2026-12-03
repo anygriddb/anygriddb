@@ -49,7 +49,6 @@ import { useAdminPageSize } from "./admin-page-size";
 import { BaseName, useBaseChoices } from "./base-choices";
 import { InvitationsPanel } from "./invitations-panel";
 import { PeopleFileDialog } from "./people-file-dialog";
-import { useStepUp } from "./step-up";
 import { RoleOptions } from "../settings/role-options";
 import { useReadsAll } from "./admin-access";
 
@@ -157,7 +156,6 @@ export function AccountsTab({
   // accounts on screen count: a tick does not outlive the page it was on.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [disabling, setDisabling] = useState(false);
-  const stepUp = useStepUp();
   const tickable = (list.data?.users ?? [])
     .filter(
       (user) =>
@@ -185,7 +183,6 @@ export function AccountsTab({
     });
   async function disableChosen(): Promise<void> {
     try {
-      if (!(await stepUp.ensure())) return;
       const { disabled, refused } = await trpc.admin.disableAccounts.mutate({
         userIds: chosen,
       });
@@ -239,7 +236,6 @@ export function AccountsTab({
 
   return (
     <div className="flex flex-col gap-3">
-      {stepUp.dialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
           className="text-sm whitespace-nowrap text-muted-foreground"
@@ -622,7 +618,6 @@ function AddPersonDialog({
   const [busy, setBusy] = useState(false);
   const needs = useNeeds();
   const refusal = useRefusal();
-  const stepUp = useStepUp();
   const bases = useBaseChoices(typed, picking);
   const found = bases.found;
   const toggle = (baseId: string) => {
@@ -662,10 +657,6 @@ function AddPersonDialog({
     refusal.clear();
     setBusy(true);
     try {
-      // Making an administrator asks who is asking, again (ROADMAP #28).
-      if ((admin || memberships.length > 0) && !(await stepUp.ensure())) {
-        return;
-      }
       const result = await trpc.admin.createAccount.mutate({
         email: email.trim(),
         displayName,
@@ -846,7 +837,6 @@ function AddPersonDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {stepUp.dialog}
     </>
   );
 }

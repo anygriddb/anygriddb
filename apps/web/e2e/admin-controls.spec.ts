@@ -1427,14 +1427,15 @@ test("an administrator opens a base to read it, and its owner is told why", asyn
     await reading
       .getByRole("button", { name: "Open it to read, for an hour" })
       .click();
-    // A change made in Administration asks for the proof (ADR 0073).
-    await proveItIsYou(page);
     const asking = page.getByRole("dialog", {
       name: "Open this base to read it?",
     });
     await asking.getByLabel("Reason").fill("An invoice blocks the closing.");
     expect(await accessibilityViolations(page)).toEqual([]);
     await asking.getByRole("button", { name: "Open for an hour" }).click();
+    // A change made in Administration asks for the proof (ADR 0073), then
+    // goes out as it was asked.
+    await proveItIsYou(page);
     await expect(
       page.getByText("The base is open to you for an hour"),
     ).toBeVisible();

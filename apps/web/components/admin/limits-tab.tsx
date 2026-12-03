@@ -26,7 +26,6 @@ import {
   type LimitDraft,
   type LimitFamily,
 } from "./limits-model";
-import { useStepUp } from "./step-up";
 
 type LimitRow = RouterOutputs["admin"]["limits"][number];
 
@@ -36,10 +35,8 @@ type LimitRow = RouterOutputs["admin"]["limits"][number];
  */
 async function sendLimits(
   limits: LimitValues,
-  ensureProof: () => Promise<boolean>,
-): Promise<null | "declined" | { cause: unknown }> {
+): Promise<null | { cause: unknown }> {
   try {
-    if (!(await ensureProof())) return "declined";
     await trpc.admin.updateSettings.mutate({ limits });
     return null;
   } catch (cause) {
@@ -394,7 +391,6 @@ export function LimitsTab() {
   const formatBytes = useFormatBytes();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const limits = useQuery({
     ...api.admin.limits.queryOptions(),
     refetchInterval: 30_000,
@@ -453,9 +449,8 @@ export function LimitsTab() {
     }
     setInvalid([]);
     setSaving(true);
-    const failure = await sendLimits(outcome.limits, stepUp.ensure);
+    const failure = await sendLimits(outcome.limits);
     setSaving(false);
-    if (failure === "declined") return;
     if (failure !== null) {
       toast.error(errorText(failure.cause));
       return;
@@ -536,7 +531,6 @@ export function LimitsTab() {
   );
   return (
     <div className="flex max-w-4xl flex-col gap-4">
-      {stepUp.dialog}
       <p className="text-sm text-muted-foreground">
         {t`Every limit the instance keeps to, where it is set, and what is used of it where the instance counts it. What is used is a count: it names no address and no account.`}
       </p>

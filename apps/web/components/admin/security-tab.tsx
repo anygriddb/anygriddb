@@ -13,7 +13,6 @@ import { RuledSection } from "../shell/notebook-page";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { AccessReport } from "./access-report";
 import { EmergencySection } from "./emergency-section";
-import { useStepUp } from "./step-up";
 
 /**
  * A choice among values, with the current one kept when it is not among
@@ -120,12 +119,10 @@ function SecurityTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const stepUp = useStepUp();
   const settings = useQuery(api.admin.settings.queryOptions());
   const [allowlistDraft, setAllowlistDraft] = useState<string | null>(null);
   const [offerEnd, setOfferEnd] = useState(false);
   async function endPasswordAccess(): Promise<boolean> {
-    if (!(await stepUp.ensure())) return false;
     const ended = await trpc.admin.endPasswordAccess.mutate();
     toast.success(
       t`Sessions ended: ${{ sessions: ended.sessions }}. API tokens revoked: ${{ tokens: ended.tokens }}.`,
@@ -134,7 +131,6 @@ function SecurityTab() {
   }
   async function save(patch: InstanceSettingsPatch): Promise<boolean> {
     try {
-      if (!(await stepUp.ensure())) return false;
       await trpc.admin.updateSettings.mutate(patch);
       await Promise.all(
         [api.admin.settings, api.auth.instance, api.session.current].map(
@@ -171,7 +167,6 @@ function SecurityTab() {
     value === 1 ? t`1 day` : t`${{ value }} days`;
   return (
     <div className="flex max-w-2xl flex-col gap-4">
-      {stepUp.dialog}
       {offerEnd ? (
         <ConfirmDialog
           open
