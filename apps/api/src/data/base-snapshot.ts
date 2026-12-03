@@ -953,16 +953,53 @@ export async function writeBaseSnapshot(
   db: Database,
   files: FileStore,
   baseId: string,
-  input: {
-    withData: boolean;
-    folder: string;
-    /** The most rows the snapshot holds, all tables together. */
-    maxRows: number;
-    embedFiles?: boolean;
-    keepRowState?: boolean;
-    onProgress?: (done: number, total: number | null) => Promise<void>;
-  },
+  input: SnapshotInput,
 ): Promise<WrittenSnapshot> {
+  // Every read sees the base at one instant: a row, a link or a field
+  // changed meanwhile is in all of them or in none. The files are copied
+  // once the reads are done, a copy from the store taking longer than a
+  // transaction may wait.
+  const read = await db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute((tx) => readBaseSnapshot(tx, baseId, input));
+  return "whole" in read ? read.whole : packSnapshot(files, read, input);
+}
+
+type SnapshotInput = {
+  withData: boolean;
+  folder: string;
+  /** The most rows the snapshot holds, all tables together. */
+  maxRows: number;
+  embedFiles?: boolean;
+  keepRowState?: boolean;
+  onProgress?: (done: number, total: number | null) => Promise<void>;
+};
+
+/** What the reads of a snapshot with data leave for its packing. */
+type SnapshotRead = {
+  writer: ZipWriter;
+  path: string;
+  head: Record<string, unknown>;
+  tables: SnapshotTable[];
+  members: Awaited<ReturnType<typeof baseMembers>>;
+  groups: Awaited<ReturnType<typeof keptGroups>> | undefined;
+  attachments: SnapshotAttachments;
+  written: number;
+  baseName: string;
+};
+
+/**
+ * Reads what a snapshot holds, inside the one transaction it is given:
+ * without data, the whole snapshot; with data, the rows written to the
+ * archive's entries and what its packing needs.
+ */
+async function readBaseSnapshot(
+  db: Database,
+  baseId: string,
+  input: SnapshotInput,
+): Promise<{ whole: WrittenSnapshot } | SnapshotRead> {
   const described = await describeBase(db, baseId);
   const own = input.keepRowState === true;
   const keepState = input.withData && own;
@@ -1001,14 +1038,16 @@ export async function writeBaseSnapshot(
     });
     await input.onProgress?.(1, 1);
     return {
-      snapshot,
-      packed: {
-        kind: "json",
-        bytes: snapshotBytes(snapshot),
-        filename: snapshotFilename(described.base.name),
+      whole: {
+        snapshot,
+        packed: {
+          kind: "json",
+          bytes: snapshotBytes(snapshot),
+          filename: snapshotFilename(described.base.name),
+        },
+        rows: 0,
+        files: 0,
       },
-      rows: 0,
-      files: 0,
     };
   }
 
@@ -1086,6 +1125,41 @@ export async function writeBaseSnapshot(
         ...(comments > 0 ? { comments } : {}),
       });
     }
+    return {
+      writer,
+      path,
+      head,
+      tables,
+      members: await baseMembers(db, baseId),
+      groups,
+      attachments,
+      written,
+      baseName: described.base.name,
+    };
+  } catch (error) {
+    writer.abort();
+    throw snapshotError(error);
+  }
+}
+
+/** A failure of the archive is a snapshot too large; any other stays. */
+function snapshotError(error: unknown): unknown {
+  return error instanceof ZipError
+    ? new AppError("too_large_snapshot", { cause: error })
+    : error;
+}
+
+/**
+ * Packs what the reads left: the files the cells name, copied from the
+ * store, then `snapshot.json`, and closes the archive.
+ */
+async function packSnapshot(
+  files: FileStore,
+  read: SnapshotRead,
+  input: SnapshotInput,
+): Promise<WrittenSnapshot> {
+  const { writer, attachments } = read;
+  try {
     if (attachments.size > MAX_SNAPSHOT_FILES) {
       throw new AppError("too_large_snapshot");
     }
@@ -1110,10 +1184,10 @@ export async function writeBaseSnapshot(
       }
     }
     const snapshot = baseSnapshotSchema.parse({
-      ...head,
-      tables,
-      members: await baseMembers(db, baseId),
-      ...(groups ? { groups: groups.base } : {}),
+      ...read.head,
+      tables: read.tables,
+      members: read.members,
+      ...(read.groups ? { groups: read.groups.base } : {}),
       ...(listed.length > 0 ? { files: listed } : {}),
     });
     await writer.addBuffer(SNAPSHOT_ENTRY, snapshotBytes(snapshot));
@@ -1125,19 +1199,16 @@ export async function writeBaseSnapshot(
       snapshot,
       packed: {
         kind: "zip",
-        path,
+        path: read.path,
         size,
-        filename: snapshotFilename(described.base.name, true),
+        filename: snapshotFilename(read.baseName, true),
       },
-      rows: written,
+      rows: read.written,
       files: attachments.size,
     };
   } catch (error) {
     writer.abort();
-    if (error instanceof ZipError) {
-      throw new AppError("too_large_snapshot", { cause: error });
-    }
-    throw error;
+    throw snapshotError(error);
   }
 }
 

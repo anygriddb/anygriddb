@@ -42,6 +42,13 @@ first.
 
 ### Fixed
 
+- A restore point, a base's export and a base's copy read the base a
+  statement at a time: a write made meanwhile was in some of their reads
+  and not in others, and a link could name a row the snapshot did not
+  hold, or a count say more rows than it wrote. They now read the whole
+  base at one instant, in one read-only transaction, then copy its files.
+  A snapshot holds one of `DATABASE_POOL_MAX`'s connections while it
+  reads: keep `JOB_CONCURRENCY` below it.
 - A scheduled automation was run by the process that found it due,
   outside the queue: a process stopped then lost the run without a word,
   and a heartbeat watching the automation was pinged only when the run
