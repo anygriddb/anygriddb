@@ -37,6 +37,33 @@ export default async function setup(
     .withUsername("anygriddb")
     .withPassword("anygriddb")
     .start();
+  // A server whose defaults are not AnyGridDB's, as an operator's own may
+  // be (postgresql.conf): a zone with summer time and an offset 45 minutes
+  // past the hour, day-first dates, intervals and bytes written
+  // otherwise, backslashes as escapes, short floats, serializable
+  // transactions. Every test runs on it: what a connection reads and
+  // writes must not depend on them (SESSION_OPTIONS).
+  const server = new pg.Client({
+    connectionString: container.getConnectionUri(),
+  });
+  await server.connect();
+  try {
+    for (const setting of [
+      "timezone = 'Pacific/Chatham'",
+      "datestyle = 'SQL, DMY'",
+      "intervalstyle = 'sql_standard'",
+      "bytea_output = 'escape'",
+      "standard_conforming_strings = off",
+      "extra_float_digits = 0",
+      "default_transaction_isolation = 'serializable'",
+      "transform_null_equals = on",
+    ]) {
+      await server.query(`alter system set ${setting}`);
+    }
+    await server.query("select pg_reload_conf()");
+  } finally {
+    await server.end();
+  }
 
   const { pool, close } = createDb(container.getConnectionUri());
   try {

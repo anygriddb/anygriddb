@@ -13,6 +13,7 @@ import {
   type TaskList,
   type WorkerEvents,
 } from "graphile-worker";
+import { SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 
 export type QueueLog = {
@@ -66,7 +67,11 @@ export async function migrateQueue(
   connectionString: string,
   log: QueueLog,
 ): Promise<void> {
-  const pool = new pg.Pool({ connectionString, max: 1 });
+  const pool = new pg.Pool({
+    connectionString,
+    max: 1,
+    options: SESSION_OPTIONS,
+  });
   const failed = (error: Error) => {
     log.error({ err: error }, "queue migration connection failed");
   };
@@ -128,7 +133,7 @@ export async function startQueue(options: {
     connectionString: options.connectionString,
     max: total + options.groups.length + 2,
     application_name: "anygriddb-worker",
-    options: "-c idle_in_transaction_session_timeout=60s",
+    options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=60s`,
     statement_timeout: 60_000,
     lock_timeout: 15_000,
   });

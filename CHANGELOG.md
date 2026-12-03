@@ -10,6 +10,15 @@ first.
 
 ### Fixed
 
+- AnyGridDB's own database, on a PostgreSQL server whose settings are not
+  the defaults (`postgresql.conf`, `ALTER DATABASE … SET`): a `DateStyle`
+  that does not write ISO left every date and time unread, and nobody
+  could sign in; `standard_conforming_strings = off` refused every search;
+  a default isolation stricter than read committed made requests that
+  arrive together fail (guesses at a password or a code, sign-ups,
+  jobs, an automation's runs), and a check made after waiting on a lock
+  read what was there before the wait. Each connection now sets its zone
+  (UTC), date style, string escapes and isolation when it signs in.
 - A client database whose server, database, account or logon trigger set
   other defaults than the usual ones read or wrote some values wrong, or
   refused them. Each session now sets what AnyGridDB reads and writes

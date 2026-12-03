@@ -584,6 +584,11 @@ docker compose -f compose.managed.yml up -d --build
   (ADR 0172).
 - TLS: `sslmode=verify-full` (or `verify-ca` / `require` / `ssl=true`
   without `uselibpqcompat=true`). Refused otherwise (ADR 0030).
+- The server's, the database's or the role's settings (`postgresql.conf`,
+  `ALTER DATABASE … SET`) change nothing AnyGridDB reads or writes: each
+  connection sets its own zone (UTC), date style (ISO), string escapes
+  (`standard_conforming_strings`) and isolation (read committed) at
+  sign-in.
 - Account owns the DB; creates tables + `graphile_worker` / `ag_sync`. Alone
   it signs the app in as table owner (warned in log/Health).
 - ~22 connections per process default (`DATABASE_POOL_MAX` 4–64, default 10).

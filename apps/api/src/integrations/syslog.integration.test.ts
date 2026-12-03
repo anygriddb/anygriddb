@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:tls";
-import type { Database } from "@anygriddb/db";
+import { type Database, SESSION_OPTIONS } from "@anygriddb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -84,7 +84,11 @@ describe("sign-in events to a syslog collector", () => {
     const created = await createTestDatabase("syslog");
     db = created.db;
     close = created.close;
-    pool = new pg.Pool({ connectionString: created.url, max: 4 });
+    pool = new pg.Pool({
+      connectionString: created.url,
+      max: 4,
+      options: SESSION_OPTIONS,
+    });
     pool.on("error", () => undefined);
 
     const commonName = "AnyGridDB syslog test";
