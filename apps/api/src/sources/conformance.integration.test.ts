@@ -1004,7 +1004,7 @@ const MYSQL_NATIVE = [
 const NATIVE_TABLES: Record<Engine, readonly string[]> = {
   postgres: [
     "create table native (id int primary key, t_int int, t_double double precision, t_text text, t_bytes bytea, t_uuid uuid, t_json jsonb, t_xml xml, t_inet inet, t_range int4range, t_list int[], t_point point, t_span interval)",
-    "insert into native values (1, 7, 2.5, 'plain', '\\x00ff', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', '{\"a\":1}', '<a>1</a>', '192.0.2.1', '[1,5)', '{1,2}', '(1,2)', '1 day'), (2, 2147483647, 1e308, 'z', '\\xff', 'ffffffff-ffff-4fff-bfff-ffffffffffff', '[]', '<b/>', '2001:db8::1', 'empty', '{}', '(0,0)', '-1 day'), (3, null, null, null, null, null, null, null, null, null, null, null, null)",
+    "insert into native values (1, 7, 2.5, 'plain', decode('00ff', 'hex'), 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', '{\"a\":1}', '<a>1</a>', '192.0.2.1', '[1,5)', '{1,2}', '(1,2)', '1 day'), (2, 2147483647, 1e308, 'z', decode('ff', 'hex'), 'ffffffff-ffff-4fff-bfff-ffffffffffff', '[]', '<b/>', '2001:db8::1', 'empty', '{}', '(0,0)', '-1 day'), (3, null, null, null, null, null, null, null, null, null, null, null, null)",
     "grant select on native to conformance_reader",
   ],
   mysql: MYSQL_NATIVE,
@@ -3427,7 +3427,7 @@ describe("conformance of formulas across engines", () => {
       "styled_pg",
       [
         "create table styled_pg (day date primary key, span interval, bytes bytea, note text)",
-        "insert into styled_pg values ('2026-01-10', '1 day 02:00:00', '\\x00ff', 'first'), ('2026-10-01', '-1 mon', null, 'second')",
+        "insert into styled_pg values ('2026-01-10', '1 day 02:00:00', decode('00ff', 'hex'), 'first'), ('2026-10-01', '-1 mon', null, 'second')",
         "grant select, update (note) on styled_pg to conformance_reader",
       ],
       true,
