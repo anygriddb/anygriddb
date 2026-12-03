@@ -8,6 +8,39 @@ first.
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-03
+
+**Before upgrading, if `DATABASE_URL` is a pooler's address in transaction
+mode,** give it the server's own address, or the pooler's in session mode:
+the instance no longer starts behind one (see Breaking). **If a source
+signs in with an account that administers its server or its database,**
+grant that account what it reads and writes, database by database, and
+revoke the global grant: the source stops connecting otherwise (see
+Breaking). **Right after upgrading, if sign-in events or the change trail
+go to a collector,** run `docker compose run --rm indexes`: nothing is sent
+until the new indexes exist.
+
+### Breaking
+
+- The start and `anygriddb database prepare` stop on connections that
+  keep no session (ADR 0172): behind a pooler that lends a server for
+  each transaction, the instance served while what other processes sent
+  never reached it, and the locks of the queue and the migrations were
+  held by a server rather than by the process. **If `DATABASE_URL` is a
+  pooler's address in transaction mode** (PgBouncer, a provider's pooled
+  address): give it the server's own address, or the pooler's in session
+  mode, before upgrading.
+- A source's account that administers its server or its database is
+  refused, as ADR 0026 says, now in full: on MySQL and MariaDB, any grant
+  on `*.*` but `USAGE` (a global `SELECT` reads the server's accounts and
+  their password hashes, a global `UPDATE` rewrites its grants); on SQL
+  Server, a member of `db_owner` or an account with `CONTROL` of the
+  database. Such a source stops connecting after the upgrade
+  (`source_admin_account`). **Before upgrading,** grant the account what
+  it reads and writes database by database (``GRANT SELECT ON `erp`.*``,
+  or per table) and revoke the global grant; on SQL Server, take it out
+  of `db_owner` and grant it the tables or the schema it reads.
+
 ### Added
 
 - The trails' copy at the collectors (ADR 0174) carries, beside the
@@ -30,27 +63,6 @@ first.
   account can give. An administrator acting as someone no longer signs,
   even with their own password (`acting_signs_nothing`): the step is
   taken with the person's roles, and the person signs it.
-
-### Breaking
-
-- The start and `anygriddb database prepare` stop on connections that
-  keep no session (ADR 0172): behind a pooler that lends a server for
-  each transaction, the instance served while what other processes sent
-  never reached it, and the locks of the queue and the migrations were
-  held by a server rather than by the process. **If `DATABASE_URL` is a
-  pooler's address in transaction mode** (PgBouncer, a provider's pooled
-  address): give it the server's own address, or the pooler's in session
-  mode, before upgrading.
-- A source's account that administers its server or its database is
-  refused, as ADR 0026 says, now in full: on MySQL and MariaDB, any grant
-  on `*.*` but `USAGE` (a global `SELECT` reads the server's accounts and
-  their password hashes, a global `UPDATE` rewrites its grants); on SQL
-  Server, a member of `db_owner` or an account with `CONTROL` of the
-  database. Such a source stops connecting after the upgrade
-  (`source_admin_account`). **Before upgrading,** grant the account what
-  it reads and writes database by database (``GRANT SELECT ON `erp`.*``,
-  or per table) and revoke the global grant; on SQL Server, take it out
-  of `db_owner` and grant it the tables or the schema it reads.
 
 ### Fixed
 
@@ -164,7 +176,6 @@ first.
 - Dashboards of a base can be reordered from the list (move up /
   move down). They already had a position; the API and the page now
   write it.
-
 - A formula that compares a lookup of checkboxes (or other scalars) to
   a value of that kind tests membership in the list
   (`{Alerts} = true`), instead of joining the list as text. A lookup
@@ -181,7 +192,6 @@ first.
 - A new dashboard widget takes the first free spot on the twelve-column
   grid (beside a figure when there is room), instead of always stacking
   under the others in a narrow column.
-
 - A rollup or lookup filtered on a link of the linked table
   (`has_any_of` / `has_none_of` with a row id) is accepted again, and
   reading the table no longer fails with an internal error
@@ -198,7 +208,6 @@ first.
   past the app's read timeout. The application pool turns JIT off on
   each connection; an operator no longer needs `postgres -c jit=off` in
   Compose.
-
 - A base could be left with no owner able to sign in: an owner whose
   account was disabled still counted as one. Beside such an owner, the
   other could step down, leave the group that made them owner, or have
