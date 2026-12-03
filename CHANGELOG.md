@@ -62,6 +62,17 @@ first.
   and text, the same at every copy. No id that names one document
   changes. A copy that cannot give a document an id of its own stops with
   `source_copy_ids_taken` and keeps the one before.
+- A MySQL or MariaDB table a DBA held (`ALTER TABLE`, `LOCK TABLES`) kept
+  a write waiting until the lock went, and every request behind it waited
+  for a connection with no end. A server, or a network, that stopped
+  answering without closing anything held a read or a write on
+  PostgreSQL, MySQL or MariaDB for ever. A lock on a table's definition is
+  now waited for as long as one on a row (the source's limit, 10 s at
+  most); a request waits 10 s at most for a free connection, as on SQL
+  Server and Oracle; a statement left unanswered 5 s past the source's
+  limit frees its request, and its connection is closed. On MariaDB, a
+  statement past the source's limit now says it ran out of time (it said
+  the query failed).
 - A circuit saved without a state its client's rows were in moved them
   to another without a word on their own trail: a client row's history
   showed its last step, then another state. Each row moved is now on its

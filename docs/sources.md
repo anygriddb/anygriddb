@@ -31,6 +31,10 @@ Replica hosts must both be allowed. Synced table before first copy is live
 (refused like live if host blocked). Administration → Sources shows impact.
 
 Reads: source time limit + connection cap, read-only txn where available.
+Every wait is bounded: a lock on a row or on a table's definition (a DBA's
+`ALTER TABLE`, `LOCK TABLES`) up to the limit (10 s at most), a free
+connection 10 s, a server that stops answering the limit + 5 s (its
+connection is then closed).
 Timeless dates use the source timezone (UTC default). An Oracle `DATE`
 reads as a day; writing the day keeps the time it held. Optional **read
 replica**: reads there with primary fallback; writes stay on primary, and
