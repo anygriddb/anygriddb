@@ -21,6 +21,14 @@ first.
 
 ### Breaking
 
+- The start and `anygriddb database prepare` stop on connections that
+  keep no session (ADR 0172): behind a pooler that lends a server for
+  each transaction, the instance served while what other processes sent
+  never reached it, and the locks of the queue and the migrations were
+  held by a server rather than by the process. **If `DATABASE_URL` is a
+  pooler's address in transaction mode** (PgBouncer, a provider's pooled
+  address): give it the server's own address, or the pooler's in session
+  mode, before upgrading.
 - A source's account that administers its server or its database is
   refused, as ADR 0026 says, now in full: on MySQL and MariaDB, any grant
   on `*.*` but `USAGE` (a global `SELECT` reads the server's accounts and
