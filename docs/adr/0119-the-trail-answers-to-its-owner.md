@@ -2,6 +2,7 @@
 
 - Status: Accepted; amended by 0166
 - Date: 2026-11-23
+- Amends: 0003 (AnyGridDB's own store is PostgreSQL only)
 
 ## Context
 

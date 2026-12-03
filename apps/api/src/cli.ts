@@ -61,7 +61,11 @@ import {
   linesOf,
   verifyTrail,
 } from "./integrations/trail-verify.js";
-import { migrateStore } from "./database-start.js";
+import {
+  assertSessionConnection,
+  migrateStore,
+  PooledConnection,
+} from "./database-start.js";
 import { notifyMigrationFailure } from "./notify/migrate.js";
 
 const USAGE = `Usage:
@@ -252,6 +256,7 @@ async function databasePrepare(args: string[]): Promise<number> {
   const { db, pool, close } = createDb(url, { max: 2 });
   try {
     try {
+      await assertSessionConnection(pool);
       await migrateStore(pool, url, {
         error: (_meta, text) => process.stderr.write(`${text}\n`),
         warn: (_meta, text) => process.stderr.write(`${text}\n`),
@@ -260,7 +265,11 @@ async function databasePrepare(args: string[]): Promise<number> {
       });
     } catch (error) {
       // Nothing was changed, and nothing failed half-way: said, not told.
-      if (error instanceof PostgresTooOld || error instanceof DatabaseNewer) {
+      if (
+        error instanceof PostgresTooOld ||
+        error instanceof DatabaseNewer ||
+        error instanceof PooledConnection
+      ) {
         process.stderr.write(`${error.message}\n`);
       } else {
         const hint = databasePasswordHint(url, error);

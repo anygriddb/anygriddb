@@ -11,8 +11,10 @@ import { passkeysEligible } from "./auth/relying-party.js";
 import { BUILD, describeBuild } from "./build-info.js";
 import {
   assertPrepared,
+  assertSessionConnection,
   DatabaseNotPrepared,
   migrateStore,
+  PooledConnection,
   signsInAsOwner,
 } from "./database-start.js";
 import { databasePasswordHint, isLoopback, readEnv } from "./env.js";
@@ -65,6 +67,7 @@ const { db, pool, close } = createDb(env.DATABASE_URL, {
 // the migrations. A role of its own finds them done (ADR 0119).
 let ownsTables: boolean;
 try {
+  await assertSessionConnection(pool);
   ownsTables = await signsInAsOwner(pool);
   if (ownsTables) {
     await migrateStore(pool, env.DATABASE_URL, {
@@ -81,7 +84,8 @@ try {
   if (
     error instanceof PostgresTooOld ||
     error instanceof DatabaseNewer ||
-    error instanceof DatabaseNotPrepared
+    error instanceof DatabaseNotPrepared ||
+    error instanceof PooledConnection
   ) {
     console.error(error.message);
     process.exit(1);

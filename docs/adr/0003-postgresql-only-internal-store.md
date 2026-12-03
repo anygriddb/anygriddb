@@ -1,6 +1,6 @@
 # 0003 — AnyGridDB's own store is PostgreSQL only
 
-- Status: Accepted
+- Status: Accepted; amended by 0119, 0172
 - Date: 2026-11-07
 
 ## Context
