@@ -17,8 +17,12 @@ import { keyRing } from "../auth/key-ring.js";
 import { loadEngine } from "../data/engine.js";
 import { aggregateRows, readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
+import { loadBindings } from "../auth/access.js";
+import { narrowOn } from "../data/rules.test-helpers.js";
+import { setTableRole } from "../data/sharing.js";
+import { loadRowScope, updateRows } from "../services/rows.js";
 import { createTestDatabase } from "../test-database.js";
-import { exposeTables } from "./expose.js";
+import { exposeTables, setTableWrites } from "./expose.js";
 import { exerciseHostedBase } from "./host-table.test-helpers.js";
 import { setSourcePools, SourcePools } from "./pools.js";
 import { checkConnection, createSource } from "./sources.js";
@@ -56,6 +60,24 @@ const SETUP = [
   "grant select on invoices to reader",
   "grant select on unpaid to reader",
   "grant update (status) on invoices to reader",
+  // Keys whose values are close: a minute's seconds, a fourth decimal, a
+  // seventh digit.
+  "create table visits (at datetime primary key, note nvarchar(20))",
+  "insert into visits values ('2026-01-10T08:00:00.000', N'first'), ('2026-01-10T08:00:30.003', N'second'), ('2026-01-10T08:59:59.997', N'third')",
+  "create table prices (price money primary key, note nvarchar(20))",
+  "insert into prices values (1.2345, N'first'), (1.2346, N'second'), (1.2347, N'third')",
+  "create table ratios (ratio float primary key, note nvarchar(20))",
+  "insert into ratios values (1234567.25, N'first'), (1234567.5, N'second'), (1234567.75, N'third')",
+  "create table moments (id int, at datetime, note nvarchar(20), primary key (id, at))",
+  "insert into moments values (1, '2026-01-10T08:00:00.000', N'first'), (1, '2026-01-10T08:00:30.003', N'second'), (1, '2026-01-10T08:59:59.997', N'third')",
+  "grant select, update (note) on visits to reader",
+  "grant select, update (note) on moments to reader",
+  // Two people's rows, half a minute apart.
+  "create table slots (at datetime primary key, holder nvarchar(20), note nvarchar(20))",
+  "insert into slots values ('2026-01-10T08:00:00.000', N'them', N'theirs'), ('2026-01-10T08:00:30.003', N'me', N'mine')",
+  "grant select, update (note) on slots to reader",
+  "grant select, update (note) on prices to reader",
+  "grant select, update (note) on ratios to reader",
 ].join("\n");
 
 describe("SQL Server sources", () => {
@@ -210,7 +232,12 @@ describe("SQL Server sources", () => {
       "dbo.customers",
       "dbo.invoices",
       "dbo.lines",
+      "dbo.moments",
+      "dbo.prices",
+      "dbo.ratios",
+      "dbo.slots",
       "dbo.unpaid",
+      "dbo.visits",
     ]);
     const invoices = tables.find((table) => table.name === "invoices");
     expect(invoices).toMatchObject({
@@ -252,6 +279,175 @@ describe("SQL Server sources", () => {
       primaryKey: [],
       privileges: { insert: false, update: false, delete: false },
     });
+  });
+
+  it("names each row by its whole key, whatever its type, and writes the row it names", async () => {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: "Keys sqlserver",
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Keys" });
+    const names = ["moments", "visits", "prices", "ratios"];
+    const { tableIds } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: names.map((name) => ({ schema: "dbo", name })),
+    });
+    for (const [index, tableId] of tableIds.entries()) {
+      const name = names[index] ?? "";
+      await setTableWrites(deps, admin, {
+        tableId,
+        update: true,
+        insert: false,
+        delete: false,
+      });
+      const scope = await loadRowScope(
+        db,
+        {
+          userId: admin,
+          bindings: [{ role: "owner", scope: "base", scopeId: base.id }],
+        },
+        await db
+          .selectFrom("dataTables")
+          .selectAll()
+          .where("id", "=", tableId)
+          .executeTakeFirstOrThrow(),
+      );
+      const notes = async (spec: { rowIds?: string[]; after?: string }) =>
+        (
+          await readPage(
+            db,
+            scope.engine,
+            { ...spec, limit: 10, timeZone: "UTC" },
+            { total: false },
+          )
+        ).rows.map((row) => row.note);
+      const rows = (
+        await readPage(
+          db,
+          scope.engine,
+          { limit: 10, timeZone: "UTC" },
+          { total: false },
+        )
+      ).rows;
+      const ids = rows.map((row) => row.id);
+      expect(
+        rows.map((row) => row.note),
+        name,
+      ).toEqual(["first", "second", "third"]);
+      expect(new Set(ids).size, `${name}: ${ids.join(" | ")}`).toBe(3);
+      for (const [at, id] of ids.entries()) {
+        // Each id finds its own row, and a page after it the rows past it.
+        expect(await notes({ rowIds: [id] }), name).toEqual([rows[at]?.note]);
+        expect(await notes({ after: id }), name).toEqual(
+          rows.slice(at + 1).map((row) => row.note),
+        );
+      }
+      await updateRows(
+        {
+          db,
+          bus: { publish: () => Promise.resolve() } as never,
+          log: () => undefined,
+        },
+        scope,
+        [{ rowId: ids[1] ?? "", values: { note: "changed" } }],
+        { source: "web" },
+      );
+      expect(await notes({}), name).toEqual(["first", "changed", "third"]);
+    }
+  });
+
+  it("writes, for a person under a row rule, only a row inside it", async () => {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: "Slots sqlserver",
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Slots" });
+    const {
+      tableIds: [tableId = ""],
+    } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: [{ schema: "dbo", name: "slots" }],
+    });
+    await setTableWrites(deps, admin, {
+      tableId,
+      update: true,
+      insert: false,
+      delete: false,
+    });
+    const ruled = (
+      await db
+        .insertInto("users")
+        .values({ email: "ruled@example.com", displayName: "Ruled" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await setTableRole(
+      db,
+      admin,
+      { id: tableId, baseId: base.id },
+      { userId: ruled },
+      "editor",
+    );
+    await narrowOn(db, admin, {
+      tableId,
+      userId: ruled,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "holder", op: "is", value: "me" }],
+      },
+      columns: [],
+    });
+    const table = await db
+      .selectFrom("dataTables")
+      .selectAll()
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    const scopeOf = async (userId: string) =>
+      loadRowScope(
+        db,
+        { userId, bindings: await loadBindings(db, userId) },
+        table,
+      );
+    const seen = await readPage(
+      db,
+      (await scopeOf(ruled)).engine,
+      { limit: 10, timeZone: "UTC" },
+      { total: false },
+    );
+    expect(seen.rows.map((row) => row.note)).toEqual(["mine"]);
+    const [mine] = seen.rows;
+    await updateRows(
+      {
+        db,
+        bus: { publish: () => Promise.resolve() } as never,
+        log: () => undefined,
+      },
+      await scopeOf(ruled),
+      [{ rowId: mine?.id ?? "", values: { note: "changed" } }],
+      { source: "web" },
+    ).catch(() => undefined);
+    // Whatever the write answered, the other person's row is as it was.
+    const all = await readPage(
+      db,
+      (await scopeOf(admin)).engine,
+      { limit: 10, timeZone: "UTC" },
+      { total: false },
+    );
+    expect(
+      Object.fromEntries(all.rows.map((row) => [row.holder, row.note])),
+    ).toEqual({ them: "theirs", me: "changed" });
   });
 
   it("exposes a client's tables in a base and reads them where they live", async () => {

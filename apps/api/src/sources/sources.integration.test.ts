@@ -21,7 +21,11 @@ import { loadEngine } from "../data/engine.js";
 import { grantMember } from "../data/members.js";
 import { listBaseTables } from "../data/outbound.js";
 import type { Env } from "../env.js";
-import { browserFactory, signUpProved } from "../trpc/caller.test-helpers.js";
+import {
+  browserFactory,
+  errorCode,
+  signUpProved,
+} from "../trpc/caller.test-helpers.js";
 import { readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
 import { loadRowScope, updateRows } from "../services/rows.js";
@@ -715,6 +719,7 @@ describe("PostgreSQL sources", () => {
       id: created.id,
       replicaHost: "localhost",
       replicaPort: port,
+      password: "readerpass",
     });
     expect(replicated).toMatchObject({
       replicaHost: "localhost",
@@ -769,6 +774,57 @@ describe("PostgreSQL sources", () => {
     expect((await listSources(db)).map((source) => source.id)).not.toContain(
       created.id,
     );
+  });
+
+  it("sends a stored password only where it went before", async () => {
+    const deps = { db, key, settings };
+    const created = await createSource(deps, admin, {
+      name: `Ledger ${randomBytes(3).toString("hex")}`,
+      ...connection(),
+      connectionLimit: 5,
+    });
+    // Another address the instance allows, the same server here: it could
+    // as well be one that keeps what it is sent.
+    const sent = (patch: Record<string, unknown>) =>
+      errorCode(updateSource(deps, admin, { id: created.id, ...patch }));
+    try {
+      expect({
+        host: await sent({ host: "127.0.0.1" }),
+        port: await sent({ port: port + 1 }),
+        engine: await sent({ engine: "mysql" }),
+        plaintext: await sent({ allowPlaintext: true }),
+        replica: await sent({ replicaHost: "127.0.0.1", replicaPort: port }),
+        typed: await sent({ host: "127.0.0.1", password: "readerpass" }),
+        same: await sent({ name: "Ledger kept", host: "127.0.0.1" }),
+        replicaTyped: await sent({
+          replicaHost: "localhost",
+          replicaPort: port,
+          replicaPassword: "readerpass",
+        }),
+        // Its own password stays with it: the primary's typed is not its.
+        replicaMoved: await sent({
+          replicaHost: "127.0.0.1",
+          password: "readerpass",
+        }),
+        replicaOwnTyped: await sent({
+          replicaHost: "127.0.0.1",
+          replicaPassword: "readerpass",
+        }),
+      }).toEqual({
+        host: "source_password_required",
+        port: "source_password_required",
+        engine: "source_password_required",
+        plaintext: "source_password_required",
+        replica: "source_password_required",
+        typed: "ok",
+        same: "ok",
+        replicaTyped: "ok",
+        replicaMoved: "source_password_required",
+        replicaOwnTyped: "ok",
+      });
+    } finally {
+      await deleteSource(deps, admin, created.id);
+    }
   });
 
   it("names a client table's database to its readers, never its address", async () => {

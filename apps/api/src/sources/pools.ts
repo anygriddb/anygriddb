@@ -380,11 +380,9 @@ function mysqlBackend(row: SourceRow, plaintext: boolean, log: Log): Backend {
   const ended = new WeakSet<mysql.Connection>();
   const queue = connectionQueue<mysql.Connection>(row.connectionLimit, {
     open: async () => {
-      const connection = await mysql.createConnection({
-        ...mysqlOptions(row, plaintext),
-        // Each page is its own statement: keep few prepared on a connection.
-        maxPreparedStatements: 64,
-      });
+      const connection = await mysql.createConnection(
+        mysqlOptions(row, plaintext),
+      );
       const end = () => {
         ended.add(connection);
         queue.drop(connection);
@@ -421,16 +419,24 @@ function mysqlBackend(row: SourceRow, plaintext: boolean, log: Log): Backend {
     const watched = new Watched();
     const query = (sql: string) =>
       watched.send(() => connection.query({ sql, timeout }));
-    /** A statement of the read engine, prepared. */
+    /**
+     * A statement of the read engine, prepared, then closed: the server
+     * keeps a prepared statement whole until then, and MariaDB holds
+     * hundreds of megabytes for a page of formulas.
+     */
     const execute = async (statement: Statement) => {
       const positional = toPositional(statement);
-      const [answer] = await watched.send(() =>
-        connection.execute<MysqlAnswer>(
-          { sql: positional.text, timeout },
-          positional.values as never,
-        ),
-      );
-      return answer;
+      try {
+        const [answer] = await watched.send(() =>
+          connection.execute<MysqlAnswer>(
+            { sql: positional.text, timeout },
+            positional.values as never,
+          ),
+        );
+        return answer;
+      } finally {
+        if (!ended.has(connection)) connection.unprepare(positional.text);
+      }
     };
     return {
       query,

@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import {
   AppError,
   buildAddForeignKeyColumn,
-  buildClearLinks,
   buildCreateJunction,
   buildExistingIds,
   buildForeignKeyIndex,
@@ -26,13 +25,14 @@ import { sql as sqlTag } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import { liveTable } from "./live.js";
 import {
-  assertWritable,
+  assertOpen,
   changeJunctionSide,
   changeKeySide,
   leaveParents,
   linkMapOf,
   type LinkWriter,
 } from "./row-links.js";
+import { closedStates } from "./status-circuits.js";
 import {
   assertOwnRowsStayInRule,
   guardingLongJoins,
@@ -252,22 +252,30 @@ export async function addRelation(
   }
 }
 
-async function assertDraft(
+/**
+ * Locks the row whose field changes and refuses it in a state that closes
+ * that field. A row just made is linked in its first state.
+ */
+async function assertTakesLinks(
   tx: AuditTx,
-  physicalName: string,
-  rowId: string,
+  input: {
+    tableId: string;
+    physicalName: string;
+    rowId: string;
+    field: string;
+    born: boolean;
+  },
 ): Promise<void> {
   const rows = await runRows(
     tx,
-    buildReadStatus({ table: physicalName, id: rowId }),
+    buildReadStatus({ table: input.physicalName, id: input.rowId }),
   );
   const status = rows[0]?.ag_status;
   if (typeof status !== "string") {
     throw new AppError("no_row");
   }
-  if (status === "locked" || status === "signed") {
-    throw new AppError("row_locked");
-  }
+  const act = { fields: [input.field] };
+  assertOpen(status, await closedStates(tx, input.tableId, act, input.born));
 }
 
 /** The list a row's links become once `change` is applied to them. */
@@ -287,8 +295,8 @@ type LinkDelta = { add: readonly string[]; remove: readonly string[] };
  * foreign keys of the other rows, so their audit trail and locks apply;
  * many-to-many rewrites the junction and audits the change by hand, since
  * a junction has no row trigger. A row on the other side that shows a link
- * added or removed is asked too: refused when locked or signed, and the
- * change is written in its history, as a delete does (`row-links.ts`).
+ * added or removed is asked too: refused in a state that closes the
+ * field there, and the change is written in its history, as a delete does (`row-links.ts`).
  */
 export async function setLinks(
   db: Database,
@@ -359,7 +367,13 @@ export async function setLinks(
               throw new AppError("unknown_row");
             }
           }
-          await assertDraft(tx, input.physicalName, input.rowId);
+          await assertTakesLinks(tx, {
+            tableId: input.tableId,
+            physicalName: input.physicalName,
+            rowId: input.rowId,
+            field: input.column.name,
+            born: input.deferRule === true,
+          });
           if (relation.kind === "one_to_many") {
             if (!relation.fkColumn) {
               throw new AppError("invalid_relation");
@@ -456,8 +470,11 @@ export async function setLinks(
                 }),
               );
               const leaving = new Map<string, string[]>();
+              const closed = await closedStates(tx, target.id, {
+                fields: [relation.fkColumn],
+              });
               for (const row of moving) {
-                assertWritable(row.ag_status);
+                assertOpen(row.ag_status, closed);
                 if (typeof row.key === "string" && row.key !== input.rowId) {
                   leaving.set(row.key, [
                     ...(leaving.get(row.key) ?? []),
@@ -528,35 +545,26 @@ export async function setLinks(
             typeof row[far] === "string" ? [row[far]] : [],
           );
           const targetIds = change ? changedList(oldIds, change) : listed;
+          // Only what changes is written: a link kept is neither taken out
+          // nor put back, as the database holds a sealed row's links.
+          const kept = new Set(targetIds);
+          const had = new Set(oldIds);
+          const added = [...kept].filter((id) => !had.has(id));
+          const removed = oldIds.filter((id) => !kept.has(id));
           const junction = map.junctions.find(
             (item) => item.junction === relation.junction && item.side === near,
           );
           if (junction) {
-            const kept = new Set(targetIds);
-            const had = new Set(oldIds);
             await changeJunctionSide(
               tx,
               who,
               junction,
               input.rowId,
-              targetIds.filter((id) => !had.has(id)),
-              oldIds.filter((id) => !kept.has(id)),
+              added,
+              removed,
             );
           }
-          // A change touches only what it names, whatever the list's length.
-          const removed = change
-            ? oldIds.filter((id) => change.remove.includes(id))
-            : [];
-          if (!change) {
-            await runRows(
-              tx,
-              buildClearLinks({
-                junction: relation.junction,
-                side: near,
-                id: input.rowId,
-              }),
-            );
-          } else if (removed.length > 0) {
+          if (removed.length > 0) {
             await runRows(
               tx,
               buildRemoveLinks({
@@ -567,15 +575,14 @@ export async function setLinks(
               }),
             );
           }
-          const inserted = change ? change.add : targetIds;
-          if (inserted.length > 0) {
-            const own = inserted.map(() => input.rowId);
+          if (added.length > 0) {
+            const own = added.map(() => input.rowId);
             await runRows(
               tx,
               buildInsertLinks({
                 junction: relation.junction,
-                leftIds: relation.direction === "forward" ? own : inserted,
-                rightIds: relation.direction === "forward" ? inserted : own,
+                leftIds: relation.direction === "forward" ? own : added,
+                rightIds: relation.direction === "forward" ? added : own,
               }),
             );
           }

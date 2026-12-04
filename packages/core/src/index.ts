@@ -398,6 +398,7 @@ export {
   rolePermissions,
   roleRank,
   tableRules,
+  takingOut,
   type Binding,
   type Given,
   type Grant,
@@ -798,7 +799,6 @@ export {
 } from "./query/read";
 
 export {
-  buildClearLinks,
   buildCountDuplicates,
   buildCountLocked,
   buildDelete,

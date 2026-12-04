@@ -30,6 +30,7 @@ import type { AuditTx } from "./audit-context.js";
 import { readPage, writeColumns, type WriteContext } from "./rows.js";
 import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
 import { addColumn, updateColumn } from "./schema-ops.js";
+import { closedStates } from "./status-circuits.js";
 import type { SummaryEvent } from "../queue/jobs.js";
 import {
   insertExternalRows,
@@ -683,17 +684,17 @@ export async function importIntoTable(
       throw new AppError("too_many_rows");
     }
     // A client's row is locked in AnyGridDB's database (ADR 0033).
-    const sealed = external ? await sealedRows(db, table.id) : new Set();
+    const closed = await closedStates(db, table.id, { fields: [] });
+    const sealed = external
+      ? await sealedRows(db, table.id, closed)
+      : new Set();
     await readAll(db, engine, [keyName], (page) => {
       for (const row of page) {
         const text = cellText(row[keyName]).trim();
         if (text !== "" && !known.has(text)) {
           known.set(text, {
             id: row.id,
-            locked:
-              row.ag_status === "locked" ||
-              row.ag_status === "signed" ||
-              sealed.has(row.id),
+            locked: closed.has(String(row.ag_status)) || sealed.has(row.id),
             existing: true,
           });
         }
@@ -1133,13 +1134,18 @@ function foreignKeys(engine: EngineCatalog): WriteColumn[] {
     .map((column) => ({ name: column.name, fieldType: "text", config: {} }));
 }
 
-/** A client table's locked and signed rows (ADR 0033). */
-async function sealedRows(db: Database, tableId: string): Promise<Set<string>> {
+/** A client table's rows in a state that takes no change (ADR 0137). */
+async function sealedRows(
+  db: Database,
+  tableId: string,
+  closed: ReadonlySet<string>,
+): Promise<Set<string>> {
+  if (closed.size === 0) return new Set();
   const rows = await db
     .selectFrom("externalStatuses")
     .select("rowId")
     .where("tableId", "=", tableId)
-    .where("status", "in", ["locked", "signed"])
+    .where("status", "in", [...closed])
     .execute();
   return new Set(rows.map((row) => row.rowId));
 }

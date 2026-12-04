@@ -27,11 +27,20 @@ import { holdsOf } from "./field-sql";
 import { SQLSERVER } from "./dialect-sqlserver";
 import { exactMedian } from "./median";
 import { withoutGroups } from "../plain-text";
+import {
+  CONVERTED_SPAN,
+  HISTORY_ORIGIN,
+  historySeconds,
+  zoneHistory,
+} from "./zone-history";
 
 export type DialectName =
   "postgres" | "mysql" | "mariadb" | "sqlserver" | "oracle";
 
 export type SortDirection = "asc" | "desc";
+
+/** A key column of a client's table, and the type its table declares. */
+export type KeyColumn = { sql: string; type?: string };
 
 export interface SqlDialect {
   /** The server's version, when the catalog knows it (`[16, 4]`). */
@@ -70,9 +79,9 @@ export interface SqlDialect {
   /** A date as `YYYY-MM-DD`. */
   dateText(sql: string): string;
   /** An instant as `YYYY-MM-DD HH:MM` in the zone `tz`. */
-  localDatetimeText(sql: string, tz: string): string;
+  localDatetimeText(sql: string, tz: string, zone?: string): string;
   /** The day of an instant in the zone `tz`. */
-  localDate(sql: string, tz: string): string;
+  localDate(sql: string, tz: string, zone?: string): string;
   /** Today in the zone `tz`. */
   today(tz: string): string;
   /** A date `days` later (or earlier, when negative). */
@@ -168,6 +177,11 @@ export interface SqlDialect {
    */
   firstSeal?: Pick<SqlDialect, "readColumn" | "storedError" | "storedNumber">;
   /**
+   * How the second seal format read a column, where it differs (ADR 0187):
+   * a row sealed then is compared by this reading until it is sealed again.
+   */
+  secondSeal?: Pick<SqlDialect, "readColumn">;
+  /**
    * A number as a sum or a mean takes it, where the engine would keep the
    * column's own type and overflow or drop the fraction.
    */
@@ -184,12 +198,20 @@ export interface SqlDialect {
    * column itself, and the engine can use its index.
    */
   comparesStoredDay?(fieldType: FieldType, physical: PhysicalColumn): boolean;
-  /** A client table's id from its key columns. */
-  keyId(columns: readonly string[]): string;
+  /**
+   * The time of day a date field's stored value holds, as text, where
+   * `comparesStoredDay` says it holds one: a seal keeps it (ADR 0184).
+   */
+  storedTimeText?(stored: string, physical: PhysicalColumn): string;
+  /**
+   * A client table's id from its key columns: text that gives each key's
+   * value back whole, so that the id names its row and no other.
+   */
+  keyId(columns: readonly KeyColumn[]): string;
   /** A row's id for a table or view without a key: its content. */
   contentId(alias: string, columns: readonly string[]): string;
-  /** A key as text. */
-  keyText(sql: string): string;
+  /** A key, or a key column of the declared `type`, as text. */
+  keyText(sql: string, type?: string): string;
   /** ` LIMIT … OFFSET …`, two whole numbers the engine checked. */
   limitOffset(limit: number, offset: number, bind: Bind): string;
   /**
@@ -256,17 +278,22 @@ export interface SqlDialect {
   /** Text read as a number, when it is one. */
   textToNumber(sql: string): string;
   /** Text read as an instant (ISO 8601), in the zone `tz` when it has none. */
-  textToInstant(sql: string, tz: string): string;
+  textToInstant(sql: string, tz: string, zone?: string): string;
   /**
    * Text shaped `YYYY-MM-DD`, `YYYY-MM-DD HH:MM`, or `YYYY-MM-DD HH:MM:SS`
    * as the instant it is in the zone `tz`; blank when it is not a real
    * date and time.
    */
-  wallClockInstant(sql: string, tz: string, shape: WallClockShape): string;
+  wallClockInstant(
+    sql: string,
+    tz: string,
+    shape: WallClockShape,
+    zone?: string,
+  ): string;
   /** Midnight of a date in the zone `tz`, as an instant. */
-  dateToInstant(sql: string, tz: string): string;
+  dateToInstant(sql: string, tz: string, zone?: string): string;
   /** An instant as the wall clock of the zone `tz`. */
-  localTimestamp(sql: string, tz: string): string;
+  localTimestamp(sql: string, tz: string, zone?: string): string;
   /** A date as a timestamp at midnight. */
   dateTimestamp(sql: string): string;
   /** Now, as an instant. */
@@ -686,8 +713,8 @@ export const POSTGRES: SqlDialect = {
   },
   keyId: (columns) =>
     columns.length === 1
-      ? `(${columns[0] ?? ""})::text`
-      : `jsonb_build_array(${columns.join(", ")})::text`,
+      ? `(${columns[0]?.sql ?? ""})::text`
+      : `jsonb_build_array(${columns.map((column) => column.sql).join(", ")})::text`,
   contentId: (alias) => `md5(row_to_json(${alias})::text)`,
   keyText: (sql) => `${sql}::text`,
   limitOffset: (limit, offset, bind) =>
@@ -1006,7 +1033,7 @@ const MYSQL_ISO = `'(?-i)^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2}(:[0-9
 function mysqlBound(
   name: "mysql" | "mariadb",
   sql: string,
-  type: "double" | "longtext",
+  type: "double" | "longtext" | "datetime(6)",
   alias: string,
 ): string {
   return name === "mysql"
@@ -1014,10 +1041,72 @@ function mysqlBound(
     : `json_table(json_array(${sql}), '$[*]' columns (v ${type} path '$')) ${alias}`;
 }
 
+/** A column, read as many times as it is named; anything else is named once. */
+const MYSQL_PLAIN_REF = /^(?:`[^`]*`|\w+)(?:\.(?:`[^`]*`|\w+))*$/;
+
+/**
+ * `sql`, a wall clock of the zone `tz` (`toUtc`) or an instant in UTC
+ * (`fromUtc`), read on the other side. CONVERT_TZ converts inside the span
+ * it converts on every version; outside it, where it would leave the value
+ * as it is, the zone's offsets come from its history (ADR 0187). Without
+ * the zone's name, CONVERT_TZ alone.
+ */
+function mysqlZoned(
+  name: "mysql" | "mariadb",
+  sql: string,
+  tz: string,
+  zone: string | undefined,
+  direction: "toUtc" | "fromUtc",
+): string {
+  const converted = (value: string) =>
+    direction === "toUtc"
+      ? `convert_tz(${value}, ${tz}, '+00:00')`
+      : `convert_tz(${value}, '+00:00', ${tz})`;
+  const history = zone === undefined ? undefined : zoneHistory(zone);
+  if (!history) return converted(sql);
+  const shifted = (value: string) => {
+    // The offset after the last shift the value has reached: INTERVAL
+    // finds it among the shifts, in whole seconds since the history's
+    // origin, by halves, and ELT takes the offset that follows. MariaDB
+    // pays for every number a statement names (a condition a shift took
+    // some 70 KB to compile): a zone's offsets, eight at most, are named
+    // once, and each shift's is a digit of a text.
+    let before = history.first;
+    const bounds: string[] = [];
+    const offsets = [String(before)];
+    for (const shift of history.shifts) {
+      // A wall clock leaves the offset before where the shift's instant
+      // reads in it.
+      const until = direction === "toUtc" ? shift.at + before * 1000 : shift.at;
+      bounds.push(String(historySeconds(until)));
+      offsets.push(String(shift.offset));
+      before = shift.offset;
+    }
+    const seconds = `timestampdiff(second, '${HISTORY_ORIGIN}', ${value})`;
+    const found = `interval(${seconds}, ${bounds.join(", ")}) + 1`;
+    const kinds = [...new Set(offsets)];
+    // `ascii(…) - 47` reads a digit without a conversion a strict write
+    // would refuse, and a value that is null finds no offset.
+    const offset =
+      bounds.length === 0
+        ? String(before)
+        : kinds.length <= 10
+          ? `elt(ascii(substr('${offsets.map((kind) => String(kinds.indexOf(kind))).join("")}', ${found}, 1)) - 47, ${kinds.join(", ")})`
+          : `elt(${found}, ${offsets.join(", ")})`;
+    return `${direction === "toUtc" ? "date_sub" : "date_add"}(${value}, interval ${offset} second)`;
+  };
+  const read = (value: string) =>
+    `(case when ${value} >= '${CONVERTED_SPAN.from}' and ${value} < '${CONVERTED_SPAN.until}' then ${converted(value)} else ${shifted(value)} end)`;
+  return MYSQL_PLAIN_REF.test(sql)
+    ? read(sql)
+    : `(select ${read("z.v")} from ${mysqlBound(name, sql, "datetime(6)", "z")})`;
+}
+
 function mysqlIsoInstant(
   name: "mysql" | "mariadb",
   text: string,
   tz: string,
+  named: string | undefined,
 ): string {
   const s = `p.v`;
   const part = (from: number, length: number) =>
@@ -1032,7 +1121,9 @@ function mysqlIsoInstant(
   const second = `(case when ${hasSeconds} then ${part(18, 2)} else 0 end)`;
   const local = `cast(concat(substr(${s}, 1, 10), ' ', lpad(${hour}, 2, '0'), ':', lpad(${minute}, 2, '0'), ':', lpad(${second}, 2, '0'), ${fraction}) as datetime(6))`;
   const compact = `replace(${zone}, ':', '')`;
-  const offset = `(case when ${zone} = 'Z' then '+00:00' else concat(substr(${compact}, 1, 3), ':', if(length(${compact}) = 5, substr(${compact}, 4, 2), '00')) end)`;
+  // Minutes east of UTC: CONVERT_TZ leaves a value as it is outside its
+  // span, even between two fixed offsets (ADR 0187).
+  const minutes = `(case when ${zone} = 'Z' then 0 else (case when substr(${compact}, 1, 1) = '-' then -1 else 1 end) * (cast(substr(${compact}, 2, 2) as signed) * 60 + cast(if(length(${compact}) = 5, substr(${compact}, 4, 2), '0') as signed)) end)`;
   const valid = [
     `${part(1, 4)} >= 1000`,
     `${part(6, 2)} between 1 and 12`,
@@ -1042,7 +1133,7 @@ function mysqlIsoInstant(
     `${second} <= 59`,
     `(${zone} in ('', 'Z') or (cast(substr(${compact}, 2, 2) as unsigned) <= 23 and (length(${compact}) = 3 or cast(substr(${compact}, 4, 2) as unsigned) <= 59)))`,
   ].join(" and ");
-  return `(select case when ${s} regexp ${MYSQL_ISO} then case when ${valid} then case when ${zone} = '' then convert_tz(${local}, ${tz}, '+00:00') else convert_tz(${local}, ${offset}, '+00:00') end end end from ${mysqlBound(name, `trim(${text})`, "longtext", "p")})`;
+  return `(select case when ${s} regexp ${MYSQL_ISO} then case when ${valid} then case when ${zone} = '' then ${mysqlZoned(name, local, tz, named, "toUtc")} else date_sub(${local}, interval ${minutes} minute) end end end from ${mysqlBound(name, `trim(${text})`, "longtext", "p")})`;
 }
 
 /** MySQL's `date_format` field of each IS_SAME unit, the week aside. */
@@ -1194,9 +1285,14 @@ function mysqlJson(sql: string, kind: JsonKind): string {
   }
 }
 
-/** The instant `sql` (UTC) as the wall clock of `tz`. */
-function mysqlLocal(sql: string, tz: string): string {
-  return `convert_tz(${sql}, '+00:00', ${tz})`;
+/** The instant `sql` (UTC) as the wall clock of `tz`, the zone `zone`. */
+function mysqlLocal(
+  name: "mysql" | "mariadb",
+  sql: string,
+  tz: string,
+  zone?: string,
+): string {
+  return mysqlZoned(name, sql, tz, zone, "fromUtc");
 }
 
 const MYSQL_BINARY: ReadonlySet<string> = new Set([
@@ -1237,6 +1333,46 @@ function firstMysqlRead(
   return `convert_tz(${ref}, ${zoneLiteral(physical.zone)}, '+00:00')`;
 }
 
+/**
+ * A client column as a page reads it. A DATETIME is in the source's zone
+ * whatever its year (ADR 0187); `anyYear` false reads it as seals did
+ * before their third format, by CONVERT_TZ alone.
+ */
+function mysqlRead(
+  name: "mysql" | "mariadb",
+  anyYear: boolean,
+): SqlDialect["readColumn"] {
+  return (ref, fieldType, physical) => {
+    const type = typeName(physical.type);
+    // JSON_OBJECT writes a TIME wrong past 31 hours.
+    if (type === "time") return `cast(${ref} as char)`;
+    // Bytes as hexadecimal, a thousand at most, as on Oracle: raw, they
+    // are no text JSON can hold.
+    if (MYSQL_BINARY.has(type)) {
+      return `concat('0x', hex(left(${ref}, 1000)))`;
+    }
+    // A flag holding 2 is checked: the grid, a filter and a group agree.
+    if (holdsOf(fieldType) === "flag" && type.startsWith("tinyint")) {
+      return `(${ref} <> 0)`;
+    }
+    if (
+      anyYear &&
+      holdsOf(fieldType) === "instant" &&
+      type === "datetime" &&
+      physical.zone !== "UTC"
+    ) {
+      return mysqlZoned(
+        name,
+        ref,
+        zoneLiteral(physical.zone),
+        physical.zone,
+        "toUtc",
+      );
+    }
+    return firstMysqlRead(ref, fieldType, physical);
+  };
+}
+
 function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
   return {
     name,
@@ -1255,10 +1391,11 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     count: (sql) => sql,
     numberText: mysqlNumberText,
     dateText: (sql) => `date_format(${sql}, '%Y-%m-%d')`,
-    localDatetimeText: (sql, tz) =>
-      `date_format(${mysqlLocal(sql, tz)}, '%Y-%m-%d %H:%i')`,
-    localDate: (sql, tz) => `date(${mysqlLocal(sql, tz)})`,
-    today: (tz) => `date(${mysqlLocal("utc_timestamp(6)", tz)})`,
+    localDatetimeText: (sql, tz, zone) =>
+      `date_format(${mysqlLocal(name, sql, tz, zone)}, '%Y-%m-%d %H:%i')`,
+    localDate: (sql, tz, zone) => `date(${mysqlLocal(name, sql, tz, zone)})`,
+    // Now is inside the span CONVERT_TZ converts.
+    today: (tz) => `date(${mysqlLocal(name, "utc_timestamp(6)", tz)})`,
     addDays: (date, days) => `date_add(${date}, interval ${days} day)`,
     addPeriod: (date, amount, unit) =>
       `date_add(${date}, interval ${String(amount)} ${unit})`,
@@ -1308,30 +1445,17 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
             `json_contains(json_extract(${sql}, '$[*].id'), json_quote(${item}))`,
         )
         .join(" or ")})`,
-    readColumn: (ref, fieldType, physical) => {
-      const type = typeName(physical.type);
-      // JSON_OBJECT writes a TIME wrong past 31 hours.
-      if (type === "time") return `cast(${ref} as char)`;
-      // Bytes as hexadecimal, a thousand at most, as on Oracle: raw, they
-      // are no text JSON can hold.
-      if (MYSQL_BINARY.has(type)) {
-        return `concat('0x', hex(left(${ref}, 1000)))`;
-      }
-      // A flag holding 2 is checked: the grid, a filter and a group agree.
-      if (holdsOf(fieldType) === "flag" && type.startsWith("tinyint")) {
-        return `(${ref} <> 0)`;
-      }
-      return firstMysqlRead(ref, fieldType, physical);
-    },
+    readColumn: mysqlRead(name, true),
     firstSeal: {
       readColumn: firstMysqlRead,
       storedError: undefined,
       storedNumber: undefined,
     },
+    secondSeal: { readColumn: mysqlRead(name, false) },
     keyId: (columns) =>
       columns.length === 1
-        ? `cast(${columns[0] ?? ""} as char)`
-        : `cast(json_array(${columns.join(", ")}) as char)`,
+        ? `cast(${columns[0]?.sql ?? ""} as char)`
+        : `cast(json_array(${columns.map((column) => column.sql).join(", ")}) as char)`,
     contentId: (_alias, columns) =>
       columns.length === 0
         ? unavailable("contentId")
@@ -1406,11 +1530,12 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     divide: (a, b) => `round(${a} / nullif(${b}, 0), 20)`,
     textToNumber: (sql) =>
       `(case when ${sql} regexp ${MYSQL_NUMERIC_TEXT} then cast(trim(${sql}) as decimal(65,30)) end)`,
-    textToInstant: (text, tz) => mysqlIsoInstant(name, text, tz),
-    wallClockInstant: (text, tz) => mysqlIsoInstant(name, text, tz),
-    dateToInstant: (sql, tz) =>
-      `convert_tz(cast(${sql} as datetime(6)), ${tz}, '+00:00')`,
-    localTimestamp: mysqlLocal,
+    textToInstant: (text, tz, zone) => mysqlIsoInstant(name, text, tz, zone),
+    wallClockInstant: (text, tz, _shape, zone) =>
+      mysqlIsoInstant(name, text, tz, zone),
+    dateToInstant: (sql, tz, zone) =>
+      mysqlZoned(name, `cast(${sql} as datetime(6))`, tz, zone, "toUtc"),
+    localTimestamp: (sql, tz, zone) => mysqlLocal(name, sql, tz, zone),
     dateTimestamp: (sql) => `cast(${sql} as datetime(6))`,
     now: () => "utc_timestamp(6)",
     datePart: (part, sql) => {
@@ -1641,6 +1766,11 @@ export const MARIADB = mysqlDialect("mariadb");
 
 /** The dialect a table's rows are read in. */
 /** The dialect as a row sealed in the first format was read (ADR 0118). */
+/** The dialect as the second seal format read (ADR 0187). */
+export function secondSealDialect(dialect: SqlDialect): SqlDialect {
+  return { ...dialect, ...dialect.secondSeal };
+}
+
 export function firstSealDialect(dialect: SqlDialect): SqlDialect {
   return {
     ...dialect,

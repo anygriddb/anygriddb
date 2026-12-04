@@ -1,0 +1,38 @@
+diff --git a/lib/parse.js b/lib/parse.js
+index 0921f4ac27ae1a2cb01e4ee709eabff84187b902..14a8edddc8966d11f769b5077e394df72f80605a 100644
+--- a/lib/parse.js
++++ b/lib/parse.js
+@@ -12,6 +12,25 @@ const parseBuffer = require('./parseBuffer');
+ const endDirectorySignature = Buffer.alloc(4);
+ endDirectorySignature.writeUInt32LE(0x06054b50, 0);
+ 
++// What an entry inflates to is counted as it comes, whatever its headers
++// declare: past `maxInflated.entryBytes` for one entry, or
++// `maxInflated.totalBytes` for the whole archive, the parse fails.
++function inflatedWithin(parse, limits) {
++  let entryBytes = 0;
++  return new Stream.Transform({
++    transform(chunk, encoding, done) {
++      entryBytes += chunk.length;
++      parse.__inflated = (parse.__inflated || 0) + chunk.length;
++      if (entryBytes > limits.entryBytes || parse.__inflated > limits.totalBytes) {
++        const error = new Error('Archive inflates past its limit');
++        error.code = 'ZIP_INFLATED_PAST_LIMIT';
++        return done(error);
++      }
++      return done(null, chunk);
++    }
++  });
++}
++
+ function Parse(opts) {
+   if (!(this instanceof Parse)) {
+     return new Parse(opts);
+@@ -190,6 +209,7 @@ Parse.prototype._readFile = function () {
+           pipeline(
+             self.stream(eof),
+             inflater,
++            self._opts.maxInflated ? inflatedWithin(self, self._opts.maxInflated) : Stream.PassThrough(),
+             entry,
+             function (err) {
+               if (err) {

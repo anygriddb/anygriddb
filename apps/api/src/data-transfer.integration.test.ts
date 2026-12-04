@@ -6,10 +6,18 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import cookie from "@fastify/cookie";
+import multipart from "@fastify/multipart";
 import type { Database } from "@anygriddb/db";
+import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "./auth/access.js";
-import { exportTable } from "./data-transfer.js";
+import { createApiToken } from "./auth/tokens.js";
+import { exportTable, registerDataTransferRoutes } from "./data-transfer.js";
+import { DiskStore } from "./files/index.js";
+import { READ_PLACES } from "./import-isolated.js";
+import { uploadSlots } from "./upload-slots.js";
+import { withAudit } from "./data/audit-context.js";
 import { loadEngine } from "./data/engine.js";
 import { insertRows } from "./data/rows.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
@@ -205,5 +213,66 @@ describe("an export under a search", () => {
 
   it("takes a search on a table with no field to search", async () => {
     expect((await exported(flags, "anything")).rows).toBe(0);
+  });
+
+  it("answers a preview past the files read at once to try again", async () => {
+    const app = Fastify();
+    await app.register(cookie);
+    await app.register(multipart);
+    registerDataTransferRoutes(app, {
+      db,
+      bus: { publish: async () => undefined } as never,
+      files: new DiskStore(join(folder, "files")),
+      uploads: uploadSlots(4),
+    });
+    // An editor: an owner would first have to enroll a second factor.
+    const editor = (
+      await db
+        .insertInto("users")
+        .values({ email: `editor-${suffix}@example.org`, displayName: "Eda" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({
+          userId: editor,
+          role: "editor",
+          scope: "base",
+          scopeId: baseId,
+        })
+        .execute(),
+    );
+    const { token } = await createApiToken(db, editor, "import");
+    const boundary = "----anygriddb-import";
+    const preview = () =>
+      app.inject({
+        method: "POST",
+        url: `/api/import/preview?tableId=${clients}`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": `multipart/form-data; boundary=${boundary}`,
+        },
+        payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="clients.csv"\r\nContent-Type: text/csv\r\n\r\nName\nInitech\n\r\n--${boundary}--\r\n`,
+      });
+    const held: Array<() => void> = [];
+    try {
+      for (let place = READ_PLACES.tryTake(); place;) {
+        held.push(place);
+        place = READ_PLACES.tryTake();
+      }
+      const busy = await preview();
+      expect(busy.statusCode).toBe(503);
+      expect(busy.headers["retry-after"]).toBe("5");
+      expect(busy.json()).toMatchObject({ code: "imports_busy" });
+      held.pop()?.();
+      const read = await preview();
+      expect(read.statusCode).toBe(200);
+      expect(read.json()).toMatchObject({ format: "csv" });
+    } finally {
+      for (const give of held) give();
+      await app.close();
+    }
   });
 });

@@ -82,9 +82,9 @@ export function useSnapshotGaps(): (result: unknown) => string[] {
         : null,
       (report.groupsLeft ?? 0) > 0
         ? t`${plural(report.groupsLeft ?? 0, {
-            one: "# role of a group deleted since, or of a role that changed, left out",
+            one: "# role of a group that has left the base or been deleted since, or of a role that changed, left out",
             other:
-              "# roles of groups deleted since, or of roles that changed, left out",
+              "# roles of groups that have left the base or been deleted since, or of roles that changed, left out",
           })}`
         : null,
       widgets > 0

@@ -9,6 +9,7 @@ import {
   stepBetween,
   touchesWatched,
   WEBHOOK_FAILURE_LIMIT,
+  takingOut,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
 import type { Database, NewRow, WebhookRow } from "@anygriddb/db";
@@ -391,7 +392,8 @@ async function creatorEngine(
   ) {
     return null;
   }
-  return (await readerEngine(db, tableId, { userId, bindings })).engine;
+  const out = { userId, bindings: takingOut(bindings) };
+  return (await readerEngine(db, tableId, out)).engine;
 }
 
 const ROW_EVENTS = new Set(["insert", "update", "status"]);

@@ -155,7 +155,11 @@ export async function releaseAllFiles(
   return total;
 }
 
-/** The size of the files a base holds. */
+/**
+ * The size of the files a base holds. A file sent to a form counts once
+ * its answer claims it (ADR 0062): until then a link's visitor would fill
+ * the quota of the base's members.
+ */
 export async function baseStorage(
   db: Database,
   baseId: string,
@@ -168,11 +172,12 @@ export async function baseStorage(
     )
     .where("t.baseId", "=", baseId)
     .where("a.releasedAt", "is", null)
+    .where("a.stagedShareId", "is", null)
     .executeTakeFirst();
   return Number(row?.size ?? 0);
 }
 
-/** The size of the files an account sent that are held. */
+/** The size of the files an account sent that are held, as a base's are. */
 export async function accountStorage(
   db: Database,
   userId: string,
@@ -184,6 +189,7 @@ export async function accountStorage(
     )
     .where("createdBy", "=", userId)
     .where("releasedAt", "is", null)
+    .where("stagedShareId", "is", null)
     .executeTakeFirst();
   return Number(row?.size ?? 0);
 }
@@ -241,12 +247,14 @@ export async function storageUse(
       .innerJoin("dataTables as t", "t.id", "a.tableId")
       .select((eb) => eb.fn.sum<string>("a.size").as("size"))
       .where("a.releasedAt", "is", null)
+      .where("a.stagedShareId", "is", null)
       .groupBy("t.baseId")
       .execute(),
     db
       .selectFrom("attachments")
       .select((eb) => eb.fn.sum<string>("size").as("size"))
       .where("releasedAt", "is", null)
+      .where("stagedShareId", "is", null)
       .where("createdBy", "is not", null)
       .groupBy("createdBy")
       .execute(),

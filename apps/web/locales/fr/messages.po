@@ -497,8 +497,8 @@ msgstr "{0, plural, one {# point} other {# points}}"
 
 #. placeholder {0}: report.groupsLeft ?? 0
 #: lib/snapshot-report.ts
-msgid "{0, plural, one {# role of a group deleted since, or of a role that changed, left out} other {# roles of groups deleted since, or of roles that changed, left out}}"
-msgstr "{0, plural, one {# rôle d’un groupe supprimé depuis, ou d’un rôle qui a changé, laissé de côté} other {# rôles de groupes supprimés depuis, ou de rôles qui ont changé, laissés de côté}}"
+msgid "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
+msgstr "{0, plural, one {# rôle d’un groupe sorti de la base ou supprimé depuis, ou d’un rôle qui a changé, laissé de côté} other {# rôles de groupes sortis de la base ou supprimés depuis, ou de rôles qui ont changé, laissés de côté}}"
 
 #. placeholder {0}: rowIds.length
 #: components/table/use-row-writes.ts
@@ -2426,6 +2426,10 @@ msgstr "Agir en tant que {0}"
 #: components/admin/account-page.tsx
 msgid "Act as this person"
 msgstr "Agir en tant que cette personne"
+
+#: lib/errors.ts
+msgid "Acting as this person gives you no role of your own: stop acting, then give yourself one in Administration, where the base's owners are told"
+msgstr "Agir en tant que cette personne ne vous donne aucun rôle à vous : arrêtez, puis donnez-vous un rôle dans l’Administration, où les propriétaires de la base en sont avertis"
 
 #: components/admin/trails.tsx
 #: components/fields/field-settings.tsx
@@ -6601,6 +6605,10 @@ msgid "Files of a snapshot"
 msgstr "Fichiers d’un instantané"
 
 #: components/admin/limits-tab.tsx
+msgid "Files read at once"
+msgstr "Fichiers lus en même temps"
+
+#: components/admin/limits-tab.tsx
 msgid "Files sent"
 msgstr "Fichiers envoyés"
 
@@ -7974,6 +7982,11 @@ msgstr "Elle part à la corbeille pour {days} jours avec ses données, où ses p
 #: components/views/calendar-feed.tsx
 msgid "It has not been read yet."
 msgstr "Elle n’a pas encore été lue."
+
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "It is kept on the change trail and sent to those who run the bases."
+msgstr "Elle est gardée dans le journal des modifications et envoyée aux personnes qui gèrent les bases."
 
 #: components/reviews/review-lines.tsx
 msgid "It is taken away at once, on the change trail under your name, with the review as its reason."
@@ -12250,6 +12263,10 @@ msgstr "Des lignes d’une autre table"
 msgid "Rows of the states that go"
 msgstr "Lignes des états retirés"
 
+#: lib/errors.ts
+msgid "Rows of this client table would be shown sealed with no seal: a state that holds them cannot start to seal, nor can they be moved into one, and the first state cannot seal. Move them through a step that seals them"
+msgstr "Des lignes de cette table de client seraient montrées scellées sans sceau : un état qui en contient ne peut pas se mettre à sceller, aucune ne peut y être déplacée, et le premier état ne peut pas sceller. Faites-les passer par une étape qui les scelle"
+
 #: components/fields/link-selection.tsx
 msgid "Rows offered"
 msgstr "Lignes proposées"
@@ -12472,6 +12489,10 @@ msgstr "Dites ce à quoi la signature vous engage"
 #: components/admin/account-page.tsx
 msgid "Say why you act as them: they are told."
 msgstr "Dites pourquoi vous agissez en son nom : la personne en est informée."
+
+#: components/admin/account-actions.tsx
+msgid "Say why you take these bases"
+msgstr "Dites pourquoi vous reprenez ces bases"
 
 #: components/views/timeline-view.tsx
 msgid "Scale"
@@ -16121,6 +16142,10 @@ msgstr "Trop de tentatives en même temps. Attendez un instant, puis réessayez.
 msgid "Too many failed sign-ins. They wait for the lock to end, or for you to unlock them."
 msgstr "Trop de connexions manquées. Ils attendent la fin du verrouillage, ou que vous les déverrouilliez."
 
+#: lib/errors.ts
+msgid "Too many files are being read right now. Try again in a moment."
+msgstr "Trop de fichiers sont en cours de lecture. Réessayez dans un instant."
+
 #: components/fields/cell-editor.tsx
 #: components/views/form-files.tsx
 #: lib/errors.ts
@@ -16354,6 +16379,10 @@ msgstr "Saisissez {email} pour confirmer"
 msgid "Type a name or an address"
 msgstr "Saisissez un nom ou une adresse"
 
+#: components/admin/sources-tab.tsx
+msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
+msgstr "Saisissez-le à nouveau : un mot de passe enregistré ne va qu’à l’adresse, au moteur et au chiffrement pour lesquels il a été donné."
+
 #: components/table/import-dialog.tsx
 msgid "Type of {name}"
 msgstr "Type de {name}"
@@ -16365,6 +16394,10 @@ msgstr "Saisissez l’e-mail du compte pour confirmer"
 #: components/admin/account-actions.tsx
 msgid "Type the new owner's email"
 msgstr "Saisissez l’e-mail du nouveau propriétaire"
+
+#: lib/errors.ts
+msgid "Type the password again: a saved password goes only to the address, the engine and the encryption it was given for"
+msgstr "Saisissez à nouveau le mot de passe : un mot de passe enregistré ne va qu’à l’adresse, au moteur et au chiffrement pour lesquels il a été donné"
 
 #: lib/errors.ts
 msgid "Type the value of a new secret, and of one sent to another host"
@@ -17147,6 +17180,11 @@ msgstr "Qui les propriétaires peuvent inviter"
 #: components/settings/table-rules-panel.tsx
 msgid "Whose permissions are set"
 msgstr "Personne ou groupe dont les droits sont réglés"
+
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "Why you take these bases"
+msgstr "Pourquoi vous reprenez ces bases"
 
 #: lib/errors.ts
 msgid "Widget not found"

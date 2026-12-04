@@ -264,6 +264,7 @@ export function scriptHost(
           context.baseId,
           new Set(list.map((item) => item.id)),
         ),
+        takesOut: true,
       },
     };
   };

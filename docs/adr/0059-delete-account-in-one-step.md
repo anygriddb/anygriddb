@@ -1,6 +1,6 @@
 # 0059 — An administrator deletes an account in one step
 
-- Status: Accepted
+- Status: Accepted; amended by 0177
 - Date: 2026-11-11
 - Supersedes: in ADR 0051, "erase only a disabled account"
 

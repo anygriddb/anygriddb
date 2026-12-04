@@ -1,6 +1,6 @@
 # 0091 — An administrator acts with another person's rights
 
-- Status: Accepted; amended by 0109
+- Status: Accepted; amended by 0109, 0186
 - Date: 2026-11-15
 - Relates to: 0042 (the sign-in trail), 0071 (an auditor reads), 0073 (the
   proof), 0074 (an administrator opens a base as themselves)

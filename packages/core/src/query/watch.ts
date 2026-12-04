@@ -19,9 +19,14 @@
 import { AppError } from "../errors";
 import { dialectOf, type DialectName } from "./dialect";
 import type { EngineTable } from "./engine";
-import { CHANGE_CONTEXT, keysAfter, rowsMatch } from "./external-write";
+import {
+  CHANGE_CONTEXT,
+  keyParam,
+  keysAfter,
+  rowsMatch,
+} from "./external-write";
 import { quoteExternalIdent, SqlParams, type ParameterizedSql } from "./params";
-import { tableSql } from "./storage";
+import { keyColumns, keyType, tableSql } from "./storage";
 import { withoutGroups } from "../plain-text";
 
 /** How a column tells changes: by a date and time, or SQL Server's rowversion. */
@@ -189,42 +194,6 @@ function ahead(dialect: DialectName, value: string, seconds: number): string {
   }
 }
 
-/** A key column as text, and a text value back in its type. */
-function keyText(dialect: DialectName, ref: string): string {
-  switch (dialect) {
-    case "postgres":
-      return `(${ref})::text`;
-    case "sqlserver":
-      return `cast(${ref} as nvarchar(1000))`;
-    case "oracle":
-      return `cast(${ref} as varchar2(1000))`;
-    default:
-      return `cast(${ref} as char)`;
-  }
-}
-
-function keyType(table: EngineTable, name: string): string | undefined {
-  return table.columns.find((column) => column.physical?.name === name)
-    ?.physical?.type;
-}
-
-/** SQL Server would compare a text key in the parameter's Unicode: cast it. */
-function keyValue(
-  dialect: DialectName,
-  type: string | undefined,
-  placeholder: string,
-): string {
-  if ((dialect !== "sqlserver" && dialect !== "oracle") || !type) {
-    return placeholder;
-  }
-  const trimmed = type.trim();
-  return /^[a-z][a-z0-9_]*(?:\(\s*(?:\d+|max)\s*(?:,\s*\d+\s*)?\))?$/i.test(
-    trimmed,
-  )
-    ? `cast(${placeholder} as ${trimmed})`
-    : placeholder;
-}
-
 function limitClause(
   dialect: DialectName,
   limit: number,
@@ -263,7 +232,7 @@ export function buildWatchStart(
     // The highest key over every row: one dated ahead is not new later.
     const highest =
       only !== undefined && more.length === 0
-        ? `(select ${keyText(dialect, `max(k.${quoteExternalIdent(only)})`)} as "top" from ${tableSql(table)} k)`
+        ? `(select ${dialectOf(table).keyText(`max(k.${quoteExternalIdent(only)})`, keyType(table, only))} as "top" from ${tableSql(table)} k)`
         : `(select null as "top"${dialect === "oracle" ? " from dual" : ""})`;
     return {
       text: `select a."m" as "m", b."top" as "top" from (${mark}) a cross join ${highest} b`,
@@ -272,7 +241,7 @@ export function buildWatchStart(
   }
   const top =
     only !== undefined && more.length === 0
-      ? `, ${keyText(dialect, `max(t.${quoteExternalIdent(only)})`)}`
+      ? `, ${dialectOf(table).keyText(`max(t.${quoteExternalIdent(only)})`, keyType(table, only))}`
       : ", null";
   const settled =
     kind === "version" ? ` where ${ref} < min_active_rowversion()` : "";
@@ -299,7 +268,7 @@ export function buildWatchPage(
   const kind = kindOf(table, column);
   const params = new SqlParams();
   const ref = `t.${quoteExternalIdent(column.name)}`;
-  const keys = key.map((name) => `t.${quoteExternalIdent(name)}`);
+  const keys = keyColumns(table, "t");
   // No mark yet: the table was empty, every row is past it.
   let where = `${ref} is not null`;
   if (mark) {
@@ -308,9 +277,12 @@ export function buildWatchPage(
   if (mark?.key && mark.key.length === key.length) {
     const again = markValue(dialect, kind, column, params.bind(mark.value));
     const bound = key.map((name, index) =>
-      keyValue(dialect, keyType(table, name), params.bind(mark.key?.[index])),
+      keyParam(dialect, keyType(table, name), params.bind(mark.key?.[index])),
     );
-    where = `(${where} or (${ref} = ${again} and (${keysAfter(keys, bound)})))`;
+    where = `(${where} or (${ref} = ${again} and (${keysAfter(
+      keys.map((column) => column.sql),
+      bound,
+    )})))`;
   }
   if (kind === "version") where += ` and ${ref} < min_active_rowversion()`;
   if (kind === "time" && upTo !== undefined) {
@@ -320,11 +292,12 @@ export function buildWatchPage(
     `${d.keyId(keys)} as "id"`,
     `${markText(dialect, kind, ref)} as "m"`,
     ...keys.map(
-      (sql, index) => `${keyText(dialect, sql)} as "k${String(index)}"`,
+      (column, index) =>
+        `${d.keyText(column.sql, column.type)} as "k${String(index)}"`,
     ),
   ];
   return {
-    text: `select ${columns.join(", ")} from ${tableSql(table)} t where ${where} order by ${[ref, ...keys].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
+    text: `select ${columns.join(", ")} from ${tableSql(table)} t where ${where} order by ${[ref, ...keys.map((column) => column.sql)].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
     values: params.values,
   };
 }
@@ -339,12 +312,12 @@ export function buildWatchMarks(
   column: WatchColumn,
   ids: readonly string[],
 ): ParameterizedSql {
-  const { key, dialect } = external(table);
+  const { dialect } = external(table);
   const d = dialectOf(table);
   const kind = kindOf(table, column);
   const params = new SqlParams();
   const ref = `t.${quoteExternalIdent(column.name)}`;
-  const keys = key.map((name) => `t.${quoteExternalIdent(name)}`);
+  const keys = keyColumns(table, "t");
   return {
     text: `select ${d.keyId(keys)} as "id", ${markText(dialect, kind, ref)} as "m" from ${tableSql(table)} t where ${rowsMatch(table, ids, params)}`,
     values: params.values,
@@ -363,13 +336,13 @@ export function buildWatchWindow(
   seconds: number,
   limit: number,
 ): ParameterizedSql {
-  const { key, dialect } = external(table);
+  const { dialect } = external(table);
   const d = dialectOf(table);
   const kind = kindOf(table, column);
   if (kind !== "time") throw new AppError("source_watch_column");
   const params = new SqlParams();
   const ref = `t.${quoteExternalIdent(column.name)}`;
-  const keys = key.map((name) => `t.${quoteExternalIdent(name)}`);
+  const keys = keyColumns(table, "t");
   const from = behind(
     dialect,
     markValue(dialect, kind, column, params.bind(at)),
@@ -377,7 +350,7 @@ export function buildWatchWindow(
   );
   const to = markValue(dialect, kind, column, params.bind(at));
   return {
-    text: `select ${d.keyId(keys)} as "id", ${markText(dialect, kind, ref)} as "m" from ${tableSql(table)} t where ${ref} > ${from} and ${ref} <= ${to} order by ${[ref, ...keys].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
+    text: `select ${d.keyId(keys)} as "id", ${markText(dialect, kind, ref)} as "m" from ${tableSql(table)} t where ${ref} > ${from} and ${ref} <= ${to} order by ${[ref, ...keys.map((column) => column.sql)].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
     values: params.values,
   };
 }
@@ -420,13 +393,13 @@ export function buildWatchFuture(
   clock: string,
   limit: number,
 ): ParameterizedSql {
-  const { key, dialect } = external(table);
+  const { dialect } = external(table);
   const d = dialectOf(table);
   const kind = kindOf(table, column);
   if (kind !== "time") throw new AppError("source_watch_column");
   const params = new SqlParams();
   const ref = `t.${quoteExternalIdent(column.name)}`;
-  const keys = key.map((name) => `t.${quoteExternalIdent(name)}`);
+  const keys = keyColumns(table, "t");
   const far = ahead(
     dialect,
     markValue(dialect, kind, column, params.bind(clock)),
@@ -434,7 +407,7 @@ export function buildWatchFuture(
   );
   const from = markValue(dialect, kind, column, params.bind(clock));
   return {
-    text: `select ${d.keyId(keys)} as "id", ${markText(dialect, kind, ref)} as "m", case when ${ref} > ${far} then 1 else 0 end as "far" from ${tableSql(table)} t where ${ref} > ${from} order by ${[ref, ...keys].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
+    text: `select ${d.keyId(keys)} as "id", ${markText(dialect, kind, ref)} as "m", case when ${ref} > ${far} then 1 else 0 end as "far" from ${tableSql(table)} t where ${ref} > ${from} order by ${[ref, ...keys.map((column) => column.sql)].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
     values: params.values,
   };
 }
@@ -469,16 +442,19 @@ export function buildChangeTracking(
   if (dialect !== "sqlserver") throw new AppError("source_watch_unavailable");
   const d = dialectOf(table);
   const params = new SqlParams();
-  const keys = key.map((name) => `ct.${quoteExternalIdent(name)}`);
+  const keys = keyColumns(table, "ct");
   const version = "ct.SYS_CHANGE_VERSION";
   let where = `${version} <= cast(${params.bind(upTo)} as bigint)`;
   if (resume && resume.key.length === key.length) {
     const at = `cast(${params.bind(resume.version)} as bigint)`;
     const again = `cast(${params.bind(resume.version)} as bigint)`;
     const bound = key.map((name, index) =>
-      keyValue(dialect, keyType(table, name), params.bind(resume.key[index])),
+      keyParam(dialect, keyType(table, name), params.bind(resume.key[index])),
     );
-    where += ` and (${version} > ${at} or (${version} = ${again} and (${keysAfter(keys, bound)})))`;
+    where += ` and (${version} > ${at} or (${version} = ${again} and (${keysAfter(
+      keys.map((column) => column.sql),
+      bound,
+    )})))`;
   }
   const since$ = params.bind(since);
   const columns = [
@@ -487,11 +463,12 @@ export function buildChangeTracking(
     `cast(${version} as varchar(20)) as "v"`,
     `case when ct.SYS_CHANGE_CONTEXT = ${CHANGE_CONTEXT} then 1 else 0 end as "own"`,
     ...keys.map(
-      (sql, index) => `${keyText(dialect, sql)} as "k${String(index)}"`,
+      (column, index) =>
+        `${d.keyText(column.sql, column.type)} as "k${String(index)}"`,
     ),
   ];
   return {
-    text: `declare @ag_since bigint = cast(${since$} as bigint); select ${columns.join(", ")} from changetable(changes ${tableSql(table)}, @ag_since) ct where ${where} order by ${[version, ...keys].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
+    text: `declare @ag_since bigint = cast(${since$} as bigint); select ${columns.join(", ")} from changetable(changes ${tableSql(table)}, @ag_since) ct where ${where} order by ${[version, ...keys.map((column) => column.sql)].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
     values: params.values,
   };
 }

@@ -2,6 +2,7 @@ import {
   AppError,
   assertCircuitEdit,
   type CircuitDefinition,
+  stateAllows,
   type StatusCircuit,
   type StatusState,
   type StatusTransition,
@@ -183,6 +184,50 @@ export async function circuitKeysOf(
     if (circuit) keys.set(tableId, of(circuit.id));
   }
   return keys;
+}
+
+/** The states in which a circuit refuses what would be done to a row. */
+export type ClosedStates = ReadonlySet<string>;
+
+/**
+ * The states in which a table's circuit refuses a row's end, or a change
+ * of these fields, as the row trigger does (ADR 0124). For what the
+ * trigger does not see: a many-to-many link, which is no column of its
+ * row. Read in the transaction that writes, once the rows are locked. A
+ * table with no circuit of its own follows compliance, as in the database.
+ * With `born`, a row just made is given its links in its first state, as
+ * it was its values.
+ */
+export async function closedStates(
+  db: Db,
+  tableId: string,
+  act: Parameters<typeof stateAllows>[1],
+  born = false,
+): Promise<ClosedStates> {
+  const states = await db
+    .selectFrom("statusStates as s")
+    .innerJoin("statusCircuits as c", "c.id", "s.circuitId")
+    .select([
+      "c.tableId",
+      "s.key",
+      "s.isInitial",
+      "s.rowWritable",
+      "s.writableFields",
+      "s.allowDelete",
+    ])
+    .where((eb) =>
+      eb.or([
+        eb("c.tableId", "=", tableId),
+        eb.and([eb("c.tableId", "is", null), eb("c.key", "=", "compliance")]),
+      ]),
+    )
+    .execute();
+  const own = states.filter((state) => state.tableId !== null);
+  return new Set(
+    (own.length > 0 ? own : states)
+      .filter((state) => !(born && state.isInitial) && !stateAllows(state, act))
+      .map((state) => state.key),
+  );
 }
 
 export async function listCircuitTemplates(db: Db): Promise<StatusCircuit[]> {

@@ -641,19 +641,6 @@ export function buildSetForeignKeys(input: {
   };
 }
 
-export function buildClearLinks(input: {
-  junction: string;
-  side: "left_id" | "right_id";
-  id: string;
-}): ParameterizedSql {
-  assertIdentifier(input.junction, "table name");
-  assertRowId(input.id);
-  return {
-    text: `delete from ${quoteIdent(input.junction)} where "${input.side}" = $1`,
-    values: [input.id],
-  };
-}
-
 /** Takes some links of one row out of a junction. */
 export function buildRemoveLinks(input: {
   junction: string;

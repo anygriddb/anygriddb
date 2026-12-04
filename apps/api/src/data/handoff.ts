@@ -16,6 +16,8 @@ import {
 import type { Database } from "@anygriddb/db";
 import { z } from "zod";
 import { otherAccount } from "../admin-control.js";
+import { tellOwners, type AccessNoticeDeps } from "./emergency-access.js";
+import { tellOwnersOfRole } from "./role-notices.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";
@@ -28,6 +30,8 @@ export const handOverInputSchema = z
     toUserId: z.uuid(),
     /** Revoke the leaving person's API tokens too: they are never moved. */
     revokeTokens: z.boolean().default(false),
+    /** Why, when the administrator takes the bases themselves (ADR 0074). */
+    reason: z.string().trim().min(1).max(500).optional(),
   })
   .strict();
 
@@ -139,6 +143,9 @@ export async function handoffInfo(
  *   above are theirs. The others stay with the person, and are named in
  *   the answer: they stop when that account is disabled;
  * - API tokens are never moved. They are revoked when asked.
+ *
+ * An administrator who takes the bases themselves says why, as for any
+ * role they give themselves. `handed` is for `tellOfHandover`.
  */
 export async function handOver(
   db: Database,
@@ -149,12 +156,16 @@ export async function handOver(
   automations: { moved: number; kept: HandoffItem[] };
   webhooks: { moved: number; kept: HandoffItem[] };
   tokensRevoked: number;
+  handed: HandedBase[];
 }> {
   await otherAccount(db, actorId, input.fromUserId);
   if (input.toUserId === input.fromUserId) {
     throw new AppError("invalid_account");
   }
-  return withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+  const own = input.toUserId === actorId;
+  const reason = own ? input.reason : undefined;
+  const audit = { userId: actorId, source: "web", reason };
+  return withAudit(db, audit, async (tx) => {
     const successor = await tx
       .selectFrom("users")
       .select("id")
@@ -167,6 +178,9 @@ export async function handOver(
     if (!successor) throw new AppError("unknown_account");
 
     const bases = await soleOwnerBases(tx, input.fromUserId);
+    if (own && bases.length > 0 && !reason) {
+      throw new AppError("reason_required");
+    }
     for (const base of bases) {
       await bindRole(tx, input.toUserId, "owner", base.id);
     }
@@ -245,6 +259,53 @@ export async function handOver(
       method: "admin",
       detail: "handed_over",
     });
-    return { bases: bases.length, automations, webhooks, tokensRevoked };
+    return {
+      bases: bases.length,
+      automations,
+      webhooks,
+      tokensRevoked,
+      handed: bases,
+    };
   });
+}
+
+/** A base an administrator gave another owner. */
+export type HandedBase = { id: string; name: string };
+
+/**
+ * Tells those who run the bases that an administrator gave them another
+ * owner: themselves, with the reason, in the app and by mail as for any
+ * way they let themselves in (ADR 0074), or someone else (ROADMAP #91).
+ */
+export async function tellOfHandover(
+  deps: AccessNoticeDeps,
+  input: {
+    actor: { id: string; displayName: string };
+    toUserId: string;
+    bases: readonly HandedBase[];
+    reason: string | undefined;
+  },
+): Promise<void> {
+  const { actor, toUserId, reason } = input;
+  for (const base of input.bases) {
+    if (toUserId === actor.id) {
+      await tellOwners(deps, {
+        baseId: base.id,
+        actorId: actor.id,
+        notice: {
+          mode: "role",
+          adminName: actor.displayName,
+          baseName: base.name,
+          reason: reason ?? "",
+          role: "owner",
+        },
+      });
+    } else {
+      await tellOwnersOfRole(deps, {
+        baseId: base.id,
+        actorId: actor.id,
+        gift: { to: "person", userId: toUserId, role: "owner" },
+      });
+    }
+  }
 }

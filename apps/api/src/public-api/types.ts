@@ -91,6 +91,8 @@ export type Actor = {
   user: SessionUser;
   bindings: Binding[];
   scope?: TokenScope;
+  /** A script, which may send what it reads anywhere, as a token may. */
+  takesOut?: boolean;
   /** What this request may hold of the rows it reads (ADR 0110). */
   readBudget?: ReadBudget;
 };

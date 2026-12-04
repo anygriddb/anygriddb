@@ -364,9 +364,11 @@ describe("a table's status circuit", () => {
     ).toBe("ok");
   });
 
-  it("keeps a client table's state sealed while a step into it is under way", async () => {
-    const userId = await ownerId();
-    // A client's table in the catalog: the save never reaches its source.
+  /**
+   * A client's table in the catalog, the circuit's save over it, and an
+   * entry for a row: a save never reaches the client's source.
+   */
+  const clientTable = async (userId: string) => {
     const physicalName = `x_${randomBytes(12).toString("hex")}`;
     const tableId = await withAudit(
       db,
@@ -377,7 +379,8 @@ describe("a table's status circuit", () => {
           (name, engine, host, port, database, username,
            password_ciphertext, password_nonce)
         values
-          ('Shop', 'postgres', 'db.example.org', 5432, 'shop', 'reader',
+          (${`Shop ${physicalName}`}, 'postgres', 'db.example.org', 5432,
+           'shop', 'reader',
            '\\x00', '\\x00')
         returning id
       `.execute(tx);
@@ -386,14 +389,13 @@ describe("a table's status circuit", () => {
           (base_id, name, physical_name, storage, source_id,
            external_schema, external_name, external_key)
         values
-          (${baseId}, 'Orders', ${physicalName}, 'external',
+          (${baseId}, ${`Orders ${physicalName}`}, ${physicalName}, 'external',
            ${sources[0]?.id}, 'public', 'orders', '["id"]'::jsonb)
         returning id
       `.execute(tx);
         return tables[0]?.id ?? "";
       },
     );
-    const { drawn, loosened } = await simpleReview();
     const save = (circuit: CircuitDefinition) =>
       errorCode(
         saveTableCircuit(db, {
@@ -405,19 +407,29 @@ describe("a table's status circuit", () => {
           keyed: true,
         }),
       );
-    expect(await save(drawn)).toBe("ok");
-    await withAudit(db, { userId, tableId }, (tx) =>
-      tx
-        .insertInto("externalStatuses")
-        .values({ tableId, rowId: "1", status: "in_review", updatedBy: userId })
-        .execute(),
-    );
+    const enter = (rowId: string, status: string) =>
+      withAudit(db, { userId, tableId }, (tx) =>
+        tx
+          .insertInto("externalStatuses")
+          .values({ tableId, rowId, status, updatedBy: userId })
+          .execute(),
+      );
+    return { tableId, save, enter };
+  };
 
-    // A step into the sealed state, its entry moved and not yet committed.
+  it("keeps a client table's state sealed while a step into it is under way", async () => {
+    const userId = await ownerId();
+    const { tableId, save, enter } = await clientTable(userId);
+    const { drawn, loosened } = await simpleReview();
+    expect(await save(drawn)).toBe("ok");
+    await enter("1", "in_review");
+
+    // A step into the sealed state, its fence written as a step writes it
+    // (the state, and the one it left) and not yet committed.
     const step = await openStep(db, { userId, tableId }, (tx) =>
       tx
         .updateTable("externalStatuses")
-        .set({ status: "approved" })
+        .set({ status: "approved", fencedFrom: "in_review" })
         .where("tableId", "=", tableId)
         .where("rowId", "=", "1")
         .execute(),
@@ -431,6 +443,52 @@ describe("a table's status circuit", () => {
     expect(kept.states.find((state) => state.key === "approved")?.seal).toBe(
       true,
     );
+  });
+
+  it("keeps a client's row out of a state made to seal while a step into it is under way", async () => {
+    const userId = await ownerId();
+    const { tableId, save, enter } = await clientTable(userId);
+    const template = (await owner.call().catalog.listCircuitTemplates({})).find(
+      (circuit) => circuit.key === "dual_approval",
+    );
+    if (!template) throw new Error("no dual approval");
+    const drawn = definitionOf(template);
+    const tightened: CircuitDefinition = {
+      ...drawn,
+      states: drawn.states.map((state) =>
+        state.key === "approved_once" ? { ...state, seal: true } : state,
+      ),
+    };
+    expect(await save(drawn)).toBe("ok");
+    await enter("1", "submitted");
+    const moveTo = (status: string) => (tx: Tx) =>
+      tx
+        .updateTable("externalStatuses")
+        .set({ status })
+        .where("tableId", "=", tableId)
+        .where("rowId", "=", "1")
+        .execute();
+
+    // A first approval under way, its entry moved and not yet committed:
+    // with the state it enters made to seal, the row would be shown sealed
+    // on values no step sealed.
+    const step = await openStep(
+      db,
+      { userId, tableId },
+      moveTo("approved_once"),
+    );
+    const saved = save(tightened);
+    await settledOrWaiting(db, saved);
+    step.release();
+    await step.done;
+    expect(await saved).toBe("state_holds_rows");
+    const kept = await loadTableCircuit(db, tableId);
+    expect(
+      kept.states.find((state) => state.key === "approved_once")?.seal,
+    ).toBe(false);
+    // The same save once the row is back: nothing else refused it.
+    await withAudit(db, { userId, tableId }, moveTo("submitted"));
+    expect(await save(tightened)).toBe("ok");
   });
 
   it("saves a circuit its manager drew, checked against the table", async () => {

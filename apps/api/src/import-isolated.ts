@@ -6,11 +6,12 @@ import { Worker } from "node:worker_threads";
 import { AppError, type ImportFormat, ceilingOf } from "@anygriddb/core";
 import type {
   ImportPreview,
+  Inflation,
   SheetRow,
   SheetShape,
   WorkbookSheet,
 } from "./import-file.js";
-import { assertZipFileWithinLimits } from "./zip-limits.js";
+import { assertZipFileWithinLimits, type ZipLimits } from "./zip-limits.js";
 
 /**
  * What reading an import file may use before it is stopped (ADR 0025,
@@ -29,7 +30,90 @@ export const PARSE_LIMITS = {
   },
 } as const;
 
-type ParseLimits = { heapMb: number; timeMs: number };
+type ParseLimits = { heapMb: number; timeMs: number; zip?: ZipLimits };
+
+/**
+ * Files read at once by this process, each by a worker with a heap of its
+ * own. A first pass, which a person waits for, takes any free place or is
+ * refused at once, as an upload is (`imports_busy`). An import's reading
+ * waits its turn, and those that wait hold one place less than there are:
+ * an import of a large file holds its place for minutes, and imports
+ * alone would otherwise refuse every first pass while they read.
+ */
+export class ReadPlaces {
+  private taken = 0;
+  private takenByWaiters = 0;
+  private readonly waiting: Array<() => void> = [];
+
+  constructor(private readonly ceiling: number) {}
+
+  /** Those who wait for a place now. */
+  get waiters(): number {
+    return this.waiting.length;
+  }
+
+  /** A place, or undefined when every one is taken. */
+  tryTake(): (() => void) | undefined {
+    if (this.taken >= this.ceiling) return undefined;
+    this.taken += 1;
+    return this.giveBack(false);
+  }
+
+  /** A place, once there is one for those who wait: in the order asked. */
+  async take(): Promise<() => void> {
+    if (this.waiting.length === 0 && this.roomForWaiters()) {
+      this.taken += 1;
+      this.takenByWaiters += 1;
+    } else {
+      // Counted for it by `wake`, before it is woken.
+      await new Promise<void>((resolve) => {
+        this.waiting.push(resolve);
+      });
+    }
+    return this.giveBack(true);
+  }
+
+  private roomForWaiters(): boolean {
+    return (
+      this.taken < this.ceiling &&
+      this.takenByWaiters < Math.max(1, this.ceiling - 1)
+    );
+  }
+
+  /** Gives the place back once, and lets in who waits, if there is room. */
+  private giveBack(waited: boolean): () => void {
+    let given = false;
+    return () => {
+      if (given) return;
+      given = true;
+      this.taken -= 1;
+      if (waited) this.takenByWaiters -= 1;
+      this.wake();
+    };
+  }
+
+  private wake(): void {
+    while (this.waiting.length > 0 && this.roomForWaiters()) {
+      this.taken += 1;
+      this.takenByWaiters += 1;
+      this.waiting.shift()?.();
+    }
+  }
+}
+
+export const READ_PLACES = new ReadPlaces(ceilingOf("import.reads_at_once"));
+
+/** A place for a first pass, which a person waits for: now, or refused. */
+function placeNow(): () => void {
+  const place = READ_PLACES.tryTake();
+  if (!place) throw new AppError("imports_busy");
+  return place;
+}
+
+/** What the worker may let an archive inflate to: what it may declare. */
+function inflationOf(zip: ZipLimits): Inflation {
+  return { entryBytes: zip.maxEntryBytes, totalBytes: zip.maxTotalBytes };
+}
 
 /** What the worker is asked to do. */
 export type WorkerTask =
@@ -39,14 +123,22 @@ export type WorkerTask =
       path: string;
       maxRows: number;
       blank: string;
+      inflated: Inflation;
     }
-  | { mode: "workbook"; path: string; maxRows: number; blank: string }
+  | {
+      mode: "workbook";
+      path: string;
+      maxRows: number;
+      blank: string;
+      inflated: Inflation;
+    }
   | {
       mode: "read";
       shape: SheetShape;
       path: string;
       size: number;
       maxRows: number;
+      inflated: Inflation;
     };
 
 /** What it answers. Only the refusals a person can act on cross over. */
@@ -203,19 +295,30 @@ export async function scanImportFileIsolated(
     heapMb: PARSE_LIMITS.heapMb,
     timeMs: PARSE_LIMITS.scanMs,
   };
-  if (format === "xlsx") {
-    await assertZipFileWithinLimits(path, PARSE_LIMITS.zip);
-  }
-  const worker = new ParseWorker(
-    { mode: "scan", format, path, maxRows, blank },
-    heapMb,
-  );
+  const zip = limits?.zip ?? PARSE_LIMITS.zip;
+  const place = placeNow();
   try {
-    const reply = await worker.next(timeMs);
-    if (reply.kind !== "scan") refused(reply);
-    return { shape: reply.shape, preview: reply.preview };
+    if (format === "xlsx") await assertZipFileWithinLimits(path, zip);
+    const worker = new ParseWorker(
+      {
+        mode: "scan",
+        format,
+        path,
+        maxRows,
+        blank,
+        inflated: inflationOf(zip),
+      },
+      heapMb,
+    );
+    try {
+      const reply = await worker.next(timeMs);
+      if (reply.kind !== "scan") refused(reply);
+      return { shape: reply.shape, preview: reply.preview };
+    } finally {
+      await worker.stop();
+    }
   } finally {
-    await worker.stop();
+    place();
   }
 }
 
@@ -234,17 +337,23 @@ export async function scanWorkbookIsolated(
     heapMb: PARSE_LIMITS.heapMb,
     timeMs: PARSE_LIMITS.scanMs,
   };
-  await assertZipFileWithinLimits(path, PARSE_LIMITS.zip);
-  const worker = new ParseWorker(
-    { mode: "workbook", path, maxRows, blank },
-    heapMb,
-  );
+  const zip = limits?.zip ?? PARSE_LIMITS.zip;
+  const place = placeNow();
   try {
-    const reply = await worker.next(timeMs);
-    if (reply.kind !== "workbook") refused(reply);
-    return reply.sheets;
+    await assertZipFileWithinLimits(path, zip);
+    const worker = new ParseWorker(
+      { mode: "workbook", path, maxRows, blank, inflated: inflationOf(zip) },
+      heapMb,
+    );
+    try {
+      const reply = await worker.next(timeMs);
+      if (reply.kind !== "workbook") refused(reply);
+      return reply.sheets;
+    } finally {
+      await worker.stop();
+    }
   } finally {
-    await worker.stop();
+    place();
   }
 }
 
@@ -264,22 +373,26 @@ export async function* readImportFileIsolated(
     heapMb: PARSE_LIMITS.heapMb,
     timeMs: PARSE_LIMITS.batchMs,
   };
-  if (shape.format === "xlsx") {
-    await assertZipFileWithinLimits(path, PARSE_LIMITS.zip);
-  }
-  const worker = new ParseWorker(
-    { mode: "read", shape, path, size, maxRows },
-    heapMb,
-  );
+  const zip = limits?.zip ?? PARSE_LIMITS.zip;
+  const place = await READ_PLACES.take();
   try {
-    for (;;) {
-      const reply = await worker.next(timeMs);
-      if (reply.kind === "done") return;
-      if (reply.kind !== "batch") refused(reply);
-      worker.more();
-      yield reply.rows;
+    if (shape.format === "xlsx") await assertZipFileWithinLimits(path, zip);
+    const worker = new ParseWorker(
+      { mode: "read", shape, path, size, maxRows, inflated: inflationOf(zip) },
+      heapMb,
+    );
+    try {
+      for (;;) {
+        const reply = await worker.next(timeMs);
+        if (reply.kind === "done") return;
+        if (reply.kind !== "batch") refused(reply);
+        worker.more();
+        yield reply.rows;
+      }
+    } finally {
+      await worker.stop();
     }
   } finally {
-    await worker.stop();
+    place();
   }
 }

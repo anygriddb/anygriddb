@@ -204,11 +204,17 @@ export function tokenGiven(given: Given): boolean {
 }
 
 /**
- * What only a person does, never through a token, whatever its role
- * (ADR 0151): deciding who reaches a base. A token acts on the rows and
- * the tables its author's role lets it reach, and changes nobody's access.
+ * What only a person does, never through a token, whatever its role:
+ * deciding who reaches a base (ADR 0151), and making what goes on acting
+ * in their name once the token is revoked (ADR 0178). A token acts on the
+ * rows and the tables its author's role lets it reach, for as long as it
+ * lives.
  */
-export const PERSON_ONLY: readonly Permission[] = ["members.manage"];
+export const PERSON_ONLY: readonly Permission[] = [
+  "members.manage",
+  "automations.manage",
+  "webhooks.manage",
+];
 
 /** Whether a token may act with this permission, if its role gives it. */
 export function tokenMay(permission: Permission): boolean {
@@ -408,6 +414,18 @@ function bindingGrants(
     roleGrants(binding.role, permission) &&
     (binding.entrusted == null || binding.entrusted.includes(permission))
   );
+}
+
+/**
+ * The roles through which rows leave a base: those that give the export
+ * (ADR 0129). Roles add up, and each lets out what it reads itself: what
+ * someone reads through another stays in the application. Every way out
+ * reads through these alone.
+ */
+export function takingOut<B extends Pick<Binding, "role" | "entrusted">>(
+  bindings: readonly B[],
+): B[] {
+  return bindings.filter((binding) => bindingGrants(binding, "data.export"));
 }
 
 /** The four of a rank, by it; the other shipped roles are on no rank. */

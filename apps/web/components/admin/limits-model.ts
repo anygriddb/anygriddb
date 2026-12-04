@@ -246,6 +246,7 @@ export const FAMILY_OF = {
   "import.scan_ms": "files",
   "import.batch_ms": "files",
   "import.zip_entries": "files",
+  "import.reads_at_once": "files",
   "import.zip_entry_bytes": "files",
   "import.zip_total_bytes": "files",
   "storage.base_mib": "files",

@@ -36,7 +36,9 @@ Every wait is bounded: a lock on a row or on a table's definition (a DBA's
 `ALTER TABLE`, `LOCK TABLES`) up to the limit (10 s at most), a free
 connection 10 s, a server that stops answering the limit + 5 s (its
 connection is then closed).
-Timeless dates use the source timezone (UTC default). An Oracle `DATE`
+Timeless dates use the source timezone (UTC default), whatever their year:
+on MySQL and MariaDB, outside 1970 to 2037, its offsets come from the
+instance's own zone data (ADR 0187). An Oracle `DATE`
 reads as a day; writing the day keeps the time it held. Optional **read
 replica**: reads there with primary fallback; writes stay on primary, and
 so do the reads that decide them, seals and their checks, and the reading

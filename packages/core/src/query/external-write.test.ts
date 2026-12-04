@@ -135,6 +135,23 @@ describe("external statements", () => {
       values: ["2026-11-08 10:00:00", 0, "7"],
     });
 
+    // Outside the span CONVERT_TZ converts, the wall clock is worked out
+    // here: 1955 in New York, 2050 in its summer (ADR 0187).
+    const nyAt = column("at", "datetime", "datetime(6)", "America/New_York");
+    const ny = table("mysql", ["id"], [id, nyAt]);
+    const written = (value: string) =>
+      buildExternalUpdate(ny, "7", [{ column: nyAt, value }]);
+    expect(written("1955-03-10T05:00:00.250Z")).toEqual({
+      text: `update "app"."lines" set "at" = $1 where "id" = $2`,
+      values: ["1955-03-10 00:00:00.250", "7"],
+    });
+    expect(written("2050-07-01T16:00:00Z").values[0]).toBe(
+      "2050-07-01 12:00:00",
+    );
+    expect(written("2026-01-10T14:30:00Z").text).toContain(
+      "convert_tz($1, '+00:00', 'America/New_York')",
+    );
+
     const msAt = column("at", "datetime", "datetime2(7)", "Europe/Paris");
     const ms = table("sqlserver", ["id"], [id, msAt]);
     expect(
@@ -267,6 +284,17 @@ describe("external statements", () => {
     );
     expect(buildExternalInsert(ms, [{ column: name, value: "A" }]).text).toBe(
       `declare @ag table ("k0" int); insert into "app"."lines" ("name") output inserted."id" into @ag values ($1); select cast(a."k0" as nvarchar(1000)) as "id" from @ag a`,
+    );
+    // A row keyed by a datetime is named as a read names it: whole.
+    const dated = table(
+      "sqlserver",
+      ["at"],
+      [column("at", "datetime", "datetime"), name],
+    );
+    expect(
+      buildExternalInsert(dated, [{ column: name, value: "A" }]).text,
+    ).toContain(
+      `select (case when cast(cast(a."k0" as nvarchar(1000)) as datetime) = a."k0" then cast(a."k0" as nvarchar(1000)) else convert(nvarchar(1000), a."k0", 126) end) as "id" from @ag a`,
     );
     // MySQL and MariaDB have no DEFAULT VALUES.
     expect(

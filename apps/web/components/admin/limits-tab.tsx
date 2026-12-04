@@ -267,6 +267,7 @@ function useLimitNames(): Record<LimitId, string> {
     "import.scan_ms": t`A file read through`,
     "import.batch_ms": t`A batch of a file's rows`,
     "import.zip_entries": t`Parts of a spreadsheet's archive`,
+    "import.reads_at_once": t`Files read at once`,
     "import.zip_entry_bytes": t`A part of a spreadsheet's archive`,
     "import.zip_total_bytes": t`A spreadsheet's archive, unpacked`,
     "storage.base_mib": t`Files a base holds`,

@@ -95,6 +95,12 @@ export function rethrowAuditError(error: unknown): never {
   if (text.includes("Row locked")) {
     throw new AppError("row_locked", { cause: error });
   }
+  if (text.includes("State holds rows")) {
+    throw new AppError("state_holds_rows", { cause: error });
+  }
+  if (text.includes("Acting gives no role")) {
+    throw new AppError("acting_gives_no_role", { cause: error });
+  }
   if (text.includes("Table converting")) {
     throw new AppError("table_converting", { cause: error });
   }

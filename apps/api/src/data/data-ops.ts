@@ -30,6 +30,7 @@ import {
   ROLLUP_FNS,
   type RollupFn,
   ceilingOf,
+  takingOut,
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import { runStatement, type Database } from "@anygriddb/db";
@@ -63,6 +64,7 @@ import type { ReadBudget } from "../read-budget.js";
 import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
 import { updateExternalRows } from "../sources/writes.js";
 import { addColumn, insertTable, setPrimaryColumn } from "./schema-ops.js";
+import { closedStates } from "./status-circuits.js";
 import { createView } from "./views.js";
 
 /**
@@ -546,8 +548,9 @@ async function copyRows(
 /**
  * Whether someone may copy a table with its rows. Copying them takes them
  * out of the table, an export; and the copy carries no field or row rule,
- * so it is refused to whom such rules apply there. Asked when the copy is
- * asked for, and again when the job runs.
+ * so it is refused to whom such rules apply there, in the roles that let
+ * them export. Asked when the copy is asked for, and again when the job
+ * runs.
  */
 export function assertMayCopyRows(
   reader: { userId: string; bindings: readonly Binding[] },
@@ -557,7 +560,8 @@ export function assertMayCopyRows(
     effectiveTableRole(reader.bindings, table.id, table.baseId),
     "data.export",
   );
-  if (tableRules(reader.bindings, table.id, table.baseId)?.narrows) {
+  const out = takingOut(reader.bindings);
+  if (tableRules(out, table.id, table.baseId)?.narrows) {
     throw new AppError("copy_under_rules");
   }
 }
@@ -750,8 +754,8 @@ export async function duplicateTable(
 
 /**
  * Adds a copy of a stored or formula column right after it. Stored values
- * are copied with audited updates; locked and signed rows keep an empty
- * cell and are counted in `skipped`.
+ * are copied with audited updates; rows in a state that does not take the
+ * new field keep an empty cell and are counted in `skipped`.
  */
 export async function duplicateColumn(
   db: Database,
@@ -811,13 +815,14 @@ export async function duplicateColumn(
     return { name: created.name, skipped };
   }
   const target = await loadEngine(db, table.id, () => true);
+  const closed = await closedStates(db, table.id, { fields: [created.name] });
   await readAll(db, engine, [column.name], async (page) => {
     const updates = page.flatMap((row) => {
       const cell = toCell(row[column.name]);
       if (cell === null || (Array.isArray(cell) && cell.length === 0)) {
         return [];
       }
-      if (row.ag_status === "locked" || row.ag_status === "signed") {
+      if (closed.has(String(row.ag_status))) {
         skipped += 1;
         return [];
       }

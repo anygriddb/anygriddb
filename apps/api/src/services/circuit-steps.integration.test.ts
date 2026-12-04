@@ -426,6 +426,91 @@ describe("the steps of a table's circuit", () => {
     expect(signed).toEqual([{ userId: ids.owner, meaning: "Approved" }]);
   });
 
+  it("shows a signature in any state, and only on the values it signed", async () => {
+    const shown = async (tableId: string, rowId: string) =>
+      (await owner.call().rows.read({ tableId, limit: 10 })).rows.find(
+        (item) => item.id === rowId,
+      )?.ag_signature?.meaning ?? null;
+    const change = (tableId: string, rowId: string, note: string) =>
+      owner.call().rows.updateMany({
+        tableId,
+        updates: [{ rowId, values: { note } }],
+      });
+
+    // A step that signs into a state of another name.
+    const reviewed = await newTable("Reviewed");
+    await applyTemplate(owner, {
+      tableId: reviewed,
+      templateKey: "simple_review",
+    });
+    await ask(reviewed, "approve", { signature: "password" });
+    const first = await addRow(reviewed, "A");
+    await step(editor, reviewed, first, "submit");
+    await step(owner, reviewed, first, "approve", {
+      meaning: "Reviewed",
+      password: PASSWORD,
+    });
+    expect(await statusOf(reviewed, first)).toBe("approved");
+    expect(await shown(reviewed, first)).toBe("Reviewed");
+
+    // Signed, opened again: still the values it signed, until one changes.
+    const tableId = await newTable("Signed again");
+    const row = await addRow(tableId, "A");
+    const other = await addRow(tableId, "B");
+    for (const id of [row, other]) {
+      await step(editor, tableId, id, "submit");
+      await step(owner, tableId, id, "lock");
+      await step(owner, tableId, id, "sign", {
+        meaning: "Approved",
+        password: PASSWORD,
+      });
+      await step(owner, tableId, id, "unlock");
+    }
+    expect(await shown(tableId, row)).toBe("Approved");
+    await change(tableId, row, "changed");
+    expect(await shown(tableId, row)).toBeNull();
+    expect(await shown(tableId, other)).toBe("Approved");
+    // An update written after the step that signed, by a transaction that
+    // began before it: earlier in time, later in the trail.
+    const { signedAt } = await db
+      .selectFrom("rowSignatures")
+      .select("signedAt")
+      .where("recordId", "=", other)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("auditEvents")
+      .values({
+        userId: ids.owner,
+        action: "update",
+        tableId,
+        recordId: other,
+        occurredAt: new Date(signedAt.getTime() - 1_000),
+        oldValue: { note: null },
+        newValue: { note: "late" },
+        source: "web",
+      })
+      .execute();
+    expect(await shown(tableId, other)).toBeNull();
+    // Back in the state it was signed in by a step that signs nothing:
+    // the signature of other values is not shown on these.
+    await ask(tableId, "sign", { signature: "none" });
+    await step(editor, tableId, row, "submit");
+    await step(owner, tableId, row, "lock");
+    await step(owner, tableId, row, "sign");
+    expect(await statusOf(tableId, row)).toBe("signed");
+    expect(await shown(tableId, row)).toBeNull();
+    // A new signature, on the values as they are, is.
+    await step(owner, tableId, row, "unlock");
+    await ask(tableId, "sign", { signature: "password" });
+    await step(editor, tableId, row, "submit");
+    await step(owner, tableId, row, "lock");
+    await step(owner, tableId, row, "sign", {
+      meaning: "Approved again",
+      password: PASSWORD,
+    });
+    expect(await shown(tableId, row)).toBe("Approved again");
+  });
+
   it("signs with a second factor where the step asks it, never by a token", async () => {
     const tableId = await newTable("Second factors");
     await ask(tableId, "sign", { signature: "step_up" });

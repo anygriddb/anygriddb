@@ -1,3 +1,17 @@
+diff --git a/lib/stream/xlsx/workbook-reader.js b/lib/stream/xlsx/workbook-reader.js
+index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..1db627a7968e95e416a86d030ec773cee6e1407c 100644
+--- a/lib/stream/xlsx/workbook-reader.js
++++ b/lib/stream/xlsx/workbook-reader.js
+@@ -79,7 +79,8 @@ class WorkbookReader extends EventEmitter {
+   async *parse(input, options) {
+     if (options) this.options = options;
+     const stream = (this.stream = this._getStream(input || this.input));
+-    const zip = unzip.Parse({forceStream: true});
++    // What the archive may inflate to, counted as it inflates.
++    const zip = unzip.Parse({forceStream: true, maxInflated: this.options.maxInflated});
+     stream.pipe(zip);
+ 
+     // worksheets, deferred for parsing after shared strings reading
 diff --git a/lib/utils/iterate-stream.js b/lib/utils/iterate-stream.js
 index 08b974e9a1425d85a96f30eb7869920ed8644b80..b07d82fec46f11cf7f4804e8361636ede99b0f77 100644
 --- a/lib/utils/iterate-stream.js

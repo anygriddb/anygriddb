@@ -1,6 +1,6 @@
 # 0118 — A seal knows how it was read
 
-- Status: Accepted (amends 0033)
+- Status: Accepted (amends 0033); amended by 0184
 - Date: 2026-11-23
 
 ## Context

@@ -516,6 +516,7 @@ export const LIMITS = {
   "import.zip_entries": fixed("items", 2000, "file"),
   "import.zip_entry_bytes": fixed("bytes", 1_073_741_824, "file"),
   "import.zip_total_bytes": fixed("bytes", 2_147_483_648, "file"),
+  "import.reads_at_once": fixed("items", 2, "instance"),
 } as const satisfies Record<string, LimitEntry>;
 
 export type LimitId = keyof typeof LIMITS;

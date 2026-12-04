@@ -110,6 +110,8 @@ export type ExprContext = {
   params: SqlParams;
   /** Bound time-zone placeholder, e.g. `$3::text`. */
   tz: string;
+  /** The zone `tz` binds, where it is known (ADR 0187). */
+  zone?: string;
   aliases: { next: number };
   /**
    * Predicate on `alias` that keeps the rows of `table` the reader may see,
@@ -240,7 +242,7 @@ function asText(ctx: ExprContext, typed: Typed): string {
     case "date":
       return ctx.d.dateText(typed.sql);
     case "datetime":
-      return ctx.d.localDatetimeText(typed.sql, ctx.tz);
+      return ctx.d.localDatetimeText(typed.sql, ctx.tz, ctx.zone);
     case "array":
       return typed.joined ?? listText(ctx, typed, "', '");
     case "null":
@@ -264,7 +266,7 @@ function listText(
     d.name === "postgres"
       ? asText(ctx, { sql: value, kind: list.elem })
       : list.elem === "datetime"
-        ? d.localDatetimeText(d.listInstant(value), ctx.tz)
+        ? d.localDatetimeText(d.listInstant(value), ctx.tz, ctx.zone)
         : value;
   return d.listJoin(list.sql, alias, text, separator);
 }
@@ -328,9 +330,9 @@ function asDate(ctx: ExprContext, typed: Typed): string {
     case "date":
       return typed.sql;
     case "datetime":
-      return ctx.d.localDate(typed.sql, ctx.tz);
+      return ctx.d.localDate(typed.sql, ctx.tz, ctx.zone);
     case "text":
-      return ctx.d.localDate(textInstant(ctx, typed), ctx.tz);
+      return ctx.d.localDate(textInstant(ctx, typed), ctx.tz, ctx.zone);
     default:
       return ctx.d.nullOf("date");
   }
@@ -341,7 +343,7 @@ function asDatetime(ctx: ExprContext, typed: Typed): string {
     case "datetime":
       return typed.sql;
     case "date":
-      return ctx.d.dateToInstant(typed.sql, ctx.tz);
+      return ctx.d.dateToInstant(typed.sql, ctx.tz, ctx.zone);
     case "text":
       return textInstant(ctx, typed);
     default:
@@ -355,7 +357,7 @@ function asDatetime(ctx: ExprContext, typed: Typed): string {
  */
 function textInstant(ctx: ExprContext, typed: Typed): string {
   if (typed.kind !== "text" || typed.literal === undefined) {
-    return ctx.d.textToInstant(typed.sql, ctx.tz);
+    return ctx.d.textToInstant(typed.sql, ctx.tz, ctx.zone);
   }
   // MySQL's DATETIME starts in the year 1000.
   const minYear = ctx.d.name === "mysql" || ctx.d.name === "mariadb" ? 1000 : 1;
@@ -364,6 +366,7 @@ function textInstant(ctx: ExprContext, typed: Typed): string {
     ? ctx.d.dateToInstant(
         ctx.d.textParam(ctx.params.bind(instant.timestamp)),
         instant.utc ? `'${ctx.d.zone("UTC")}'` : ctx.tz,
+        instant.utc ? "UTC" : ctx.zone,
       )
     : ctx.d.nullOf("datetime");
   // The text stays bound: PostgreSQL refuses a parameter nothing reads.
@@ -1688,7 +1691,7 @@ function dateFunction(ctx: ExprContext, part: DatePart, arg: Typed): Typed {
 function wallClock(ctx: ExprContext, typed: Typed): string {
   return typed.kind === "date"
     ? ctx.d.dateTimestamp(typed.sql)
-    : ctx.d.localTimestamp(asDatetime(ctx, typed), ctx.tz);
+    : ctx.d.localTimestamp(asDatetime(ctx, typed), ctx.tz, ctx.zone);
 }
 
 /** Whole units from `right` to `left`, truncated: DATETIME_DIFF. */
@@ -1798,6 +1801,7 @@ function linkedFilterAnd(
       get tz() {
         return ctx.tz;
       },
+      zone: ctx.zone,
     },
     filter,
   );
@@ -2282,13 +2286,18 @@ function holidaysOf(
           d.localDate(
             d.name === "postgres" ? value(alias) : d.listInstant(value(alias)),
             ctx.tz,
+            ctx.zone,
           ),
       };
     case "text":
       return {
         list: typed.sql,
         day: (alias) =>
-          d.localDate(d.textToInstant(value(alias), ctx.tz), ctx.tz),
+          d.localDate(
+            d.textToInstant(value(alias), ctx.tz, ctx.zone),
+            ctx.tz,
+            ctx.zone,
+          ),
       };
     default:
       throw new AppError("invalid_arguments", fn);
@@ -3324,11 +3333,12 @@ function compileCall(
         d.concatAll(parts),
         ctx.tz,
         second ? "second" : hour ? "minute" : "date",
+        ctx.zone,
       );
       return hour
         ? { sql: `(case when ${checks} then ${instant} end)`, kind: "datetime" }
         : {
-            sql: `(case when ${checks} then ${d.localDate(instant, ctx.tz)} end)`,
+            sql: `(case when ${checks} then ${d.localDate(instant, ctx.tz, ctx.zone)} end)`,
             kind: "date",
           };
     }

@@ -20,6 +20,7 @@ export const ERRORS = {
   acting_as: [403, "Acting as someone"],
   acting_no_job: [403, "No job while acting as someone"],
   acting_signs_nothing: [403, "No signature while acting as someone"],
+  acting_gives_no_role: [403, "Acting as someone gives no role"],
   cannot_act_as: [403, "Cannot act as this person"],
   already_acting: [409, "Already acting as someone"],
   mfa_enrollment_required: [403, "MFA enrollment required"],
@@ -55,6 +56,7 @@ export const ERRORS = {
   storage_unavailable: [503, "File storage unavailable"],
   uploads_busy: [503, "Too many uploads at once"],
   reads_busy: [503, "Too many large reads at once"],
+  imports_busy: [503, "Too many files read at once"],
   /** The client went away during its read: nobody waits for an answer. */
   request_closed: [499, "Request closed by its client"],
   read_timeout: [503, "This request took too long"],
@@ -185,6 +187,7 @@ export const ERRORS = {
   unknown_row: [BAD, "Unknown row"],
   no_row: [BAD, "No row"],
   row_locked: [409, "Row locked"],
+  state_holds_rows: [409, "A state that seals would hold rows no step sealed"],
   row_outside_rule: [403, "This would put the row outside what you can reach"],
   /** A step with four eyes is taken by someone else than the last one. */
   four_eyes: [
@@ -406,6 +409,7 @@ export const ERRORS = {
   /** The account signs in, and is refused an act it needs: `detail` names it. */
   source_permission_missing: [BAD, "Source account lacks a permission"],
   source_in_use: [409, "Source in use"],
+  source_password_required: [BAD, "Source password required at its address"],
   source_schema_changed: [BAD, "Source table changed"],
   source_query_failed: [BAD, "Source query failed"],
   source_query_too_complex: [BAD, "Source query too complex"],

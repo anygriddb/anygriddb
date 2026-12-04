@@ -63,7 +63,12 @@ import {
 import type { Context } from "./context.js";
 import { handle } from "./guard.js";
 import { tellOwnersOfRole } from "../data/role-notices.js";
-import { handOver, handOverInputSchema, handoffInfo } from "../data/handoff.js";
+import {
+  handOver,
+  handOverInputSchema,
+  handoffInfo,
+  tellOfHandover,
+} from "../data/handoff.js";
 import {
   accountDataSummary,
   accountExportInputSchema,
@@ -241,7 +246,13 @@ export const adminAccountProcedures = {
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);
-        const result = await handOver(ctx.db, admin.id, input);
+        const { handed, ...result } = await handOver(ctx.db, admin.id, input);
+        await tellOfHandover(await roleNoticeDeps(ctx), {
+          actor: admin,
+          toUserId: input.toUserId,
+          bases: handed,
+          reason: input.reason,
+        });
         ctx.req.log.info(
           {
             actor: admin.id,
@@ -315,8 +326,15 @@ export const adminAccountProcedures = {
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);
-        await eraseOtherAccount(ctx.db, admin.id, input);
+        const taken = await eraseOtherAccount(ctx.db, admin.id, input);
         ctx.hub.closeUser(input.userId);
+        if (taken) {
+          await tellOfHandover(await roleNoticeDeps(ctx), {
+            actor: admin,
+            ...taken,
+            reason: input.reason,
+          });
+        }
         ctx.req.log.info(
           { actor: admin.id, target: input.userId },
           "account erased",

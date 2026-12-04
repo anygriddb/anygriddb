@@ -8,6 +8,7 @@ import { AppError, ceilingOf } from "@anygriddb/core";
 import type { Database, Executor } from "@anygriddb/db";
 import { sql } from "kysely";
 import { deleteFiles, type FileStore } from "../files/index.js";
+import { assertStorageRoom } from "../files/release.js";
 
 /** How long a file waits for its answer: a form left open for the day. */
 const STAGED_ATTACHMENT_HOURS = ceilingOf("retention.staged_file_hours");
@@ -20,8 +21,10 @@ export function stagedDeadline() {
 /**
  * Makes the files of an answer the table's own. Each must have been sent
  * through this link and not have been claimed or have expired: otherwise
- * nothing is written. Runs inside the transaction that writes the row, so
- * an answer refused leaves its files waiting.
+ * nothing is written. Claimed, they count against the base's and the
+ * link's creator's quotas, which must still hold them. Runs inside the
+ * transaction that writes the row, so an answer refused leaves its files
+ * waiting.
  */
 export async function claimStagedAttachments(
   tx: Executor,
@@ -36,10 +39,19 @@ export async function claimStagedAttachments(
     .where("key", "in", unique)
     .where("stagedShareId", "=", shareId)
     .where("stagedUntil", ">", sql<Date>`now()`)
-    .returning("key")
+    .returning(["key", "tableId", "createdBy"])
     .execute();
   if (claimed.length !== unique.length) {
     throw new AppError("invalid_attachment");
+  }
+  const owners = new Map(
+    claimed.map((file) => [
+      `${file.tableId}:${file.createdBy ?? ""}`,
+      { tableId: file.tableId, userId: file.createdBy },
+    ]),
+  );
+  for (const { tableId, userId } of owners.values()) {
+    if (userId) await assertStorageRoom(tx, { tableId, userId, size: 0 });
   }
 }
 

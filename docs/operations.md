@@ -223,7 +223,10 @@ before removing the previous key.
 ### Uploads
 
 Written to system temp, then to the files store — never whole in memory.
-`UPLOAD_CONCURRENCY` 1–64 (default 8); over → 503 + `Retry-After`. Public
+`UPLOAD_CONCURRENCY` 1–64 (default 8); over → 503 + `Retry-After`. Files
+read for an import: two at once per process, each in a worker of its own
+(`import.parse_heap_mb`); a preview past that → 503 `imports_busy`, an
+import waits (ADR 0183). Public
 forms: 30 files/min/address; unclaimed after a day purged hourly (ADR 0062).
 
 ### Where files are kept
@@ -398,6 +401,11 @@ away a role, an invitation, and the members' list ask a person.
 | An automation that mails, calls, posts, runs a script, or copies rows | `automations.manage`, `data.export` on each table it reads              |
 | A table copied with its rows                                          | `schema.manage`, `data.export`, and no field or row rule there          |
 | A base copied, or a restore point read back as a new base             | `base.manage`, `data.export`                                            |
+
+Each reads through the roles that give the export, and no other: what
+someone reads through another role stays in the application (ADR 0179).
+For a token, that covers files, comments, row counts, a base's activity
+and the trash as well as rows; for an automation, its conditions.
 
 Within the reader's own reach on purpose: the grid's copy, a printed row, a
 field copied with its values (hidden under column rules until opened), the
@@ -713,8 +721,9 @@ curl -sS -X PATCH https://<address>/api/v1/admin/settings \
 Token dies with maker's admin role; trails under their name. Cannot do
 proof-guarded acts; new accounts are never admins / have no base role.
 Writable settings: `maintenance`, `banner`, `defaultLocale`,
-`attachmentMaxBytes`, `releaseCheck`, alert thresholds, map tiles. Env-held
-settings refused. Base/API/SCIM tokens and sessions do not open this API.
+`attachmentMaxBytes`, `releaseCheck`, alert thresholds. Not the map's tile
+server: it learns which places people look at, and is set on screen.
+Env-held settings refused. Base/API/SCIM tokens and sessions do not open this API.
 Rate limit 600/min/address.
 
 ## Several API processes

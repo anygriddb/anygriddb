@@ -13,6 +13,7 @@
  * by reading the row again.
  */
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import {
   AppError,
   assertCellValue,
@@ -41,8 +42,8 @@ import {
   type StoredColumn,
   type WatchColumn,
 } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
-import { sql } from "kysely";
+import type { Database, DB } from "@anygriddb/db";
+import { sql, type ControlledTransaction } from "kysely";
 import type { CatalogRows, TableRow } from "../data/engine.js";
 import {
   addJob,
@@ -563,6 +564,31 @@ async function written<T>(
   }
 }
 
+/**
+ * A kept value this write changes, which another write changed since it
+ * was read, refuses the write: the person did not see it, and the trail
+ * would say it changed from what it no longer held.
+ */
+function assertKeptAsSeen(
+  context: ExternalWriteContext,
+  patches: ReadonlyArray<{
+    update: ExternalUpdate;
+    controlPlane: ReadonlyArray<{ column: { id: string; name: string } }>;
+  }>,
+  seen: ReadonlyMap<string, Record<string, unknown>>,
+  locked: ReadonlyMap<string, Record<string, unknown>>,
+): void {
+  for (const { update, controlPlane } of patches) {
+    for (const { column } of controlPlane) {
+      const before = seen.get(update.rowId)?.[column.id] ?? null;
+      const now = locked.get(update.rowId)?.[column.id] ?? null;
+      if (!isDeepStrictEqual(before, now)) {
+        throw new AppError("source_conflict", labelOf(context, column.name));
+      }
+    }
+  }
+}
+
 /** Changes cells of rows, each compared with what the person saw. */
 export async function updateExternalRows(
   db: Database,
@@ -645,62 +671,90 @@ export async function updateExternalRows(
   }));
   const intents: Intent[] = [];
   let marks: ReadonlyMap<string, string> = new Map();
-  const stored = await db.transaction().execute(async (tx) => {
-    const kept = await lockEnrichmentValues(tx, context.table.id, keptIds);
+  // Compares what the person saw, records the intents, then fences
+  // against a lock that committed meanwhile (ADR 0033).
+  const plan = async (
+    kept: ReadonlyMap<string, Record<string, unknown>>,
+    current: ReadonlyMap<string, Record<string, unknown>>,
+  ) => {
     const keptRow = (rowId: string) =>
       enrichmentRow(kept.get(rowId), table.columns, keptNames);
-    // Compares what the person saw, records the intents, then fences
-    // against a lock that committed meanwhile (ADR 0033).
-    const plan = async (
-      current: ReadonlyMap<string, Record<string, unknown>>,
-    ) => {
-      for (const { update } of statements) {
-        const row = { ...current.get(update.rowId), ...keptRow(update.rowId) };
-        // A checkbox over another code shows no state to change from.
-        for (const name of Object.keys(update.values)) {
-          if (
-            fieldTypeOf(context, name) === "boolean" &&
-            rowError(row, name) !== null
-          ) {
-            throw new AppError(
-              "source_flag_holds_code",
-              labelOf(context, name),
-            );
-          }
-        }
-        for (const [name, value] of Object.entries(update.expected ?? {})) {
-          if (!(name in update.values)) continue;
-          const link = columns.get(name)?.relation;
-          const same = link
-            ? sameCell(linkKey(row[name]), linkKey(value))
-            : sameFieldValue(fieldTypeOf(context, name), row[name], value);
-          if (!same) {
-            throw new AppError("source_conflict", labelOf(context, name));
-          }
+    for (const { update } of statements) {
+      const row = { ...current.get(update.rowId), ...keptRow(update.rowId) };
+      // A checkbox over another code shows no state to change from.
+      for (const name of Object.keys(update.values)) {
+        if (
+          fieldTypeOf(context, name) === "boolean" &&
+          rowError(row, name) !== null
+        ) {
+          throw new AppError("source_flag_holds_code", labelOf(context, name));
         }
       }
-      const planned = statements.map(({ update }): Intent => ({
-        id: randomUUID(),
+      for (const [name, value] of Object.entries(update.expected ?? {})) {
+        if (!(name in update.values)) continue;
+        const link = columns.get(name)?.relation;
+        const same = link
+          ? sameCell(linkKey(row[name]), linkKey(value))
+          : sameFieldValue(fieldTypeOf(context, name), row[name], value);
+        if (!same) {
+          throw new AppError("source_conflict", labelOf(context, name));
+        }
+      }
+    }
+    const planned = statements.map(({ update }): Intent => ({
+      id: randomUUID(),
+      rowId: update.rowId,
+      action: "update",
+      oldValue: pick(
+        { ...current.get(update.rowId), ...keptRow(update.rowId) },
+        Object.keys(update.values),
+      ),
+      newValue: { ...update.values },
+    }));
+    await recordIntents(db, context, sourceId, planned);
+    intents.push(...planned);
+    // Again once the intents are recorded: a step into a sealed state that
+    // committed since refuses the write, and one that did not waits for it.
+    await assertWritable(db, context.table.id, ids, { fields });
+  };
+  // AnyGridDB's own values, written once the client's part committed.
+  const writeKept = async (tx: Database) => {
+    for (const { update, controlPlane } of patches) {
+      if (controlPlane.length === 0) continue;
+      await upsertEnrichmentValues(tx, {
+        tableId: context.table.id,
         rowId: update.rowId,
-        action: "update",
-        oldValue: pick(
-          { ...current.get(update.rowId), ...keptRow(update.rowId) },
-          Object.keys(update.values),
+        userId: context.userId,
+        patch: Object.fromEntries(
+          controlPlane.map((item) => [item.column.id, item.value]),
         ),
-        newValue: { ...update.values },
-      }));
-      await recordIntents(db, context, sourceId, planned);
-      intents.push(...planned);
-      // Again once the intents are recorded: a step into a sealed state that
-      // committed since refuses the write, and one that did not waits for it.
-      await assertWritable(db, context.table.id, ids, { fields });
-    };
-    const read: ReadonlyMap<string, Record<string, unknown>> = enrichmentOnly
-      ? await (async () => {
-          await plan(new Map());
-          return new Map();
-        })()
-      : await written(db, context, sourceId, intents, async (run, change) => {
+      });
+    }
+  };
+  let stored: ReadonlyMap<string, Record<string, unknown>>;
+  if (enrichmentOnly) {
+    // Nothing waits on the client: locked, compared and written here.
+    stored = await db.transaction().execute(async (tx) => {
+      await plan(
+        await lockEnrichmentValues(tx, context.table.id, keptIds),
+        new Map(),
+      );
+      await writeKept(tx);
+      return new Map();
+    });
+  } else {
+    // None of AnyGridDB's connections waits on the client's database: the
+    // kept values are read once the client's rows are locked, and locked
+    // only when the client's part is done, just before it commits. One
+    // that another write changed in between refuses this one.
+    const held: { tx?: ControlledTransaction<DB> } = {};
+    try {
+      stored = await written(
+        db,
+        context,
+        sourceId,
+        intents,
+        async (run, change) => {
           for (const chunk of chunks(ids)) {
             if (sideOnly) {
               const ensure = buildSideEnsure(table, chunk);
@@ -716,7 +770,12 @@ export async function updateExternalRows(
               throw new AppError("source_row_missing");
             }
           }
-          await plan(current);
+          const seen = await loadEnrichmentValues(
+            db,
+            context.table.id,
+            keptIds,
+          );
+          await plan(seen, current);
           for (const { own, side } of statements) {
             if (own) await changeRow(change, own);
             if (side) await change(side);
@@ -729,22 +788,30 @@ export async function updateExternalRows(
             statements.map(({ update }) => update),
             after,
           );
+          if (keptIds.length > 0) {
+            held.tx = await db.startTransaction().execute();
+            assertKeptAsSeen(
+              context,
+              patches,
+              seen,
+              await lockEnrichmentValues(held.tx, context.table.id, keptIds),
+            );
+          }
           return after;
-        });
-    // The client's part committed: AnyGridDB's own values follow it.
-    for (const { update, controlPlane } of patches) {
-      if (controlPlane.length === 0) continue;
-      await upsertEnrichmentValues(tx, {
-        tableId: context.table.id,
-        rowId: update.rowId,
-        userId: context.userId,
-        patch: Object.fromEntries(
-          controlPlane.map((item) => [item.column.id, item.value]),
-        ),
-      });
+        },
+      );
+      if (held.tx) {
+        await writeKept(held.tx);
+        await held.tx.commit().execute();
+        delete held.tx;
+      }
+    } finally {
+      await held.tx
+        ?.rollback()
+        .execute()
+        .catch(() => undefined);
     }
-    return read;
-  });
+  }
   const keptAfter = await loadEnrichmentValues(db, context.table.id, keptIds);
   await recordApplied(
     db,

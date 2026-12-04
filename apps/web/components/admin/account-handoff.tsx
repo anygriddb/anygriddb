@@ -4,8 +4,10 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  Label,
   ListPicker,
   Spinner,
+  Textarea,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -13,6 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { Refusal, useRefusal } from "../shell/dialogs";
 import {
@@ -77,6 +80,8 @@ function HandoffForm({
   const [typed, setTyped] = useState("");
   const [successor, setSuccessor] = useState<AccountChoice | null>(null);
   const [revokeTokens, setRevokeTokens] = useState(false);
+  const [reason, setReason] = useState("");
+  const session = useSession();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<
     RouterOutputs["admin"]["handOver"] | null
@@ -92,6 +97,11 @@ function HandoffForm({
     ? choices.options.filter((option) => option.id !== target.id)
     : [];
   const name = target.displayName;
+  // An owner's role an administrator gives themselves asks why (ADR 0074).
+  const asksReason =
+    successor !== null &&
+    successor.id === session.data?.id &&
+    (info.data?.bases.length ?? 0) > 0;
 
   async function confirm() {
     if (!successor) return;
@@ -102,6 +112,7 @@ function HandoffForm({
         fromUserId: target.id,
         toUserId: successor.id,
         revokeTokens,
+        ...(asksReason ? { reason: reason.trim() } : {}),
       });
       setResult(done);
       await Promise.all(
@@ -242,6 +253,23 @@ function HandoffForm({
               }
             />
           )}
+          {asksReason ? (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="handoff-reason">
+                {t`Why you take these bases`}
+              </Label>
+              <Textarea
+                id="handoff-reason"
+                rows={2}
+                maxLength={500}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t`It is kept on the change trail and sent to those who run the bases.`}
+              </p>
+            </div>
+          ) : null}
           {data.tokens > 0 ? (
             <label className="flex items-start gap-2 text-xs">
               <Checkbox
@@ -266,7 +294,13 @@ function HandoffForm({
         </Button>
         <Button
           onClick={() => void confirm()}
-          disabled={busy || !successor || nothing || !data}
+          disabled={
+            busy ||
+            !successor ||
+            nothing ||
+            !data ||
+            (asksReason && reason.trim() === "")
+          }
         >
           {t`Hand over`}
         </Button>

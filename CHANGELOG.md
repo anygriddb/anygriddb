@@ -8,6 +8,41 @@ first.
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-04
+
+**Before upgrading:** a script that makes, changes, lists or runs
+automations or webhooks with an API token, or sets the map's tile server
+with a token of the administration API, is now refused: move it to the
+screens. **After:** each sealed row of a client's table gets one
+`resealed` entry in its trail, and the Security entries below say what
+to look at for each fault this version closes (advisory
+GHSA-jpf4-7rrf-983x).
+
+### Breaking
+
+- **An API token no longer makes, changes, lists or runs automations or
+  webhooks** (ADR 0178): they went on once it was revoked. A script that
+  does is answered `access_denied`: do it from the table's screens. What
+  such tokens made still runs: **look at your tables' automations and
+  webhooks.** The REST API and MCP are not concerned.
+- **Files, prints, links, calendars, webhooks, automations and tokens
+  hold only what a role with the export lets out** (ADR 0179). For
+  someone who reads more through another role, they held all of it. A
+  file made before for someone in that case is no longer served: export
+  it again. A script is refused a table its author may not export, and
+  a table's rows are not copied for someone whose exporting roles show
+  only part of them. A token reads files, comments, the trash, a base's
+  activity and row counts the same way, and an automation's conditions
+  read no more than it may take out.
+  **Look at the public links, calendars and webhooks of people who hold
+  a role without the export beside one with it.** Nothing changes for
+  someone whose roles all export.
+- **A token of the administration API no longer changes the map's tile
+  server or its credit:** the server every map asks learns which places
+  the instance's people look at, and a token gives no proof. A script
+  that sets them is answered `admin_token_setting`: set them in
+  Administration.
+
 ### Fixed
 
 - The container's health check, `anygriddb health`, loads its probe
@@ -30,6 +65,135 @@ first.
   it only once the application started again. In the bundled
   composition `prepare` reaches no channel, and the event still waits for
   the application's next start.
+- A MySQL or MariaDB `DATETIME` before 1970, or after 2037, was read in
+  UTC where it is in the source's zone, and written so: `CONVERT_TZ`
+  leaves such a value as it is, and MySQL's zone tables end in 2037. A
+  birth in New York in 1955 read five hours early. The same held for a
+  day, an hour or a format of such an instant in the reader's zone, and
+  for a text that names its offset. Outside 1970 to 2037 the zone's
+  offsets now come from the instance's own zone data (ADR 0187). A seal
+  of such a value made before is compared as it was made, then sealed
+  again in the source's zone, as every seal of format 2 is.
+- A statement read from a MySQL or MariaDB source stays prepared on its
+  server only until it has answered: up to 64 stayed on each connection,
+  and MariaDB holds a prepared statement whole, hundreds of megabytes for
+  a page of many formulas.
+
+### Security
+
+- An administrator who takes the bases of someone whose work they hand
+  over, or whose account they delete, says why: the reason is on the
+  change trail, and those who run the bases are told in the app and by
+  mail, as for any role an administrator gives themselves (ADR 0177).
+  Nobody was told. When someone else takes them, those who run the bases
+  are told in the app. **Look at the change trail for bases an
+  administrator took this way.**
+- The links of a row follow its table's own status circuit, as its
+  values do. A many-to-many link of a row whose state takes no change
+  could be added or removed, from either side, unless that state was
+  Locked or Signed; and a row linked to one could be deleted, which took
+  the link away. Deleting it is refused, and restoring one leaves such a
+  link out and counts it. **Look at the history of rows in a sealed state
+  of a circuit of your own.**
+- The database now holds what a sealed row shows outside its row (ADR
+  0180). With the application's own database account, a many-to-many link
+  of a Locked or Signed row could be added, moved or removed from either
+  side, and a client's row taken out of its seal, or sealed on other
+  values, with no event; `SECURITY.md` said it could not. A link a sealed
+  row shows is refused to every writer, cascades included, and a client's
+  seal changes only with its step on the trail. **If that account may have
+  been used by someone else, compare sealed rows' links and clients' seals
+  with their history.**
+- A row shows its last signature whatever state its table's circuit
+  names, and only while it holds the values signed. It was shown in a
+  state named Signed alone, and there even when a value or a link had
+  changed since: a row brought back to that state by a step that signs
+  nothing showed someone's signature on values they never signed. A
+  signature in a state of another name was never shown. **Look at the
+  history of rows signed in a circuit of your own.**
+- A write to a client's table no longer holds a connection to AnyGridDB's
+  database while the client's database works on it (ADR 0182). As many
+  writes at once as the pool has connections stopped the instance for
+  half a minute, and a write left waiting more than a minute was
+  reported failed after the client's row had changed. A write that
+  changes a field kept in AnyGridDB's database and one of the client's
+  is now refused if another write changed that field meanwhile.
+- A spreadsheet's archive is counted as it inflates, against the same
+  ceilings its directory is read against (ADR 0183). A part that declared
+  less than it held was read until the parser's heap or time ran out. A
+  process now reads two files at once at most: a preview past that is
+  answered `imports_busy` (503, `Retry-After`), and an import waits its
+  turn.
+- A restore point gives a group back its role of then only if the group
+  is still in the base, as it does for people (ADR 0181). A group taken
+  out of the base after the point got its role, and the rows of then,
+  back on the restored base. **Look at the groups of bases restored from a
+  point.**
+- An automation that runs when a row is deleted gives nothing its author
+  could not read: not a field hidden from them, or shown to them on some
+  rows only. It does nothing for an author held to some rows, since a
+  deleted row can no longer be compared with their rule. **Look at what
+  such automations of people with field or row rules wrote or sent.**
+- A client's row is shown sealed only on values a step sealed. A state
+  of a client's table that held rows could be made to seal, rows could
+  be moved into a state that seals, and the first state could seal:
+  those rows were shown sealed with nothing to compare, and a change
+  made to them elsewhere was never told. Saving such a circuit is now
+  refused (`state_holds_rows`); a state holding only rows left so before
+  may stop sealing, for a step to seal them. **Look for client rows shown
+  sealed whose history has no step that sealed them.**
+- A seal of a client's row keeps the time of day an Oracle `DATE` holds
+  behind a date field (seal format 3, ADR 0184). The seal held the day
+  only: another application could change the time of a sealed row, and
+  every check found the row as it was sealed. Seals made before are
+  compared as they were made, then sealed again at their next check:
+  **each sealed client row gets one `resealed` entry in its trail after
+  the upgrade**, on every engine. A synced table's seal reads its copy,
+  which holds the day only.
+- An automation deleted rows for an author whose role may write rows
+  and manage automations, but not delete rows. Whoever deletes now holds
+  the right to delete on the table, by hand, through the API or through
+  an automation they made: such an automation's run fails at its delete
+  step, and says so in its history.
+- A collaborator with a row rule could put back from the trash a new row
+  the rule had refused them: the refused row waited in the trash in
+  their name, and a restore asked no rule. Such a row now waits where
+  only those without rules see it, as the decision on row rules says,
+  and a row comes back only inside the row rule of whoever restores it.
+- An administrator acting as a base's owner could give themselves a role
+  that outlived it: an invitation to their own address, or a role given
+  to a group they belong to, without the reason and the notice to the
+  owners that Administration asks (ADR 0186). While acting as someone,
+  nothing is now given to the administrator, and no base is created or
+  copied, since it would be theirs: they stop, then give themselves a
+  role in Administration.
+- A file opened by its address on a row whose field its reader does not
+  see there: a field one role shows on some rows and another hides on the
+  rest (ADR 0144) gave its files on every row the reader reads. A file now
+  opens, with its thumbnail, only on a row that shows its field.
+- A file sent to a public form counted against the quotas of its base
+  and of the form's author while it waited for an answer: anyone with
+  the link could fill them, and the base's members could send no file
+  for a day. Such a file now counts once its answer claims it, and the
+  answer is refused, its files kept waiting, when the base or the
+  author has no room left for them.
+- Whoever manages a client's source, who never reads its password, could
+  have it sent elsewhere: a source moved to another host the instance
+  allows, another port or engine, a connection in clear, or a read
+  replica added at a new address took the saved password there. Such a
+  change now takes the password typed again (`source_password_required`),
+  and the screen says so before saving.
+- On a SQL Server table keyed by a `datetime`, a `money` or a `float`,
+  rows whose keys differ past what the column's plain text shows
+  (seconds, a third decimal, a seventh digit) shared one id. A row rule
+  let a person read and write every row sharing an id with one inside
+  their rule: in a table keyed by its time, every row of the same minute
+  as one of theirs. A page after such a row, a link to it or a write by
+  it reached the row whose value that text gives, which may not be the
+  one shown. Each row is now named by its whole value; an id that
+  already named its row alone stays as it was, and a watched table keeps
+  its place the same way. **Look at rows written in such a table: a
+  change may have gone to a neighbour.**
 
 ## 0.20.2 - 2026-12-04
 

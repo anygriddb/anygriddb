@@ -6,7 +6,12 @@
  */
 import { AppError } from "../errors";
 import { isWritableType, storedValueKind } from "../field-types";
-import { dialectOf, POSTGRES, type SqlDialect } from "./dialect";
+import {
+  dialectOf,
+  POSTGRES,
+  type KeyColumn,
+  type SqlDialect,
+} from "./dialect";
 import { holdsOf, readSqlType } from "./field-sql";
 import type { EngineColumn, EngineTable } from "./engine";
 import { quoteExternalIdent, quoteIdent } from "./params";
@@ -131,6 +136,22 @@ export function keySql(table: EngineTable, alias: string): string {
   return `${alias}.${quoteExternalIdent(key)}`;
 }
 
+/** The type a client's table declares for one of its columns. */
+export function keyType(table: EngineTable, name: string): string | undefined {
+  return table.columns.find((column) => column.physical?.name === name)
+    ?.physical?.type;
+}
+
+/** A client table's key columns under `alias`, each with its type. */
+export function keyColumns(table: EngineTable, alias: string): KeyColumn[] {
+  return (table.external?.key ?? []).map((name) => ({
+    sql: alias
+      ? `${alias}.${quoteExternalIdent(name)}`
+      : quoteExternalIdent(name),
+    type: keyType(table, name),
+  }));
+}
+
 /**
  * The id a client sees for a row: AnyGridDB's uuid, or a client table's key
  * as text (several key columns as a JSON array). A view without a key
@@ -142,11 +163,7 @@ export function idSql(table: EngineTable, alias: string): string {
   if (table.external.synced) return `${alias}."ag_id"`;
   const dialect = dialectOf(table);
   const key = table.external.key;
-  if (key.length > 0) {
-    return dialect.keyId(
-      key.map((name) => `${alias}.${quoteExternalIdent(name)}`),
-    );
-  }
+  if (key.length > 0) return dialect.keyId(keyColumns(table, alias));
   return dialect.contentId(
     alias,
     table.columns.flatMap((column) =>

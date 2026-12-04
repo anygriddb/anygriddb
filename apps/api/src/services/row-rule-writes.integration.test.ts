@@ -11,15 +11,18 @@ import { runStatement, type Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { narrowOn } from "../data/rules.test-helpers.js";
 import { importIntoTable, rowsSource } from "../data/import-commit.js";
+import { listTrash } from "../data/rows.js";
 import { addRelation } from "../data/relations.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   createRows,
+  deleteRows,
   findLiveTable,
   loadRowScope,
   replaceLinks,
+  restoreRows,
   updateRows,
 } from "./rows.js";
 
@@ -315,6 +318,42 @@ describe("a row rule on what is written", () => {
     expect(await count(linkTable)).toBe(before);
   });
 
+  it("leaves a refused new row in the trash where its writer does not reach it", async () => {
+    const scope = await scopeOf(linkTable);
+    const before = await count(linkTable);
+    await expect(
+      createRows(
+        deps(),
+        scope,
+        [
+          {
+            values: { title: "from the trash" },
+            links: [{ column: "lien", targetIds: [] }],
+          },
+        ],
+        META,
+      ),
+    ).rejects.toMatchObject({ code: "row_outside_rule" });
+    const trash = async (deletedBy?: string) =>
+      (
+        await listTrash(
+          db,
+          scope.engine,
+          { tableId: linkTable, physicalName: await physical(linkTable) },
+          100,
+          deletedBy,
+        )
+      ).filter((item) => item.label === "from the trash");
+    // The table's owner finds it; its writer neither sees nor restores it.
+    const [refused] = await trash();
+    expect(refused).toBeDefined();
+    expect(await trash(editor)).toEqual([]);
+    await expect(
+      restoreRows(deps(), scope, [refused?.rowId ?? ""], META),
+    ).rejects.toMatchObject({ code: "unknown_row" });
+    expect(await count(linkTable)).toBe(before);
+  });
+
   it("refuses to remove the link a rule depends on, and keeps it", async () => {
     const scope = await scopeOf(linkTable);
     const [rowId] = await createRows(
@@ -474,5 +513,33 @@ describe("a row rule on what is written", () => {
       ]);
       expect((await titled("key moved"))[0]?.region).toBe("EU");
     });
+  });
+
+  it("restores a row of theirs only inside their rule as it stands", async () => {
+    const sales = await scopeOf(tableId);
+    const [kept = ""] = await createRows(
+      deps(),
+      sales,
+      [{ values: { title: "back", region: "EU" } }],
+      META,
+    );
+    await deleteRows(deps(), sales, [kept], META);
+    const restored = await restoreRows(deps(), sales, [kept], META);
+    expect(restored.ids).toEqual([kept]);
+    // Deleted again, then their rule narrows to another region.
+    await deleteRows(deps(), sales, [kept], META);
+    await narrowOn(db, owner, {
+      tableId,
+      userId: editor,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "region", op: "is", value: "US" }],
+      },
+      columns: [],
+    });
+    await expect(
+      restoreRows(deps(), await scopeOf(tableId), [kept], META),
+    ).rejects.toMatchObject({ code: "row_outside_rule" });
+    expect(await stored(kept)).toBeUndefined();
   });
 });

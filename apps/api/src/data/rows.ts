@@ -63,10 +63,14 @@ import {
   type AuditContext,
   type AuditTx,
 } from "./audit-context.js";
-import { CIRCUIT_SOURCE, loadTableCircuit } from "./status-circuits.js";
+import {
+  CIRCUIT_SOURCE,
+  closedStates,
+  loadTableCircuit,
+} from "./status-circuits.js";
 import { sourcePools } from "../sources/pools.js";
 import {
-  assertWritable,
+  assertOpen,
   detachLinks,
   hasLinks,
   isLinkMarker,
@@ -650,8 +654,8 @@ export function visibleFields(
 
 /**
  * True when the file `key` sits in an attachment field the reader may see,
- * on a row they may see. Rows are found on the physical table, then counted
- * through the engine so the row rule applies.
+ * on a row where they see it. Rows are found on the physical table, then
+ * counted through the engine so the row rules apply.
  */
 export async function attachmentVisible(
   db: Database,
@@ -661,26 +665,45 @@ export async function attachmentVisible(
   only?: string,
 ): Promise<boolean> {
   const access = engine.access;
-  const fields = engine.table.columns.filter(
-    (column) =>
-      column.fieldType === "attachment" &&
-      (only === undefined || column.name === only) &&
-      !access?.hidden(engine.table.id, column.name),
-  );
-  if (fields.length === 0) return false;
-  const holders = fields
-    .map((column) => `${quoteIdent(column.name)} @> array[$1::text]`)
-    .join(" or ");
-  const found = await runStatement(db, {
-    text: `select "id" from ${quoteIdent(engine.table.physicalName)} where ${holders} limit ${MAX_READ_LIMIT}`,
-    values: [key],
-  });
-  const rowIds = found.map((row) => String(row.id));
-  if (rowIds.length === 0) return false;
-  return readTransaction(db, engine, async (run) => {
-    const [row] = await run(buildCountRows(engine, { rowIds }));
-    return Number(row?.total ?? 0) > 0;
-  });
+  const id = engine.table.id;
+  // A field shown on some rows only holds the file there (ADR 0144): each
+  // field is asked on the rows that show it.
+  const byRule = new Map<
+    string,
+    { rule: FilterGroup | undefined; names: string[] }
+  >();
+  for (const column of engine.table.columns) {
+    if (
+      column.fieldType !== "attachment" ||
+      (only !== undefined && column.name !== only) ||
+      access?.hidden(id, column.name)
+    ) {
+      continue;
+    }
+    const rule = access?.shownOn?.(id, column.name);
+    const ruleKey = rule ? JSON.stringify(rule) : "";
+    const entry = byRule.get(ruleKey) ?? { rule, names: [] };
+    entry.names.push(column.name);
+    byRule.set(ruleKey, entry);
+  }
+  for (const { rule, names } of byRule.values()) {
+    const holders = names
+      .map((name) => `${quoteIdent(name)} @> array[$1::text]`)
+      .join(" or ");
+    const found = await runStatement(db, {
+      text: `select "id" from ${quoteIdent(engine.table.physicalName)} where ${holders} limit ${MAX_READ_LIMIT}`,
+      values: [key],
+    });
+    const rowIds = found.map((row) => String(row.id));
+    if (rowIds.length === 0) continue;
+    const shown = rule ? keptBy(engine, rule) : engine;
+    const seen = await readTransaction(db, shown, async (run) => {
+      const [row] = await run(buildCountRows(shown, { rowIds }));
+      return Number(row?.total ?? 0) > 0;
+    });
+    if (seen) return true;
+  }
+  return false;
 }
 
 /** True when a field or row rule restricts the reader on the engine's table. */
@@ -1309,12 +1332,13 @@ export async function updateRows(
       context.physicalName,
       statements.map((item) => item.rowId),
     );
+    const closed = await closedStates(tx, context.tableId, { fields: [] });
     for (const item of statements) {
       const status = statuses.get(item.rowId.toLowerCase());
       if (status === undefined) {
         throw new AppError("no_row");
       }
-      assertWritable(status);
+      assertOpen(status, closed);
     }
     await assertStoredNow(tx, engine, context.physicalName, updates);
     await assertAsSeen(tx, engine, updates);
@@ -1410,12 +1434,13 @@ export async function moveRows(
       rowIds.length,
     );
     const statuses = await lockRows(tx, context.physicalName, rowIds);
+    const closed = await closedStates(tx, context.tableId, { fields: [] });
     for (const rowId of rowIds) {
       const status = statuses.get(rowId.toLowerCase());
       if (status === undefined) {
         throw new AppError("no_row");
       }
-      assertWritable(status);
+      assertOpen(status, closed);
     }
     const moved = await runRows(
       tx,
@@ -1427,7 +1452,7 @@ export async function moveRows(
 
 /**
  * Deletes rows. What they were linked to is changed here, under each linked
- * row's own table and refused when one is locked or signed (`row-links.ts`),
+ * row's own table and refused in a state that closes it (`row-links.ts`),
  * and kept in the same transaction for a restore.
  */
 export async function deleteRows(
@@ -1441,8 +1466,9 @@ export async function deleteRows(
     auditContext(context),
     async (tx) => {
       const touched = new Set<string>();
+      const closed = await closedStates(tx, context.tableId, { delete: true });
       for (const rowId of rowIds) {
-        assertWritable(await lockRow(tx, context.physicalName, rowId));
+        assertOpen(await lockRow(tx, context.physicalName, rowId), closed);
         const detached = await detachLinks(tx, context, map, rowId);
         for (const id of detached.touched) touched.add(id);
         readId(
@@ -1483,8 +1509,16 @@ type LastDelete = {
 };
 
 /**
+ * The source of the delete that takes back a new row its writer was
+ * refused (ADR 0112): the row waits in the trash, where its writer does
+ * not reach it.
+ */
+export const REFUSED_SOURCE = "refused";
+
+/**
  * The last `delete` of each row of a table, newest first: one event a
- * row, however often the row was deleted and put back.
+ * row, however often the row was deleted and put back. A collaborator's
+ * own (`deletedBy`) leave out the rows a refusal took back.
  */
 function lastDeletes(
   db: Database,
@@ -1504,6 +1538,11 @@ function lastDeletes(
     .where("e.action", "=", "delete")
     .where("e.recordId", "is not", null);
   if (input.rowIds) each = each.where("e.recordId", "in", [...input.rowIds]);
+  if (input.deletedBy) {
+    each = each.where((eb) =>
+      eb.or([eb("e.source", "is", null), eb("e.source", "<>", REFUSED_SOURCE)]),
+    );
+  }
   let last = db
     .selectFrom(
       each
@@ -1765,6 +1804,14 @@ export async function restoreRows(
         refused += back.refused;
         for (const id of back.touched) touched.add(id);
       }
+      // A row comes back inside the row rule of whoever restores it, its
+      // links included (ADR 0112): theirs may have narrowed since. What it
+      // holds is its own, as it was deleted.
+      await assertOwnRowsStayInRule(
+        tx,
+        engine,
+        snapshots.map((item) => item.recordId),
+      );
       return { refused, cleared, touched: [...touched] };
     },
   );
@@ -2034,9 +2081,17 @@ export async function readAudit(
     }));
 }
 
+/**
+ * Each row's last signature, whatever state its circuit names, while the
+ * row still holds the values it signed: a change since, of a value or a
+ * link, leaves it to the row's history. On AnyGridDB's own rows a change
+ * is an update in the trail written after the step that signed, by its
+ * write order where both have one; on a client's, a write AnyGridDB
+ * applied there since (a change made outside is the seal's to tell).
+ */
 export async function attachSignatures(
   db: Database,
-  tableId: string,
+  table: { id: string; external: boolean },
   rows: RowRecord[],
 ): Promise<
   Array<
@@ -2050,18 +2105,34 @@ export async function attachSignatures(
   >
 > {
   const ids = rows.map((row) => row.id);
-  const signed = rows
-    .filter((row) => row.ag_status === "signed")
-    .map((row) => row.id);
-  if (ids.length === 0 || signed.length === 0) {
-    return rows.map((row) => ({ ...row, ag_signature: null }));
-  }
+  if (ids.length === 0) return [];
+  const tableId = table.id;
+  // A signature's record is text, a client's key; a row of AnyGridDB's is
+  // named by its uuid on the trail.
+  const changedSince = table.external
+    ? sql<boolean>`exists (
+        select 1 from external_writes w
+          join external_write_steps a on a.write_id = w.id and a.step = 'applied'
+         where w.table_id = s.table_id and w.row_id = s.record_id
+           and a.at > s.signed_at)`
+    : sql<boolean>`exists (
+        select 1 from audit_events e
+         where e.table_id = s.table_id and e.record_id = s.record_id::uuid
+           and e.action = 'update'
+           and coalesce(
+             e.write_order > (
+               select max(g.write_order) from audit_events g
+                where g.table_id = s.table_id and g.record_id = s.record_id::uuid
+                  and g.action in ('submit', 'lock', 'unlock', 'sign', 'transition')
+                  and g.occurred_at = s.signed_at),
+             e.occurred_at > s.signed_at))`;
   const signatures = await db
-    .selectFrom("rowSignatures")
-    .select(["recordId", "displayName", "meaning", "signedAt"])
-    .where("tableId", "=", tableId)
-    .where("recordId", "in", signed)
-    .orderBy("signedAt", "desc")
+    .selectFrom("rowSignatures as s")
+    .select(["s.recordId", "s.displayName", "s.meaning", "s.signedAt"])
+    .where("s.tableId", "=", tableId)
+    .where("s.recordId", "in", ids)
+    .where(sql<boolean>`not ${changedSince}`)
+    .orderBy("s.signedAt", "desc")
     .execute();
   const latest = new Map<
     string,

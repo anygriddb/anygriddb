@@ -22,6 +22,7 @@ import {
 import { createApiToken } from "../auth/tokens.js";
 import type { Env } from "../env.js";
 import { DiskStore } from "../files/index.js";
+import { assertStorageRoom } from "../files/release.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import { browserFactory, errorCode } from "../trpc/caller.test-helpers.js";
@@ -301,6 +302,59 @@ describe("files sent to a public form", () => {
     expect(sent.statusCode).toBe(503);
     expect(sent.json<{ code?: string }>().code).toBe("storage_unavailable");
     expect((await read()).statusCode).toBe(200);
+  });
+
+  it("counts a file against a quota once its answer claims it, and asks for the room then", async () => {
+    const MIB = 1024 * 1024;
+    // A file sent to the form, past the base's quota, waits for its answer.
+    const waiting = `att${suffix}waiting000000`;
+    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .insertInto("attachments")
+        .values({
+          key: waiting,
+          tableId,
+          filename: "scan.pdf",
+          mime: "application/pdf",
+          size: MIB + 1,
+          createdBy: owner,
+          stagedShareId: form.id,
+          stagedUntil: sql<Date>`now() + interval '1 day'`,
+        })
+        .execute(),
+    );
+    const quota = (limits: Record<string, number>) =>
+      writeSettings(db, owner, { limits });
+    try {
+      // The base's members, and the link's creator, still send theirs.
+      const room: string[] = [];
+      for (const limit of ["storage.base_mib", "storage.account_mib"]) {
+        await quota({ [limit]: 1 });
+        room.push(
+          await errorCode(
+            assertStorageRoom(db, { tableId, userId: owner, size: 100 }),
+          ),
+        );
+      }
+      await quota({ "storage.base_mib": 1 });
+      // The answer that claims it finds the base full, and leaves it waiting.
+      const full = await errorCode(
+        answer(form.token, { title: "Trop lourd", files: [waiting] }),
+      );
+      const kept = (await stagedShare(waiting))?.stagedShareId;
+      await quota({});
+      const free = await errorCode(
+        answer(form.token, { title: "Sans quota", files: [waiting] }),
+      );
+      expect({ room, full, kept, free }).toEqual({
+        room: ["ok", "ok"],
+        full: "base_storage_full",
+        kept: form.id,
+        free: "ok",
+      });
+    } finally {
+      await writeSettings(db, owner, { limits: {} });
+    }
   });
 
   it("leaves the files of an answer that fails waiting", async () => {

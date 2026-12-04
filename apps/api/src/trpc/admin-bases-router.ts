@@ -18,7 +18,6 @@ import {
   listOpenAccess,
   openEmergencyAccess,
   tellOwners,
-  type AccessNoticeDeps,
 } from "../data/emergency-access.js";
 import { listMembers, revokeMember, setMemberRole } from "../data/members.js";
 import { givenKey, givenName, resolveGiven } from "../data/made-roles.js";
@@ -36,7 +35,6 @@ import {
   effectiveAccessInputSchema,
 } from "../admin-access.js";
 import { rightsAt, rightsAtCsv, rightsAtLabels } from "../data/rights-at.js";
-import type { Context } from "./context.js";
 import { handle } from "./guard.js";
 import { tellOwnersOfRole } from "../data/role-notices.js";
 import {
@@ -50,19 +48,6 @@ import { setAutomationEnabled } from "../automations.js";
 import { updateWebhook } from "../webhooks.js";
 import { t } from "./init.js";
 import { asking, requireInstance, roleNoticeDeps } from "./admin-procedure.js";
-
-/** What telling a base's owners needs: the app, and mail when it is set up. */
-async function accessNoticeDeps(ctx: Context): Promise<AccessNoticeDeps> {
-  const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
-  return {
-    db: ctx.db,
-    bus: ctx.bus,
-    smtp,
-    publicUrl: ctx.env.PUBLIC_URL,
-    log: (error, message) => ctx.req.log.error({ err: error }, message),
-    keys: ctx.env.AUTH_ENCRYPTION_KEY,
-  };
-}
 
 export const adminBaseProcedures = {
   /** The instance's bases, to give a person a role on (ADR 0057). */
@@ -104,7 +89,7 @@ export const adminBaseProcedures = {
             .select("name")
             .where("id", "=", input.baseId)
             .executeTakeFirst();
-          await tellOwners(await accessNoticeDeps(ctx), {
+          await tellOwners(await roleNoticeDeps(ctx), {
             baseId: input.baseId,
             actorId: admin.id,
             owners,
@@ -409,7 +394,7 @@ export const adminBaseProcedures = {
         handle(ctx, async () => {
           const admin = await requireInstance(ctx);
           const { expiresAt } = await openEmergencyAccess(
-            await accessNoticeDeps(ctx),
+            await roleNoticeDeps(ctx),
             { admin, baseId: input.baseId, reason: input.reason },
           );
           ctx.req.log.info(

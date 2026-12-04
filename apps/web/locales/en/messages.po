@@ -497,8 +497,8 @@ msgstr "{0, plural, one {# point} other {# points}}"
 
 #. placeholder {0}: report.groupsLeft ?? 0
 #: lib/snapshot-report.ts
-msgid "{0, plural, one {# role of a group deleted since, or of a role that changed, left out} other {# roles of groups deleted since, or of roles that changed, left out}}"
-msgstr "{0, plural, one {# role of a group deleted since, or of a role that changed, left out} other {# roles of groups deleted since, or of roles that changed, left out}}"
+msgid "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
+msgstr "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
 
 #. placeholder {0}: rowIds.length
 #: components/table/use-row-writes.ts
@@ -2426,6 +2426,10 @@ msgstr "Act as {0}"
 #: components/admin/account-page.tsx
 msgid "Act as this person"
 msgstr "Act as this person"
+
+#: lib/errors.ts
+msgid "Acting as this person gives you no role of your own: stop acting, then give yourself one in Administration, where the base's owners are told"
+msgstr "Acting as this person gives you no role of your own: stop acting, then give yourself one in Administration, where the base's owners are told"
 
 #: components/admin/trails.tsx
 #: components/fields/field-settings.tsx
@@ -6601,6 +6605,10 @@ msgid "Files of a snapshot"
 msgstr "Files of a snapshot"
 
 #: components/admin/limits-tab.tsx
+msgid "Files read at once"
+msgstr "Files read at once"
+
+#: components/admin/limits-tab.tsx
 msgid "Files sent"
 msgstr "Files sent"
 
@@ -7974,6 +7982,11 @@ msgstr "It goes to the trash for {days} days with its data, where its owners and
 #: components/views/calendar-feed.tsx
 msgid "It has not been read yet."
 msgstr "It has not been read yet."
+
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "It is kept on the change trail and sent to those who run the bases."
+msgstr "It is kept on the change trail and sent to those who run the bases."
 
 #: components/reviews/review-lines.tsx
 msgid "It is taken away at once, on the change trail under your name, with the review as its reason."
@@ -12250,6 +12263,10 @@ msgstr "Rows of another table"
 msgid "Rows of the states that go"
 msgstr "Rows of the states that go"
 
+#: lib/errors.ts
+msgid "Rows of this client table would be shown sealed with no seal: a state that holds them cannot start to seal, nor can they be moved into one, and the first state cannot seal. Move them through a step that seals them"
+msgstr "Rows of this client table would be shown sealed with no seal: a state that holds them cannot start to seal, nor can they be moved into one, and the first state cannot seal. Move them through a step that seals them"
+
 #: components/fields/link-selection.tsx
 msgid "Rows offered"
 msgstr "Rows offered"
@@ -12472,6 +12489,10 @@ msgstr "Say what the signature commits you to"
 #: components/admin/account-page.tsx
 msgid "Say why you act as them: they are told."
 msgstr "Say why you act as them: they are told."
+
+#: components/admin/account-actions.tsx
+msgid "Say why you take these bases"
+msgstr "Say why you take these bases"
 
 #: components/views/timeline-view.tsx
 msgid "Scale"
@@ -16121,6 +16142,10 @@ msgstr "Too many attempts at once. Wait a moment, then try again."
 msgid "Too many failed sign-ins. They wait for the lock to end, or for you to unlock them."
 msgstr "Too many failed sign-ins. They wait for the lock to end, or for you to unlock them."
 
+#: lib/errors.ts
+msgid "Too many files are being read right now. Try again in a moment."
+msgstr "Too many files are being read right now. Try again in a moment."
+
 #: components/fields/cell-editor.tsx
 #: components/views/form-files.tsx
 #: lib/errors.ts
@@ -16354,6 +16379,10 @@ msgstr "Type {email} to confirm"
 msgid "Type a name or an address"
 msgstr "Type a name or an address"
 
+#: components/admin/sources-tab.tsx
+msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
+msgstr "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
+
 #: components/table/import-dialog.tsx
 msgid "Type of {name}"
 msgstr "Type of {name}"
@@ -16365,6 +16394,10 @@ msgstr "Type the account's email to confirm"
 #: components/admin/account-actions.tsx
 msgid "Type the new owner's email"
 msgstr "Type the new owner's email"
+
+#: lib/errors.ts
+msgid "Type the password again: a saved password goes only to the address, the engine and the encryption it was given for"
+msgstr "Type the password again: a saved password goes only to the address, the engine and the encryption it was given for"
 
 #: lib/errors.ts
 msgid "Type the value of a new secret, and of one sent to another host"
@@ -17147,6 +17180,11 @@ msgstr "Whom owners can invite"
 #: components/settings/table-rules-panel.tsx
 msgid "Whose permissions are set"
 msgstr "Whose permissions are set"
+
+#: components/admin/account-actions.tsx
+#: components/admin/account-handoff.tsx
+msgid "Why you take these bases"
+msgstr "Why you take these bases"
 
 #: lib/errors.ts
 msgid "Widget not found"

@@ -297,7 +297,7 @@ describe("reading a client's table", () => {
     });
   });
 
-  describe("a row named by a key of several columns, a date among them", () => {
+  describe("a row named by its key", () => {
     const keyed = (
       dialect: "sqlserver" | "oracle",
       columns: Array<{ name: string; type: string }>,
@@ -326,6 +326,32 @@ describe("reading a client's table", () => {
         { table, tables: new Map([[table.id, table]]), readable: () => true },
         { limit: 10, ...spec },
       );
+
+    it("writes a SQL Server key whole where its plain text loses part of it", () => {
+      for (const [type, name, style] of [
+        ["datetime", "datetime", 126],
+        ["money", "money", 2],
+        ["float(53)", "float", 3],
+      ] as const) {
+        const ref = /(\w+)\."at" as "ag_order_0"/.exec(
+          read(keyed("sqlserver", [{ name: "at", type }])).text,
+        )?.[1];
+        expect(
+          read(keyed("sqlserver", [{ name: "at", type }])).text,
+          type,
+        ).toContain(
+          `(case when cast(cast(${ref ?? ""}."at" as nvarchar(1000)) as ${name}) = ${ref ?? ""}."at" then cast(${ref ?? ""}."at" as nvarchar(1000)) else convert(nvarchar(1000), ${ref ?? ""}."at", ${String(style)}) end) as "id"`,
+        );
+      }
+      // A type whose text is whole keeps the id it always had.
+      for (const type of ["int", "nvarchar(20)", "datetime2(3)", "date"]) {
+        const text = read(keyed("sqlserver", [{ name: "at", type }])).text;
+        expect(text, type).toMatch(
+          /cast\(\w+\."at" as nvarchar\(1000\)\) as "id"/,
+        );
+        expect(text, type).not.toContain("case when cast(cast(");
+      }
+    });
 
     it("reads an Oracle date or timestamp as JSON writes it", () => {
       const both = keyed("oracle", [
@@ -417,6 +443,25 @@ describe("reading a client's table", () => {
       expect(zoned).not.toContain(`"ag_d0"`);
       expect(zoned).toMatch(/q\."shipped" <= cast\(\S+ as date\)/);
     });
+
+    it("reads the time of day beside the day for a seal, and only for one", () => {
+      const read = (type: string, timeOfDay?: boolean) =>
+        buildReadRows(
+          { ...orders(type), ...(timeOfDay ? { timeOfDay } : {}) },
+          { limit: 10 },
+        ).text;
+      expect(read("DATE")).not.toContain("ag_times");
+      expect(read("DATE", true)).toContain(
+        `'ag_times' value json_object('shipped' value to_char(q."ag_d0", 'HH24:MI:SS')`,
+      );
+      expect(read("TIMESTAMP(6)", true)).toContain(
+        `to_char(q."ag_d0", 'HH24:MI:SS.FF9')`,
+      );
+      // A zoned value is read as its instant's day: no time is kept apart.
+      expect(read("TIMESTAMP(6) WITH TIME ZONE", true)).not.toContain(
+        "ag_times",
+      );
+    });
   });
 
   describe("a type its field cannot hold whole", () => {
@@ -453,6 +498,50 @@ describe("reading a client's table", () => {
       };
       return { table, tables: new Map([["n", table]]), readable: () => true };
     };
+
+    it("reads a MariaDB date and time of any year by one search of its zone's shifts", () => {
+      const table: EngineTable = {
+        id: "v",
+        storage: "external",
+        physicalName: "x_v",
+        external: {
+          sourceId: "s",
+          dialect: "mariadb",
+          schema: "erp",
+          name: "visits",
+          key: ["id"],
+        },
+        columns: [
+          {
+            id: "v1",
+            name: "at",
+            label: "At",
+            fieldType: "datetime",
+            config: {},
+            physical: { name: "at", type: "datetime", zone: "Europe/Paris" },
+          },
+        ],
+      };
+      const sql = buildReadRows(
+        { table, tables: new Map([["v", table]]), readable: () => true },
+        { limit: 10 },
+      ).text;
+      // Outside the span CONVERT_TZ converts, INTERVAL finds the last of
+      // Paris's 185 shifts the value has reached, ELT its offset, one of
+      // four, by its digit (ADR 0187). Paris left its mean time on 11 March
+      // 1911, 3,508,704,000 seconds after the history's origin.
+      expect(sql).toContain(
+        "date_sub(z.v, interval elt(ascii(substr('012121212",
+      );
+      expect(sql).toContain(
+        "interval(timestampdiff(second, '1800-01-01 00:00:00', z.v), 3508704000, ",
+      );
+      expect(sql).toContain(", 1)) - 47, 561, 0, 3600, 7200) second)");
+      // MariaDB pays for every number a statement names: a condition a
+      // shift took some 70 KB to compile.
+      expect(sql).not.toMatch(/when z\.v < '1[89]/);
+      expect(sql.length).toBeLessThan(5000);
+    });
 
     it("reads a SQL Server float past decimal(38,10) empty, and says so", () => {
       const sql = buildReadRows(numberColumn("sqlserver", "float"), {

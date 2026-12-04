@@ -1,6 +1,6 @@
 # 0086 — An administration API, with tokens of its own that give no proof
 
-- Status: Accepted
+- Status: Accepted; amended by 0185
 - Date: 2026-11-15
 - Relates to: 0038 (provisioning, whose tokens are the model), 0043 (the
   security policy), 0044 (who may hold a token), 0073 (the proof before a

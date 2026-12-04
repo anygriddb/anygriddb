@@ -23,6 +23,7 @@ import {
   snapshotSummary,
   toCsv,
   toCsvRows,
+  takingOut,
 } from "@anygriddb/core";
 import { granted, holds } from "./access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -448,7 +449,10 @@ export async function exportTable(
     onProgress?: (done: number, total: number | null) => Promise<void>;
   },
 ): Promise<{ rows: number; size: number }> {
-  const { engine } = await readerEngine(deps.db, table.id, actor);
+  const { engine } = await readerEngine(deps.db, table.id, {
+    userId: actor.userId,
+    bindings: takingOut(actor.bindings),
+  });
   const { spec, columns } = await viewReading(
     deps.db,
     engine,
@@ -604,6 +608,9 @@ export function registerDataTransferRoutes(
           ) {
             return await deny(reply, 400, error.code);
           }
+          if (error instanceof AppError && error.code === "imports_busy") {
+            return await denyBusy(reply, "imports_busy");
+          }
           request.log.error({ err: error }, "import preview failed");
           return await deny(reply, 500);
         }
@@ -701,6 +708,9 @@ export function registerDataTransferRoutes(
               error.code === "import_too_large")
           ) {
             return await deny(reply, 400, error.code);
+          }
+          if (error instanceof AppError && error.code === "imports_busy") {
+            return await denyBusy(reply, "imports_busy");
           }
           request.log.error({ err: error }, "workbook preview failed");
           return await deny(reply, 500);

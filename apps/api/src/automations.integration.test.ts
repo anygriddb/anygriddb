@@ -25,7 +25,10 @@ import {
   saveAutomation,
   setAutomationEnabled,
 } from "./automations.js";
+import { createMadeRole } from "./data/made-roles.js";
+import { setMemberRole } from "./data/members.js";
 import { readPage } from "./data/rows.js";
+import { narrowOn } from "./data/rules.test-helpers.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { readEnv } from "./env.js";
 import { DiskStore } from "./files/index.js";
@@ -33,6 +36,7 @@ import { taskGroups } from "./queue/tasks.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import {
   createRows,
+  deleteRows,
   findLiveTable,
   loadRowScope,
   updateRows,
@@ -317,6 +321,140 @@ describe("automations run by the queue", () => {
     ]);
     await setAutomationEnabled(db, owner, remover.id, false);
     await setAutomationEnabled(db, owner, mourner.id, false);
+  });
+
+  it("deletes a row only for an author who may delete it", async () => {
+    const { baseId } = await db
+      .selectFrom("dataTables")
+      .select("baseId")
+      .where("id", "=", tasksId)
+      .executeTakeFirstOrThrow();
+    // A role that writes rows and makes automations, and deletes nothing.
+    const keeper = await createMadeRole(db, owner, {
+      name: `Keeper ${suffix}`,
+      permissions: ["rows.read", "rows.write", "automations.manage"],
+    });
+    const { id } = await db
+      .insertInto("users")
+      .values({ email: `keeper-${suffix}@example.com`, displayName: "Keeper" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await setMemberRole(db, owner, { baseId, userId: id, role: keeper });
+    const remover = await saveAutomation(db, {
+      tableId: tasksId,
+      createdBy: id,
+      name: "Clear it",
+      enabled: true,
+      trigger: { type: "row_created" },
+      actions: [
+        { type: "update_record", values: { note: "seen" } },
+        { type: "delete_record" },
+      ],
+    });
+    const [made] = await createRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      [{ values: { name: "Stays", status: "todo" } }],
+      meta,
+    );
+    await work();
+    // What the author may do is done; what they may not is refused.
+    const kept = (await rowsOf(tasksId)).find((row) => row.id === made);
+    expect(kept?.note).toBe("seen");
+    const [run] = await stepsOf(remover.id);
+    expect(run?.status).toBe("failed");
+    expect(run?.steps).toEqual([
+      { type: "1.update_record", ok: true },
+      expect.objectContaining({ type: "2.delete_record", ok: false }),
+    ]);
+    await setAutomationEnabled(db, owner, remover.id, false);
+  });
+
+  it("gives of a deleted row only what its author could read", async () => {
+    const { baseId } = await db
+      .selectFrom("dataTables")
+      .select("baseId")
+      .where("id", "=", tasksId)
+      .executeTakeFirstOrThrow();
+    const author = async (
+      name: string,
+      rules: Pick<Parameters<typeof narrowOn>[2], "rowFilter" | "columns">,
+    ) => {
+      const { id } = await db
+        .insertInto("users")
+        .values({ email: `${name}-${suffix}@example.com`, displayName: name })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await setMemberRole(db, owner, { baseId, userId: id, role: "editor" });
+      await narrowOn(db, owner, { tableId: tasksId, userId: id, ...rules });
+      const saved = await saveAutomation(db, {
+        tableId: tasksId,
+        createdBy: id,
+        name,
+        enabled: true,
+        trigger: { type: "row_deleted" },
+        actions: [
+          {
+            type: "create_record",
+            tableId: logId,
+            values: { note: `${name}: {{name}}/{{note}}/{{points}}` },
+          },
+        ],
+      });
+      return saved.id;
+    };
+    const everyField = await author("whole", { rowFilter: null, columns: [] });
+    const byRow = await author("by-row", {
+      rowFilter: statusIs("todo"),
+      columns: [],
+    });
+    const byField = await author("by-field", {
+      rowFilter: null,
+      // "note" is not named: it is hidden.
+      columns: [
+        { column: "name", access: "read" },
+        { column: "points", access: "read", rows: statusIs("todo") },
+      ],
+    });
+    const ids = await createRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      [
+        {
+          values: {
+            name: "Kept apart",
+            status: "secret",
+            note: "a diagnosis",
+            points: 7,
+          },
+        },
+      ],
+      meta,
+    );
+    const before = new Set((await rowsOf(logId)).map((row) => row.id));
+    await deleteRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      ids,
+      meta,
+    );
+    await work();
+    const written = (await rowsOf(logId))
+      .filter((row) => !before.has(row.id))
+      .map((row) => row.note);
+    expect(written.sort()).toEqual([
+      // A field hidden, or shown on some rows only, gives nothing: which
+      // rows those are is not asked of a row that is gone.
+      "by-field: Kept apart//",
+      "whole: Kept apart/a diagnosis/7",
+    ]);
+    // Nor is whether a rule reached it: the run does nothing.
+    expect(await stepsOf(byRow)).toEqual([
+      { status: "skipped", steps: [], error: "No row" },
+    ]);
+    for (const id of [everyField, byRow, byField]) {
+      await setAutomationEnabled(db, owner, id, false);
+    }
   });
 
   it("loops over the rows a filter keeps, from a webhook call", async () => {

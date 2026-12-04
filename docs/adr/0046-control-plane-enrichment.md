@@ -1,6 +1,6 @@
 # 0046 — Enrichment fields in the control plane when no side schema
 
-- Status: Accepted
+- Status: Accepted; amended by 0182
 - Date: 2026-11-10
 - Amends: [0032](0032-fields-added-to-client-tables.md), [0006](0006-external-sources.md)
 
@@ -32,7 +32,9 @@ schema quickly; people still need notes and scores on ERP rows.
 - **Writes** lock the rows' bags in the control plane for the length of
   the client's write, compare what the person saw under that lock, and
   keep the three-step trail of other external writes (ADR 0028): intent
-  first, then the values, then `applied`.
+  first, then the values, then `applied`. (Amended: the bags are locked
+  only while the client's part commits, and a value changed in between
+  refuses the write, ADR 0182.)
 - **A field records where it lives** (`data_columns.external_control_plane`).
   Naming a side schema later puts only new fields in the side table;
   existing control-plane fields stay where they are until a migration tool

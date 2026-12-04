@@ -17,6 +17,7 @@ import {
   rolePermissions,
   roleRank,
   tableRules,
+  takingOut,
   tokenGiven,
   tokenMay,
   type Binding,
@@ -672,6 +673,41 @@ describe("the three shipped roles beyond the rank", () => {
   });
 });
 
+describe("takingOut (ADR 0179)", () => {
+  const at = (role: Binding["role"], more: Partial<Binding> = {}): Binding => ({
+    role,
+    scope: "table",
+    scopeId: "t",
+    ...more,
+  });
+
+  it("keeps the roles that give the export, with their rules", () => {
+    const rows: FilterGroup = {
+      conjunction: "and",
+      conditions: [{ column: "region", op: "is", value: "EU" }],
+    };
+    const exports = at("viewer", { rows });
+    const reads = at("reader");
+    // Together they read every row: nothing is kept from their reader.
+    expect(tableRules([exports, reads], "t", "b")?.narrows).toBe(false);
+    expect(
+      tableRules([exports, reads], "t", "b")?.rows("rows.read"),
+    ).toBeUndefined();
+    const out = takingOut([exports, reads]);
+    expect(out).toEqual([exports]);
+    expect(tableRules(out, "t", "b")?.rows("rows.read")).toEqual(rows);
+  });
+
+  it("keeps none that gives no export, or was not entrusted with it", () => {
+    expect(
+      takingOut([
+        at("reader"),
+        at("owner", { entrusted: ["rows.read", "rows.write"] }),
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe("what a token may do (ADR 0151)", () => {
   it("acts on rows and tables with what its role gives", () => {
     for (const permission of [
@@ -685,5 +721,10 @@ describe("what a token may do (ADR 0151)", () => {
 
   it("never decides who reaches a base", () => {
     expect(tokenMay("members.manage")).toBe(false);
+  });
+
+  it("never makes what would outlive it (ADR 0178)", () => {
+    expect(tokenMay("automations.manage")).toBe(false);
+    expect(tokenMay("webhooks.manage")).toBe(false);
   });
 });

@@ -148,6 +148,13 @@ export type EngineCatalog = {
   access?: EngineAccess;
   /** Read as the first seal format read a client's row (ADR 0118). */
   firstSealReading?: boolean;
+  /** Read as the second seal format read a client's row (ADR 0187). */
+  secondSealReading?: boolean;
+  /**
+   * Read too the time of day each date field's stored value holds, as a
+   * seal from format 3 keeps it (ADR 0184): `rowTime` gives it.
+   */
+  timeOfDay?: boolean;
   /**
    * Test each join of texts before making it, where the engine raises on
    * one too long for its text (`SqlDialect.joinTooLong`). The test writes

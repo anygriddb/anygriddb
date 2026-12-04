@@ -185,6 +185,7 @@ export function typeFormula(
       d,
       params,
       tz: d.textParam(params.bind("UTC")),
+      zone: "UTC",
       aliases: { next: 0 },
       limits,
     };

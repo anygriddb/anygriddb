@@ -22,6 +22,7 @@ import {
   rowIdSchema,
   type RowSort,
   viewFilter,
+  takingOut,
 } from "@anygriddb/core";
 import { type Declaration, demand } from "../access/declaration.js";
 import { z } from "zod";
@@ -168,11 +169,18 @@ async function tableFor(
   if (!table) throw new AppError("not_found");
   demand(role, "rows.read", "not_found");
   demand(role, permission);
-  // Rows read through a token are an extraction (ADR 0131, §6).
-  if (permission === "rows.read" && actor.scope) demand(role, "data.export");
+  // Rows read through a token are an extraction (ADR 0131, §6), and so
+  // are those a script reads.
+  if (permission === "rows.read" && leaves(actor)) demand(role, "data.export");
   return table;
 }
 
+/** Whether what this caller reads leaves the base. */
+function leaves(actor: Actor): boolean {
+  return actor.scope !== undefined || actor.takesOut === true;
+}
+
+/** What reads a table's rows for the caller. */
 async function engineFor(
   deps: PublicApiDeps,
   actor: Actor,
@@ -180,7 +188,7 @@ async function engineFor(
 ): Promise<{ engine: EngineCatalog; rows: CatalogRows }> {
   return readerEngine(deps.db, table.id, {
     userId: actor.user.id,
-    bindings: actor.bindings,
+    bindings: leaves(actor) ? takingOut(actor.bindings) : actor.bindings,
   });
 }
 

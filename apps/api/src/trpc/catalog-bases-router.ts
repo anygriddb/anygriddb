@@ -69,6 +69,7 @@ import {
 } from "./guard.js";
 import { asking, requestNames } from "./init.js";
 import { queueDeps } from "./jobs-router.js";
+import { readingBindings } from "../auth/access.js";
 import { encryptSecret } from "../auth/crypto.js";
 import { publicColumns, logPublish } from "./catalog-shared.js";
 
@@ -305,7 +306,8 @@ export const catalogBaseProcedures = {
     .input(tableActivityInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user, bindings } = await authorize(ctx);
+        const { user, bindings: held } = await authorize(ctx);
+        const bindings = readingBindings(ctx.tokenScope, held);
         const { rows, readableIds } = await visibleCatalog(ctx, bindings);
         const wanted = new Set(input.tableIds);
         const readableSet = new Set(readableIds);
@@ -370,7 +372,7 @@ export const catalogBaseProcedures = {
    * What was done in a base, newest first, as the caller may read it:
    * the tables and fields they see, never a value.
    */
-  baseActivity: asking({ asks: ["rows.read"] })
+  baseActivity: asking({ asks: ["rows.read"], filters: ["data.export"] })
     .input(baseActivityInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -381,7 +383,15 @@ export const catalogBaseProcedures = {
           false,
           "tables",
         );
-        return baseActivity(ctx.db, { userId: user.id, bindings }, input);
+        // It names rows: a token reads it as it reads them.
+        return baseActivity(
+          ctx.db,
+          {
+            userId: user.id,
+            bindings: readingBindings(ctx.tokenScope, bindings),
+          },
+          input,
+        );
       }),
     ),
   collaborators: asking({ exception: "ownBases" })

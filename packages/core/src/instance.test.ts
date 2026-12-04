@@ -409,6 +409,10 @@ describe("the settings a token of the administration API may change", () => {
       "mailSenderName",
       "mailSignatureEn",
       "mailInvitationEn",
+      // The server every map asks for its tiles learns which places the
+      // instance's people look at (ADR 0068).
+      "mapTileUrl",
+      "mapTileCredit",
     ]) {
       expect(known).toContain(key);
       expect(API_SETTING_KEYS as readonly string[]).not.toContain(key);

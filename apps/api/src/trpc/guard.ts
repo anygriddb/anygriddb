@@ -10,7 +10,12 @@ import {
   tokenMay,
 } from "@anygriddb/core";
 import { demand, demandAll, holds } from "../access/declaration.js";
-import { assertEnrolled, loadBindings, scopeBindings } from "../auth/access.js";
+import {
+  assertEnrolled,
+  loadBindings,
+  readingBindings,
+  scopeBindings,
+} from "../auth/access.js";
 import { type SessionUser, withActingRights } from "../auth/session.js";
 import { readGateSettings } from "../settings.js";
 import type { TableRow } from "../data/engine.js";
@@ -113,14 +118,22 @@ export function assertTokenMayExport(ctx: Context, role: Grant | null): void {
   if (ctx.tokenScope) demand(role, "data.export");
 }
 
-/** Reads a table's rows: `rows.read`, and an export for a token. */
+/**
+ * Reads what a table's rows hold: `rows.read` or what the read asks
+ * instead, and an export for a token, which reads through the roles that
+ * give it.
+ */
 export async function guardTableRows(
   ctx: Context,
   tableId: string,
+  permission: Permission = "rows.read",
 ): Promise<TableAccess> {
-  const access = await guardTable(ctx, tableId, "rows.read");
+  const access = await guardTable(ctx, tableId, permission);
   assertTokenMayExport(ctx, access.role);
-  return access;
+  return {
+    ...access,
+    bindings: readingBindings(ctx.tokenScope, access.bindings),
+  };
 }
 
 /** Authorizes `permission` on a table, with the base role as fallback. */

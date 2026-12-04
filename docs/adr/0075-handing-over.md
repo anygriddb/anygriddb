@@ -1,6 +1,6 @@
 # 0075 — Handing a leaving person's work to someone who stays
 
-- Status: Accepted
+- Status: Accepted; amended by 0177
 - Date: 2026-11-14
 
 ## Context
