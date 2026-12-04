@@ -270,6 +270,16 @@ describe("made roles", () => {
     ).toBe(true);
     expect(mayGive("editor", "viewer")).toBe(false);
     expect(mayGive(null, "viewer")).toBe(false);
+    // Holding every permission is not being an owner: the owner's role
+    // is given by an owner alone, whatever else a made role holds.
+    const whole: MadeRole = {
+      id: "made-4",
+      name: "Whole",
+      permissions: [...PERMISSIONS],
+    };
+    expect(mayGive(whole, "owner")).toBe(false);
+    expect(mayGive(whole, "editor")).toBe(true);
+    expect(mayGive(whole, STEWARD)).toBe(true);
     // A viewer reaches by a token: a made role that does not, gives none.
     const keeper: MadeRole = {
       id: "made-3",
@@ -366,6 +376,21 @@ describe("made roles", () => {
       });
     expect(gate(STEWARD)).toBe("enroll");
     expect(gate(REVIEWER)).toBe("ok");
+    // Running the base is enough, without giving access.
+    expect(
+      gate({
+        id: "made-5",
+        name: "Runner",
+        permissions: ["rows.read", "base.manage"],
+      }),
+    ).toBe("enroll");
+    expect(
+      gate({
+        id: "made-6",
+        name: "Clerk",
+        permissions: ["rows.read", "rows.write"],
+      }),
+    ).toBe("ok");
   });
 });
 
@@ -594,6 +619,114 @@ describe("tableRules", () => {
     });
     expect(rules?.rows("rows.write")).toEqual(mine);
     expect(rules?.rows("base.manage")).toEqual({
+      conjunction: "or",
+      conditions: [],
+    });
+  });
+
+  it("takes no attribution of another table or another base", () => {
+    const narrowed: Binding = {
+      role: "viewer",
+      scope: "table",
+      scopeId: "t",
+      rows: mine,
+      fields: { name: "read" },
+    };
+    // Roles without a rule elsewhere, which would reach every row here:
+    // on another table, another base, a base whose id is this table's,
+    // and a table whose id is this base's.
+    const elsewhere: Binding[] = [
+      { role: "editor", scope: "table", scopeId: "other" },
+      { role: "owner", scope: "base", scopeId: "another-base" },
+      { role: "editor", scope: "base", scopeId: "t" },
+      { role: "editor", scope: "table", scopeId: "b" },
+    ];
+    const rules = tableRules([narrowed, ...elsewhere], "t", "b");
+    expect(rules?.rows("rows.read")).toEqual(mine);
+    expect(rules?.rows("rows.write")).toEqual({
+      conjunction: "or",
+      conditions: [],
+    });
+    expect(rules?.access("name")).toBe("read");
+    expect(rules?.access("secret")).toBe("hide");
+    expect(rules?.narrowed).toEqual({ rows: true, fields: true });
+    // A table without a base takes no base's role either.
+    expect(
+      tableRules(
+        [narrowed, { role: "editor", scope: "base", scopeId: "b" }],
+        "t",
+        undefined,
+      )?.rows("rows.read"),
+    ).toEqual(mine);
+    // The same role on this table, or on its base, reaches every row.
+    for (const scope of [
+      { scope: "table", scopeId: "t" },
+      { scope: "base", scopeId: "b" },
+    ] as const) {
+      const widened = tableRules(
+        [narrowed, { role: "editor", ...scope }],
+        "t",
+        "b",
+      );
+      expect(widened?.rows("rows.read"), scope.scope).toBeUndefined();
+      expect(widened?.access("secret"), scope.scope).toBe("write");
+    }
+  });
+
+  it("shows nothing through an attribution that reads no rows", () => {
+    // A role that writes without reading, which no role made through the
+    // catalogue is (`madePermissions`), beside a reader of some rows.
+    const adder: MadeRole = {
+      id: "made-7",
+      name: "Adder",
+      permissions: ["rows.write"],
+    };
+    const bindings: Binding[] = [
+      { role: "viewer", scope: "table", scopeId: "t", rows: mine },
+      { role: adder, scope: "base", scopeId: "b" },
+    ];
+    const rules = tableRules(bindings, "t", "b");
+    expect(rules?.rows("rows.read")).toEqual(mine);
+    // Read where the reader reads, written nowhere: the adder sees no field.
+    expect(rules?.access("name")).toBe("read");
+    expect(rules?.shownOn("name")).toBeUndefined();
+    expect(rules?.writableOn("name")).toEqual({
+      conjunction: "or",
+      conditions: [],
+    });
+    expect(rules?.narrowed).toEqual({ rows: true, fields: false });
+    // Reading too, the same role shows and writes every field.
+    const reading = tableRules(
+      [
+        bindings[0] as Binding,
+        {
+          role: { ...adder, permissions: ["rows.read", "rows.write"] },
+          scope: "base",
+          scopeId: "b",
+        },
+      ],
+      "t",
+      "b",
+    );
+    expect(reading?.access("name")).toBe("write");
+    expect(reading?.writableOn("name")).toBeUndefined();
+  });
+
+  it("lets a field be written wherever each writer writes it, beside a reader", () => {
+    const bindings: Binding[] = [
+      { role: "viewer", scope: "base", scopeId: "b" },
+      {
+        role: "editor",
+        scope: "table",
+        scopeId: "t",
+        rows: mine,
+        fields: { amount: "write", secret: "hide" },
+      },
+    ];
+    const rules = tableRules(bindings, "t", "b");
+    // The viewer writes nothing: it narrows no field the editor writes.
+    expect(rules?.writableOn("amount")).toBeUndefined();
+    expect(rules?.writableOn("secret")).toEqual({
       conjunction: "or",
       conditions: [],
     });

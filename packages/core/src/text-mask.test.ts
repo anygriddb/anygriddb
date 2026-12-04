@@ -35,6 +35,22 @@ describe("a text field's mask", () => {
     }
   });
 
+  it("keeps a mask up to its longest, and refuses one past it", () => {
+    expect(isMask("A".repeat(MAX_MASK_LENGTH))).toBe(true);
+    expect(isMask(`${"#".repeat(MAX_MASK_LENGTH - 1)}-`)).toBe(true);
+    expect(isMask(`${"#".repeat(MAX_MASK_LENGTH)}-`)).toBe(false);
+  });
+
+  it("refuses a control character, and keeps every printable one", () => {
+    for (const mask of ["\u0000", "#\t#", "\u001f#", "#\u007f", "A\rB"]) {
+      expect(isMask(mask), JSON.stringify(mask)).toBe(false);
+    }
+    // The first and the last printable characters of the basic range.
+    expect(isMask("# ~#")).toBe(true);
+    expect(isMask(" ")).toBe(true);
+    expect(isMask("~")).toBe(true);
+  });
+
   it("writes itself as an anchored expression whose literals stay literal", () => {
     expect(maskPattern("AA-##.*")).toBe(
       "^[A-Za-z][A-Za-z]-[0-9][0-9]\\.[0-9A-Za-z]$",

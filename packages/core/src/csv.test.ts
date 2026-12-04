@@ -178,3 +178,70 @@ describe("detectDelimiter", () => {
     expect(detectDelimiter("alone\n")).toBe(",");
   });
 });
+
+describe("what an export writes of a quote", () => {
+  it("doubles it inside a quoted cell, and reads back the same text", () => {
+    const text = 'say "hi", then "bye"';
+    const written = toCsvRows(["note"], [{ note: text }]);
+    expect(written).toBe('"say ""hi"", then ""bye"""');
+    expect(parseCsv(`note\n${written}`)).toEqual([["note"], [text]]);
+    // A quote alone is enough to quote the cell.
+    expect(toCsvRows(["note"], [{ note: 'a"b' }])).toBe('"a""b"');
+  });
+});
+
+describe("the ceilings of a delimited text", () => {
+  const lines = (count: number, line = "x") =>
+    Array.from({ length: count }, () => line).join("\n");
+
+  it("reads a text up to its size, records, and columns, and none past them", () => {
+    // One cell of a megabyte, under a header.
+    const sized = (length: number) => `h\n${"x".repeat(length - 2)}`;
+    expect(parseDelimited(sized(1_000_000))).toHaveLength(2);
+    expect(() => parseDelimited(sized(1_000_001))).toThrow(/Invalid csv/);
+    expect(parseDelimited(lines(1001))).toHaveLength(1001);
+    expect(() => parseDelimited(lines(1002))).toThrow(/Invalid csv/);
+    const wide = (count: number) =>
+      lines(2, new Array<string>(count).fill("c").join(","));
+    expect(parseDelimited(wide(40))[0]).toHaveLength(40);
+    expect(() => parseDelimited(wide(41))).toThrow(/Invalid csv/);
+    expect(() => parseDelimited("")).toThrow(/Invalid csv/);
+  });
+
+  it("holds the ceilings a caller sets instead", () => {
+    const text = "a,b\n1,2\n3,4";
+    expect(
+      parseDelimited(text, {
+        maxBytes: text.length,
+        maxRows: 3,
+        maxColumns: 2,
+      }),
+    ).toHaveLength(3);
+    for (const options of [
+      { maxBytes: text.length - 1 },
+      { maxRows: 2 },
+      { maxColumns: 1 },
+      { minRows: 4 },
+    ]) {
+      expect(
+        () => parseDelimited(text, options),
+        JSON.stringify(options),
+      ).toThrow(/Invalid csv/);
+    }
+    expect(parseDelimited("a", { minRows: 1 })).toEqual([["a"]]);
+  });
+
+  it("writes up to 500 fields and 100,000 rows, and refuses more", () => {
+    const fields = (count: number) =>
+      Array.from({ length: count }, (_, index) => `f${String(index)}`);
+    expect(toCsvRows(fields(500), [{ f499: "last" }])).toBe(
+      `${",".repeat(499)}last`,
+    );
+    expect(() => toCsvRows(fields(501), [])).toThrow(/Invalid csv/);
+    const rows = (count: number) =>
+      new Array<Record<string, unknown>>(count).fill({ n: 1 });
+    expect(toCsvRows(["n"], rows(100_000))).toHaveLength(2 * 100_000 - 1);
+    expect(() => toCsvRows(["n"], rows(100_001))).toThrow(/Invalid csv/);
+    expect(() => toCsv(["n"], rows(100_001))).toThrow(/Invalid csv/);
+  });
+});
