@@ -178,13 +178,15 @@ async function alertFacts(deps: AlertProbes, now: Date): Promise<AlertFacts> {
     ),
   );
   // A source is out of reach when the last check of one of its watched
-  // tables could not connect; a check that reads it again clears this.
+  // tables could not connect, or got no answer in time: a server that hangs,
+  // or a network that drops what is sent to it, is as far away as one that
+  // refuses. A check that reads it again clears this.
   const unreachableSources = await deps.db
     .selectFrom("externalWatches as w")
     .innerJoin("dataTables as t", "t.id", "w.tableId")
     .innerJoin("sources as s", "s.id", "t.sourceId")
     .select(["s.id", "s.name"])
-    .where("w.errorCode", "=", "source_unreachable")
+    .where("w.errorCode", "in", ["source_unreachable", "source_timeout"])
     .where(liveTable("t"))
     .distinct()
     .orderBy("s.name", "asc")
