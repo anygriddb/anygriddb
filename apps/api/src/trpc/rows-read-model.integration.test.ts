@@ -1659,7 +1659,20 @@ describe("reads, against a model of what they mean", () => {
             await owner.call().rows.deleteMany({ tableId, rowIds: ids });
           },
         ),
-        RUN,
+        {
+          ...RUN,
+          // A quotient whose 21st decimal is a 4 that the engine's own
+          // scale, rounded first, would turn into a 5.
+          examples: [
+            [
+              [
+                { a: "1", b: "20002" },
+                { a: "-1", b: "20002" },
+                { a: "1", b: "-20002" },
+              ],
+            ],
+          ],
+        },
       );
     },
     TIMEOUT,

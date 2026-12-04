@@ -753,9 +753,12 @@ export const POSTGRES: SqlDialect = {
   variancePop: (sql) => `var_pop(${sql})`,
   numberLiteral: (placeholder) => `${placeholder}::numeric`,
   computedText: (sql) => `trim_scale(${sql})::text`,
-  // A dividend of scale 20 makes PostgreSQL compute 20 decimals at least.
+  // Rounded once: `/` would round the quotient at a scale of its own
+  // first, and a 21st decimal of 4 could become a 5. `div` truncates
+  // exactly, and 21 decimals truncated round to 20 as the whole quotient
+  // does.
   divide: (a, b) =>
-    `round((${a} + 0.00000000000000000000) / nullif(${b}, 0), 20)`,
+    `round(div((${a}) * 1000000000000000000000, nullif(${b}, 0)) * 0.000000000000000000001, 20)`,
   textToNumber: (sql) =>
     `(case when ${sql} ~ ${NUMERIC_TEXT} then trim(${sql})::numeric end)`,
   textToInstant: postgresIsoInstant,

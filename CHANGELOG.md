@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A division in a formula, and a mean a rollup or a formula computes,
+  is rounded once to 20 decimals, half away from zero, on a table
+  AnyGridDB stores and on a PostgreSQL source. It was rounded first at a
+  scale of PostgreSQL's own, which could turn a 21st decimal of 4 into a
+  5: `1 / 20002` read `0.00004999500049995001` instead of
+  `0.00004999500049995`. MySQL, MariaDB and Oracle already rounded once,
+  and SQL Server wherever its field does not say it may round.
+
 ## 0.21.4 - 2026-12-05
 
 **Nothing to do before or after upgrading.** A script that read a

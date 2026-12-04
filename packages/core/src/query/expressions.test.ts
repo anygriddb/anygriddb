@@ -98,7 +98,7 @@ describe("compileFormula", () => {
   it("types and guards arithmetic, text, logic, and dates", () => {
     // Division rounds to 20 decimals on every engine (ADR 0005).
     expect(compile("{Price} / {Qty}").typed).toEqual({
-      sql: `round((r."price" + 0.00000000000000000000) / nullif(r."qty", 0), 20)`,
+      sql: `round(div((r."price") * 1000000000000000000000, nullif(r."qty", 0)) * 0.000000000000000000001, 20)`,
       kind: "number",
     });
     expect(compile('{Title} & " - " & {Status}').typed.kind).toBe("text");
@@ -187,7 +187,7 @@ describe("compileFormula", () => {
       `(${within(`(r."price" * r."qty")`)} * r."price")`,
     );
     expect(compile("({Price} + 1) / {Qty}").typed.sql).toContain(
-      `round((${within(`(r."price" + $1::numeric)`)} + 0.0`,
+      `round(div((${within(`(r."price" + $1::numeric)`)}) * 1000000000000000000000,`,
     );
     // The divisor is left alone: only a dividend makes a quotient large.
     expect(compile("{Price} / ({Qty} + 1)").typed.sql).not.toContain("1e65000");
