@@ -146,6 +146,16 @@ describe("BatchChain", () => {
     });
   });
 
+  it("gives the lowest number read and the highest, none before any", () => {
+    const batches = chain(1, 1, 1).map(({ batch }) => batch);
+    const chained = new BatchChain();
+    expect(chained.ends()).toBeNull();
+    for (const batch of [...batches].reverse().slice(0, 2)) {
+      chained.take(batch, new Findings());
+    }
+    expect(chained.ends()).toEqual({ first: 2, last: 3 });
+  });
+
   it("checks a batch read twice once", () => {
     const [one, two] = chain(1, 1).map(({ batch }) => batch);
     if (!one || !two) throw new Error("two batches");
@@ -434,6 +444,9 @@ describe("describeTrailReport", () => {
       erased: 0,
       findings: [{ kind: "event_altered", batch: 2, id: ALICE }],
       more: 0,
+      first: 1,
+      last: 2,
+      sent: 2,
       unreadable: 4,
     });
     expect(text.split("\n")).toEqual([
@@ -453,8 +466,71 @@ describe("describeTrailReport", () => {
         erased: 0,
         findings: [],
         more: 0,
+        first: 1,
+        last: 1,
+        sent: 1,
         unreadable: 0,
       }),
     ).toContain("nothing was rewritten");
+  });
+
+  const whole = {
+    batches: 2,
+    events: 2,
+    matched: 2,
+    purged: 0,
+    erased: 0,
+    findings: [],
+    more: 0,
+    first: 1,
+    last: 2,
+    sent: 2,
+    unreadable: 0,
+  };
+
+  it("names the batches sent that the file does not hold, before and after it", () => {
+    expect(
+      describeTrailReport({ ...whole, first: 2, last: 3, sent: 6 }).split("\n"),
+    ).toEqual([
+      "2 batches, 2 events: 2 as sent, 0 purged, 0 of an erased account",
+      "batch 1 is not in the file: what it carried was not checked",
+      "batches 4 to 6 are not in the file: what they carried was not checked",
+      "nothing was rewritten",
+    ]);
+    expect(
+      describeTrailReport({
+        ...whole,
+        batches: 0,
+        events: 0,
+        matched: 0,
+        first: null,
+        last: null,
+      }),
+    ).toContain(
+      "batches 1 to 2 are not in the file: what they carried was not checked",
+    );
+  });
+
+  it("says nothing of batches missing when the file holds every one sent", () => {
+    expect(describeTrailReport(whole)).not.toContain("not in the file");
+    expect(
+      describeTrailReport({
+        ...whole,
+        batches: 0,
+        events: 0,
+        matched: 0,
+        first: null,
+        last: null,
+        sent: 0,
+      }),
+    ).not.toContain("not in the file");
+  });
+
+  it("says a file that goes past the last batch the database sent", () => {
+    expect(
+      describeTrailReport({ ...whole, first: 1, last: 5, sent: 3 }),
+    ).toContain(
+      "the file holds batches past the last this database sent (3): the database is older than the file",
+    );
   });
 });

@@ -187,6 +187,18 @@ describe("the change trail's copy at the collectors", () => {
     expect(report.matched + report.erased).toBe(sentIds().length);
   });
 
+  it("says which of the batches sent a file holds, and checks those", async () => {
+    expect(sent.length).toBeGreaterThanOrEqual(3);
+    const report = await verifyTrail(db, ring, file(sent.slice(1, -1)));
+    expect(report).toMatchObject({
+      first: sent[1]?.batch,
+      last: sent.at(-2)?.batch,
+      sent: sent.at(-1)?.batch,
+      findings: [],
+    });
+    expect((await verifyTrail(db, ring, file())).last).toBe(sent.at(-1)?.batch);
+  });
+
   it("names what the owner of the trail rewrote, and the batches lost", async () => {
     const full = sent.find((batch) => batch.events.length === BATCH_EVENTS);
     const [altered, deleted, reassigned] = full?.events ?? [];

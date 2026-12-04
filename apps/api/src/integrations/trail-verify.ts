@@ -58,6 +58,11 @@ export type VerifyReport = {
   findings: Finding[];
   /** Findings past the first thousand, counted and not listed. */
   more: number;
+  /** The lowest batch the file holds, and the highest: null when none. */
+  first: number | null;
+  last: number | null;
+  /** The last batch this database sent, 0 before the first. */
+  sent: number;
 };
 
 const LISTED = 1_000;
@@ -187,6 +192,18 @@ export class BatchChain {
 
   get size(): number {
     return this.links.size;
+  }
+
+  /** The lowest number read and the highest, or null before any. */
+  ends(): { first: number; last: number } | null {
+    if (this.links.size === 0) return null;
+    let first = Infinity;
+    let last = -Infinity;
+    for (const batch of this.links.keys()) {
+      first = Math.min(first, batch);
+      last = Math.max(last, batch);
+    }
+    return { first, last };
   }
 
   /**
@@ -561,6 +578,9 @@ export async function verifyTrail(
     erased: 0,
     findings: [],
     more: 0,
+    first: null,
+    last: null,
+    sent: 0,
   };
   // What the chain says is listed before what the events say.
   const ofChain = new Findings();
@@ -591,6 +611,10 @@ export async function verifyTrail(
   await checkEvents(db, ring, purgedBefore, pending, report, ofEvents);
   chain.finish(ofChain);
   report.batches = chain.size;
+  const ends = chain.ends();
+  report.first = ends?.first ?? null;
+  report.last = ends?.last ?? null;
+  report.sent = await lastSent(db);
   ordered.sort();
   early.sort();
   await notSent(db, ordered, ofEvents);
@@ -603,6 +627,16 @@ export async function verifyTrail(
     ofEvents.more -
     report.findings.length;
   return { ...report, unreadable };
+}
+
+/** The last batch this database sent to the collectors, 0 before the first. */
+async function lastSent(db: Database): Promise<number> {
+  const state = await db
+    .selectFrom("trailShipping")
+    .select("batch")
+    .where("id", "=", true)
+    .executeTakeFirst();
+  return state ? Number(state.batch) : 0;
 }
 
 /**
@@ -689,6 +723,31 @@ const SAID: Record<FindingKind, string> = {
   event_not_sent: "event never sent",
 };
 
+/**
+ * The batches this database sent that the file does not hold, before its
+ * first or after its last: what they carried was not checked. A file of
+ * one month is that month's check, and says so.
+ */
+function uncovered(report: VerifyReport): string[] {
+  const absent = (from: number, to: number) =>
+    from === to
+      ? `batch ${String(from)} is not in the file: what it carried was not checked`
+      : `batches ${String(from)} to ${String(to)} are not in the file: what they carried was not checked`;
+  if (report.first === null || report.last === null) {
+    return report.sent > 0 ? [absent(1, report.sent)] : [];
+  }
+  const lines: string[] = [];
+  if (report.first > 1) lines.push(absent(1, report.first - 1));
+  if (report.last < report.sent) {
+    lines.push(absent(report.last + 1, report.sent));
+  } else if (report.last > report.sent) {
+    lines.push(
+      `the file holds batches past the last this database sent (${String(report.sent)}): the database is older than the file`,
+    );
+  }
+  return lines;
+}
+
 /** The report as the command prints it. */
 export function describeTrailReport(
   report: VerifyReport & { unreadable: number },
@@ -701,6 +760,7 @@ export function describeTrailReport(
       `${String(report.unreadable)} lines of the file were not batches`,
     );
   }
+  lines.push(...uncovered(report));
   for (const finding of report.findings) {
     const where = [
       finding.batch === undefined ? "" : `batch ${String(finding.batch)}`,
