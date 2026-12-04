@@ -8,8 +8,22 @@ first.
 
 ## Unreleased
 
+## 0.21.4 - 2026-12-05
+
+**Nothing to do before or after upgrading.** A script that read a
+write's `500 internal_error` while PostgreSQL stopped or filled up reads
+`503 database_unreachable` or `507 database_full` now (Fixed, below).
+
 ### Security
 
+- **On SQL Server, a text compared by a part of it takes `[` as itself**
+  (GHSA-58h5-fj6q-r5v3): a condition that contains, starts with or ends
+  with a text, and a search, on a client table read from SQL Server.
+  Its LIKE read `[` as the start of a set of characters, and only `%`,
+  `_` and `\` were escaped: a row rule "starts with `[PUB]`" matched
+  every label starting with P, U or B, and a member under it saw rows,
+  or values of a field shown on some rows only, that the rule was
+  written to keep from them. The other engines read `[` as itself.
 - The image no longer carries glob 7.2.3, which the spreadsheet writer's
   zip library pulled in (GHSA-c6wh-w8c3-cv3g): it takes glob 14.0.6, as
   the rest of the image already did. AnyGridDB never reached the path
