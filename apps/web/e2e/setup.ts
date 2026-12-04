@@ -171,12 +171,16 @@ export async function signUp(
         () => null,
       ),
   ]);
-  if (outcome === "session") return;
   if (outcome === null) throw new Error(`sign-up of ${input.email} stalled`);
-  await page.goto(await mailedLink(input.email, "signup"));
-  await page.getByLabel("Password").fill(input.password);
-  await page.getByRole("button", { name: "Create my account" }).click();
-  await page.waitForURL(/\/welcome/);
+  if (outcome === "mailed") {
+    await page.goto(await mailedLink(input.email, "signup"));
+    await page.getByLabel("Password").fill(input.password);
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await page.waitForURL(/\/welcome/);
+  }
+  // The address reads /welcome before the app has drawn the page: Firefox
+  // and WebKit drop a navigation started in between for the app's own.
+  await page.getByRole("list", { name: "Steps" }).waitFor();
 }
 
 /** Signs in with a password, from the sign-in page. */
@@ -220,11 +224,13 @@ export function nextTotp(secret: string): string {
 /**
  * A new account with a second factor, a base, and a table, open on its
  * grid. Each journey gets its own account, so journeys run side by side.
+ * The base is "Lab" unless `base` names it: a journey that looks for its
+ * own among every base of the instance gives it a name of its own.
  */
 export async function signUpWithTable(
   page: Page,
   name: string,
-  options: { gridTips?: boolean } = {},
+  options: { gridTips?: boolean; base?: string } = {},
 ): Promise<{ email: string }> {
   const stamp = uniqueStamp();
   const email = `e2e-${stamp}@example.com`;
@@ -239,7 +245,7 @@ export async function signUpWithTable(
   // A modal leaves the page behind it inert: actions are looked up in it.
   const dialog = page.getByRole("dialog");
   await page.getByRole("button", { name: "New base" }).first().click();
-  await dialog.getByLabel("Base name").fill("Lab");
+  await dialog.getByLabel("Base name").fill(options.base ?? "Lab");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Bases" })

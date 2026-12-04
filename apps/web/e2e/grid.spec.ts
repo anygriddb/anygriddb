@@ -1432,7 +1432,8 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
   test.use({
     extraHTTPHeaders: { "x-forwarded-for": "198.51.100.99" },
     // Playwright grants these in Chromium alone: another browser refuses
-    // to open a page asked for them, and is asked for none.
+    // to open a page asked for them, and is asked for none. The journeys
+    // that read or write the clipboard from the page run in Chromium.
     permissions: async ({ browserName }, use) => {
       await use(
         browserName === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
@@ -1440,7 +1441,11 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     },
   });
 
-  test("comes back exact, or is refused and counted", async ({ page }) => {
+  test("comes back exact, or is refused and counted", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "the clipboard is Chromium's alone");
     await signUpWithTable(page, "Exact Copier");
     const tableId = tableOf(page);
     for (const [name, fieldType, config] of [
@@ -1569,7 +1574,9 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
 
   test("reads what is pasted in the reader's language, or refuses it", async ({
     page,
+    browserName,
   }) => {
+    test.skip(browserName !== "chromium", "the clipboard is Chromium's alone");
     await signUpWithTable(page, "Lena Language");
     const tableId = tableOf(page);
     for (const [name, fieldType] of [

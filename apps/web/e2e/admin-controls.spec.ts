@@ -45,7 +45,12 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
   const control = new pg.Client({ connectionString: controlUrl });
   await control.connect();
   try {
-    const { email } = await signUpWithTable(page, "Admin Controls");
+    // Every journey's base is a "Lab", those of earlier runs included:
+    // this one's has a name of its own, to be found among them.
+    const ownBaseName = `Lab ${uniqueStamp()}`;
+    const { email } = await signUpWithTable(page, "Admin Controls", {
+      base: ownBaseName,
+    });
     await control.query(MAKE_ADMINISTRATOR, [email]);
 
     // Someone else signs up in their own browser.
@@ -113,8 +118,8 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // Every base, and one base's own page: the administrator's, since
     // another journey's base must not leave under its feet.
     await openAdmin(page, "Bases");
-    await page.getByLabel("Search bases").fill("Lab");
-    const ownRow = page.getByRole("row", { name: /Admin Controls/ });
+    await page.getByLabel("Search bases").fill(ownBaseName);
+    const ownRow = page.getByRole("row", { name: new RegExp(ownBaseName) });
     const ownBase = ownRow.getByRole("link").first();
     await expect(ownBase).toBeVisible();
     // The list says when each base was last used: this one when its
@@ -1831,6 +1836,15 @@ test("an administrator allows scripts, and an automation runs one", async ({
     await expect(
       page.getByRole("gridcell", { name: "from a script" }),
     ).toBeVisible();
+
+    // Scripts go off again, as the journey found them: played again, it
+    // starts from an instance that refuses them.
+    await page.goto("/admin");
+    await openAdmin(page, "Security");
+    await page
+      .getByLabel("Scripts in automations")
+      .selectOption({ label: "Off" });
+    await expect(page.getByText("Settings saved")).toBeVisible();
     expect(blocked).toEqual([]);
   } finally {
     await control.end();
