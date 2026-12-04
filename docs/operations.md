@@ -94,7 +94,8 @@ gh attestation verify "oci://$ANYGRIDDB_IMAGE@$ANYGRIDDB_DIGEST" \
 SPDX SBOMs ship per arch on the release
 (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`).
 
-Managed PostgreSQL (`compose.managed.yml`): build from a checkout.
+A PostgreSQL of your own takes `compose.managed.yml` and
+`compose.managed.release.yml` instead: [below](#a-postgresql-of-your-own).
 
 From a checkout instead:
 
@@ -420,6 +421,10 @@ docker compose -f compose.yml -f compose.release.yml \
   --env-file .env --env-file image-pin.env up -d
 ```
 
+A PostgreSQL of your own: `compose.managed.yml` and
+`compose.managed.release.yml` in their place, after the owner's `prepare`
+when the application has a role of its own.
+
 Checkout: `git checkout v$version` → `scripts/build-image.sh` → `compose up -d`.
 
 Read notes before major (or minor before 1.0). Migrations run in one-shot
@@ -579,12 +584,22 @@ DATABASE_URL=postgres://anygriddb@pg.example.net:5432/anygriddb?sslmode=verify-f
 DATABASE_PASSWORD='…'
 ```
 
-Then, from the checkout:
+Then, with the published image, in the folder of `.env` (the files of
+the release as in [Install](#install), these two instead of `compose.yml`
+and `compose.release.yml`):
 
 ```sh
-mkdir -p docker/managed-ca && cp provider-ca.pem docker/managed-ca/ca.pem
-cd docker && docker compose -f compose.managed.yml up -d --build
+curl -fsSLO "$files/compose.managed.yml"
+curl -fsSLO "$files/compose.managed.release.yml"
+mkdir -p managed-ca && cp provider-ca.pem managed-ca/ca.pem
+docker compose -f compose.managed.yml -f compose.managed.release.yml \
+  --env-file .env --env-file image-pin.env up -d
 ```
+
+From a checkout instead: `docker/managed-ca/ca.pem`, then
+`docker compose -f compose.managed.yml up -d --build` in `docker/`. The
+commands below are written as from a checkout; with the published image,
+pass the release files and pin as above.
 
 - PostgreSQL ≥ 16 (17/18 recommended); no extension.
 - The server's own address, or a pooler's in session mode. A pooler that
