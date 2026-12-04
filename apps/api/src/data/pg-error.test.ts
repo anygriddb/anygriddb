@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import { describe, expect, it, vi } from "vitest";
 import { loggedError } from "../logged-error.js";
 import {
-  databaseUnreachable,
+  databaseFailure,
   rethrowAuditError,
   uniqueViolation,
   violatedUnique,
@@ -89,18 +89,38 @@ describe("PostgreSQL errors", () => {
 describe("a database that gives no connection", () => {
   it("is told apart from a statement that failed, through what wraps it", () => {
     const refused = new DatabaseUnreachable(new Error("connect ECONNREFUSED"));
-    expect(databaseUnreachable(refused)?.code).toBe("database_unreachable");
+    expect(databaseFailure(refused)?.code).toBe("database_unreachable");
     expect(
-      databaseUnreachable(new Error("transaction failed", { cause: refused }))
+      databaseFailure(new Error("transaction failed", { cause: refused }))
         ?.code,
     ).toBe("database_unreachable");
-    expect(databaseUnreachable(unique())).toBeNull();
+    expect(databaseFailure(unique())).toBeNull();
     expect(
-      databaseUnreachable(
+      databaseFailure(
         Object.assign(new Error("terminating connection"), { code: "57P01" }),
       ),
     ).toBeNull();
-    expect(databaseUnreachable(new Error("boom"))).toBeNull();
+    expect(databaseFailure(new Error("boom"))).toBeNull();
+  });
+
+  it("says a database with no room left on its disk, through what wraps it", () => {
+    const full = Object.assign(
+      new Error('could not extend file "base/16384/16397"'),
+      { code: "53100" },
+    );
+    const failure = databaseFailure(
+      new Error("transaction failed", { cause: full }),
+    );
+    expect(failure?.code).toBe("database_full");
+    expect(failure?.status).toBe(507);
+    // What PostgreSQL said stays in the log, as the cause.
+    expect(failure?.cause).toBe(full);
+    // Out of memory or of connections is another matter.
+    expect(
+      databaseFailure(
+        Object.assign(new Error("out of memory"), { code: "53200" }),
+      ),
+    ).toBeNull();
   });
 
   it("is what a query meets when nothing listens, and is counted once", async () => {

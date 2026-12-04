@@ -6,8 +6,12 @@ export type SentFile = { key: string; filename: string; size: number };
 /** Why the server refused a file, from its answer. */
 type FileRefusal = "too_large" | "full" | "busy" | "too_many" | "refused";
 
-/** A quota of storage the file would pass (ADR 0136). */
-const FULL = new Set(["base_storage_full", "account_storage_full"]);
+/** A quota of storage the file would pass (ADR 0136), or a volume with no room left. */
+const FULL = new Set([
+  "base_storage_full",
+  "account_storage_full",
+  "instance_storage_full",
+]);
 
 export class FileRefused extends Error {
   constructor(

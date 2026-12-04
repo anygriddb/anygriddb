@@ -47,6 +47,10 @@ export const ERRORS = {
   instance_maintenance: [503, "Instance under maintenance"],
   /** AnyGridDB's own database gave no connection: nothing was done. */
   database_unreachable: [503, "Database unreachable"],
+  /** AnyGridDB's own database has no room left on its disk: nothing was saved. */
+  database_full: [507, "Database full"],
+  /** The volume that holds the instance's files has no room left: nothing was saved. */
+  instance_storage_full: [507, "File storage full"],
   uploads_busy: [503, "Too many uploads at once"],
   reads_busy: [503, "Too many large reads at once"],
   /** The client went away during its read: nobody waits for an answer. */

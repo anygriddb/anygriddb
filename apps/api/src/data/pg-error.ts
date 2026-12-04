@@ -52,15 +52,21 @@ export function violatedUnique(error: unknown): string | undefined {
 }
 
 /**
- * A request that got no connection to AnyGridDB's database, as a public
- * error. What the driver said rides along as its cause, for the log only.
+ * What AnyGridDB's own database did to a request, when a person can be
+ * told: it gave no connection (`database_unreachable`), or had no room
+ * left on its disk to write (`database_full`, SQLSTATE 53100). Either way
+ * nothing was done. What the driver said rides along as its cause, for
+ * the log only.
  */
-export function databaseUnreachable(error: unknown): AppError | null {
+export function databaseFailure(error: unknown): AppError | null {
   const seen = new Set<unknown>();
   let current: unknown = error;
   while (current && typeof current === "object" && !seen.has(current)) {
     if (current instanceof DatabaseUnreachable) {
       return new AppError("database_unreachable", { cause: current });
+    }
+    if ("code" in current && current.code === "53100") {
+      return new AppError("database_full", { cause: current });
     }
     seen.add(current);
     current = "cause" in current ? current.cause : undefined;

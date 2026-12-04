@@ -16,6 +16,14 @@ first.
   REST API, a tool's error on MCP. It has done nothing, and a page says
   to try again in a moment. It answered `internal_error`, as a fault
   would. `anygriddb_database_unreachable_total` counts such queries.
+- A full disk says so. A file the files' volume has no room for (an
+  upload, an export, a snapshot) answers `instance_storage_full`, a 507,
+  and the page says the instance has no room left for files; nothing of
+  it stays behind, where its type file did. A write PostgreSQL has no
+  room for answers `database_full`, a 507. Both answered
+  `internal_error`. The operations guide says what happens when either
+  volume fills, and that PostgreSQL takes up again on its own once there
+  is room.
 
 ### Fixed
 

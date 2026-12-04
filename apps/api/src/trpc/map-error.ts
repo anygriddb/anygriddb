@@ -1,6 +1,6 @@
 import { AppError, publicError, type ErrorCode } from "@anygriddb/core";
 import { TRPCError } from "@trpc/server";
-import { databaseUnreachable, uniqueViolation } from "../data/pg-error.js";
+import { databaseFailure, uniqueViolation } from "../data/pg-error.js";
 
 type TRPCCode = ConstructorParameters<typeof TRPCError>[0]["code"];
 
@@ -70,8 +70,8 @@ export function mapProcedureError(error: unknown, log: ProcedureLog): never {
   }
   const duplicate = uniqueViolation(error);
   if (duplicate) throw toTRPCError(duplicate);
-  const unreachable = databaseUnreachable(error);
-  if (unreachable) throw toTRPCError(unreachable);
+  const failure = databaseFailure(error);
+  if (failure) throw toTRPCError(failure);
   log.error({ err: error }, "request failed");
   throw new TRPCError({
     code: "INTERNAL_SERVER_ERROR",

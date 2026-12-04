@@ -19,6 +19,12 @@ describe("refusalOf", () => {
     expect(refusalOf(429)).toBe("too_many");
   });
 
+  it("tells storage that is full, a quota or the volume, by its code", () => {
+    expect(refusalOf(413, "base_storage_full")).toBe("full");
+    expect(refusalOf(507, "instance_storage_full")).toBe("full");
+    expect(refusalOf(507)).toBe("refused");
+  });
+
   it("calls anything else a refusal", () => {
     expect(refusalOf(404)).toBe("refused");
     expect(refusalOf(500)).toBe("refused");
