@@ -7,7 +7,7 @@
 import type { Readable } from "node:stream";
 
 /** Why a call was ended: the store kept it waiting `ms`. */
-export function storeSilent(ms: number): DOMException {
+function storeSilent(ms: number): DOMException {
   return new DOMException(
     `The object store kept a call waiting ${String(ms)} ms`,
     "TimeoutError",

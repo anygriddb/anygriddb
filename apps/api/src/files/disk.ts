@@ -25,7 +25,7 @@ const TYPE_SUFFIX = ".type";
 const TEMP_MARK = ".tmp-";
 
 /** The volume has no room left, or the quota of its owner is spent. */
-export function outOfRoom(error: unknown): boolean {
+function outOfRoom(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
