@@ -701,6 +701,11 @@ Supported shape: **one** API process. Multiple behind a balancer:
   address's with no account (ADR 0158), so a lock holds across processes
   and after a restart. Guesses sent together take turns in each process:
   as many as there are processes may be compared at once.
+- An account's live connections and its queued or running jobs are
+  counted in PostgreSQL, one account at a time, so "Limits and usage"
+  holds for the whole instance: a socket past the limit is refused
+  (1013) on whichever process it reaches, and of two jobs asked at once
+  on two processes the one past the limit is refused.
 - WebSocket presence per process; row fan-out via `LISTEN`/`NOTIFY`.
 - An upgrade stops every process before the first of the new version
   starts: a worker of a version before 0.19 holds no lock, and its jobs
