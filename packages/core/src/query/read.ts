@@ -551,6 +551,16 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
         : [],
     ),
   ];
+  /**
+   * A value read past the field's own read, as the reader may see it: not
+   * at all where the field is hidden from them, and only on the rows that
+   * show it (ADR 0144). The filters, the sorts and the page read it.
+   */
+  const asShown = (column: EngineColumn, sql: string): string | undefined => {
+    if (access?.hidden(table.id, column.name)) return undefined;
+    const shown = ctx.shown?.(table, column, "r");
+    return shown ? `(case when ${shown} then ${sql} end)` : sql;
+  };
   // A date field whose day the dialect reads out of the stored value: its
   // filters compare that value, which the engine finds by its index.
   [...columns.values()].forEach((projected, index) => {
@@ -566,20 +576,24 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
     ) {
       return;
     }
-    items.push([
-      storedDayColumn(index),
+    const stored = asShown(
+      projected.column,
       storedColumnSql(table, "r", physical.name),
-    ]);
+    );
+    if (stored === undefined) return;
+    items.push([storedDayColumn(index), stored]);
     projected.stored = `q.${storedDayColumn(index)}`;
   });
   [...columns.values()].forEach((projected, index) => {
     const physical = projected.column.physical;
     if (!projected.errorSql || !physical) return;
     projected.unread = `q.${errorColumn(index)}`;
-    const number = d.storedNumber?.(
+    const stored = d.storedNumber?.(
       storedColumnSql(table, "r", physical.name),
       physical,
     );
+    const number =
+      stored === undefined ? undefined : asShown(projected.column, stored);
     if (number) {
       items.push([storedNumberColumn(index), number]);
       projected.storedNumber = `q.${storedNumberColumn(index)}`;

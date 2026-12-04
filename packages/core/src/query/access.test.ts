@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilterGroup } from "../filter";
 import { parseFormula } from "../formula";
-import type { EngineAccess, EngineCatalog } from "./engine";
+import type { EngineAccess, EngineCatalog, EngineTable } from "./engine";
 import {
   CLIENTS_ID,
   ORDERS_ID,
@@ -185,6 +185,155 @@ describe("a field shown on some rows", () => {
       limit: 10,
     });
     expect(sql.text).not.toContain("case when r.");
+  });
+});
+
+describe("a client's value read past its field's read", () => {
+  /** What the derived table reads as its column `ag_<kind><n>`, whole. */
+  const itemOf = (text: string, kind: "n" | "d"): string | undefined => {
+    const alias = new RegExp(` as "ag_${kind}\\d+"`).exec(text);
+    if (!alias) return undefined;
+    const end = alias.index;
+    if (text[end - 1] !== ")") {
+      return text.slice(text.lastIndexOf(" ", end - 1) + 1, end);
+    }
+    let depth = 0;
+    for (let at = end - 1; at >= 0; at -= 1) {
+      if (text[at] === ")") depth += 1;
+      if (text[at] === "(") depth -= 1;
+      if (depth === 0) return text.slice(at, end);
+    }
+    return undefined;
+  };
+  /** Read only on the rows a rule keeps: `(case when <rule> then … end)`. */
+  const onRuleRows =
+    /^\(case when (?:cast\()?r\."ID"(?: as \w+\(1000\)\))? in \(select q\."id" from /;
+  /**
+   * A client's table on `dialect` whose field `value` is stored as
+   * `type`: the engine reads a float as stored for its filters, sorts and
+   * exact digits, and an Oracle DATE's day out of its stored value.
+   */
+  const client = (
+    dialect: "sqlserver" | "oracle",
+    type: string,
+    access: Partial<EngineAccess>,
+  ): EngineCatalog => {
+    const table: EngineTable = {
+      id: "c",
+      storage: "external",
+      physicalName: "x_c",
+      external: {
+        sourceId: "s",
+        dialect,
+        schema: dialect === "sqlserver" ? "dbo" : "SALES",
+        name: "PAY",
+        key: ["ID"],
+      },
+      columns: [
+        {
+          id: "c1",
+          name: "holder",
+          label: "Holder",
+          fieldType: "text",
+          config: {},
+          physical: {
+            name: "HOLDER",
+            type: dialect === "oracle" ? "varchar2(20)" : "nvarchar(20)",
+            zone: "UTC",
+          },
+        },
+        {
+          id: "c2",
+          name: "value",
+          label: "Value",
+          fieldType: type === "date" ? "date" : "number",
+          config: {},
+          physical: { name: "VALUE", type, zone: "UTC" },
+        },
+      ],
+    };
+    return {
+      table,
+      tables: new Map([["c", table]]),
+      readable: () => true,
+      access: {
+        hidden: () => false,
+        readOnly: () => false,
+        rowFilter: () => undefined,
+        ...access,
+      },
+    };
+  };
+  const mine = rule("holder", "is", "me");
+  const onMine: Partial<EngineAccess> = {
+    shownOn: (_table, column) => (column === "value" ? mine : undefined),
+  };
+  const hidden: Partial<EngineAccess> = {
+    hidden: (_table, column) => column === "value",
+  };
+  const asked = (filter: FilterGroup) =>
+    ({
+      limit: 10,
+      filter,
+      sort: [{ column: "value", direction: "desc" as const }],
+    }) as const;
+
+  it.each([
+    ["sqlserver", "float"],
+    ["sqlserver", "real"],
+    ["oracle", "binary_double"],
+  ] as const)(
+    "reads a %s %s shown on some rows as stored on those rows only",
+    (dialect, type) => {
+      const sql = buildReadRows(
+        client(dialect, type, onMine),
+        asked(rule("value", "gt", 100)),
+      );
+      // The page's exact digits, the filter and the sort read it there.
+      expect(itemOf(sql.text, "n")).toMatch(onRuleRows);
+      expect(sql.text).toContain("ag_floats");
+      expectBound(sql);
+    },
+  );
+
+  it("reads a float as stored for whoever sees it on every row", () => {
+    const sql = buildReadRows(
+      client("sqlserver", "float", {}),
+      asked(rule("value", "gt", 100)),
+    );
+    expect(itemOf(sql.text, "n")).toBe(`r."VALUE"`);
+  });
+
+  it("reads nothing stored of a float hidden on every row", () => {
+    const sql = buildReadRows(
+      client("sqlserver", "float", hidden),
+      asked(rule("value", "gt", 100)),
+    );
+    expect(sql.text).not.toContain(`r."VALUE"`);
+    expectBound(sql);
+  });
+
+  it("filters an Oracle DATE hidden from the reader on nothing it stores", () => {
+    const sql = buildReadRows(
+      client("oracle", "date", hidden),
+      asked(rule("value", "is", { mode: "exact", date: "2026-01-10" })),
+    );
+    expect(sql.text).not.toContain(`r."VALUE"`);
+    expectBound(sql);
+  });
+
+  it("filters an Oracle DATE shown on some rows on its stored day there only", () => {
+    const sql = buildReadRows(
+      client("oracle", "date", onMine),
+      asked(rule("value", "is", { mode: "exact", date: "2026-01-10" })),
+    );
+    expect(itemOf(sql.text, "d")).toMatch(onRuleRows);
+    const open = buildReadRows(
+      client("oracle", "date", {}),
+      asked(rule("value", "is", { mode: "exact", date: "2026-01-10" })),
+    );
+    expect(itemOf(open.text, "d")).toBe(`r."VALUE"`);
+    expectBound(sql);
   });
 });
 

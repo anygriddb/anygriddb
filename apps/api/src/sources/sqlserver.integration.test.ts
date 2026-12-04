@@ -5,7 +5,7 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import { AppError } from "@anygriddb/core";
+import { AppError, type FilterGroup } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import {
   GenericContainer,
@@ -14,6 +14,7 @@ import {
 } from "testcontainers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
+import { readerEngine } from "../data/acl.js";
 import { loadEngine } from "../data/engine.js";
 import { aggregateRows, readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
@@ -78,6 +79,10 @@ const SETUP = [
   "grant select, update (note) on slots to reader",
   "grant select, update (note) on prices to reader",
   "grant select, update (note) on ratios to reader",
+  // Floats a rule shows on some rows only.
+  "create table pays (id int primary key, holder nvarchar(20), pay float, bonus real)",
+  "insert into pays values (1, N'me', 41000.5, 1.5), (2, N'them', 123456.75, 9.5)",
+  "grant select on pays to reader",
 ].join("\n");
 
 describe("SQL Server sources", () => {
@@ -233,6 +238,7 @@ describe("SQL Server sources", () => {
       "dbo.invoices",
       "dbo.lines",
       "dbo.moments",
+      "dbo.pays",
       "dbo.prices",
       "dbo.ratios",
       "dbo.slots",
@@ -360,6 +366,82 @@ describe("SQL Server sources", () => {
       );
       expect(await notes({}), name).toEqual(["first", "changed", "third"]);
     }
+  });
+
+  it("reads a float shown on some rows empty on the others, in the page and its filters", async () => {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: "Pays sqlserver",
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Pays" });
+    const {
+      tableIds: [tableId = ""],
+    } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: [{ schema: "dbo", name: "pays" }],
+    });
+    const ruled = (
+      await db
+        .insertInto("users")
+        .values({ email: "pays@example.com", displayName: "Pays" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await setTableRole(
+      db,
+      admin,
+      { id: tableId, baseId: base.id },
+      { userId: ruled },
+      "reader",
+    );
+    const mine = {
+      conjunction: "and" as const,
+      conditions: [{ column: "holder", op: "is" as const, value: "me" }],
+    };
+    await narrowOn(db, admin, {
+      tableId,
+      userId: ruled,
+      rowFilter: null,
+      columns: [
+        { column: "holder", access: "read" },
+        { column: "pay", access: "read", rows: mine },
+        { column: "bonus", access: "read", rows: mine },
+      ],
+    });
+    const { engine } = await readerEngine(db, tableId, {
+      userId: ruled,
+      bindings: await loadBindings(db, ruled),
+    });
+    const read = (filter?: FilterGroup) =>
+      readPage(
+        db,
+        engine,
+        {
+          limit: 10,
+          timeZone: "UTC",
+          sort: [{ column: "pay", direction: "desc" }],
+          ...(filter ? { filter } : {}),
+        },
+        { total: false },
+      );
+    const page = await read();
+    expect(
+      Object.fromEntries(
+        page.rows.map((row) => [row.holder, [row.pay, row.bonus]]),
+      ),
+    ).toEqual({ me: ["41000.5", "1.5"], them: [null, null] });
+    // Their pay does not answer a filter either.
+    const above = await read({
+      conjunction: "and",
+      conditions: [{ column: "pay", op: "gt", value: 100000 }],
+    });
+    expect(above.rows).toEqual([]);
   });
 
   it("writes, for a person under a row rule, only a row inside it", async () => {
