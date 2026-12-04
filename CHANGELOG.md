@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- The API's documents, the tables' and Administration's, say that any
+  request may be answered 431: Node refuses an address and headers
+  longer than 16 KB together before the request is read, a long filter
+  or list of ids included.
 ### Security
 
 - The image no longer carries glob 7.2.3, which the spreadsheet writer's

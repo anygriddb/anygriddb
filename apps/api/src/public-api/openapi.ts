@@ -29,6 +29,18 @@ function queryParameters(schema: z.ZodType): unknown[] {
   );
 }
 
+/**
+ * What any request may meet before the server reads it: Node answers 431
+ * to an address and headers longer than 16 KB together, a long filter or
+ * list of ids included.
+ */
+export const TOO_LONG = {
+  "431": {
+    description:
+      "The address and headers are longer than the server reads (16 KB together)",
+  },
+};
+
 /** Why a write is made, where a field asks for it. */
 const REASON_HEADER = {
   name: "X-Reason",
@@ -137,6 +149,7 @@ export function buildOpenApi(
     "401": { description: "Missing or invalid token" },
     "404": { description: "Unknown or unreadable base" },
     "429": { description: "Rate limited" },
+    ...TOO_LONG,
   };
   paths["/bases"] = {
     get: {
@@ -173,6 +186,7 @@ export function buildOpenApi(
         },
         "401": refused["401"],
         "429": refused["429"],
+        ...TOO_LONG,
       },
     },
   };
@@ -325,6 +339,7 @@ export function buildOpenApi(
           : "Row locked or signed",
       },
       "429": { description: "Rate limited" },
+      ...TOO_LONG,
     };
     paths[`/tables/${table.id}/records`] = {
       get: {
