@@ -1,4 +1,5 @@
 import { actingUserId } from "./data/acting-context.js";
+import { databaseFailure } from "./data/pg-error.js";
 import { abandonConversion } from "./data/conversion-job.js";
 import { removeBase, removeTable } from "./data/tables.js";
 import { readerRulesPrint } from "./data/acl.js";
@@ -446,9 +447,14 @@ export class JobStoppedAfter extends Error {
   }
 }
 
-/** A failure as its author may read it: a stable code, never internals. */
+/**
+ * A failure as its author may read it: a stable code, never internals.
+ * What AnyGridDB's database did to the run is said as a request says it.
+ */
 export function jobError(error: unknown): PublicError {
-  return publicError(error);
+  return publicError(
+    error instanceof AppError ? error : (databaseFailure(error) ?? error),
+  );
 }
 
 const INTERRUPTED = publicError(new AppError("interrupted"));

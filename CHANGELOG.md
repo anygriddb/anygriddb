@@ -14,6 +14,14 @@ first.
   request may be answered 431: Node refuses an address and headers
   longer than 16 KB together before the request is read, a long filter
   or list of ids included.
+- **A write under way when PostgreSQL stops, restarts or crashes answers
+  `503 database_unreachable`,** as one that finds it down does. It
+  answered `500 internal_error` now and then, which reads as a fault of
+  the application. What it had not committed went with the session. A
+  job that loses its database so says the same, and a read of many rows
+  in turn (an export) that loses it ends at once: it waited forever, and
+  kept a connection of the pool. `anygriddb_database_unreachable_total`
+  counts these connections too.
 
 ## 0.21.3 - 2026-12-04
 

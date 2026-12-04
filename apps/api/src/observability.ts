@@ -104,11 +104,11 @@ export function clientErrorReported(kind: string): void {
 
 const databaseUnreachable = new Counter({
   name: "anygriddb_database_unreachable_total",
-  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left: each answered database_unreachable.",
+  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed): each answered database_unreachable.",
   registers: [registry],
 });
 
-/** One query that got no connection (`DatabaseUnreachable`). */
+/** One query that got no connection, or one connection ended under a statement (`DatabaseUnreachable`). */
 export function databaseUnreachableCounted(): void {
   databaseUnreachable.inc();
 }
