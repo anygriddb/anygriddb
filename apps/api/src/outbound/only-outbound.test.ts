@@ -24,6 +24,21 @@ const CLIENTS = new Set([
   "undici",
 ]);
 
+/**
+ * What a file holds before the walk can find anything in it: a client's
+ * name quoted, or `fetch`. Only such a file is parsed: parsing all of
+ * them took seconds, past the test's time on a loaded machine.
+ */
+const MAY_OPEN = new RegExp(
+  `fetch|["'](?:node:)?(?:${[...CLIENTS].join("|")})["']`,
+);
+
+/**
+ * The walk reads every source file from the disk: quick alone, slower
+ * when other suites hold the machine. Bounded all the same.
+ */
+const WALK_MS = 30_000;
+
 /** What `node:net` lends that opens nothing: addresses and their lists. */
 const NET_NAMES = new Set(["isIP", "isIPv4", "isIPv6", "BlockList"]);
 
@@ -97,30 +112,46 @@ export function opensConnections(file: string, text: string): string[] {
 }
 
 describe("connections out of the instance", () => {
-  it("go through the outbound service, but the ones named with why", () => {
-    const opened: string[] = [];
-    for (const path of sources(ROOT)) {
-      const file = relative(ROOT, path);
-      if (file.startsWith(`outbound${sep}`)) continue;
-      if (EXCEPTIONS[file] !== undefined) continue;
-      if (OUTSIDE.some((folder) => file.startsWith(folder))) continue;
-      for (const what of opensConnections(file, readFileSync(path, "utf8"))) {
-        opened.push(`${file}: ${what}`);
+  it(
+    "go through the outbound service, but the ones named with why",
+    () => {
+      const opened: string[] = [];
+      for (const path of sources(ROOT)) {
+        const file = relative(ROOT, path);
+        if (file.startsWith(`outbound${sep}`)) continue;
+        if (EXCEPTIONS[file] !== undefined) continue;
+        if (OUTSIDE.some((folder) => file.startsWith(folder))) continue;
+        const text = readFileSync(path, "utf8");
+        if (!MAY_OPEN.test(text)) continue;
+        for (const what of opensConnections(file, text)) {
+          opened.push(`${file}: ${what}`);
+        }
       }
-    }
-    expect(opened).toEqual([]);
-  });
+      expect(opened).toEqual([]);
+    },
+    WALK_MS,
+  );
 
   it("finds a client imported, fetch called, and leaves an address check alone", () => {
-    expect(
-      opensConnections(
-        "a.ts",
-        'import https from "node:https";\nawait fetch("https://example.org");',
-      ),
-    ).toEqual(["imports node:https", "calls fetch"]);
+    const fetching =
+      'import https from "node:https";\nawait fetch("https://example.org");';
+    expect(opensConnections("a.ts", fetching)).toEqual([
+      "imports node:https",
+      "calls fetch",
+    ]);
     expect(
       opensConnections("b.ts", 'import { connect } from "node:tls";'),
     ).toEqual(["imports node:tls"]);
+    // What the walk would find is never skipped before it is parsed.
+    for (const text of [
+      fetching,
+      "import { connect } from 'tls';",
+      'import { request } from "undici";',
+      "globalThis.fetch(url);",
+    ]) {
+      expect(MAY_OPEN.test(text), text).toBe(true);
+    }
+    expect(MAY_OPEN.test('import { join } from "node:path";')).toBe(false);
     expect(
       opensConnections(
         "c.ts",

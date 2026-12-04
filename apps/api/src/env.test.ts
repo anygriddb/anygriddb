@@ -12,6 +12,7 @@ import {
   readFileSettings,
   readSyslogCollector,
   secretFromEnv,
+  SettingRefused,
   strictInteger,
 } from "./env.js";
 
@@ -19,6 +20,51 @@ const base = {
   DATABASE_URL: "postgres://anygriddb:secret@localhost:5432/anygriddb",
   AUTH_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
 };
+
+describe("a setting the start cannot run with", () => {
+  /** What `readEnv` threw, or null. */
+  const thrown = (source: NodeJS.ProcessEnv): unknown => {
+    try {
+      readEnv(source);
+      return null;
+    } catch (error) {
+      return error;
+    }
+  };
+
+  it("is refused in a sentence of its own, never a fault with a stack to read", () => {
+    const refusals: NodeJS.ProcessEnv[] = [
+      { ...base, PUBLIC_URL: "http://grid.example.org" },
+      { ...base, PORT: "70000" },
+      { ...base, AUTH_ENCRYPTION_KEY: "c2hvcnQ=" },
+      { ...base, DATABASE_URL: "mysql://grid@db.example.org/grid" },
+      { ...base, TLS_CERT_FILE: "/run/secrets/cert.pem" },
+      { AUTH_ENCRYPTION_KEY: base.AUTH_ENCRYPTION_KEY },
+    ];
+    for (const source of refusals) {
+      expect(thrown(source)).toBeInstanceOf(SettingRefused);
+    }
+    // A key refused is named, never quoted.
+    const key = randomBytes(31).toString("base64");
+    const short = thrown({ ...base, AUTH_ENCRYPTION_KEY: key });
+    expect(short).toBeInstanceOf(SettingRefused);
+    expect((short as Error).message).toContain("AUTH_ENCRYPTION_KEY");
+    expect((short as Error).message).not.toContain(key);
+    expect(thrown(base)).toBeNull();
+  });
+
+  it("says an address it cannot read, never with the password given apart", () => {
+    const refused = thrown({
+      ...base,
+      DATABASE_URL: "postgres://grid@db.example.org:port/grid",
+      DATABASE_PASSWORD: "hunter2-apart",
+    });
+    expect(refused).toBeInstanceOf(SettingRefused);
+    expect((refused as Error).message).toBe(
+      "DATABASE_URL must be a postgres:// URL",
+    );
+  });
+});
 
 describe("databaseAddress", () => {
   const url = "postgres://anygriddb_app@db:5432/grid?sslmode=verify-full";

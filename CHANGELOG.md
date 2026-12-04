@@ -14,6 +14,31 @@ first.
   request may be answered 431: Node refuses an address and headers
   longer than 16 KB together before the request is read, a long filter
   or list of ids included.
+- **A write under way when PostgreSQL stops, restarts or crashes answers
+  `503 database_unreachable`,** as one that finds it down does. It
+  answered `500 internal_error` now and then, which reads as a fault of
+  the application. What it had not committed went with the session. A
+  job that loses its database so says the same, and a read of many rows
+  in turn (an export) that loses it ends at once: it waited forever, and
+  kept a connection of the pool. `anygriddb_database_unreachable_total`
+  counts these connections too.
+- **A write that PostgreSQL refuses for a full disk answers
+  `507 database_full` each time it says so,** the write it was making
+  when it stopped included. As it stops, PostgreSQL tells that
+  statement its disk is full; the rollback that followed on the closed
+  connection failed in turn, took the place of what PostgreSQL said,
+  and the write answered `500 internal_error`. A write from a page,
+  refused so, carried the code under the status 400. Each refusal is
+  counted in `anygriddb_database_full_total`, and a job that meets one,
+  or loses its database, is logged as a request is.
+- **A start refused for its settings ends on the sentence that says
+  why,** and a code that says it failed: a database that asked for a
+  password none was given, refused the sign-in or did not answer, a
+  setting of the environment, a certificate or key file that cannot be
+  read or used, a files' folder that cannot be written. A stack followed
+  the sentence, and for the database a second failure of its own, which
+  buried the cause. `anygriddb database prepare` given a database that
+  gives no connection says so in one sentence too.
 
 ## 0.21.3 - 2026-12-04
 

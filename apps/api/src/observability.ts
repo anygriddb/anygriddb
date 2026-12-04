@@ -104,13 +104,24 @@ export function clientErrorReported(kind: string): void {
 
 const databaseUnreachable = new Counter({
   name: "anygriddb_database_unreachable_total",
-  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left: each answered database_unreachable.",
+  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed).",
   registers: [registry],
 });
 
-/** One query that got no connection (`DatabaseUnreachable`). */
+/** One query that got no connection, or one connection ended under a statement (`DatabaseUnreachable`). */
 export function databaseUnreachableCounted(): void {
   databaseUnreachable.inc();
+}
+
+const databaseFull = new Counter({
+  name: "anygriddb_database_full_total",
+  help: "Statements AnyGridDB's database refused for want of room on its disk (SQLSTATE 53100): each answered database_full. Its volume's free space is watched from the host.",
+  registers: [registry],
+});
+
+/** One statement the database had no room on its disk for. */
+export function databaseFullCounted(): void {
+  databaseFull.inc();
 }
 
 const storageUnavailable = new Counter({

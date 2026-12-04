@@ -71,7 +71,7 @@ import {
   unservedProcedureMethod,
 } from "./http.js";
 import type { Context } from "./trpc/context.js";
-import { describeTRPCError } from "./trpc/map-error.js";
+import { describeTRPCError, procedureStatus } from "./trpc/map-error.js";
 import { appRouter } from "./trpc/router.js";
 import { taskGroups } from "./queue/tasks.js";
 import { startQueue } from "./queue/worker.js";
@@ -638,6 +638,7 @@ export async function createApp(deps: {
         // A page sends its calls together; the web client stops at 50 a
         // request (`apps/web/lib/trpc.ts`). Nothing sends more.
         maxBatchSize: 100,
+        responseMeta: procedureStatus,
         onError({
           error,
           path,

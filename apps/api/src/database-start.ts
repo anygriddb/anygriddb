@@ -10,6 +10,7 @@ import {
 } from "@anygriddb/db";
 import { randomBytes } from "node:crypto";
 import type pg from "pg";
+import { loggedError } from "./logged-error.js";
 import { migrationsCurrent } from "./readiness.js";
 import { migrateQueue, type QueueLog } from "./queue/worker.js";
 
@@ -20,6 +21,23 @@ export class DatabaseNotPrepared extends Error {
       "This database has not been brought to this version, and the role AnyGridDB signs in as cannot do it. Run `anygriddb database prepare` with the owner's address (docs/operations.md).",
     );
     this.name = "DatabaseNotPrepared";
+  }
+}
+
+/**
+ * The start got no connection to its database: PostgreSQL is not there,
+ * refused the sign-in, or its TLS did not hold. Nothing was asked of it,
+ * so there is nothing to tell through it either. Says the code of what
+ * failed, never its words, which may quote the address or the role.
+ */
+export class NoDatabaseConnection extends Error {
+  constructor(cause: unknown) {
+    const { code } = loggedError(cause);
+    super(
+      `AnyGridDB got no connection to its database${code ? ` (${code})` : ""}. Check that PostgreSQL runs and answers at the address in DATABASE_URL, and that the user, the password and the TLS settings given there are the server's.`,
+      { cause },
+    );
+    this.name = "NoDatabaseConnection";
   }
 }
 
@@ -49,7 +67,10 @@ export async function assertSessionConnection(
   waitMs = SESSION_PROBE_MS,
 ): Promise<void> {
   const channel = `anygriddb_probe_${randomBytes(8).toString("hex")}`;
-  const listener = await pool.connect();
+  // The start's first connection: what refuses it is said apart.
+  const listener = await pool.connect().catch((error: unknown) => {
+    throw new NoDatabaseConnection(error);
+  });
   let timer: NodeJS.Timeout | undefined;
   let hear: (message: pg.Notification) => void = () => undefined;
   const heard = new Promise<boolean>((resolve) => {

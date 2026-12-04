@@ -2,16 +2,31 @@ import { AppError } from "@anygriddb/core";
 import { createDb, DatabaseUnreachable } from "@anygriddb/db";
 import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { describe, expect, it, vi } from "vitest";
 import type { Context } from "./context.js";
 import { SESSION_COOKIE } from "../auth/session.js";
 import { loggedError } from "../logged-error.js";
 import { baseProcedure as procedure, t } from "./init.js";
-import { describeTRPCError, mapProcedureError } from "./map-error.js";
+import {
+  describeTRPCError,
+  mapProcedureError,
+  procedureStatus,
+} from "./map-error.js";
 
 const router = t.router({
   locked: procedure.query(() => {
     throw new AppError("row_locked");
+  }),
+  full: procedure.mutation(() => {
+    throw new AppError("database_full");
+  }),
+  fine: procedure.mutation(() => "kept"),
+  held: procedure.mutation(() => {
+    throw new AppError("row_locked");
+  }),
+  faulty: procedure.mutation(() => {
+    throw new Error("relation t_x does not exist");
   }),
   left: procedure.query(() => {
     throw new AppError("request_closed");
@@ -37,6 +52,29 @@ async function failure(call: () => Promise<unknown>): Promise<TRPCError> {
   throw new Error("expected a tRPC error");
 }
 
+/** A call sent as a page sends it, through the status the server sets. */
+async function sent(paths: string, batch = false) {
+  const response = await fetchRequestHandler({
+    endpoint: "/trpc",
+    router,
+    createContext: () => ({}) as Context,
+    responseMeta: procedureStatus,
+    req: new Request(
+      `https://grid.example.org/trpc/${paths}${batch ? "?batch=1" : ""}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: batch
+          ? JSON.stringify(
+              Object.fromEntries(paths.split(",").map((_, i) => [i, {}])),
+            )
+          : "{}",
+      },
+    ),
+  });
+  return { status: response.status, body: await response.text() };
+}
+
 describe("tRPC errors", () => {
   const caller = t.createCallerFactory(router)({} as Context);
 
@@ -53,6 +91,20 @@ describe("tRPC errors", () => {
     const error = await failure(() => caller.left());
     expect(error.code).toBe("CLIENT_CLOSED_REQUEST");
     expect(describeTRPCError(error).code).toBe("request_closed");
+  });
+
+  it("goes out with its own status when tRPC names none for it", async () => {
+    const full = await sent("full");
+    expect(full.status).toBe(507);
+    expect(full.body).toContain('"code":"database_full"');
+    expect((await sent("full,full", true)).status).toBe(507);
+    // A status tRPC names stays its own, as does a batch where a call went
+    // through or failed otherwise.
+    expect((await sent("held")).status).toBe(409);
+    expect((await sent("full,fine", true)).status).toBe(207);
+    expect((await sent("full,faulty", true)).status).toBe(207);
+    expect((await sent("full,held", true)).status).toBe(207);
+    expect((await sent("fine")).status).toBe(200);
   });
 
   it("tells nothing of an internal error", async () => {

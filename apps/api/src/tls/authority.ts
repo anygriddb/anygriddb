@@ -26,6 +26,7 @@ import {
 import { isIP } from "node:net";
 import { join } from "node:path";
 import { encryptSecret, openSecret } from "../auth/crypto.js";
+import { SettingRefused } from "../env.js";
 import { issueAuthority, issueServer, type Issued } from "./certificate.js";
 
 export type TlsSettings = {
@@ -501,22 +502,55 @@ async function localTls(settings: TlsSettings, log: Log): Promise<TlsState> {
   };
 }
 
+/** An operator's file, or the setting that names it refused. */
+async function operatorFile(
+  path: string,
+  name: string,
+): Promise<{ text: string; stamp: number }> {
+  try {
+    const [text, about] = await Promise.all([
+      readFile(path, "utf8"),
+      stat(path),
+    ]);
+    return { text, stamp: about.mtimeMs };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "unreadable";
+    throw new SettingRefused(`${name} could not be read (${code})`);
+  }
+}
+
+/** What a PEM text holds, or the setting that names it refused. */
+function parsedOr<T>(parse: () => T, refusal: string): T {
+  try {
+    return parse();
+  } catch {
+    throw new SettingRefused(refusal);
+  }
+}
+
 async function operatorTls(
   settings: TlsSettings,
   certFile: string,
   keyFile: string,
   log: Log,
 ): Promise<TlsState> {
-  const [cert, key, certStat, keyStat] = await Promise.all([
-    readFile(certFile, "utf8"),
-    readFile(keyFile, "utf8"),
-    stat(certFile),
-    stat(keyFile),
+  const [certRead, keyRead] = await Promise.all([
+    operatorFile(certFile, "TLS_CERT_FILE"),
+    operatorFile(keyFile, "TLS_KEY_FILE"),
   ]);
+  const cert = certRead.text;
+  const key = keyRead.text;
   // A file that is not a certificate or a key stops the start here.
-  const leaf = new X509Certificate(cert);
-  if (!leaf.checkPrivateKey(createPrivateKey(key))) {
-    throw new Error("TLS_KEY_FILE is not the key of TLS_CERT_FILE");
+  const leaf = parsedOr(
+    () => new X509Certificate(cert),
+    "TLS_CERT_FILE does not hold a PEM certificate",
+  );
+  const privateKey = parsedOr(
+    () => createPrivateKey(key),
+    "TLS_KEY_FILE does not hold a PEM private key",
+  );
+  if (!leaf.checkPrivateKey(privateKey)) {
+    throw new SettingRefused("TLS_KEY_FILE is not the key of TLS_CERT_FILE");
   }
   const host = serverNames(settings)[0] ?? "localhost";
   if (!covers(leaf, host)) {
@@ -530,7 +564,7 @@ async function operatorTls(
     key,
     cert,
     server: info(leaf),
-    stamp: `${String(certStat.mtimeMs)}:${String(keyStat.mtimeMs)}`,
+    stamp: `${String(certRead.stamp)}:${String(keyRead.stamp)}`,
   };
 }
 
