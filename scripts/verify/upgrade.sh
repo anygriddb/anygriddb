@@ -64,7 +64,7 @@ upgrade() {
   local old_reported
   old_reported="$(VERIFY_DOCKER="$release" "$here/stack.sh" compose exec -T app anygriddb version)"
   echo "$old_reported"
-  NODE_EXTRA_CA_CERTS="$VERIFY_CA" node "$here/fixture.mjs" snapshot "$dir/before.json"
+  NODE_EXTRA_CA_CERTS="$VERIFY_CA" node "$here/fixture.mjs" snapshot >"$dir/before.json"
   VERIFY_DOCKER="$release" "$here/stack.sh" stop
 
   echo "== $version → the candidate, on the same volumes"
@@ -82,7 +82,7 @@ upgrade() {
     echo "The candidate reports another commit than ${VERIFY_COMMIT:0:12}." >&2
     return 1
   fi
-  NODE_EXTRA_CA_CERTS="$VERIFY_CA" node "$here/fixture.mjs" snapshot "$dir/after.json"
+  NODE_EXTRA_CA_CERTS="$VERIFY_CA" node "$here/fixture.mjs" snapshot >"$dir/after.json"
   node "$here/fixture.mjs" compare "$dir/before.json" "$dir/after.json"
   # And it takes a write on what it kept.
   curl --fail --silent --show-error --cacert "$VERIFY_CA" \
