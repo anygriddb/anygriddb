@@ -10,10 +10,11 @@
  *     administration API token, and a table for load. Prints its
  *     VERIFY_* lines, as scripts/verify/stack.sh keeps them.
  *
- *   node scripts/verify/fixture.mjs snapshot <file.json>
+ *   node scripts/verify/fixture.mjs snapshot > file.json
  *     Everything the base holds, read back as an operator's clients read
  *     it: every record through the public API, the views, the shared
- *     link's rows, each file's bytes (their SHA-256).
+ *     link's rows, each file's bytes (their SHA-256). Prints it, and what
+ *     it counted on the standard error.
  *
  *   node scripts/verify/fixture.mjs limits rate.api=6000 …
  *     Sets limits of Administration › Limits and usage, as its
@@ -27,7 +28,7 @@
  * The data is made up.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { apiOk, Session, signIn, signUpFirst } from "./client.mjs";
 
@@ -327,12 +328,12 @@ async function main(argv) {
     }
   } else if (command === "snapshot") {
     const taken = await snapshot(base, process.env);
-    writeFileSync(rest[0], `${JSON.stringify(taken, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(taken, null, 2)}\n`);
     const records = Object.values(taken.tables).reduce(
       (sum, table) => sum + table.records.length,
       0,
     );
-    console.log(
+    console.error(
       `read ${String(Object.keys(taken.tables).length)} tables, ${String(records)} records, ${String(Object.keys(taken.files).length)} files, ${String(taken.shared.rows?.length ?? 0)} shared rows`,
     );
   } else if (command === "limits") {
@@ -365,7 +366,7 @@ async function main(argv) {
     console.log("Everything read before reads back the same.");
   } else {
     throw new Error(
-      "usage: fixture.mjs bootstrap | snapshot <file> | compare <before> <after>",
+      "usage: fixture.mjs bootstrap | snapshot | compare <before> <after>",
     );
   }
 }
