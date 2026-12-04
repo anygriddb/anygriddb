@@ -30,6 +30,14 @@ const STEP = 2 * DAY;
 /** The six numbers of a wall clock, whatever ICU writes between them. */
 const WALL_CLOCK = /^(\d+)\D+(\d+)\D+(\d+)\D+(\d+)\D+(\d+)\D+(\d+)/;
 
+/** Where every history starts, in UTC as in any wall clock. */
+export const HISTORY_ORIGIN = "1800-01-01 00:00:00";
+
+/** Whole seconds from `HISTORY_ORIGIN` to `at` (UTC, in milliseconds). */
+export function historySeconds(at: number): number {
+  return Math.floor((at - HISTORY_FROM) / 1000);
+}
+
 /** From `at` (UTC, in milliseconds), the zone is `offset` seconds east of UTC. */
 type ZoneShift = { at: number; offset: number };
 

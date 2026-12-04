@@ -27,7 +27,12 @@ import { holdsOf } from "./field-sql";
 import { SQLSERVER } from "./dialect-sqlserver";
 import { exactMedian } from "./median";
 import { withoutGroups } from "../plain-text";
-import { CONVERTED_SPAN, zoneHistory } from "./zone-history";
+import {
+  CONVERTED_SPAN,
+  HISTORY_ORIGIN,
+  historySeconds,
+  zoneHistory,
+} from "./zone-history";
 
 export type DialectName =
   "postgres" | "mysql" | "mariadb" | "sqlserver" | "oracle";
@@ -1036,11 +1041,6 @@ function mysqlBound(
     : `json_table(json_array(${sql}), '$[*]' columns (v ${type} path '$')) ${alias}`;
 }
 
-/** An instant as MySQL writes a DATETIME, from milliseconds since 1970. */
-function mysqlDatetimeLiteral(at: number): string {
-  return `'${new Date(at).toISOString().slice(0, 19).replace("T", " ")}'`;
-}
-
 /** A column, read as many times as it is named; anything else is named once. */
 const MYSQL_PLAIN_REF = /^(?:`[^`]*`|\w+)(?:\.(?:`[^`]*`|\w+))*$/;
 
@@ -1065,21 +1065,34 @@ function mysqlZoned(
   const history = zone === undefined ? undefined : zoneHistory(zone);
   if (!history) return converted(sql);
   const shifted = (value: string) => {
+    // The offset after the last shift the value has reached: INTERVAL
+    // finds it among the shifts, in whole seconds since the history's
+    // origin, by halves, and ELT takes the offset that follows. MariaDB
+    // pays for every number a statement names (a condition a shift took
+    // some 70 KB to compile): a zone's offsets, eight at most, are named
+    // once, and each shift's is a digit of a text.
     let before = history.first;
-    const whens: string[] = [];
+    const bounds: string[] = [];
+    const offsets = [String(before)];
     for (const shift of history.shifts) {
       // A wall clock leaves the offset before where the shift's instant
       // reads in it.
       const until = direction === "toUtc" ? shift.at + before * 1000 : shift.at;
-      whens.push(
-        `when ${value} < ${mysqlDatetimeLiteral(until)} then ${String(before)}`,
-      );
+      bounds.push(String(historySeconds(until)));
+      offsets.push(String(shift.offset));
       before = shift.offset;
     }
+    const seconds = `timestampdiff(second, '${HISTORY_ORIGIN}', ${value})`;
+    const found = `interval(${seconds}, ${bounds.join(", ")}) + 1`;
+    const kinds = [...new Set(offsets)];
+    // `ascii(…) - 47` reads a digit without a conversion a strict write
+    // would refuse, and a value that is null finds no offset.
     const offset =
-      whens.length === 0
+      bounds.length === 0
         ? String(before)
-        : `case ${whens.join(" ")} else ${String(before)} end`;
+        : kinds.length <= 10
+          ? `elt(ascii(substr('${offsets.map((kind) => String(kinds.indexOf(kind))).join("")}', ${found}, 1)) - 47, ${kinds.join(", ")})`
+          : `elt(${found}, ${offsets.join(", ")})`;
     return `${direction === "toUtc" ? "date_sub" : "date_add"}(${value}, interval ${offset} second)`;
   };
   const read = (value: string) =>

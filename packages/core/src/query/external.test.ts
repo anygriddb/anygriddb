@@ -499,6 +499,50 @@ describe("reading a client's table", () => {
       return { table, tables: new Map([["n", table]]), readable: () => true };
     };
 
+    it("reads a MariaDB date and time of any year by one search of its zone's shifts", () => {
+      const table: EngineTable = {
+        id: "v",
+        storage: "external",
+        physicalName: "x_v",
+        external: {
+          sourceId: "s",
+          dialect: "mariadb",
+          schema: "erp",
+          name: "visits",
+          key: ["id"],
+        },
+        columns: [
+          {
+            id: "v1",
+            name: "at",
+            label: "At",
+            fieldType: "datetime",
+            config: {},
+            physical: { name: "at", type: "datetime", zone: "Europe/Paris" },
+          },
+        ],
+      };
+      const sql = buildReadRows(
+        { table, tables: new Map([["v", table]]), readable: () => true },
+        { limit: 10 },
+      ).text;
+      // Outside the span CONVERT_TZ converts, INTERVAL finds the last of
+      // Paris's 185 shifts the value has reached, ELT its offset, one of
+      // four, by its digit (ADR 0187). Paris left its mean time on 11 March
+      // 1911, 3,508,704,000 seconds after the history's origin.
+      expect(sql).toContain(
+        "date_sub(z.v, interval elt(ascii(substr('012121212",
+      );
+      expect(sql).toContain(
+        "interval(timestampdiff(second, '1800-01-01 00:00:00', z.v), 3508704000, ",
+      );
+      expect(sql).toContain(", 1)) - 47, 561, 0, 3600, 7200) second)");
+      // MariaDB pays for every number a statement names: a condition a
+      // shift took some 70 KB to compile.
+      expect(sql).not.toMatch(/when z\.v < '1[89]/);
+      expect(sql.length).toBeLessThan(5000);
+    });
+
     it("reads a SQL Server float past decimal(38,10) empty, and says so", () => {
       const sql = buildReadRows(numberColumn("sqlserver", "float"), {
         limit: 10,

@@ -23,8 +23,10 @@ a write put the UTC clock where the source's was expected.
   tables keep deciding every value its other readers see the same way.
 - **Outside it, the zone's own history.** The process reads, once a zone,
   its offsets from 1800 to 2100 in its IANA data, and the statement
-  carries them as a `CASE` on the value; past 2100, 2100's last offset
-  holds. A value is named once in the statement when it is not a plain
+  carries them as one search: `INTERVAL` finds, by halves, the last shift
+  the value has reached among their instants in whole seconds since 1800,
+  and `ELT` its offset, named once, by a digit of a text a shift; past
+  2100, 2100's last offset holds. A value is named once in the statement when it is not a plain
   column. A fixed offset in a text is subtracted, never converted.
 - **The reader's zone is bound as before.** Its name travels beside its
   parameter to what builds the statement, which writes only offsets and
@@ -39,7 +41,7 @@ a write put the UTC clock where the source's was expected.
 ## Consequences
 
 - A statement over a zone that shifts often carries a few hundred more
-  conditions for each value it converts.
+  numbers for each value it converts, some 3 KB for Paris.
 - A zone's history costs a process some 40 ms the first time it is read,
   its offsets read two days apart: a stay at one offset shorter than that
   would be missed. The IANA data of 2026 holds none under 167 hours.
@@ -52,6 +54,11 @@ a write put the UTC clock where the source's was expected.
 
 ## Rejected
 
+- **A condition a shift, `CASE WHEN value < '…' THEN …`.** MariaDB took
+  some 70 KB to compile each: one statement of forty formulas read in
+  Paris's zone took 7.1 GB of the client's server, 2.1 GB as one search.
+  Each number a statement names costs it too, hence the offsets'
+  digits.
 - **Reading the engine's zone tables.** A dedicated account cannot read
   `mysql.time_zone_*`, and they end in 2037.
 - **The offset at the span's edge for every value outside it.** Summer
