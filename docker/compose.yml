@@ -296,7 +296,10 @@ services:
     healthcheck:
       disable: true
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      # The password apart from the address, which it would break with a
+      # "/", "?", "#" or "%": it may then hold any character.
+      DATABASE_URL: postgres://${POSTGRES_USER}@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       # What an operator accepts of an upgrade that refused (ADR 0131).
       ANYGRIDDB_ACCEPT_UPGRADE: ${ANYGRIDDB_ACCEPT_UPGRADE:-}
     volumes:
@@ -333,6 +336,8 @@ services:
       # Verified TLS to PostgreSQL, by the internal authority (ADR 0030), as
       # a role that owns no table (ADR 0119), with the password `certs` made.
       DATABASE_URL: postgres://anygriddb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      # Its password is that file's alone.
+      DATABASE_PASSWORD: ""
       DATABASE_PASSWORD_FILE: /certs/app/db_password
       AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?set AUTH_ENCRYPTION_KEY in docker/.env, or run scripts/compose.sh}
       AUTH_ENCRYPTION_PREVIOUS_KEYS: ${AUTH_ENCRYPTION_PREVIOUS_KEYS:-}

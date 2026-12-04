@@ -37,6 +37,36 @@ describe("databaseAddress", () => {
     expect(address.searchParams.get("sslmode")).toBe("verify-full");
   });
 
+  it("puts in the address the password DATABASE_PASSWORD gives, whatever it holds", () => {
+    const password = "a%41b/c?d#e@f:g h'";
+    const address = new URL(
+      databaseAddress({
+        DATABASE_URL: "postgres://grid@db:5432/grid?sslmode=verify-full",
+        DATABASE_PASSWORD: password,
+      }) ?? "",
+    );
+    expect(decodeURIComponent(address.password)).toBe(password);
+    expect(address.username).toBe("grid");
+    expect(address.pathname).toBe("/grid");
+    expect(address.searchParams.get("sslmode")).toBe("verify-full");
+  });
+
+  it("refuses a password given both ways, and keeps the address's own without one", () => {
+    expect(() =>
+      databaseAddress({
+        DATABASE_URL: url,
+        DATABASE_PASSWORD: "one",
+        DATABASE_PASSWORD_FILE: "/run/secrets/other",
+      }),
+    ).toThrow(
+      /DATABASE_PASSWORD and DATABASE_PASSWORD_FILE cannot both be set/,
+    );
+    const owned = "postgres://grid:kept@db:5432/grid";
+    expect(
+      databaseAddress({ DATABASE_URL: owned, DATABASE_PASSWORD: "" }),
+    ).toBe(owned);
+  });
+
   it("leaves an address alone without a file, and refuses one it cannot read", () => {
     expect(databaseAddress({ DATABASE_URL: url })).toBe(url);
     expect(databaseAddress({})).toBeUndefined();
@@ -658,8 +688,9 @@ describe("OIDC_ISSUER", () => {
 
 describe("a password PostgreSQL refused", () => {
   const refused = Object.assign(new Error("refused"), { code: "28P01" });
-  const at = (password: string) =>
-    `postgres://grid:${password}@db.example.org:5432/grid?sslmode=verify-full`;
+  const at = (password: string) => ({
+    DATABASE_URL: `postgres://grid:${password}@db.example.org:5432/grid?sslmode=verify-full`,
+  });
 
   it("says an escape in the address was decoded, without the password", () => {
     const hint = databasePasswordHint(at("abc%41def"), refused);
@@ -673,8 +704,43 @@ describe("a password PostgreSQL refused", () => {
     expect(databasePasswordHint(at("plain"), refused)).toBeUndefined();
     expect(
       databasePasswordHint(
-        "postgres://grid:plain@db.example.org/grid%41?sslmode=verify-full",
+        {
+          DATABASE_URL:
+            "postgres://grid:plain@db.example.org/grid%41?sslmode=verify-full",
+        },
         refused,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("says nothing of a password given apart, which nothing decoded", () => {
+    expect(
+      databasePasswordHint(
+        {
+          DATABASE_URL: "postgres://grid@db.example.org/grid",
+          DATABASE_PASSWORD: "abc%41def",
+        },
+        refused,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("says a password was asked for and none given, in the driver's words", () => {
+    const asked = new Error(
+      "SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string",
+    );
+    const hint = databasePasswordHint(
+      { DATABASE_URL: "postgres://grid@db.example.org/grid" },
+      asked,
+    );
+    expect(hint).toContain("DATABASE_PASSWORD");
+    expect(
+      databasePasswordHint(
+        {
+          DATABASE_URL: "postgres://grid@db.example.org/grid",
+          DATABASE_PASSWORD: "given",
+        },
+        asked,
       ),
     ).toBeUndefined();
   });

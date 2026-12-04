@@ -4,7 +4,11 @@
 # Its address must verify the server's certificate, as every connection
 # AnyGridDB opens does (ADR 0030). In docker/.env:
 #
-#   DATABASE_URL=postgres://anygriddb:…@pg.example.net:5432/anygriddb?sslmode=verify-full
+#   DATABASE_URL=postgres://anygriddb@pg.example.net:5432/anygriddb?sslmode=verify-full
+#   DATABASE_PASSWORD='…'
+#
+# The password apart may hold any character; written in the address, a
+# "/", "?", "#" or "%" in it must be percent-encoded.
 #
 # For an authority your system does not trust (most managed services give
 # theirs), put it in docker/managed-ca/ca.pem (mkdir -p docker/managed-ca)
@@ -50,6 +54,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in docker/.env}
       # A file with the password of a role that owns no table, when the
       # address names one (docs/operations.md, A PostgreSQL of your own).
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-}
       DATABASE_PASSWORD_FILE: ${DATABASE_PASSWORD_FILE:-}
       AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?set AUTH_ENCRYPTION_KEY in docker/.env}
       AUTH_ENCRYPTION_PREVIOUS_KEYS: ${AUTH_ENCRYPTION_PREVIOUS_KEYS:-}

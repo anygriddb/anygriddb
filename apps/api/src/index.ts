@@ -92,7 +92,7 @@ try {
     console.error(error.message);
     process.exit(1);
   }
-  const hint = databasePasswordHint(env.DATABASE_URL, error);
+  const hint = databasePasswordHint(process.env, error);
   if (hint) console.error(hint);
   const { notifyMigrationFailure } = await import("./notify/migrate.js");
   await notifyMigrationFailure(db, error);

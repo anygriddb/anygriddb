@@ -242,22 +242,17 @@ export function secretFromEnv(
 }
 
 /**
- * `DATABASE_URL`, with the password `DATABASE_PASSWORD_FILE` holds when it
- * names one: the address itself then carries no secret, and the file is
- * the application role's own (ADR 0119).
+ * `DATABASE_URL`, with the password `DATABASE_PASSWORD` gives, or the file
+ * `DATABASE_PASSWORD_FILE` names, when one is set: the address itself then
+ * carries no secret (the file is the application role's own, ADR 0119),
+ * and the password may hold any character, encoded here.
  */
 export function databaseAddress(source: NodeJS.ProcessEnv): string | undefined {
   const url = secretFromEnv(source, "DATABASE_URL");
-  const path = source.DATABASE_PASSWORD_FILE;
-  if (!url || !path) return url;
-  const file = settingFile(path);
-  if ("failure" in file) {
-    throw new Error(
-      `DATABASE_PASSWORD_FILE could not be read (${file.failure})`,
-    );
-  }
+  const password = secretFromEnv(source, "DATABASE_PASSWORD");
+  if (!url || password === undefined) return url;
   const address = new URL(url);
-  address.password = encodeURIComponent(file.text.replace(/\r?\n$/, ""));
+  address.password = encodeURIComponent(password);
   return address.toString();
 }
 
@@ -355,7 +350,7 @@ export function publicUrl(source: NodeJS.ProcessEnv, port: number): string {
 function assertReadableDatabaseUrl(raw: string, name: string): void {
   const refuse = (): never => {
     throw new Error(
-      `${name} cannot be read as an address: a "/", "?" or "#" in its user or password must be percent-encoded (%2F, %3F, %23). With the Compose stack, choose a POSTGRES_PASSWORD without them`,
+      `${name} cannot be read as an address: a "/", "?" or "#" in its user or password must be percent-encoded (%2F, %3F, %23).`,
     );
   };
   // No address has a fragment: a `#` is one that was meant as text.
@@ -381,21 +376,33 @@ function assertReadableDatabaseUrl(raw: string, name: string): void {
 }
 
 /**
- * What to add when PostgreSQL refuses the password of an address whose
- * user or password holds a `%XX`: the driver read it as the character it
- * encodes, so what was sent is not what was typed. Says that, and nothing
- * of the address.
+ * What to add when signing in to PostgreSQL failed on the password: the
+ * server asked for one and none was given, or it refused one from an
+ * address whose user or password holds a `%XX`, which the driver read as
+ * the character it encodes, so what was sent is not what was typed. Says
+ * that, and nothing of the address.
  */
 export function databasePasswordHint(
-  raw: string,
+  source: NodeJS.ProcessEnv,
   error: unknown,
 ): string | undefined {
+  // A password given apart went into the address encoded, whatever it held.
+  if (secretFromEnv(source, "DATABASE_PASSWORD") !== undefined)
+    return undefined;
+  // The driver's own words when the server asks for a password it has not.
+  if (
+    error instanceof Error &&
+    /client password must be a (non-empty )?string/.test(error.message)
+  ) {
+    return "PostgreSQL asked for a password, and none was given: DATABASE_URL holds none, and neither DATABASE_PASSWORD nor DATABASE_PASSWORD_FILE is set. Give it in DATABASE_PASSWORD, apart from the address.";
+  }
   if ((error as { code?: unknown } | null)?.code !== "28P01") return undefined;
+  const raw = secretFromEnv(source, "DATABASE_URL") ?? "";
   const rest = raw.slice(raw.indexOf("://") + 3);
   const authority = rest.split(/[/?]/, 1)[0] ?? "";
   const account = authority.slice(0, authority.lastIndexOf("@") + 1);
   if (!/%[0-9a-f]{2}/i.test(account)) return undefined;
-  return 'PostgreSQL refused the password. The user or password in DATABASE_URL holds a "%" and two hexadecimal digits, which are read as the one character they encode: to mean a "%" itself, write it %25. With the Compose stack, choose a POSTGRES_PASSWORD of letters and digits.';
+  return 'PostgreSQL refused the password. The user or password in DATABASE_URL holds a "%" and two hexadecimal digits, which are read as the one character they encode: to mean a "%" itself, write it %25, or give the password apart, in DATABASE_PASSWORD.';
 }
 
 /**

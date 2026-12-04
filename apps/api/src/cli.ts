@@ -271,7 +271,7 @@ async function databasePrepare(args: string[]): Promise<number> {
       ) {
         process.stderr.write(`${error.message}\n`);
       } else {
-        const hint = databasePasswordHint(url, error);
+        const hint = databasePasswordHint(process.env, error);
         if (hint) process.stderr.write(`${hint}\n`);
         await notifyMigrationFailure(db, error);
       }
