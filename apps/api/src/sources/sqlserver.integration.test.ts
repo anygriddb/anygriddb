@@ -182,6 +182,48 @@ describe("SQL Server sources", () => {
     ...patch,
   });
 
+  /**
+   * The server's `dbo.<table>` exposed in a base of its own, and a person
+   * given `role` on it alone: the one a rule of the table then narrows.
+   */
+  async function exposedTo(
+    table: string,
+    role: "editor" | "reader",
+  ): Promise<{ tableId: string; baseId: string; userId: string }> {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: `${table} sqlserver`,
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: table });
+    const {
+      tableIds: [tableId = ""],
+    } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: [{ schema: "dbo", name: table }],
+    });
+    const userId = (
+      await db
+        .insertInto("users")
+        .values({ email: `${table}@example.com`, displayName: table })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await setTableRole(
+      db,
+      admin,
+      { id: tableId, baseId: base.id },
+      { userId },
+      role,
+    );
+    return { tableId, baseId: base.id, userId };
+  }
+
   it("signs in a dedicated account over verified TLS", async () => {
     const checked = await checkConnection(settings, connection());
     expect(checked.serverVersion).toMatch(/^16\./);
@@ -369,37 +411,7 @@ describe("SQL Server sources", () => {
   });
 
   it("reads a float shown on some rows empty on the others, in the page and its filters", async () => {
-    const deps = { db, key, settings };
-    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
-    setSourcePools(pools);
-    const source = await createSource(deps, admin, {
-      name: "Pays sqlserver",
-      ...connection(),
-      connectionLimit: 3,
-      timeZone: "UTC",
-    });
-    const base = await insertBase(db, admin, { name: "Pays" });
-    const {
-      tableIds: [tableId = ""],
-    } = await exposeTables(deps, admin, {
-      sourceId: source.id,
-      baseId: base.id,
-      tables: [{ schema: "dbo", name: "pays" }],
-    });
-    const ruled = (
-      await db
-        .insertInto("users")
-        .values({ email: "pays@example.com", displayName: "Pays" })
-        .returning("id")
-        .executeTakeFirstOrThrow()
-    ).id;
-    await setTableRole(
-      db,
-      admin,
-      { id: tableId, baseId: base.id },
-      { userId: ruled },
-      "reader",
-    );
+    const { tableId, userId: ruled } = await exposedTo("pays", "reader");
     const mine = {
       conjunction: "and" as const,
       conditions: [{ column: "holder", op: "is" as const, value: "me" }],
@@ -445,43 +457,13 @@ describe("SQL Server sources", () => {
   });
 
   it("writes, for a person under a row rule, only a row inside it", async () => {
-    const deps = { db, key, settings };
-    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
-    setSourcePools(pools);
-    const source = await createSource(deps, admin, {
-      name: "Slots sqlserver",
-      ...connection(),
-      connectionLimit: 3,
-      timeZone: "UTC",
-    });
-    const base = await insertBase(db, admin, { name: "Slots" });
-    const {
-      tableIds: [tableId = ""],
-    } = await exposeTables(deps, admin, {
-      sourceId: source.id,
-      baseId: base.id,
-      tables: [{ schema: "dbo", name: "slots" }],
-    });
-    await setTableWrites(deps, admin, {
+    const { tableId, userId: ruled } = await exposedTo("slots", "editor");
+    await setTableWrites({ db, key, settings }, admin, {
       tableId,
       update: true,
       insert: false,
       delete: false,
     });
-    const ruled = (
-      await db
-        .insertInto("users")
-        .values({ email: "ruled@example.com", displayName: "Ruled" })
-        .returning("id")
-        .executeTakeFirstOrThrow()
-    ).id;
-    await setTableRole(
-      db,
-      admin,
-      { id: tableId, baseId: base.id },
-      { userId: ruled },
-      "editor",
-    );
     await narrowOn(db, admin, {
       tableId,
       userId: ruled,
