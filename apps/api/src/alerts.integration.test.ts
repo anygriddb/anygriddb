@@ -18,6 +18,8 @@ import {
   type AlertDeps,
 } from "./alerts.js";
 import type { FileStore } from "./files/index.js";
+import { withAudit } from "./data/audit-context.js";
+import { insertBase } from "./data/schema-ops.js";
 import { alertLock } from "./auth/lock-alerts.js";
 import { keyRing } from "./auth/key-ring.js";
 import { clearSmtpCache } from "./integrations/smtp.js";
@@ -278,6 +280,86 @@ describe("alerts for administrators", () => {
         .where("userId", "=", graceId)
         .execute();
     }
+  });
+
+  it("keeps a source's alert open while its watch cannot read it, refused or unanswered", async () => {
+    const { id: baseId } = await insertBase(db, adminId, { name: "Ward" });
+    const tableId = await withAudit(
+      db,
+      { userId: adminId, source: "web" },
+      async (tx) => {
+        const source = await tx
+          .insertInto("sources")
+          .values({
+            name: "Ward records",
+            engine: "postgres",
+            host: "ward.example.org",
+            port: 5432,
+            database: "ward",
+            username: "reader",
+            passwordCiphertext: Buffer.alloc(16),
+            passwordNonce: Buffer.alloc(12),
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        const table = await tx
+          .insertInto("dataTables")
+          .values({
+            baseId,
+            name: "Patients",
+            physicalName: `x_${suffix}`,
+            storage: "external",
+            sourceId: source.id,
+            externalSchema: "public",
+            externalName: "patients",
+            externalKey: ["id"],
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await tx
+          .insertInto("externalWatches")
+          .values({
+            tableId: table.id,
+            method: "column",
+            columnName: "updated_at",
+          })
+          .execute();
+        return table.id;
+      },
+    );
+    const watchSays = (code: string | null) =>
+      db
+        .updateTable("externalWatches")
+        .set({ errorCode: code, errorAt: code ? start : null })
+        .where("tableId", "=", tableId)
+        .execute();
+    const open = async () =>
+      (await listOpenAlerts(db)).map((alert) => [alert.kind, alert.id]);
+
+    // The server refused the connection: the source does not answer.
+    await watchSays("source_unreachable");
+    await checkAlerts(deps, start);
+    const opened = await open();
+    expect(opened.map(([kind]) => kind)).toEqual(["source_unreachable"]);
+    expect(mailed()).toEqual([ada, grace].sort());
+    // Then it took the connection and answered nothing, as a server that
+    // hangs or a firewall that drops does: still the same alert, not closed
+    // as if it were back.
+    await watchSays("source_timeout");
+    await checkAlerts(deps, later(1));
+    expect(await open()).toEqual(opened);
+    // A watch that reads it again closes it.
+    await watchSays(null);
+    await checkAlerts(deps, later(2));
+    expect(await open()).toEqual([]);
+    // One that has never answered opens it too.
+    await watchSays("source_timeout");
+    await checkAlerts(deps, later(3));
+    expect((await open()).map(([kind]) => kind)).toEqual([
+      "source_unreachable",
+    ]);
+    await watchSays(null);
+    await checkAlerts(deps, later(4));
   });
 
   it("opens each alert once when two processes check at the same time", async () => {

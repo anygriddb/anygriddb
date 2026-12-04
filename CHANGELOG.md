@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- The alert that a source does not answer now opens for a source that
+  takes the connection and answers nothing, as a server that hangs or a
+  firewall that drops does, and stays open when a source that refused
+  starts to hang. It was raised only for a refused connection, so such a
+  source was never told of, and an open alert closed, and said the source
+  was reachable again, while it still answered nothing.
+
 ## 0.20.1 - 2026-12-04
 
 **Nothing to do before or after upgrading.** A `POSTGRES_PASSWORD` that
