@@ -26,8 +26,13 @@ cp "$VERIFY_CA" "$out/authority.crt"
 chmod 644 "$out/authority.crt"
 
 testssl() {
-  # What it prints holds its findings: it stays on this machine.
+  # What it prints holds its findings: it stays on this machine. The
+  # image's own OpenSSL on every architecture: the older one it carries for
+  # x86-64 cannot read the authority's name constraints (localhost and the
+  # loopback addresses only) and calls the chain untrusted. Protocols
+  # below TLS 1.2 are still read, through its own sockets.
   docker run --rm --network host --volume "$out:/verify" "$image" \
+    --openssl /usr/bin/openssl \
     --quiet --color 0 --warnings off --add-ca /verify/authority.crt \
     "$@" "$VERIFY_URL" >>"$out/testssl.log" 2>&1 || true
 }
