@@ -179,6 +179,13 @@ function finder(keys: readonly Key[]): (raw: unknown) => Key | undefined {
   };
 }
 
+/** Caps when the caller does not set them: shared, never written. */
+const DEFAULT_LIMITS = {
+  cells: MAX_GROUPS,
+  groups: MAX_GROUPS,
+  columns: MAX_PIVOT_COLUMNS,
+};
+
 /**
  * The table from what the engine gave. The cells come in the engine's
  * order of lines then columns, or of columns then lines (`byColumn`), at
@@ -190,11 +197,7 @@ export function pivotTable(
   columns: readonly GroupedColumn[],
   config: Pick<PivotConfig, "rowsBy" | "columnsBy">,
   read: PivotRead,
-  limits: { cells: number; groups: number; columns: number } = {
-    cells: MAX_GROUPS,
-    groups: MAX_GROUPS,
-    columns: MAX_PIVOT_COLUMNS,
-  },
+  limits: { cells: number; groups: number; columns: number } = DEFAULT_LIMITS,
 ): PivotTable {
   const lines = ordered(read.rowTotals, columns, config.rowsBy);
   const across =

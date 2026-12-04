@@ -9,9 +9,57 @@ const NUMBER = /\b0\d{3}\b/g;
 
 const numbers = (text) => new Set(text.match(NUMBER) ?? []);
 
-/** What a text says beside its remarks, the text of a link kept. */
-const plain = (text) =>
-  text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\([^()]*\)/g, "");
+/** Each link `[text](target)` in place of its text, in one walk. */
+function linkTexts(text) {
+  let out = "";
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf("[", from);
+    if (open === -1) break;
+    const close = text.indexOf("]", open + 1);
+    if (close === -1) break;
+    if (text[close + 1] !== "(") {
+      // No link starts before this bracket closes.
+      out += text.slice(from, close + 1);
+      from = close + 1;
+      continue;
+    }
+    const end = text.indexOf(")", close + 2);
+    if (end === -1) break;
+    out += text.slice(from, open) + text.slice(open + 1, close);
+    from = end + 1;
+  }
+  return out + text.slice(from);
+}
+
+/** The text without its remarks: each `(…)` that holds no other. */
+function withoutRemarks(text) {
+  let out = "";
+  let from = 0;
+  let open = text.indexOf("(");
+  while (open !== -1) {
+    let next = open + 1;
+    while (next < text.length && text[next] !== "(" && text[next] !== ")") {
+      next += 1;
+    }
+    if (next === text.length) break;
+    if (text[next] === "(") {
+      open = next;
+      continue;
+    }
+    out += text.slice(from, open);
+    from = next + 1;
+    open = text.indexOf("(", from);
+  }
+  return out + text.slice(from);
+}
+
+/**
+ * What a text says beside its remarks, the text of a link kept. Two walks
+ * that never go back: a pattern that retried from every bracket took
+ * seconds on a long line built for it.
+ */
+const plain = (text) => withoutRemarks(linkTexts(text));
 
 const later = (text, number) =>
   new Set([...numbers(text)].filter((other) => other > number));
@@ -22,17 +70,37 @@ function changedIn(status) {
   return [...numbers(said.join(" "))];
 }
 
+/** A header field name: "Status", "Relates to". */
+function isFieldName(name) {
+  const [first, ...rest] = name.split(" ");
+  return (
+    first !== undefined &&
+    /^[A-Z][a-z]+$/.test(first) &&
+    rest.every((word) => /^[a-z]+$/.test(word))
+  );
+}
+
+/** Header fields of a record, by name. */
+function headerFields(header) {
+  const fields = new Map();
+  for (const line of header.replace(/\n {2,}/g, " ").split("\n")) {
+    if (!line.startsWith("- ")) continue;
+    const colon = line.indexOf(":", 2);
+    if (colon === -1) continue;
+    const field = line.slice(2, colon);
+    if (!isFieldName(field)) continue;
+    let valueStart = colon + 1;
+    while (line[valueStart] === " ") valueStart += 1;
+    fields.set(field, line.slice(valueStart));
+  }
+  return fields;
+}
+
 /** A record's number, status, and the earlier ones it changes. */
 function readRecord(name, text) {
   const number = name.slice(0, 4);
   const [header = ""] = text.split("\n## ");
-  const fields = new Map(
-    [
-      ...header
-        .replace(/\n {2,}/g, " ")
-        .matchAll(/^- ([A-Z][a-z]+(?: [a-z]+)*): *(.*)$/gm),
-    ].map(([, field, value]) => [field, value]),
-  );
+  const fields = headerFields(header);
   const status = fields.get("Status") ?? "";
   const declared = ["Amends", "Supersedes"].map((field) =>
     plain(fields.get(field) ?? ""),

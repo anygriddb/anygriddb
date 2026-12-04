@@ -299,7 +299,7 @@ export function limitsFromDraft(
         ? set[settable]
         : /^\d+$/.test(text)
           ? Number(text)
-          : NaN;
+          : Number.NaN;
     if (value === undefined) continue;
     const [floor, top] = entry.bounds;
     if (!Number.isSafeInteger(value) || value < floor || value > top) {
