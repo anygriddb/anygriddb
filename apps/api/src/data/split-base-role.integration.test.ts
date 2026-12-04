@@ -24,6 +24,7 @@ import {
 } from "./members.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import { setTableRole } from "./sharing.js";
+import { giveOnTableOnly } from "./sharing.test-helpers.js";
 
 const suffix = randomBytes(4).toString("hex");
 
@@ -143,13 +144,7 @@ describe("a role on a base given table by table", () => {
       if (scope === "base") {
         await setMemberRole(db, owner, { baseId, userId, role: "editor" });
       } else {
-        await setTableRole(
-          db,
-          owner,
-          { id: tables[0] ?? "", baseId },
-          { userId },
-          "viewer",
-        );
+        await giveOnTableOnly(db, owner, tables[0] ?? "", userId, "viewer");
       }
       await end({ userId }, endsAt);
       return userId;

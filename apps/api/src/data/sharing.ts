@@ -206,9 +206,42 @@ async function tableGroups(
 }
 
 /**
- * Gives one person or one group a role on a table, which adds to what its
- * base gives them, or takes it away (`role` null) with its rules. A new
- * role keeps the rules the role there carried.
+ * The person, when the base already reaches them: a role there, on the
+ * base or one of its tables, their own or a group's, ended or not. Its
+ * members already see them. Anyone else is reached through an invitation
+ * to their address, so an id names no one here whether it is an
+ * account's or not.
+ */
+async function reachedBy(db: Database, userId: string, baseId: string) {
+  return db
+    .selectFrom("attributions as a")
+    .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
+    .select(sql<string>`coalesce(a.user_id, gm.user_id)`.as("id"))
+    .where(sql<boolean>`coalesce(a.user_id, gm.user_id) = ${userId}`)
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("a.scope", "=", "base"), eb("a.scopeId", "=", baseId)]),
+        eb.and([
+          eb("a.scope", "=", "table"),
+          eb(
+            "a.scopeId",
+            "in",
+            eb
+              .selectFrom("dataTables")
+              .select("id")
+              .where("baseId", "=", baseId),
+          ),
+        ]),
+      ]),
+    )
+    .limit(1)
+    .executeTakeFirst();
+}
+
+/**
+ * Gives one person the base already reaches, or one group, a role on a
+ * table, which adds to what its base gives them, or takes it away (`role`
+ * null) with its rules. A new role keeps the rules the role there carried.
  */
 export async function setTableRole(
   db: Database,
@@ -219,11 +252,7 @@ export async function setTableRole(
 ): Promise<void> {
   const found =
     "userId" in subject
-      ? await db
-          .selectFrom("users")
-          .select("id")
-          .where("id", "=", subject.userId)
-          .executeTakeFirst()
+      ? await reachedBy(db, subject.userId, table.baseId)
       : await db
           .selectFrom("groups")
           .select("id")
