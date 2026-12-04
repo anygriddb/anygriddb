@@ -153,11 +153,12 @@ export function buildOpenApi(
   };
   paths["/bases"] = {
     get: {
-      summary: "List the bases the token reads",
+      summary: "List the bases the token reaches",
       tags: ["Bases"],
       responses: {
         "200": {
-          description: "Bases, each with the role the token has on it",
+          description:
+            "Bases the token reaches through a role on the base or on one of its tables, each with the role the token has on the base itself",
           content: json({
             type: "object",
             properties: {
@@ -171,12 +172,13 @@ export function buildOpenApi(
                     role: {
                       type: ["string", "null"],
                       description:
-                        "owner, editor, commenter or viewer, or the names of the roles an administrator made that apply, joined by +",
+                        "owner, editor, commenter or viewer, or the names of the roles an administrator made that apply, joined by +; null when the token reaches only some of its tables, which the base's list of tables gives",
                     },
                     permissions: {
                       type: "array",
                       items: { type: "string" },
-                      description: "What the roles that apply give on the base",
+                      description:
+                        "What the roles that apply give on the base; empty when only roles on some of its tables apply",
                     },
                   },
                 },
