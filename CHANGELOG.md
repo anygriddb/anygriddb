@@ -27,6 +27,15 @@ first.
 
 ### Fixed
 
+- An S3 store that cannot serve (down, unreachable, silent, or answering
+  that it failed) says so: an upload, a file's read and an export's
+  download answer `storage_unavailable`, a 503 with `Retry-After`, and
+  the page says the instance cannot reach its file storage. An upload
+  answered `internal_error`, and a file's read answered 404, as if the
+  file were gone. `anygriddb_storage_unavailable_total` counts such
+  calls. Health's storage check answers within 10 s and names it; with a
+  store that answered nothing it took two minutes, a minute to ask for
+  the bucket and another to try to create it.
 - With an S3 store, a file that took more than a minute to read or to
   write was cut off: a large file downloaded over a slow link, restored,
   or copied by `storage migrate` stopped part way, and a download said

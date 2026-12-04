@@ -47,6 +47,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   database_unreachable: msg`The instance cannot reach its database: nothing was done. Try again in a moment.`,
   database_full: msg`The instance's database has no room left: nothing was saved. Tell its administrator.`,
   instance_storage_full: msg`The instance has no room left for files: nothing was saved. Tell its administrator.`,
+  storage_unavailable: msg`The instance cannot reach its file storage right now. Try again in a moment.`,
   uploads_busy: msg`Too many files are being sent right now. Try again in a moment.`,
   read_timeout: msg`This request took too long. Try again in a moment.`,
   reads_busy: msg`Too much is being read right now. Try again in a moment.`,

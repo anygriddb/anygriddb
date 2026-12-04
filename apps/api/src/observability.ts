@@ -113,6 +113,17 @@ export function databaseUnreachableCounted(): void {
   databaseUnreachable.inc();
 }
 
+const storageUnavailable = new Counter({
+  name: "anygriddb_storage_unavailable_total",
+  help: "Calls to the object store it could not serve: it did not answer, kept the call waiting past its deadline, or failed itself. Each answered storage_unavailable.",
+  registers: [registry],
+});
+
+/** One call the object store could not serve (`storeUnavailable`). */
+export function storageUnavailableCounted(): void {
+  storageUnavailable.inc();
+}
+
 const actingAs = new Counter({
   name: "anygriddb_acting_as_total",
   help: "An administrator started or stopped acting as someone, or was refused.",

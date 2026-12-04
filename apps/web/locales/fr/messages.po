@@ -64,6 +64,10 @@ msgid "“{name}” could not be sent"
 msgstr "« {name} » n’a pas pu être envoyé"
 
 #: components/views/form-files.tsx
+msgid "“{name}” could not be sent right now. Try again in a moment."
+msgstr "« {name} » n’a pas pu être envoyé pour l’instant. Réessayez dans un instant."
+
+#: components/views/form-files.tsx
 msgid "“{name}” is too large"
 msgstr "« {name} » est trop volumineux"
 
@@ -14557,6 +14561,10 @@ msgstr "L’instance"
 #: lib/errors.ts
 msgid "The instance cannot reach its database: nothing was done. Try again in a moment."
 msgstr "L’instance ne joint pas sa base de données : rien n’a été fait. Réessayez dans un instant."
+
+#: lib/errors.ts
+msgid "The instance cannot reach its file storage right now. Try again in a moment."
+msgstr "L’instance ne joint pas son stockage des fichiers pour l’instant. Réessayez dans un instant."
 
 #: components/admin/integrations-tab.tsx
 msgid "The instance falls back to environment variables, if any."

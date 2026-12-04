@@ -30,6 +30,7 @@ import { PgBus } from "./realtime/bus.js";
 import { createApp } from "./server.js";
 import {
   databaseUnreachableCounted,
+  storageUnavailableCounted,
   registerDatabaseReachableGauge,
   registerDatabaseSizeGauge,
   registerPoolGauge,
@@ -124,7 +125,9 @@ if (await databaseRoleIsSuperuser(db)) {
 }
 // A folder that cannot be written stops the start: better than failing
 // on the first upload. A remote S3 service may come up later.
-const files = createFileStore(env);
+const files = createFileStore(env, {
+  onUnavailable: storageUnavailableCounted,
+});
 if (files.driver === "disk") await files.check();
 
 // Realtime goes through PostgreSQL: the required stack is PostgreSQL and

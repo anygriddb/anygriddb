@@ -455,10 +455,12 @@ function deny(reply: FastifyReply, status: number, code?: ErrorCode) {
 }
 
 /**
- * A rule the administrator set (a refused type) keeps its own status.
- * Anything else is a store that failed.
+ * What a file's upload or read that failed answers: a rule the
+ * administrator set (a refused type), or a store with no room or that
+ * could not serve, keeps its own status and code. Anything else is a
+ * store that failed.
  */
-export function attachmentUploadStatus(error: unknown): {
+export function fileFailureStatus(error: unknown): {
   status: number;
   code?: ErrorCode;
 } {
@@ -534,7 +536,7 @@ async function receiveAttachment(
     } catch (error) {
       // A refused type is the administrator's rule, not a broken store; a
       // store that failed, or has no room left, is the operator's.
-      const failure = attachmentUploadStatus(error);
+      const failure = fileFailureStatus(error);
       if (failure.status >= 500) {
         request.log.error({ err: error }, "attachment upload failed");
       }
@@ -666,8 +668,10 @@ export async function registerAttachmentRoutes(
       body = file.body;
       reply.header("Content-Length", file.size);
     } catch (error) {
+      // A store that failed is no file that is gone: said as what it is.
       request.log.error({ err: error }, "attachment download failed");
-      return deny(reply, 404);
+      const failure = fileFailureStatus(error);
+      return deny(reply, failure.status, failure.code);
     }
     const query = serveQuery.safeParse(request.query);
     const forceDownload =

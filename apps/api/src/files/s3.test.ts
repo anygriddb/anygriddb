@@ -7,18 +7,23 @@ import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { AppError } from "@anygriddb/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { S3Store, type S3Config } from "./s3.js";
+import { S3Store, storeUnavailable, type S3Config } from "./s3.js";
 
-/** The store's deadline in these tests, for `timeout.object_store_ms`. */
-const SILENCE = vi.hoisted(() => 1000);
+/** The store's deadlines in these tests, for `timeout.object_store_ms` and `_connect_ms`. */
+const { SILENCE, REACH } = vi.hoisted(() => ({ SILENCE: 1000, REACH: 300 }));
 
 vi.mock("@anygriddb/core", async (actual) => {
   const core = await actual<typeof import("@anygriddb/core")>();
   return {
     ...core,
     ceilingOf: (key: Parameters<typeof core.ceilingOf>[0]) =>
-      key === "timeout.object_store_ms" ? SILENCE : core.ceilingOf(key),
+      key === "timeout.object_store_ms"
+        ? SILENCE
+        : key === "timeout.object_store_connect_ms"
+          ? REACH
+          : core.ceilingOf(key),
   };
 });
 
@@ -83,14 +88,16 @@ describe("S3Store uploads", () => {
 /** A service on this machine that answers each request as `answer` says. */
 async function serviceAt(
   answer: (request: IncomingMessage, response: ServerResponse) => void,
-): Promise<{ store: S3Store; close: () => Promise<void> }> {
+): Promise<{ store: S3Store; endpoint: string; close: () => Promise<void> }> {
   const server = createServer(answer);
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
   });
   const { port } = server.address() as AddressInfo;
+  const endpoint = `http://127.0.0.1:${String(port)}`;
   return {
-    store: new S3Store({ ...config, endpoint: `http://127.0.0.1:${port}` }),
+    store: new S3Store({ ...config, endpoint }),
+    endpoint,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();
@@ -121,6 +128,11 @@ function trickle(response: ServerResponse, count: number, everyMs: number) {
   });
 }
 
+/** The public code of a failure, or its kind when it has none. */
+function codeOf(error: unknown): string {
+  return error instanceof AppError ? error.code : (error as Error).name;
+}
+
 async function bodyOf(store: S3Store): Promise<Readable> {
   const file = await store.open(KEY);
   if (!file) throw new Error("the store answered no file");
@@ -139,7 +151,7 @@ async function bytesOf(
     }
     return { bytes };
   } catch (error) {
-    return { failed: (error as Error).name, bytes };
+    return { failed: codeOf(error), bytes };
   }
 }
 
@@ -186,7 +198,7 @@ describe("S3Store transfers", () => {
       const body = await bodyOf(service.store);
       const started = Date.now();
       const read = await bytesOf(body);
-      expect(read).toEqual({ failed: "TimeoutError", bytes: 32_768 });
+      expect(read).toEqual({ failed: "storage_unavailable", bytes: 32_768 });
       expect(Date.now() - started).toBeLessThan(SILENCE + 1500);
     } finally {
       await service.close();
@@ -198,7 +210,7 @@ describe("S3Store transfers", () => {
     try {
       const started = Date.now();
       await expect(service.store.open(KEY)).rejects.toMatchObject({
-        name: "AbortError",
+        code: "storage_unavailable",
       });
       expect(Date.now() - started).toBeLessThan(SILENCE + 1500);
     } finally {
@@ -272,10 +284,134 @@ describe("S3Store transfers", () => {
           size: 1024 * 65_536,
           contentType: "text/plain",
         }),
-      ).rejects.toMatchObject({ name: "AbortError" });
+      ).rejects.toMatchObject({ code: "storage_unavailable" });
       expect(Date.now() - started).toBeLessThan(SILENCE + 2000);
     } finally {
       await service.close();
     }
+  });
+});
+
+/** An S3 error answer, as a service writes one. */
+function refuse(response: ServerResponse, status: number, code: string) {
+  response.writeHead(status, { "content-type": "application/xml" });
+  response.end(`<Error><Code>${code}</Code></Error>`);
+}
+
+describe("S3Store, a store that cannot serve", () => {
+  it("says so for a store that refuses connections, and counts it", async () => {
+    const service = await serviceAt(() => undefined);
+    await service.close();
+    let counted = 0;
+    const store = new S3Store({
+      ...config,
+      endpoint: service.endpoint,
+      onUnavailable: () => {
+        counted += 1;
+      },
+    });
+    await expect(
+      store.put(KEY, Buffer.from("x"), "text/plain"),
+    ).rejects.toMatchObject({ code: "storage_unavailable" });
+    await expect(store.open(KEY)).rejects.toMatchObject({
+      code: "storage_unavailable",
+    });
+    expect(counted).toBe(2);
+  });
+
+  it("says so for a store that answers it failed", async () => {
+    const service = await serviceAt((_request, response) => {
+      refuse(response, 503, "ServiceUnavailable");
+    });
+    try {
+      await expect(service.store.open(KEY)).rejects.toMatchObject({
+        code: "storage_unavailable",
+      });
+      await expect(service.store.delete(KEY)).rejects.toMatchObject({
+        code: "storage_unavailable",
+      });
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("leaves a refusal of the call as the store said it, and a missing file missing", async () => {
+    const service = await serviceAt((request, response) => {
+      if (request.method === "GET") refuse(response, 404, "NoSuchKey");
+      else refuse(response, 403, "AccessDenied");
+    });
+    try {
+      expect(await service.store.open(KEY)).toBeUndefined();
+      const refused = await service.store
+        .put(KEY, Buffer.from("x"), "text/plain")
+        .then(
+          () => "stored",
+          (error: unknown) => codeOf(error),
+        );
+      expect(refused).not.toBe("stored");
+      expect(refused).not.toBe("storage_unavailable");
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("checks a store that never answers within the time to reach it, asking for no bucket", async () => {
+    const asked: string[] = [];
+    const service = await serviceAt((request) => {
+      asked.push(request.method ?? "");
+    });
+    try {
+      const started = Date.now();
+      await expect(service.store.check()).rejects.toMatchObject({
+        code: "storage_unavailable",
+      });
+      expect(Date.now() - started).toBeLessThan(SILENCE);
+      expect(asked).not.toContain("PUT");
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("creates the bucket a store says it does not hold", async () => {
+    const asked: string[] = [];
+    const service = await serviceAt((request, response) => {
+      asked.push(request.method ?? "");
+      if (request.method === "HEAD") response.writeHead(404).end();
+      else response.writeHead(200).end();
+    });
+    try {
+      await service.store.check();
+      expect(asked).toEqual(["HEAD", "PUT"]);
+    } finally {
+      await service.close();
+    }
+  });
+});
+
+describe("storeUnavailable", () => {
+  it("tells a call that got no answer, or a failure of the store's own", () => {
+    expect(
+      storeUnavailable(Object.assign(new Error(), { code: "ENOTFOUND" })),
+    ).toBe(true);
+    expect(
+      storeUnavailable(
+        new Error("aborted", {
+          cause: new DOMException("late", "TimeoutError"),
+        }),
+      ),
+    ).toBe(true);
+    expect(storeUnavailable({ $fault: "server" })).toBe(true);
+  });
+
+  it("leaves the store's refusal, and what an upload read from, as they are", () => {
+    expect(storeUnavailable({ $fault: "client", name: "AccessDenied" })).toBe(
+      false,
+    );
+    expect(storeUnavailable(new AppError("invalid_file"))).toBe(false);
+    expect(
+      storeUnavailable(
+        new Error("aborted", { cause: new Error("short body") }),
+      ),
+    ).toBe(false);
   });
 });

@@ -4,7 +4,8 @@ import { MAX_CELL_FILES } from "@anygriddb/core";
 export type SentFile = { key: string; filename: string; size: number };
 
 /** Why the server refused a file, from its answer. */
-type FileRefusal = "too_large" | "full" | "busy" | "too_many" | "refused";
+type FileRefusal =
+  "too_large" | "full" | "unavailable" | "busy" | "too_many" | "refused";
 
 /** A quota of storage the file would pass (ADR 0136), or a volume with no room left. */
 const FULL = new Set([
@@ -26,6 +27,8 @@ export class FileRefused extends Error {
 
 export function refusalOf(status: number, code?: string): FileRefusal {
   if (code !== undefined && FULL.has(code)) return "full";
+  // A 503 too, but no count of uploads: the store did not answer.
+  if (code === "storage_unavailable") return "unavailable";
   if (status === 413) return "too_large";
   if (status === 503) return "busy";
   if (status === 429) return "too_many";

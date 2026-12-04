@@ -928,7 +928,12 @@ async function timed(run: () => Promise<unknown>): Promise<Check> {
     return {
       ok: false,
       ms: Math.round(performance.now() - started),
-      detail: error instanceof Error ? error.name : "Error",
+      detail:
+        error instanceof AppError
+          ? error.code
+          : error instanceof Error
+            ? error.name
+            : "Error",
     };
   }
 }

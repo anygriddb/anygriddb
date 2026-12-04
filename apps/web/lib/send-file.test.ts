@@ -25,6 +25,11 @@ describe("refusalOf", () => {
     expect(refusalOf(507)).toBe("refused");
   });
 
+  it("tells a store that did not answer from uploads that are too many", () => {
+    expect(refusalOf(503, "storage_unavailable")).toBe("unavailable");
+    expect(refusalOf(503, "uploads_busy")).toBe("busy");
+  });
+
   it("calls anything else a refusal", () => {
     expect(refusalOf(404)).toBe("refused");
     expect(refusalOf(500)).toBe("refused");

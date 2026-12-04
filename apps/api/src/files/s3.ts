@@ -1,4 +1,4 @@
-import { ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf } from "@anygriddb/core";
 import { Readable } from "node:stream";
 import {
   CreateBucketCommand,
@@ -36,6 +36,8 @@ export type S3Config = {
    */
   serverSideEncryption?: "AES256" | "aws:kms";
   kmsKeyId?: string;
+  /** Told of each call the store could not serve (`storeUnavailable`). */
+  onUnavailable?: () => void;
 };
 
 /**
@@ -44,6 +46,44 @@ export type S3Config = {
  * takes (`silence.ts`).
  */
 const SILENCE_MS = ceilingOf("timeout.object_store_ms");
+/** What a call that got no answer at all fails with: the store is down, unreachable, or cut it. */
+const NO_ANSWER = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ETIMEDOUT",
+  "EPIPE",
+]);
+
+/**
+ * Whether a call failed because the store could not serve it: no answer
+ * came (the store is down, unreachable, or kept the call waiting past its
+ * deadline), or it answered that it failed itself (a 5xx). The store's
+ * refusal of the call (a key it does not hold, keys it does not take) is
+ * not this, nor is a failure of what an upload reads from.
+ */
+export function storeUnavailable(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current && typeof current === "object" && !seen.has(current)) {
+    seen.add(current);
+    if ("name" in current && current.name === "TimeoutError") return true;
+    if (
+      "code" in current &&
+      typeof current.code === "string" &&
+      NO_ANSWER.has(current.code)
+    ) {
+      return true;
+    }
+    if ("$fault" in current && current.$fault === "server") return true;
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return false;
+}
+
 /** The pieces a buffer is sent in, each one a sign that the store keeps up. */
 const SLICE_BYTES = 65_536;
 /** Time to open a TCP/TLS socket to the endpoint. */
@@ -77,6 +117,17 @@ export class S3Store implements FileStore {
         secretAccessKey: config.secretKey,
       },
     });
+  }
+
+  /**
+   * A failure of a call to the store, as a person is told it: a store
+   * that could not serve it is `storage_unavailable`, the store's own
+   * error kept as its cause for the log. Anything else stays what it was.
+   */
+  private failure(error: unknown): unknown {
+    if (!storeUnavailable(error)) return error;
+    this.config.onUnavailable?.();
+    return new AppError("storage_unavailable", { cause: error });
   }
 
   /** What every upload asks of the service's encryption. */
@@ -119,17 +170,21 @@ export class S3Store implements FileStore {
     body.once("error", onError);
     try {
       await Promise.race([
-        this.client.send(
-          new PutObjectCommand({
-            Bucket: this.config.bucket,
-            Key: key,
-            Body: body,
-            ContentLength: file.size,
-            ContentType: file.contentType,
-            ...this.encryption,
+        this.client
+          .send(
+            new PutObjectCommand({
+              Bucket: this.config.bucket,
+              Key: key,
+              Body: body,
+              ContentLength: file.size,
+              ContentType: file.contentType,
+              ...this.encryption,
+            }),
+            { abortSignal: silence.signal },
+          )
+          .catch((error: unknown) => {
+            throw this.failure(error);
           }),
-          { abortSignal: silence.signal },
-        ),
         failed,
       ]);
     } finally {
@@ -154,15 +209,16 @@ export class S3Store implements FileStore {
       );
     } catch (error) {
       if (error instanceof NoSuchKey) return undefined;
-      throw error;
+      throw this.failure(error);
     } finally {
       silence.end();
     }
     if (!(response.Body instanceof Readable)) return undefined;
+    const body = untilSilent(response.Body, SILENCE_MS, (error) =>
+      this.failure(error),
+    );
     return {
-      body: Readable.from(untilSilent(response.Body, SILENCE_MS), {
-        objectMode: false,
-      }),
+      body: Readable.from(body, { objectMode: false }),
       contentType: response.ContentType ?? "application/octet-stream",
       size: response.ContentLength ?? 0,
     };
@@ -170,10 +226,14 @@ export class S3Store implements FileStore {
 
   async delete(key: string): Promise<void> {
     assertFileKey(key);
-    await this.client.send(
-      new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }),
-      { abortSignal: AbortSignal.timeout(SILENCE_MS) },
-    );
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }),
+        { abortSignal: AbortSignal.timeout(SILENCE_MS) },
+      );
+    } catch (error) {
+      throw this.failure(error);
+    }
   }
 
   async *list(): AsyncIterable<FileEntry> {
@@ -191,7 +251,7 @@ export class S3Store implements FileStore {
       } catch (error) {
         // A bucket not created yet holds no files.
         if (error instanceof NoSuchBucket) return;
-        throw error;
+        throw this.failure(error);
       }
       for (const item of page.Contents ?? []) {
         if (!item.Key || !FILE_KEY.test(item.Key)) continue;
@@ -210,18 +270,28 @@ export class S3Store implements FileStore {
     return Promise.resolve(0);
   }
 
-  /** Creates the bucket when it is missing. */
+  /**
+   * Creates the bucket when the store answers that it is missing. Health
+   * asks this while its page waits: the store has the time it takes to be
+   * reached to answer, and one that cannot serve is said to be so, with no
+   * bucket asked for.
+   */
   async check(): Promise<void> {
     try {
       await this.client.send(
         new HeadBucketCommand({ Bucket: this.config.bucket }),
-        { abortSignal: AbortSignal.timeout(SILENCE_MS) },
+        { abortSignal: AbortSignal.timeout(CONNECT_TIMEOUT_MS) },
       );
-    } catch {
-      await this.client.send(
-        new CreateBucketCommand({ Bucket: this.config.bucket }),
-        { abortSignal: AbortSignal.timeout(SILENCE_MS) },
-      );
+    } catch (error) {
+      if (storeUnavailable(error)) throw this.failure(error);
+      try {
+        await this.client.send(
+          new CreateBucketCommand({ Bucket: this.config.bucket }),
+          { abortSignal: AbortSignal.timeout(SILENCE_MS) },
+        );
+      } catch (created) {
+        throw this.failure(created);
+      }
     }
   }
 }
