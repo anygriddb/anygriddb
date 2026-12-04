@@ -74,6 +74,10 @@ GHSA-jpf4-7rrf-983x).
   offsets now come from the instance's own zone data (ADR 0187). A seal
   of such a value made before is compared as it was made, then sealed
   again in the source's zone, as every seal of format 2 is.
+- A statement read from a MySQL or MariaDB source stays prepared on its
+  server only until it has answered: up to 64 stayed on each connection,
+  and MariaDB holds a prepared statement whole, hundreds of megabytes for
+  a page of many formulas.
 
 ### Security
 

@@ -761,6 +761,23 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
       "1": "1960-07-04T16:00:00.000Z",
       "3": "2060-01-15T17:00:00.000Z",
     });
+    // Each statement prepared was closed once it answered: the server
+    // keeps one whole until then, hundreds of megabytes for a page of
+    // formulas on MariaDB.
+    const prepared = await server?.exec([
+      flavor.client,
+      "-uroot",
+      "-prootpass",
+      "-N",
+      "-B",
+      "-e",
+      "show global status like 'Prepared_stmt_count'",
+    ]);
+    expect(
+      (prepared?.output ?? "")
+        .split("\n")
+        .filter((line) => line.startsWith("Prepared_stmt_count")),
+    ).toEqual(["Prepared_stmt_count\t0"]);
   });
 
   it("compares a seal made before by its reading, then seals it in the source's zone", async () => {
