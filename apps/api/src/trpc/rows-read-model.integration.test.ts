@@ -101,14 +101,18 @@ function isDay(text: string): boolean {
   );
 }
 
+/** A day's midnight in UTC: years past 9999 included, which a range's end may reach. */
 function dayToDate(day: string): Date {
-  const date = new Date(0);
-  date.setUTCFullYear(
-    Number(day.slice(0, 4)),
-    Number(day.slice(5, 7)) - 1,
-    Number(day.slice(8, 10)),
-  );
-  return date;
+  const [, year = "", month = "", date = ""] =
+    /^(\d+)-(\d{2})-(\d{2})/.exec(day) ?? [];
+  const at = new Date(0);
+  at.setUTCFullYear(Number(year), Number(month) - 1, Number(date));
+  return at;
+}
+
+/** Days compared by when they are: as text, 10000-01-01 would sort before 2026. */
+function dayAt(day: string): number {
+  return dayToDate(day).getTime();
 }
 
 function dateToDay(date: Date): string {
@@ -436,13 +440,15 @@ function passes(
       const day =
         x === null
           ? null
-          : kind === "date"
-            ? (x as string)
-            : localDay(row.at_micros ?? 0n, reader.timeZone);
+          : dayAt(
+              kind === "date"
+                ? (x as string)
+                : localDay(row.at_micros ?? 0n, reader.timeZone),
+            );
       if (op === "is_between") {
         if (!Array.isArray(value)) return null;
         const [from, to] = value.map((end) =>
-          isDay(end.slice(0, 10)) ? end.slice(0, 10) : undefined,
+          isDay(end.slice(0, 10)) ? dayAt(end.slice(0, 10)) : undefined,
         );
         if (from === undefined && to === undefined) return null;
         return (
@@ -453,7 +459,8 @@ function passes(
       }
       const range = rangeOf(value, op === "is_within", reader.today);
       if (!range) return null;
-      const inside = day !== null && day >= range.start && day < range.end;
+      const [start, end] = [dayAt(range.start), dayAt(range.end)];
+      const inside = day !== null && day >= start && day < end;
       switch (op) {
         case "is":
         case "is_within":
@@ -461,13 +468,13 @@ function passes(
         case "is_not":
           return !inside;
         case "is_before":
-          return day !== null && day < range.start;
+          return day !== null && day < start;
         case "is_after":
-          return day !== null && day >= range.end;
+          return day !== null && day >= end;
         case "is_on_or_before":
-          return day !== null && day < range.end;
+          return day !== null && day < end;
         case "is_on_or_after":
-          return day !== null && day >= range.start;
+          return day !== null && day >= start;
         default:
           throw new Error(op);
       }
@@ -1278,9 +1285,14 @@ function questionIn(rows: readonly Row[], timeZone: string) {
  */
 function edgeQuestion(rows: readonly Row[]): fc.Arbitrary<Question> {
   return fc
-    .tuple(fc.constantFrom(...ZONES), fc.constantFrom("due", "at", "amount"))
+    .tuple(
+      fc.constantFrom(...ZONES),
+      fc.constantFrom("due", "at", "amount", "title"),
+    )
     .chain(([timeZone, column]) => {
       const held = rows.flatMap((item): string[] => {
+        if (column === "title")
+          return item.title === null || item.title === "" ? [] : [item.title];
         if (column === "amount")
           return item.amount === null ? [] : [item.amount];
         if (column === "due") return item.due === null ? [] : [item.due];
@@ -1289,24 +1301,46 @@ function edgeQuestion(rows: readonly Row[]): fc.Arbitrary<Question> {
         return [local, plusDays(local, -1), plusDays(local, 1)];
       });
       const kind = KINDS[column] ?? "number";
-      const usable = held.filter((text) => kind === "number" || isDay(text));
+      const usable = held.filter(
+        (text) => kind === "number" || kind === "text" || isDay(text),
+      );
       const value =
-        usable.length === 0 ? fc.constant("") : fc.constantFrom(...usable);
+        usable.length === 0
+          ? fc.constant("")
+          : kind !== "text"
+            ? fc.constantFrom(...usable)
+            : // A text in another case, cut short, or with a wildcard in it.
+              fc
+                .constantFrom(...usable)
+                .chain((text) =>
+                  fc.constantFrom(
+                    text,
+                    text.toUpperCase(),
+                    text.toLowerCase(),
+                    Array.from(text).slice(1).join(""),
+                    Array.from(text).slice(0, -1).join(""),
+                    wildcarded(text, "_"),
+                  ),
+                );
       const ops = filterOperatorsFor(kind).filter(
         (op) => op !== "is_empty" && op !== "is_not_empty",
       );
       return fc.constantFrom(...ops).chain((op) => {
         // A range is a pair, which a period is not: a read refuses one.
-        const aimed =
+        const aimed: fc.Arbitrary<FilterCondition["value"]> =
           op === "is_between"
             ? fc.tuple(value, fc.oneof(value, fc.constant("")))
-            : value;
+            : op === "is_any_of" || op === "is_none_of"
+              ? fc.array(value, { minLength: 1, maxLength: 2 })
+              : value;
         return fc
           .oneof(
             { weight: 3, arbitrary: aimed },
-            kind === "number" || op === "is_between"
-              ? aimed
-              : periodAround(held),
+            kind === "date" || kind === "datetime"
+              ? op === "is_between"
+                ? aimed
+                : periodAround(held)
+              : aimed,
           )
           .map((chosen) => ({
             filter: {
