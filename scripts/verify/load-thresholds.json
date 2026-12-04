@@ -1,7 +1,7 @@
 {
-  "measured": "A CI runner (ubuntu-latest), 300 s, 16 clients, the API paced at 80 requests a second, 2026-12-04: no error, API p95 10 ms (p50 8 ms), the pace kept, memory peak 392 MiB.",
+  "measured": "Two runs on a CI runner (ubuntu-latest), 300 s, 16 clients, the API paced at 80 requests a second, 2026-12-04: no error, API p50 7 ms, p95 10 ms then 86 ms (runners vary), the pace kept, memory peak 392 then 386 MiB.",
   "maxErrorRate": 0.001,
-  "maxP95Ms": 100,
+  "maxP95Ms": 250,
   "minPace": 0.95,
   "maxMemoryMiB": 640
 }
