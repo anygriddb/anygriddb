@@ -12,7 +12,7 @@ import { loadBindings } from "./auth/access.js";
 import { withAudit } from "./data/audit-context.js";
 import { setTableAcl } from "./data/acl.js";
 import { grantMember } from "./data/members.js";
-import { setTableRole } from "./data/sharing.js";
+import { giveOnTableOnly } from "./data/sharing.test-helpers.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
 import { setGroupRole } from "./scim/groups.js";
@@ -252,13 +252,7 @@ describe("local groups and effective rights", () => {
     });
     // A rule is set on their own role on the table; the group is given
     // the base after, and reads it whole.
-    await setTableRole(
-      db,
-      adminId,
-      { id: table.id, baseId: base.id },
-      { userId: person.id },
-      "editor",
-    );
+    await giveOnTableOnly(db, adminId, table.id, person.id, "editor");
     await setTableAcl(db, adminId, {
       tableId: table.id,
       userId: person.id,
