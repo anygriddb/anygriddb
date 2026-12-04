@@ -34,6 +34,7 @@ import {
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
+import { lockColumnPositions } from "../data/column-lock.js";
 import { sourcePools } from "./pools.js";
 
 /** A field as `planColumn` made it. */
@@ -313,6 +314,7 @@ export async function addHostedColumn(
       db,
       { userId, tableId: table.id, source: "web" },
       async (tx) => {
+        await lockColumnPositions(tx, table.id);
         await tx
           .updateTable("dataColumns")
           .set((eb) => ({ position: eb("position", "+", 1) }))

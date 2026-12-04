@@ -54,6 +54,7 @@ export { PRIMARY_TYPES };
 import { runStatement, type Database, type Tx } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
+import { lockColumnPositions } from "./column-lock.js";
 import { liveColumn, liveTable, trashedColumnNames } from "./live.js";
 import { columnAttachmentKeys } from "./tables.js";
 import { addSideField } from "../sources/enrich.js";
@@ -588,6 +589,7 @@ async function shiftPositions(
   tableId: string,
   from: number,
 ): Promise<void> {
+  await lockColumnPositions(tx, tableId);
   await tx
     .updateTable("dataColumns")
     .set((eb) => ({ position: eb("position", "+", 1) }))
