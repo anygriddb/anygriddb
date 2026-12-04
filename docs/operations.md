@@ -763,8 +763,11 @@ tables. Admin shows last batch / waiting count (caps at 100k).
 docker compose exec -T app anygriddb trail verify < trail.jsonl
 ```
 
-Exit 0 = intact; 1 = tampered/missing/duplicate contents. A batch keeps
-the key that signed it, which no rotation changes: keep previous keys in
+Exit 0 = intact; 1 = tampered/missing/duplicate contents. The report names
+the batches this instance sent that the file does not hold, before its
+first or after its last: what they carried was not checked, and a file of
+one month is that month's check. A batch keeps the key that signed it,
+which no rotation changes: keep previous keys in
 `AUTH_ENCRYPTION_PREVIOUS_KEYS` while older batches are checked; without
 its key a batch is reported as made with a key this instance no longer
 holds. ~24 B/event in memory.

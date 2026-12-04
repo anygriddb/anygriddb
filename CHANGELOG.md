@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- `anygriddb trail verify` names the batches the instance sent that the
+  file does not hold, before its first or after its last: what they
+  carried was not checked. Before, a file cut at either end was reported
+  as if it held the whole trail. Its exit code is unchanged.
+
 ## 0.20.0 - 2026-12-04
 
 **Before upgrading, if a PostgreSQL source's role or database sets a
