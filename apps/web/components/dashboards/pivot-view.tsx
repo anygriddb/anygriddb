@@ -104,7 +104,7 @@ export function PivotView(props: {
         className="min-h-0 flex-1 overflow-auto text-xs"
         role="region"
         aria-label={props.title}
-        tabIndex={0}
+        tabIndex={0} // NOSONAR: a region that scrolls is reached from the keyboard
       >
         {nothing ? (
           <p className="text-muted-foreground">{t`No row to count.`}</p>
