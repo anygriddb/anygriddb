@@ -966,6 +966,58 @@ async function postFromAutomation(
   if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);
 }
 
+/** What a run is asked to do, and where it came from. */
+type RunRequest = {
+  rowId?: string;
+  depth: number;
+  trigger: string;
+  triggeredBy?: string;
+  /** A row deleted: it is not read; the trail's entry gives its values. */
+  deleted?: { auditId?: string };
+  /** Template values of their own: a webhook call's body. */
+  extra?: Readonly<Record<string, string>>;
+  /** When it took its place in the automation's limit, if it already did. */
+  startedAt?: Date;
+  /** It waited past the limit of a delay: it is logged, and does nothing. */
+  dropped?: boolean;
+};
+
+type RunStatus = "success" | "failed" | "skipped";
+
+/** What every action of one run reads and writes with. */
+type Run = {
+  deps: AutomationDeps;
+  automation: AutomationRow;
+  request: RunRequest;
+  actions: readonly AutomationAction[];
+  /** Its author: it runs with their rights as they are now. */
+  creatorId: string;
+  /** The automation's table, as its author writes it. */
+  own: RowScope;
+  /** What reads values for it (`valuesEngine`). */
+  readEngine: EngineCatalog;
+  /** Whether it takes values out of the tables it reads (ADR 0129). */
+  out: boolean;
+  /** The row it is about, as it is now: none for a deleted one. */
+  row: RowRecord | null;
+  values: Record<string, string>;
+  people: ReadonlyMap<string, string>;
+  resolveUser: (text: string) => string | undefined;
+  /** What its writes say: the automation, its name, one level deeper. */
+  origin: { source: string; fixedReason: string; depth: number };
+  rowDeps: RowServiceDeps;
+  /** The process its scripts share: started by the first of them. */
+  scripts: ScriptRunner;
+  steps: Step[];
+};
+
+/** What a step runs in: the table it writes, its row, its values. */
+type Frame = {
+  scope: RowScope;
+  row: RowRecord | null;
+  values: Record<string, string>;
+};
+
 /**
  * Runs the actions of one automation in order, as its creator, and logs
  * the run. The first failing action stops the run. Writes it makes are
@@ -975,491 +1027,596 @@ async function postFromAutomation(
 export async function runAutomation(
   deps: AutomationDeps,
   automation: AutomationRow,
-  context: {
-    rowId?: string;
-    depth: number;
-    trigger: string;
-    triggeredBy?: string;
-    /** A row deleted: it is not read; the trail's entry gives its values. */
-    deleted?: { auditId?: string };
-    /** Template values of their own: a webhook call's body. */
-    extra?: Readonly<Record<string, string>>;
-    /** When it took its place in the automation's limit, if it already did. */
-    startedAt?: Date;
-    /** It waited past the limit of a delay: it is logged, and does nothing. */
-    dropped?: boolean;
-  },
-): Promise<{ status: "success" | "failed" | "skipped"; error?: string }> {
+  request: RunRequest,
+): Promise<{ status: RunStatus; error?: string }> {
+  const opened = await openRun(deps, automation, request);
+  const startedAt = opened.startedAt ?? request.startedAt;
+  const log = (status: RunStatus, steps: Step[], error?: string) =>
+    logRun(deps, automation, request, startedAt, status, steps, error);
+  if ("refused" in opened) return log(opened.refused, [], opened.error);
+  const { run } = opened;
+  try {
+    const failed = await runActions(run);
+    return failed === null
+      ? await log("success", run.steps)
+      : await log("failed", run.steps, failed);
+  } finally {
+    // The scripts' process ends with the run.
+    run.scripts.close();
+  }
+}
+
+/** Writes the run in the automation's history, and when it last ran. */
+async function logRun(
+  deps: AutomationDeps,
+  automation: AutomationRow,
+  request: RunRequest,
+  startedAt: Date | undefined,
+  status: RunStatus,
+  steps: Step[],
+  error?: string,
+): Promise<{ status: RunStatus; error?: string }> {
+  await deps.db
+    .insertInto("automationRuns")
+    .values({
+      automationId: automation.id,
+      rowId: request.rowId ?? null,
+      trigger: request.trigger,
+      status,
+      steps,
+      error: error ?? null,
+      depth: request.depth,
+      triggeredBy: request.triggeredBy ?? null,
+      ...(startedAt ? { startedAt } : {}),
+      finishedAt: new Date(),
+    })
+    .execute();
+  await deps.db
+    .updateTable("automations")
+    .set({ lastRunAt: new Date() })
+    .where("id", "=", automation.id)
+    .execute();
+  return { status, error };
+}
+
+/**
+ * Whether the run may start, and what with: actions that still parse, a
+ * depth under the limit, a place in the automation's pace, an author who
+ * may still write its table and export what it takes out, and its row.
+ * Otherwise why it does nothing. `startedAt` is its place, once it has one.
+ */
+async function openRun(
+  deps: AutomationDeps,
+  automation: AutomationRow,
+  request: RunRequest,
+): Promise<
+  { startedAt?: Date } & (
+    { refused: "failed" | "skipped"; error: string } | { run: Run }
+  )
+> {
   const parsed = parseStored(automation);
-  let startedAt = context.startedAt;
-  const log = async (
-    status: "success" | "failed" | "skipped",
-    steps: Step[],
-    error?: string,
-  ) => {
-    await deps.db
-      .insertInto("automationRuns")
-      .values({
-        automationId: automation.id,
-        rowId: context.rowId ?? null,
-        trigger: context.trigger,
-        status,
-        steps,
-        error: error ?? null,
-        depth: context.depth,
-        triggeredBy: context.triggeredBy ?? null,
-        ...(startedAt ? { startedAt } : {}),
-        finishedAt: new Date(),
-      })
-      .execute();
-    await deps.db
-      .updateTable("automations")
-      .set({ lastRunAt: new Date() })
-      .where("id", "=", automation.id)
-      .execute();
-    return { status, error };
-  };
-  if (!parsed) return log("failed", [], "Invalid automation");
-  if (context.depth >= MAX_EVENT_DEPTH) return log("skipped", [], "Loop limit");
-  if (context.dropped) return log("skipped", [], "Delayed too long");
+  if (!parsed) return { refused: "failed", error: "Invalid automation" };
+  if (request.depth >= MAX_EVENT_DEPTH) {
+    return { refused: "skipped", error: "Loop limit" };
+  }
+  if (request.dropped) return { refused: "skipped", error: "Delayed too long" };
   // A press of a button is answered now: it does not wait for a place.
-  startedAt ??=
+  const startedAt =
+    request.startedAt ??
     (await startRun(
       deps.db,
       automation.id,
       paceIn((await readGateSettings(deps.db)).limits),
       deps.clock?.(),
-    )) ?? undefined;
-  if (!startedAt) return log("skipped", [], "Rate limit");
-  if (!automation.createdBy) return log("failed", [], "Access denied");
+    )) ??
+    undefined;
+  if (!startedAt) return { refused: "skipped", error: "Rate limit" };
+  const denied = {
+    startedAt,
+    refused: "failed",
+    error: "Access denied",
+  } as const;
+  if (!automation.createdBy) return denied;
   const creatorId = automation.createdBy;
   const own = await creatorEngine(deps.db, creatorId, automation.tableId);
-  if (!own) return log("failed", [], "Access denied");
+  if (!own) return denied;
   const takenOut = tablesTakenOut(parsed.actions, automation.tableId);
-  if (!(await authorExports(deps.db, creatorId, takenOut))) {
-    return log("failed", [], "Access denied");
-  }
+  if (!(await authorExports(deps.db, creatorId, takenOut))) return denied;
   const out = takenOut.length > 0;
   const readEngine = await valuesEngine(deps.db, creatorId, own, out);
+  const noRow = { startedAt, refused: "skipped", error: "No row" } as const;
   let row: RowRecord | null = null;
-  if (context.rowId && !context.deleted) {
+  if (request.rowId && !request.deleted) {
     const page = await readPage(
       deps.db,
       readEngine,
-      { rowIds: [context.rowId], limit: 1, timeZone: "UTC", me: creatorId },
+      { rowIds: [request.rowId], limit: 1, timeZone: "UTC", me: creatorId },
       { total: false },
     );
     row = page.rows[0] ?? null;
-    if (!row) return log("skipped", [], "No row");
+    if (!row) return noRow;
   }
   // A row rule is held to the table's rows, and this one has left it:
   // nothing says whether its author could read it.
-  if (context.deleted && readEngine.access?.rowFilter(own.table.id)) {
-    return log("skipped", [], "No row");
+  if (request.deleted && readEngine.access?.rowFilter(own.table.id)) {
+    return noRow;
   }
   const collaborators = await listCollaborators(deps.db, own.table.baseId);
   const people = new Map(
     collaborators.map((person) => [person.id, person.displayName]),
   );
-  const resolveUser = (text: string) => {
-    const folded = text.trim().toLowerCase();
-    return collaborators.find(
-      (person) => person.displayName.toLowerCase() === folded,
-    )?.id;
-  };
   const values = {
     ...templateValues(readEngine, row, people, {
       table: own.table.name,
-      recordUrl: `${deps.webOrigin}/b/${own.table.baseId}/t/${own.table.id}?row=${context.rowId ?? ""}`,
+      recordUrl: `${deps.webOrigin}/b/${own.table.baseId}/t/${own.table.id}?row=${request.rowId ?? ""}`,
     }),
-    ...(context.deleted
+    ...(request.deleted
       ? {
-          record_id: context.rowId ?? "",
+          record_id: request.rowId ?? "",
           ...(await deletedValues(
             deps.db,
             readEngine,
-            context.deleted.auditId,
+            request.deleted.auditId,
           )),
         }
       : {}),
-    ...(context.extra ?? {}),
+    ...(request.extra ?? {}),
   };
-  const source = `automation:${automation.id}`;
   // No one asked in a language: the instance's default names it.
   const reason = (await madeNamesFor(deps.db))
     .automation(automation.name)
     .slice(0, 500);
-  const rowDeps: RowServiceDeps = {
+  return {
+    startedAt,
+    run: {
+      deps,
+      automation,
+      request,
+      actions: parsed.actions,
+      creatorId,
+      own,
+      readEngine,
+      out,
+      row,
+      values,
+      people,
+      resolveUser: (text) => {
+        const folded = text.trim().toLowerCase();
+        return collaborators.find(
+          (person) => person.displayName.toLowerCase() === folded,
+        )?.id;
+      },
+      origin: {
+        source: `automation:${automation.id}`,
+        fixedReason: reason,
+        depth: request.depth + 1,
+      },
+      rowDeps: { db: deps.db, bus: deps.bus, log: deps.log },
+      scripts: new ScriptRunner(),
+      steps: [],
+    },
+  };
+}
+
+/** The run's actions in order: the first that fails stops it, and says why. */
+async function runActions(run: Run): Promise<string | null> {
+  const top: Frame = { scope: run.own, row: run.row, values: run.values };
+  for (const [index, action] of run.actions.entries()) {
+    const path = String(index + 1);
+    const failed =
+      action.type === "branch"
+        ? await runBranch(run, action, top, path)
+        : action.type === "for_each"
+          ? await runForEach(run, action, path)
+          : await runSteps(run, [action], top, "", index);
+    if (failed !== null) return failed;
+  }
+  return null;
+}
+
+/** The steps a branch takes, the condition read where the row lives. */
+async function runBranch(
+  run: Run,
+  action: Extract<AutomationAction, { type: "branch" }>,
+  top: Frame,
+  path: string,
+): Promise<string | null> {
+  let taken: readonly AutomationStep[];
+  try {
+    if (!run.row) throw new AppError("no_row");
+    // The condition reads the row where it lives, as a filter does.
+    const page = await readPage(
+      run.deps.db,
+      run.readEngine,
+      {
+        rowIds: [run.row.id],
+        filter: action.when,
+        filterCheck: "rule",
+        limit: 1,
+        timeZone: "UTC",
+        me: run.creatorId,
+      },
+      { total: false },
+    );
+    const matches = page.rows.length > 0;
+    taken = matches ? action.then : (action.otherwise ?? []);
+    run.steps.push({
+      type: `${path}.branch:${matches ? "then" : "otherwise"}`,
+      ok: true,
+    });
+  } catch (error) {
+    const message = stepError(error);
+    run.steps.push({ type: `${path}.branch`, ok: false, error: message });
+    return message;
+  }
+  return runSteps(run, taken, top, `${path}.`);
+}
+
+/** A loop's steps, for each row of a table of the base its filter keeps. */
+async function runForEach(
+  run: Run,
+  action: Extract<AutomationAction, { type: "for_each" }>,
+  path: string,
+): Promise<string | null> {
+  const { deps, creatorId } = run;
+  let scope: RowScope;
+  let reading: EngineCatalog;
+  let rows: RowRecord[];
+  try {
+    const target = await creatorEngine(deps.db, creatorId, action.tableId);
+    if (!target || target.table.baseId !== run.own.table.baseId) {
+      throw new AppError("access_denied");
+    }
+    scope = target;
+    reading = await valuesEngine(deps.db, creatorId, target, run.out);
+    const page = await readPage(
+      deps.db,
+      reading,
+      {
+        ...(action.filter
+          ? { filter: action.filter, filterCheck: "rule" as const }
+          : {}),
+        limit: Math.min(action.limit, MAX_LOOP_ROWS),
+        timeZone: "UTC",
+        me: creatorId,
+      },
+      { total: false },
+    );
+    rows = page.rows;
+    run.steps.push({
+      type: `${path}.for_each:${String(rows.length)}`,
+      ok: true,
+    });
+  } catch (error) {
+    const message = stepError(error);
+    run.steps.push({ type: `${path}.for_each`, ok: false, error: message });
+    return message;
+  }
+  for (const [place, item] of rows.entries()) {
+    // Each action is about the loop's row; the trigger's own keys stay.
+    const frame: Frame = {
+      scope,
+      row: item,
+      values: {
+        ...run.values,
+        ...templateValues(reading, item, run.people, {
+          table: scope.table.name,
+          recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
+        }),
+      },
+    };
+    const failed = await runSteps(
+      run,
+      action.actions,
+      frame,
+      `${path}[${String(place + 1)}].`,
+    );
+    if (failed !== null) return failed;
+  }
+  return null;
+}
+
+/** A list of steps, each logged; the first that fails stops it, and says why. */
+async function runSteps(
+  run: Run,
+  list: readonly AutomationStep[],
+  frame: Frame,
+  path: string,
+  /** Where the list starts among its siblings: a top action's own place. */
+  first = 0,
+): Promise<string | null> {
+  for (const [index, action] of list.entries()) {
+    const type = `${path}${String(first + index + 1)}.${action.type}`;
+    try {
+      const lines = await runStep(run, action, frame);
+      run.steps.push({
+        type,
+        ok: true,
+        ...(lines?.length ? { log: lines } : {}),
+      });
+    } catch (error) {
+      const message = stepError(error);
+      run.steps.push({
+        type,
+        ok: false,
+        error: message,
+        ...(error instanceof ScriptFailure && error.logs.length > 0
+          ? { log: [...error.logs] }
+          : {}),
+      });
+      return message;
+    }
+  }
+  return null;
+}
+
+/**
+ * One action that holds no other; throws what fails. A script answers
+ * what it logged.
+ */
+async function runStep(
+  run: Run,
+  action: AutomationStep,
+  frame: Frame,
+): Promise<string[] | undefined> {
+  switch (action.type) {
+    case "run_script":
+      return runScriptStep(run, action, frame);
+    case "update_record":
+      await updateRecordStep(run, action, frame);
+      return undefined;
+    case "create_record":
+      await createRecordStep(run, action, frame);
+      return undefined;
+    case "send_email":
+      await sendEmailStep(run, action, frame);
+      return undefined;
+    case "call_webhook":
+      await callWebhookStep(run, action, frame);
+      return undefined;
+    case "send_slack":
+    case "send_teams":
+      await sendChatStep(run, action, frame);
+      return undefined;
+    case "notify":
+      await notifyStep(run, action, frame);
+      return undefined;
+    case "delete_record":
+      await deleteRecordStep(run, frame);
+      return undefined;
+  }
+}
+
+type StepOf<Type extends AutomationStep["type"]> = Extract<
+  AutomationStep,
+  { type: Type }
+>;
+
+/** Its author's JavaScript, apart from the instance (ADR 0099). */
+async function runScriptStep(
+  run: Run,
+  action: StepOf<"run_script">,
+  frame: Frame,
+): Promise<string[]> {
+  const { deps, automation } = run;
+  // An administrator may have turned scripts off since it was saved.
+  if (!(await readGateSettings(deps.db)).automationScripts) {
+    throw new AppError("scripts_disabled");
+  }
+  const result = await countedScript(
+    run,
+    action.code,
+    {
+      trigger: run.request.trigger,
+      table: { id: frame.scope.table.id, name: frame.scope.table.name },
+      record: frame.row
+        ? presentRecord(frame.row, frame.scope.engine, "name")
+        : null,
+      values: frame.values,
+    },
+    scriptHost(
+      { db: deps.db, bus: deps.bus, publicUrl: deps.webOrigin, log: deps.log },
+      {
+        author: await authorActor(deps.db, run.creatorId),
+        baseId: run.own.table.baseId,
+        // On the trail as the automation's other writes are.
+        origin: run.origin,
+        // Opened for this run, for the calls its scripts make.
+        ...(deps.key ? { secrets: openSecrets(automation, deps.key) } : {}),
+        ...(deps.request ? { request: deps.request } : {}),
+      },
+    ),
+    (error) => scriptRefusal(deps, error),
+  );
+  // What it returned is there for the actions after it.
+  Object.assign(frame.values, scriptTemplateValues(result.output));
+  return result.logs;
+}
+
+/** A script, counted by how it ended; one that was cut short is logged. */
+async function countedScript(
+  run: Run,
+  ...call: Parameters<ScriptRunner["run"]>
+): ReturnType<ScriptRunner["run"]> {
+  try {
+    const result = await run.scripts.run(...call);
+    automationScriptCounted("success");
+    return result;
+  } catch (error) {
+    const kind = error instanceof ScriptFailure ? error.kind : "stopped";
+    automationScriptCounted(kind);
+    // Its own error is its author's to read; a process that ended
+    // without answering is the operator's.
+    if (kind === "stopped") run.deps.log(error, "automation script stopped");
+    throw error;
+  }
+}
+
+/** What a script is refused, in words it may show; the rest is logged. */
+function scriptRefusal(deps: AutomationDeps, error: unknown): string {
+  if (error instanceof AppError && error.code !== "internal_error") {
+    return stepError(error);
+  }
+  deps.log(error, "automation script call failed");
+  return "Internal error";
+}
+
+/** The row's new values, written as the author, within their rules. */
+async function updateRecordStep(
+  run: Run,
+  action: StepOf<"update_record">,
+  frame: Frame,
+): Promise<void> {
+  if (!frame.row) throw new AppError("no_row");
+  const cells = coerceAll(
+    frame.scope.engine,
+    action.values,
+    frame.values,
+    run.resolveUser,
+  );
+  // Every automation write is audited with the automation's name.
+  await updateRows(
+    run.rowDeps,
+    frame.scope,
+    [{ rowId: frame.row.id, values: cells }],
+    run.origin,
+  );
+}
+
+/** A row in a table of the same base the author may write. */
+async function createRecordStep(
+  run: Run,
+  action: StepOf<"create_record">,
+  frame: Frame,
+): Promise<void> {
+  const target = await creatorEngine(
+    run.deps.db,
+    run.creatorId,
+    action.tableId,
+  );
+  if (!target || target.table.baseId !== run.own.table.baseId) {
+    throw new AppError("access_denied");
+  }
+  const cells = coerceAll(
+    target.engine,
+    action.values,
+    frame.values,
+    run.resolveUser,
+  );
+  await createRows(run.rowDeps, target, [{ values: cells }], run.origin);
+}
+
+/** The author's own text, sent under the instance's name, unsigned. */
+async function sendEmailStep(
+  run: Run,
+  action: StepOf<"send_email">,
+  frame: Frame,
+): Promise<void> {
+  const recipients = renderTemplate(action.to, frame.values)
+    .split(/[,;\s]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (
+    recipients.length === 0 ||
+    recipients.length > MAX_EMAIL_RECIPIENTS ||
+    recipients.some((item) => !isEmail(item))
+  ) {
+    throw new AppError("invalid_value", "to");
+  }
+  const { sender } = await readMailVoice(run.deps.db);
+  await sendMail(
+    run.deps.smtp,
+    { sender, signature: null },
+    {
+      to: recipients.join(", "),
+      subject: renderTemplate(action.subject, frame.values)
+        .replace(/[\r\n]+/g, " ")
+        .slice(0, 200),
+      text: renderTemplate(action.body, frame.values),
+    },
+  );
+}
+
+/** Its body as written, or a summary of the row as JSON. */
+async function callWebhookStep(
+  run: Run,
+  action: StepOf<"call_webhook">,
+  frame: Frame,
+): Promise<void> {
+  const { automation } = run;
+  const body =
+    action.body === undefined
+      ? JSON.stringify({
+          automation: { id: automation.id, name: automation.name },
+          table: { id: frame.scope.table.id, name: frame.scope.table.name },
+          row: frame.row ? { id: frame.row.id, fields: frame.values } : null,
+        })
+      : renderTemplate(action.body, frame.values);
+  await postFromAutomation(automation.id, action.url, body, isJson(body));
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A message to a channel of Slack or Teams. */
+async function sendChatStep(
+  run: Run,
+  action: StepOf<"send_slack" | "send_teams">,
+  frame: Frame,
+): Promise<void> {
+  const message = renderTemplate(action.message, frame.values);
+  const body =
+    action.type === "send_slack"
+      ? writeSlackMessage(message)
+      : writeTeamsMessage(
+          message,
+          action.title ? renderTemplate(action.title, frame.values) : undefined,
+        );
+  await postFromAutomation(run.automation.id, action.url, body, true);
+}
+
+/** A notification to each person the action names. */
+async function notifyStep(
+  run: Run,
+  action: StepOf<"notify">,
+  frame: Frame,
+): Promise<void> {
+  const { deps, automation } = run;
+  const notifyDeps: NotifyDeps = {
     db: deps.db,
     bus: deps.bus,
+    smtp: deps.smtp,
+    webOrigin: deps.webOrigin,
     log: deps.log,
+    keys: deps.key,
   };
-  // The process this run's scripts share: started by the first of them.
-  const scripts = new ScriptRunner();
-  /** What a step runs in: the table it writes, its row, its values. */
-  type Frame = {
-    scope: RowScope;
-    row: RowRecord | null;
-    values: Record<string, string>;
-  };
-  const steps: Step[] = [];
-  /** What a script is refused, in words it may show; the rest is logged. */
-  const refusal = (error: unknown) => {
-    if (error instanceof AppError && error.code !== "internal_error") {
-      return stepError(error);
-    }
-    deps.log(error, "automation script call failed");
-    return "Internal error";
-  };
-  /** A script, counted by how it ended; one that was cut short is logged. */
-  const runScript: ScriptRunner["run"] = async (...call) => {
-    try {
-      const result = await scripts.run(...call);
-      automationScriptCounted("success");
-      return result;
-    } catch (error) {
-      const kind = error instanceof ScriptFailure ? error.kind : "stopped";
-      automationScriptCounted(kind);
-      // Its own error is its author's to read; a process that ended
-      // without answering is the operator's.
-      if (kind === "stopped") deps.log(error, "automation script stopped");
-      throw error;
-    }
-  };
-  /**
-   * One action that holds no other; throws what fails. A script answers
-   * what it logged.
-   */
-  const runStep = async (
-    action: AutomationStep,
-    frame: Frame,
-  ): Promise<string[] | undefined> => {
-    switch (action.type) {
-      case "run_script": {
-        // An administrator may have turned scripts off since it was saved.
-        if (!(await readGateSettings(deps.db)).automationScripts) {
-          throw new AppError("scripts_disabled");
-        }
-        const result = await runScript(
-          action.code,
-          {
-            trigger: context.trigger,
-            table: { id: frame.scope.table.id, name: frame.scope.table.name },
-            record: frame.row
-              ? presentRecord(frame.row, frame.scope.engine, "name")
-              : null,
-            values: frame.values,
-          },
-          scriptHost(
-            {
-              db: deps.db,
-              bus: deps.bus,
-              publicUrl: deps.webOrigin,
-              log: deps.log,
-            },
-            {
-              author: await authorActor(deps.db, creatorId),
-              baseId: own.table.baseId,
-              // On the trail as the automation's other writes are.
-              origin: {
-                source,
-                fixedReason: reason,
-                depth: context.depth + 1,
-              },
-              // Opened for this run, for the calls its scripts make.
-              ...(deps.key
-                ? { secrets: openSecrets(automation, deps.key) }
-                : {}),
-              ...(deps.request ? { request: deps.request } : {}),
-            },
-          ),
-          refusal,
-        );
-        // What it returned is there for the actions after it.
-        Object.assign(frame.values, scriptTemplateValues(result.output));
-        return result.logs;
-      }
-      case "update_record": {
-        if (!frame.row) throw new AppError("no_row");
-        const cells = coerceAll(
-          frame.scope.engine,
-          action.values,
-          frame.values,
-          resolveUser,
-        );
-        // The automation writes as its author, within their field and row rules.
-        await updateRows(
-          rowDeps,
-          frame.scope,
-          [{ rowId: frame.row.id, values: cells }],
-          // Every automation write is audited with the automation's name.
-          { fixedReason: reason, source, depth: context.depth + 1 },
-        );
-        break;
-      }
-      case "create_record": {
-        const target = await creatorEngine(deps.db, creatorId, action.tableId);
-        if (!target || target.table.baseId !== own.table.baseId) {
-          throw new AppError("access_denied");
-        }
-        const cells = coerceAll(
-          target.engine,
-          action.values,
-          frame.values,
-          resolveUser,
-        );
-        await createRows(rowDeps, target, [{ values: cells }], {
-          fixedReason: reason,
-          source,
-          depth: context.depth + 1,
-        });
-        break;
-      }
-      case "send_email": {
-        const recipients = renderTemplate(action.to, frame.values)
-          .split(/[,;\s]+/)
-          .map((item) => item.trim())
-          .filter(Boolean);
-        if (
-          recipients.length === 0 ||
-          recipients.length > MAX_EMAIL_RECIPIENTS ||
-          recipients.some((item) => !isEmail(item))
-        ) {
-          throw new AppError("invalid_value", "to");
-        }
-        // The author's own text: sent under the instance's name, and left
-        // as written, without its signature.
-        const { sender } = await readMailVoice(deps.db);
-        await sendMail(
-          deps.smtp,
-          { sender, signature: null },
-          {
-            to: recipients.join(", "),
-            subject: renderTemplate(action.subject, frame.values)
-              .replace(/[\r\n]+/g, " ")
-              .slice(0, 200),
-            text: renderTemplate(action.body, frame.values),
-          },
-        );
-        break;
-      }
-      case "call_webhook": {
-        const body =
-          action.body !== undefined
-            ? renderTemplate(action.body, frame.values)
-            : JSON.stringify({
-                automation: { id: automation.id, name: automation.name },
-                table: {
-                  id: frame.scope.table.id,
-                  name: frame.scope.table.name,
-                },
-                row: frame.row
-                  ? { id: frame.row.id, fields: frame.values }
-                  : null,
-              });
-        const json = (() => {
-          try {
-            JSON.parse(body);
-            return true;
-          } catch {
-            return false;
-          }
-        })();
-        await postFromAutomation(automation.id, action.url, body, json);
-        break;
-      }
-      case "send_slack":
-      case "send_teams": {
-        const message = renderTemplate(action.message, frame.values);
-        const body =
-          action.type === "send_slack"
-            ? writeSlackMessage(message)
-            : writeTeamsMessage(
-                message,
-                action.title
-                  ? renderTemplate(action.title, frame.values)
-                  : undefined,
-              );
-        await postFromAutomation(automation.id, action.url, body, true);
-        break;
-      }
-      case "notify": {
-        const notifyDeps: NotifyDeps = {
-          db: deps.db,
-          bus: deps.bus,
-          smtp: deps.smtp,
-          webOrigin: deps.webOrigin,
-          log: deps.log,
-          keys: deps.key,
-        };
-        await notify(
-          notifyDeps,
-          action.users.map((userId) => ({
-            userId,
-            kind: "automation" as const,
-            actorId: null,
-            tableId: frame.scope.table.id,
-            rowId: frame.row?.id ?? null,
-            data: {
-              automationId: automation.id,
-              name: automation.name,
-              message: renderTemplate(action.message, frame.values).slice(
-                0,
-                300,
-              ),
-            },
-          })),
-        );
-        break;
-      }
-      case "delete_record": {
-        if (!frame.row) throw new AppError("no_row");
-        await deleteRows(rowDeps, frame.scope, [frame.row.id], {
-          fixedReason: reason,
-          source,
-          depth: context.depth + 1,
-        });
-        break;
-      }
-    }
-    return undefined;
-  };
-  /** A list of actions; false once one failed, which stops the run. */
-  const runSteps = async (
-    list: readonly AutomationStep[],
-    frame: Frame,
-    path: string,
-    /** Where the list starts among its siblings: a top action's own place. */
-    first = 0,
-  ): Promise<string | null> => {
-    for (const [index, action] of list.entries()) {
-      const type = `${path}${String(first + index + 1)}.${action.type}`;
-      try {
-        const lines = await runStep(action, frame);
-        steps.push({
-          type,
-          ok: true,
-          ...(lines?.length ? { log: lines } : {}),
-        });
-      } catch (error) {
-        const message = stepError(error);
-        steps.push({
-          type,
-          ok: false,
-          error: message,
-          ...(error instanceof ScriptFailure && error.logs.length > 0
-            ? { log: [...error.logs] }
-            : {}),
-        });
-        return message;
-      }
-    }
-    return null;
-  };
-  const top: Frame = { scope: own, row, values };
-  const runActions = async () => {
-    for (const [index, action] of parsed.actions.entries()) {
-      const path = String(index + 1);
-      if (action.type === "branch") {
-        // The condition reads the row where it lives, as a filter does.
-        let taken: readonly AutomationStep[];
-        try {
-          if (!row) throw new AppError("no_row");
-          const page = await readPage(
-            deps.db,
-            readEngine,
-            {
-              rowIds: [row.id],
-              filter: action.when,
-              filterCheck: "rule",
-              limit: 1,
-              timeZone: "UTC",
-              me: creatorId,
-            },
-            { total: false },
-          );
-          const matches = page.rows.length > 0;
-          taken = matches ? action.then : (action.otherwise ?? []);
-          steps.push({
-            type: `${path}.branch:${matches ? "then" : "otherwise"}`,
-            ok: true,
-          });
-        } catch (error) {
-          const message = stepError(error);
-          steps.push({ type: `${path}.branch`, ok: false, error: message });
-          return log("failed", steps, message);
-        }
-        const failed = await runSteps(taken, top, `${path}.`);
-        if (failed) return log("failed", steps, failed);
-        continue;
-      }
-      if (action.type === "for_each") {
-        let target: RowScope | null;
-        let reading: EngineCatalog;
-        let rows: RowRecord[];
-        try {
-          target = await creatorEngine(deps.db, creatorId, action.tableId);
-          if (!target || target.table.baseId !== own.table.baseId) {
-            throw new AppError("access_denied");
-          }
-          reading = await valuesEngine(deps.db, creatorId, target, out);
-          const page = await readPage(
-            deps.db,
-            reading,
-            {
-              ...(action.filter
-                ? { filter: action.filter, filterCheck: "rule" as const }
-                : {}),
-              limit: Math.min(action.limit, MAX_LOOP_ROWS),
-              timeZone: "UTC",
-              me: creatorId,
-            },
-            { total: false },
-          );
-          rows = page.rows;
-          steps.push({
-            type: `${path}.for_each:${String(rows.length)}`,
-            ok: true,
-          });
-        } catch (error) {
-          const message = stepError(error);
-          steps.push({ type: `${path}.for_each`, ok: false, error: message });
-          return log("failed", steps, message);
-        }
-        const scope = target;
-        for (const [place, item] of rows.entries()) {
-          // Each action is about the loop's row; the trigger's own keys stay.
-          const frame: Frame = {
-            scope,
-            row: item,
-            values: {
-              ...values,
-              ...templateValues(reading, item, people, {
-                table: scope.table.name,
-                recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
-              }),
-            },
-          };
-          const failed = await runSteps(
-            action.actions,
-            frame,
-            `${path}[${String(place + 1)}].`,
-          );
-          if (failed) return log("failed", steps, failed);
-        }
-        continue;
-      }
-      const failed = await runSteps([action], top, "", index);
-      if (failed) return log("failed", steps, failed);
-    }
-    return log("success", steps);
-  };
-  try {
-    return await runActions();
-  } finally {
-    // The scripts' process ends with the run.
-    scripts.close();
-  }
+  await notify(
+    notifyDeps,
+    action.users.map((userId) => ({
+      userId,
+      kind: "automation" as const,
+      actorId: null,
+      tableId: frame.scope.table.id,
+      rowId: frame.row?.id ?? null,
+      data: {
+        automationId: automation.id,
+        name: automation.name,
+        message: renderTemplate(action.message, frame.values).slice(0, 300),
+      },
+    })),
+  );
+}
+
+/** The row the step is about: the triggering one, or a loop's. */
+async function deleteRecordStep(run: Run, frame: Frame): Promise<void> {
+  if (!frame.row) throw new AppError("no_row");
+  await deleteRows(run.rowDeps, frame.scope, [frame.row.id], run.origin);
 }
 
 /**

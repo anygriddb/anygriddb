@@ -7,7 +7,11 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AutomationAction, AutomationTrigger } from "@anygriddb/core";
+import {
+  type AutomationAction,
+  type AutomationTrigger,
+  MAX_EVENT_DEPTH,
+} from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
@@ -388,6 +392,26 @@ describe("an automation past its limit of runs", () => {
     await expect(
       runAutomation(deps, row, { depth: 0, trigger: "button" }),
     ).resolves.toEqual({ status: "skipped", error: "Rate limit" });
+  });
+
+  it("logs when a run took its place, though it stops before its actions", async () => {
+    const saved = await automation();
+    const row = await db
+      .selectFrom("automations")
+      .selectAll()
+      .where("id", "=", saved.id)
+      .executeTakeFirstOrThrow();
+    const startedAt = new Date(now.getTime() - 60_000);
+    await expect(
+      runAutomation(deps, row, {
+        depth: MAX_EVENT_DEPTH,
+        trigger: "button",
+        startedAt,
+      }),
+    ).resolves.toEqual({ status: "skipped", error: "Loop limit" });
+    expect(await runsOf(saved.id)).toEqual([
+      expect.objectContaining({ error: "Loop limit", startedAt }),
+    ]);
   });
 
   /** A schedule due now, which writes a line to the log when it runs. */
