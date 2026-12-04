@@ -27,6 +27,7 @@ import {
   TlsKeyUnreadable,
   type TlsSettings,
 } from "./authority.js";
+import { SettingRefused } from "../env.js";
 import { issueAuthority } from "./certificate.js";
 
 const dirs: string[] = [];
@@ -157,6 +158,38 @@ describe("the certificate AnyGridDB serves", () => {
         quiet,
       ),
     ).rejects.toThrow(/not the key/);
+  });
+
+  it("refuses an operator's file it cannot use as a setting, by its name", async () => {
+    const options = await settings();
+    const own = issueAuthority({ commonName: "grid.lan", names: ["grid.lan"] });
+    const certFile = join(options.TLS_DIR, "..", "given.crt");
+    const keyFile = join(options.TLS_DIR, "..", "given.key");
+    const given = {
+      ...options,
+      TLS_CERT_FILE: certFile,
+      TLS_KEY_FILE: keyFile,
+    };
+    const refusal = (expected: string) =>
+      loadTls(given, quiet).then(
+        () => expect.unreachable(),
+        (error: unknown) => {
+          expect(error).toBeInstanceOf(SettingRefused);
+          expect((error as Error).message).toBe(expected);
+        },
+      );
+    await writeFile(keyFile, own.key);
+    await refusal("TLS_CERT_FILE could not be read (ENOENT)");
+    await writeFile(certFile, "not a certificate");
+    await refusal("TLS_CERT_FILE does not hold a PEM certificate");
+    await writeFile(certFile, own.cert);
+    await writeFile(keyFile, "not a key");
+    await refusal("TLS_KEY_FILE does not hold a PEM private key");
+    await writeFile(
+      keyFile,
+      issueAuthority({ commonName: "other", names: ["other"] }).key,
+    );
+    await refusal("TLS_KEY_FILE is not the key of TLS_CERT_FILE");
   });
 
   it("issues the stack's services their certificates from an internal authority", async () => {

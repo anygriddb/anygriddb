@@ -31,6 +31,14 @@ first.
   refused so, carried the code under the status 400. Each refusal is
   counted in `anygriddb_database_full_total`, and a job that meets one,
   or loses its database, is logged as a request is.
+- **A start refused for its settings ends on the sentence that says
+  why,** and a code that says it failed: a database that asked for a
+  password none was given, refused the sign-in or did not answer, a
+  setting of the environment, a certificate or key file that cannot be
+  read or used, a files' folder that cannot be written. A stack followed
+  the sentence, and for the database a second failure of its own, which
+  buried the cause. `anygriddb database prepare` given a database that
+  gives no connection says so in one sentence too.
 
 ## 0.21.3 - 2026-12-04
 

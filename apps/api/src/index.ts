@@ -19,10 +19,16 @@ import {
   assertSessionConnection,
   DatabaseNotPrepared,
   migrateStore,
+  NoDatabaseConnection,
   PooledConnection,
   signsInAsOwner,
 } from "./database-start.js";
-import { databasePasswordHint, isLoopback, readEnv } from "./env.js";
+import {
+  databasePasswordHint,
+  isLoopback,
+  readEnv,
+  SettingRefused,
+} from "./env.js";
 import { createFileStore } from "./files/index.js";
 import { loggedError, loggedFields } from "./logged-error.js";
 import { processLog } from "./process-log.js";
@@ -50,17 +56,35 @@ import { buildTrailIndex, trailsIndexed } from "./data/trail-index.js";
 import { loadTls, TlsKeyUnreadable } from "./tls/authority.js";
 import { listeningText } from "./tls/listener.js";
 
+/**
+ * A start refused for what its operator can correct: its sentence alone,
+ * and a code that says it failed. No stack to read after it, nor what a
+ * driver or the system said, which may quote a value.
+ */
+function refuseStart(sentence: string): never {
+  console.error(sentence);
+  process.exit(1);
+}
+
 console.info(`${describeBuild(BUILD)}: starting`);
-const env = readEnv();
+const env = (() => {
+  try {
+    return readEnv();
+  } catch (error) {
+    if (error instanceof SettingRefused) refuseStart(error.message);
+    throw error;
+  }
+})();
 // HTTPS only (ADR 0029): the operator's certificate, or one from the
 // instance's own authority, made at the first start. First of all: a key
 // that opens nothing stops here, before the database is changed under it.
 const tls = await loadTls(env, (message) => {
   console.warn(message);
 }).catch((error: unknown) => {
-  if (!(error instanceof TlsKeyUnreadable)) throw error;
-  console.error(error.message);
-  process.exit(1);
+  if (error instanceof TlsKeyUnreadable || error instanceof SettingRefused) {
+    refuseStart(error.message);
+  }
+  throw error;
 });
 const { db, pool, close } = createDb(env.DATABASE_URL, {
   max: env.DATABASE_POOL_MAX,
@@ -95,11 +119,15 @@ try {
     error instanceof DatabaseNotPrepared ||
     error instanceof PooledConnection
   ) {
-    console.error(error.message);
-    process.exit(1);
+    refuseStart(error.message);
   }
-  const hint = databasePasswordHint(process.env, error);
-  if (hint) console.error(hint);
+  // Not even a connection: the server cannot be told either, and asking
+  // it would end on a stack of its own.
+  if (error instanceof NoDatabaseConnection) {
+    refuseStart(
+      databasePasswordHint(process.env, error.cause) ?? error.message,
+    );
+  }
   const { notifyMigrationFailure } = await import("./notify/migrate.js");
   await notifyMigrationFailure(db, error, {
     key: env.AUTH_ENCRYPTION_KEY,
@@ -138,7 +166,14 @@ if (await databaseRoleIsSuperuser(db)) {
 const files = createFileStore(env, {
   onUnavailable: storageUnavailableCounted,
 });
-if (files.driver === "disk") await files.check();
+if (files.driver === "disk") {
+  await files.check().catch((error: unknown) => {
+    const { code } = loggedError(error);
+    refuseStart(
+      `The folder STORAGE_PATH names cannot be written${code ? ` (${code})` : ""}: give the account AnyGridDB runs as the right to write there, or room, or name another folder.`,
+    );
+  });
+}
 
 // Realtime goes through PostgreSQL: the required stack is PostgreSQL and
 // AnyGridDB (ADR 0009).

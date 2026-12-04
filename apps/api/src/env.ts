@@ -5,6 +5,17 @@ import { z } from "zod";
 import { parseKeyRing, type KeyRing } from "./auth/key-ring.js";
 import type { FileSettings } from "./files/index.js";
 
+/**
+ * A setting the start cannot run with, said for its operator to correct:
+ * the start prints the sentence alone and stops (`index.ts`).
+ */
+export class SettingRefused extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SettingRefused";
+  }
+}
+
 export type Env = {
   DATABASE_URL: string;
   /**
@@ -134,7 +145,7 @@ function boundedInteger(
 ): number {
   const value = strictInteger(raw);
   if (value === undefined || value < least || value > most) {
-    throw new Error(
+    throw new SettingRefused(
       `${name} must be an integer between ${String(least)} and ${String(most)}`,
     );
   }
@@ -171,13 +182,15 @@ export function readSyslogCollector(
   const raw = source.SYSLOG_HOST?.trim();
   if (!raw) {
     if (source.SYSLOG_PORT || source.SYSLOG_CA_FILE) {
-      throw new Error("SYSLOG_PORT and SYSLOG_CA_FILE need SYSLOG_HOST");
+      throw new SettingRefused(
+        "SYSLOG_PORT and SYSLOG_CA_FILE need SYSLOG_HOST",
+      );
     }
     return undefined;
   }
   const host = raw.replace(/^\[(.*)\]$/, "$1").toLowerCase();
   if (!SYSLOG_HOST.test(host)) {
-    throw new Error("SYSLOG_HOST must be a host name or an address");
+    throw new SettingRefused("SYSLOG_HOST must be a host name or an address");
   }
   const port = source.SYSLOG_PORT
     ? boundedInteger(source.SYSLOG_PORT, "SYSLOG_PORT", 1, 65_535)
@@ -185,11 +198,13 @@ export function readSyslogCollector(
   if (!source.SYSLOG_CA_FILE) return { host, port };
   const file = settingFile(source.SYSLOG_CA_FILE);
   if ("failure" in file) {
-    throw new Error(`SYSLOG_CA_FILE could not be read (${file.failure})`);
+    throw new SettingRefused(
+      `SYSLOG_CA_FILE could not be read (${file.failure})`,
+    );
   }
   const ca = file.text;
   if (!CERTIFICATE_PEM.test(ca)) {
-    throw new Error("SYSLOG_CA_FILE must hold a PEM certificate");
+    throw new SettingRefused("SYSLOG_CA_FILE must hold a PEM certificate");
   }
   return { host, port, ca };
 }
@@ -201,14 +216,16 @@ export function readSyslogCollector(
 function readSmtpCa(source: NodeJS.ProcessEnv): string | undefined {
   if (!source.SMTP_CA_FILE) return undefined;
   if (!source.SMTP_HOST?.trim()) {
-    throw new Error("SMTP_CA_FILE needs SMTP_HOST");
+    throw new SettingRefused("SMTP_CA_FILE needs SMTP_HOST");
   }
   const file = settingFile(source.SMTP_CA_FILE);
   if ("failure" in file) {
-    throw new Error(`SMTP_CA_FILE could not be read (${file.failure})`);
+    throw new SettingRefused(
+      `SMTP_CA_FILE could not be read (${file.failure})`,
+    );
   }
   if (!CERTIFICATE_PEM.test(file.text)) {
-    throw new Error("SMTP_CA_FILE must hold a PEM certificate");
+    throw new SettingRefused("SMTP_CA_FILE must hold a PEM certificate");
   }
   return file.text;
 }
@@ -228,12 +245,14 @@ export function secretFromEnv(
   const hasDirect = direct !== undefined && direct !== "";
   const hasFile = filePath !== undefined && filePath !== "";
   if (hasDirect && hasFile) {
-    throw new Error(`${name} and ${fileName} cannot both be set`);
+    throw new SettingRefused(`${name} and ${fileName} cannot both be set`);
   }
   if (hasFile) {
     const file = settingFile(filePath);
     if ("failure" in file) {
-      throw new Error(`${fileName} could not be read (${file.failure})`);
+      throw new SettingRefused(
+        `${fileName} could not be read (${file.failure})`,
+      );
     }
     return file.text.replace(/\r?\n$/, "");
   }
@@ -251,6 +270,10 @@ export function databaseAddress(source: NodeJS.ProcessEnv): string | undefined {
   const url = secretFromEnv(source, "DATABASE_URL");
   const password = secretFromEnv(source, "DATABASE_PASSWORD");
   if (!url || password === undefined) return url;
+  // Never the parser's own error: it would carry the address.
+  if (!URL.canParse(url)) {
+    throw new SettingRefused("DATABASE_URL must be a postgres:// URL");
+  }
   const address = new URL(url);
   address.password = encodeURIComponent(password);
   return address.toString();
@@ -260,7 +283,7 @@ export function databaseAddress(source: NodeJS.ProcessEnv): string | undefined {
 function requiredSecret(source: NodeJS.ProcessEnv, name: string): string {
   const value = secretFromEnv(source, name);
   if (value === undefined || value === "") {
-    throw new Error(`${name} or ${name}_FILE is required`);
+    throw new SettingRefused(`${name} or ${name}_FILE is required`);
   }
   return value;
 }
@@ -314,7 +337,7 @@ export function isLoopback(hostname: string): boolean {
  */
 export function publicUrl(source: NodeJS.ProcessEnv, port: number): string {
   if (!source.PUBLIC_URL && source.WEB_ORIGIN) {
-    throw new Error(
+    throw new SettingRefused(
       "WEB_ORIGIN is no longer read: set PUBLIC_URL to the same address",
     );
   }
@@ -323,18 +346,18 @@ export function publicUrl(source: NodeJS.ProcessEnv, port: number): string {
   try {
     url = new URL(raw);
   } catch {
-    throw new Error("PUBLIC_URL must be an https URL");
+    throw new SettingRefused("PUBLIC_URL must be an https URL");
   }
   if (
     url.protocol !== "https:" &&
     !(url.protocol === "http:" && isLoopback(url.hostname))
   ) {
-    throw new Error(
+    throw new SettingRefused(
       "PUBLIC_URL must be an https URL: AnyGridDB serves HTTPS only (plain HTTP is for the development server on this machine)",
     );
   }
   if (url.pathname !== "/" || url.search || url.hash) {
-    throw new Error("PUBLIC_URL must be an origin, without a path");
+    throw new SettingRefused("PUBLIC_URL must be an origin, without a path");
   }
   return url.origin;
 }
@@ -349,7 +372,7 @@ export function publicUrl(source: NodeJS.ProcessEnv, port: number): string {
  */
 function assertReadableDatabaseUrl(raw: string, name: string): void {
   const refuse = (): never => {
-    throw new Error(
+    throw new SettingRefused(
       `${name} cannot be read as an address: a "/", "?" or "#" in its user or password must be percent-encoded (%2F, %3F, %23).`,
     );
   };
@@ -417,7 +440,7 @@ function assertEncryptedDatabase(raw: string, name: string): void {
   // is the password's, and what follows it must not be taken for a host.
   const match =
     /^(postgres(?:ql)?|socket):\/\/(?:[^/?]*@)?(\[[^\]]*\]|[^/:?]*)/i.exec(raw);
-  if (!match) throw new Error(`${name} must be a postgres:// URL`);
+  if (!match) throw new SettingRefused(`${name} must be a postgres:// URL`);
   if (match[1]?.toLowerCase() === "socket") return;
   const params = new URLSearchParams(raw.split("?").slice(1).join("?"));
   const host = params.get("host") ?? decodeURIComponent(match[2] ?? "");
@@ -435,7 +458,7 @@ function assertEncryptedDatabase(raw: string, name: string): void {
         mode === "require" ||
         (mode === null && (ssl === "true" || ssl === "1"))));
   if (!verified) {
-    throw new Error(
+    throw new SettingRefused(
       `${name} reaches ${host} over the network: it must use verified TLS (add sslmode=verify-full, and sslrootcert for a private authority)`,
     );
   }
@@ -447,11 +470,11 @@ function assertEncryptedUrl(raw: string, name: string): void {
   try {
     url = new URL(raw);
   } catch {
-    throw new Error(`${name} must be a URL`);
+    throw new SettingRefused(`${name} must be a URL`);
   }
   if (url.protocol === "https:") return;
   if (url.protocol === "http:" && isLoopback(url.hostname)) return;
-  throw new Error(`${name} must be an https:// URL (ADR 0030)`);
+  throw new SettingRefused(`${name} must be an https:// URL (ADR 0030)`);
 }
 
 /** Names and addresses, separated by commas or spaces. */
@@ -466,7 +489,7 @@ function adminEmails(source: NodeJS.ProcessEnv): string | undefined {
   const entries = raw.split(/[,\s]+/).filter((entry) => entry !== "");
   for (const [index, entry] of entries.entries()) {
     if (!z.email().safeParse(entry).success) {
-      throw new Error(
+      throw new SettingRefused(
         `ADMIN_EMAILS entry ${String(index + 1)} is not an email address: separate addresses with commas or spaces`,
       );
     }
@@ -481,7 +504,9 @@ function names(source: NodeJS.ProcessEnv, name: string): string[] {
     .filter(Boolean);
   for (const item of list) {
     if (!/^[a-z0-9.:-]+$/i.test(item) || item.length > 253) {
-      throw new Error(`${name}: ${item} is not a host name or an address`);
+      throw new SettingRefused(
+        `${name}: ${item} is not a host name or an address`,
+      );
     }
   }
   return list;
@@ -493,7 +518,7 @@ function flag(source: NodeJS.ProcessEnv, name: string): boolean {
   if (value === undefined || value === "") return false;
   if (["true", "1", "yes"].includes(value)) return true;
   if (["false", "0", "no"].includes(value)) return false;
-  throw new Error(`${name} must be true or false`);
+  throw new SettingRefused(`${name} must be true or false`);
 }
 
 /** An IP address, or a range of them in CIDR notation. */
@@ -514,7 +539,7 @@ function trustedProxies(source: NodeJS.ProcessEnv): string[] {
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
   if (!list.every(isAddressOrRange)) {
-    throw new Error(
+    throw new SettingRefused(
       "ANYGRIDDB_TRUSTED_PROXIES must be a comma-separated list of IP addresses or CIDR ranges",
     );
   }
@@ -537,7 +562,7 @@ export function readFileSettings(
   // told otherwise; a new one keeps them on disk.
   const driver = source.STORAGE_DRIVER || (s3Configured ? "s3" : "disk");
   if (driver !== "disk" && driver !== "s3") {
-    throw new Error("STORAGE_DRIVER must be disk or s3");
+    throw new SettingRefused("STORAGE_DRIVER must be disk or s3");
   }
   if (source.S3_ENDPOINT) assertEncryptedUrl(source.S3_ENDPOINT, "S3_ENDPOINT");
   const encryption = source.S3_SERVER_SIDE_ENCRYPTION || undefined;
@@ -546,10 +571,14 @@ export function readFileSettings(
     encryption !== "AES256" &&
     encryption !== "aws:kms"
   ) {
-    throw new Error("S3_SERVER_SIDE_ENCRYPTION must be AES256 or aws:kms");
+    throw new SettingRefused(
+      "S3_SERVER_SIDE_ENCRYPTION must be AES256 or aws:kms",
+    );
   }
   if (source.S3_KMS_KEY_ID && encryption !== "aws:kms") {
-    throw new Error("S3_KMS_KEY_ID needs S3_SERVER_SIDE_ENCRYPTION=aws:kms");
+    throw new SettingRefused(
+      "S3_KMS_KEY_ID needs S3_SERVER_SIDE_ENCRYPTION=aws:kms",
+    );
   }
   return {
     STORAGE_DRIVER: driver,
@@ -573,10 +602,16 @@ export function readFileSettings(
 export function readEncryptionKey(
   source: NodeJS.ProcessEnv = process.env,
 ): KeyRing {
-  return parseKeyRing(
-    requiredSecret(source, "AUTH_ENCRYPTION_KEY"),
-    secretFromEnv(source, "AUTH_ENCRYPTION_PREVIOUS_KEYS"),
-  );
+  const current = requiredSecret(source, "AUTH_ENCRYPTION_KEY");
+  const previous = secretFromEnv(source, "AUTH_ENCRYPTION_PREVIOUS_KEYS");
+  try {
+    return parseKeyRing(current, previous);
+  } catch (error) {
+    // Its words name the setting and never the key.
+    throw new SettingRefused(
+      error instanceof Error ? error.message : "AUTH_ENCRYPTION_KEY is refused",
+    );
+  }
 }
 
 export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -590,18 +625,18 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const certFile = source.TLS_CERT_FILE || undefined;
   const keyFile = source.TLS_KEY_FILE || undefined;
   if (Boolean(certFile) !== Boolean(keyFile)) {
-    throw new Error("TLS_CERT_FILE and TLS_KEY_FILE go together");
+    throw new SettingRefused("TLS_CERT_FILE and TLS_KEY_FILE go together");
   }
   const allowPlaintext = flag(source, "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT");
   if (allowPlaintext && source.NODE_ENV === "production") {
-    throw new Error(
+    throw new SettingRefused(
       "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is for development: a production instance reaches sources over verified TLS only",
     );
   }
 
   const databaseUrl = databaseAddress(source);
   if (!databaseUrl) {
-    throw new Error("DATABASE_URL or DATABASE_URL_FILE is required");
+    throw new SettingRefused("DATABASE_URL or DATABASE_URL_FILE is required");
   }
   assertReadableDatabaseUrl(databaseUrl, "DATABASE_URL");
   assertEncryptedDatabase(databaseUrl, "DATABASE_URL");
@@ -620,7 +655,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   const metricsToken = secretFromEnv(source, "METRICS_TOKEN");
   if (metricsToken !== undefined && metricsToken.length < 32) {
-    throw new Error("METRICS_TOKEN must be 32 characters or more");
+    throw new SettingRefused("METRICS_TOKEN must be 32 characters or more");
   }
   const otelHeaders = secretFromEnv(source, "OTEL_EXPORTER_OTLP_HEADERS");
   const syslog = readSyslogCollector(source);
