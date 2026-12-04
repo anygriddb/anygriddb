@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.21.1 - 2026-12-04
+
+**Nothing to do before or after upgrading.** A field shown on some rows
+only no longer reads its value on the others on a client's SQL Server or
+Oracle table that stores it as a float; a table with many formulas on a
+MySQL or MariaDB source asks much less memory of its server.
+
 ### Fixed
 
 - **A count, a footer, a chart and a page that shows some fields compute
@@ -23,6 +30,18 @@ first.
 - **A lookup or a rollup of a list whose formula reads a number or a date
   out of text** no longer fails its table's page with a syntax error:
   the end of the formula's pattern was replaced by the link's condition.
+
+### Security
+
+- **A field shown on some rows only (ADR 0144) holds nothing on the
+  others, on a client's table that stores it as a float:** SQL Server's
+  `float` and `real`, Oracle's `FLOAT`, `BINARY_FLOAT` and
+  `BINARY_DOUBLE`. A page carried the stored value on every row, those
+  it said hid the field included, and a filter or a sort read it there
+  too; since 0.15.2. And a field of a client's Oracle table read as a
+  date, hidden from a reader, no longer answers a filter on its day,
+  which read what it stores on every row. **Look at who holds such a
+  rule on such a table: they could read what it hid.**
 
 ## 0.21.0 - 2026-12-04
 
