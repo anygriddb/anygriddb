@@ -3,7 +3,8 @@
  * generated questions: rows of every kind of value written through the
  * router, then filters, sorts, pages, searches and the footer's figures
  * asked of them, each answer held to what the model, written here apart
- * from the read engine, says it must be. A failure prints its seed and
+ * from the read engine, says it must be; and a formula's sums, products
+ * and quotients held to exact decimals. A failure prints its seed and
  * the smallest rows and question found that show it; `FC_SEED` replays
  * it, `FC_NUM_RUNS` runs more.
  */
@@ -1510,6 +1511,120 @@ describe("reads, against a model of what they mean", () => {
             }
           }
         }),
+        RUN,
+      );
+    },
+    TIMEOUT,
+  );
+
+  /** Decimals as people type them, and divisors whose quotients run long. */
+  const operand = fc.oneof(
+    { weight: 3, arbitrary: decimal },
+    fc.integer({ min: 1, max: 9 }).map(String),
+    fc.integer({ min: 10_001, max: 99_999_999 }).map(String),
+    fc.constantFrom("0", "-0.000", "0.000000000001"),
+  );
+
+  /** A decimal as a computed number reads: no trailing zero, no sign on zero. */
+  function canonical(value: Decimal): string {
+    const negative = value.units < 0n;
+    let units = negative ? -value.units : value.units;
+    let scale = value.scale;
+    while (scale > 0 && units % 10n === 0n) {
+      units /= 10n;
+      scale -= 1;
+    }
+    const digits = units.toString().padStart(scale + 1, "0");
+    const text =
+      scale === 0
+        ? digits
+        : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+    return negative && units !== 0n ? `-${text}` : text;
+  }
+
+  function added(a: Decimal, b: Decimal, sign: bigint): Decimal {
+    const scale = Math.max(a.scale, b.scale);
+    return { units: atScale(a, scale) + sign * atScale(b, scale), scale };
+  }
+
+  /** `a / b` to 20 places, half away from zero, or nothing for a zero `b`. */
+  function quotient(a: Decimal, b: Decimal): Decimal | null {
+    if (b.units === 0n) return null;
+    const sign = a.units < 0n !== b.units < 0n ? -1n : 1n;
+    const num =
+      (a.units < 0n ? -a.units : a.units) * 10n ** BigInt(b.scale + 20);
+    const den = (b.units < 0n ? -b.units : b.units) * 10n ** BigInt(a.scale);
+    return { units: sign * ((2n * num + den) / (2n * den)), scale: 20 };
+  }
+
+  it(
+    "computes a sum, a difference and a product exactly, and a quotient to 20 places",
+    async () => {
+      const operations: ReadonlyArray<
+        readonly [string, string, (a: Decimal, b: Decimal) => Decimal | null]
+      > = [
+        ["total", "{A} + {B}", (a, b) => added(a, b, 1n)],
+        ["gap", "{A} - {B}", (a, b) => added(a, b, -1n)],
+        [
+          "product",
+          "{A} * {B}",
+          (a, b) => ({ units: a.units * b.units, scale: a.scale + b.scale }),
+        ],
+        ["ratio", "{A} / {B}", quotient],
+      ];
+      const tableId = (
+        await owner.call().catalog.createTable({
+          baseId,
+          name: `Sums ${randomBytes(4).toString("hex")}`,
+          columns: [
+            { name: "a", label: "A", fieldType: "number" },
+            { name: "b", label: "B", fieldType: "number" },
+            ...operations.map(([name, formulaSource]) => ({
+              name,
+              label: name,
+              fieldType: "formula" as const,
+              formulaSource,
+            })),
+          ],
+        })
+      ).id;
+      await fc.assert(
+        fc.asyncProperty(
+          fc.array(
+            fc.record({
+              a: fc.option(operand, { nil: null, freq: 10 }),
+              b: fc.option(operand, { nil: null, freq: 10 }),
+            }),
+            { minLength: 1, maxLength: 40 },
+          ),
+          async (pairs) => {
+            const { ids } = await owner.call().rows.insertMany({
+              tableId,
+              rows: pairs.map((pair) => ({ ...pair })),
+            });
+            const page = await owner
+              .call()
+              .rows.read({ tableId, limit: 1_000 });
+            const read = new Map(page.rows.map((row) => [row.id, row]));
+            for (const [at, { a, b }] of pairs.entries()) {
+              const row = read.get(ids[at] ?? "");
+              expect(row, `row ${String(at)}`).toBeDefined();
+              const [x, y] = [
+                a === null ? undefined : decimalOf(a),
+                b === null ? undefined : decimalOf(b),
+              ];
+              for (const [name, , compute] of operations) {
+                const expected =
+                  x === undefined || y === undefined ? null : compute(x, y);
+                expect(
+                  row?.[name] ?? null,
+                  `${name} of ${String(a)} and ${String(b)}`,
+                ).toBe(expected === null ? null : canonical(expected));
+              }
+            }
+            await owner.call().rows.deleteMany({ tableId, rowIds: ids });
+          },
+        ),
         RUN,
       );
     },
