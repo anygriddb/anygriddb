@@ -14,7 +14,7 @@ data
 apps/*/data
 docker/lab/certs
 docker/lab/seeds
-coverage
+**/coverage
 **/test-results
 **/playwright-report
 **/blob-report
