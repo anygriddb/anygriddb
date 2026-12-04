@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.21.1 - 2026-12-04
+
+**Nothing to do before or after upgrading.** A field shown on some rows
+only no longer reads its value on the others on a client's SQL Server or
+Oracle table that stores it as a float; a table with many formulas on a
+MySQL or MariaDB source asks much less memory of its server.
+
 ### Fixed
 
 - **A count, a footer, a chart and a page that shows some fields compute
