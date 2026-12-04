@@ -634,7 +634,10 @@ describe("the administration API", () => {
     const document = answer.json<{
       openapi: string;
       servers: Array<{ url: string }>;
-      paths: Record<string, Record<string, { "x-scope"?: string }>>;
+      paths: Record<
+        string,
+        Record<string, { "x-scope"?: string; responses?: object }>
+      >;
       components: {
         schemas: Record<
           string,
@@ -663,6 +666,14 @@ describe("the administration API", () => {
       "GET /settings settings",
       "PATCH /settings settings",
     ]);
+    // Node answers 431 before the route is read: every request meets it.
+    expect(
+      Object.values(document.paths).flatMap((methods) =>
+        Object.values(methods).filter(
+          (operation) => !("431" in (operation.responses ?? {})),
+        ),
+      ),
+    ).toEqual([]);
     // The settings a token may change are the ones the server takes.
     const patch = document.components.schemas.SettingsPatch;
     expect(Object.keys(patch?.properties ?? {}).sort()).toEqual(
