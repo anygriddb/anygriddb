@@ -15,6 +15,14 @@ first.
   carried was not checked. Before, a file cut at either end was reported
   as if it held the whole trail. Its exit code is unchanged.
 
+### Fixed
+
+- An instance whose tables belong to a superuser, as a volume made before
+  the role was limited keeps `POSTGRES_USER`, now says so when it starts
+  and in Administration › Health. It said nothing: the check read only
+  the role the application signs in as, which is limited at every start,
+  while the functions the application calls run as the tables' owner.
+
 ## 0.20.0 - 2026-12-04
 
 **Before upgrading, if a PostgreSQL source's role or database sets a

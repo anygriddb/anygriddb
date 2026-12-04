@@ -5,7 +5,11 @@ import {
   PostgresTooOld,
   UpgradeRefused,
 } from "@anygriddb/db";
-import { databaseRoleIsSuperuser, hasAccounts } from "./admin.js";
+import {
+  databaseOwnerIsSuperuser,
+  databaseRoleIsSuperuser,
+  hasAccounts,
+} from "./admin.js";
 import { promoteListedAdmins } from "./auth/listed-administrators.js";
 import { passkeysEligible } from "./auth/relying-party.js";
 import { BUILD, describeBuild } from "./build-info.js";
@@ -106,6 +110,10 @@ if (listedAdmins.listed > 0) {
 if (await databaseRoleIsSuperuser(db)) {
   console.warn(
     "AnyGridDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server: docs/operations.md, A stack made before the role was limited.",
+  );
+} else if (await databaseOwnerIsSuperuser(db)) {
+  console.warn(
+    "The role that owns AnyGridDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server: docs/operations.md, A stack made before the role was limited.",
   );
 } else if (ownsTables) {
   console.warn(
