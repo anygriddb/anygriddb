@@ -245,3 +245,41 @@ describe("a rule's condition on the reader's attribute (ADR 0142)", () => {
     }
   });
 });
+
+describe("a text compared by a part of it", () => {
+  const compileText = (
+    op: "contains" | "not_contains" | "starts_with" | "ends_with",
+    value: string,
+  ) => {
+    const params = new SqlParams();
+    const sql = compileCondition(
+      {
+        params,
+        d: POSTGRES,
+        tz: params.bind("UTC"),
+        columns: new Map<string, ColumnRef>([
+          ["code", { name: "code", kind: "text" }],
+        ]),
+      },
+      { column: "code", op, value },
+    );
+    return { sql, pattern: params.values.at(-1) };
+  };
+
+  it("takes the percent, the underscore and the backslash as themselves", () => {
+    expect(compileText("contains", String.raw`50%_off\now`)).toEqual({
+      sql: `(q."code" ilike $2 escape '\\')`,
+      pattern: String.raw`%50\%\_off\\now%`,
+    });
+    expect(compileText("not_contains", "a_b").pattern).toBe(String.raw`%a\_b%`);
+    // A text without them is the pattern itself.
+    expect(compileText("contains", "north").pattern).toBe("%north%");
+  });
+
+  it("anchors a start at the start and an end at the end", () => {
+    expect(compileText("starts_with", "AB%").pattern).toBe(String.raw`AB\%%`);
+    expect(compileText("ends_with", "_01").pattern).toBe(String.raw`%\_01`);
+    expect(compileText("starts_with", "north").pattern).toBe("north%");
+    expect(compileText("ends_with", "north").pattern).toBe("%north");
+  });
+});
