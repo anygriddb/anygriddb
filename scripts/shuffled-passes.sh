@@ -1,28 +1,39 @@
 #!/usr/bin/env bash
-# Runs a Turborepo test task several times, each pass with its files and
-# the tests inside them in another random order (.github/workflows/verify.yml):
-# a test that passes only after another, or only now and then, fails a pass.
-# Each pass's seed is printed; a pass that fails is named by its seed, with
-# the command that plays that order again. Every pass runs, whatever the
-# ones before did, and the script fails if one did.
+# Runs a Turborepo test task several times, each pass in another random
+# order (.github/workflows/verify.yml): a test that passes only after
+# another, or only now and then, fails a pass. Each pass's seed is printed;
+# a pass that fails is named by its seed, with the command that plays that
+# order again. Every pass runs, whatever the ones before did, and the
+# script fails if one did.
 #
-#   scripts/shuffled-passes.sh <passes> <first seed> <task>
-#   scripts/shuffled-passes.sh 10 47412209289 test
-#   scripts/shuffled-passes.sh 3 1 test:integration:app
+#   scripts/shuffled-passes.sh <passes> <first seed> <task> <tests|files>
+#   scripts/shuffled-passes.sh 10 47412209289 test tests
+#   scripts/shuffled-passes.sh 3 1 test:integration:app files
 #
-# Pass n takes the seed <first seed> + n - 1.
+# tests: the files and the tests inside each in another order. files: the
+# files alone, each keeping its tests in their order, for suites whose
+# file tells one story step by step (the integration tests). Pass n takes
+# the seed <first seed> + n - 1.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-if [[ "$#" -ne 3 ]]; then
-  echo "usage: scripts/shuffled-passes.sh <passes> <first seed> <task>" >&2
+if [[ "$#" -ne 4 ]]; then
+  echo "usage: scripts/shuffled-passes.sh <passes> <first seed> <task> <tests|files>" >&2
   exit 2
 fi
 passes="$1"
 first="$2"
 task="$3"
+case "$4" in
+  tests) shuffle="--sequence.shuffle" ;;
+  files) shuffle="--sequence.shuffle.files" ;;
+  *)
+    echo "the order is tests or files, got: $4" >&2
+    exit 2
+    ;;
+esac
 # Read as numbers below: digits only, so that nothing in them is run.
 whole_number() {
   [[ "$1" =~ ^[0-9]{1,15}$ ]]
@@ -43,13 +54,13 @@ fi
 failed=()
 for ((pass = 1; pass <= passes; pass++)); do
   seed=$((first + pass - 1))
-  echo "Pass $pass of $passes, $task, seed $seed"
+  echo "Pass $pass of $passes, $task, $4 shuffled, seed $seed"
   started="$(date +%s)"
   status=0
   # --only: the task alone, not the type checks it waits for elsewhere.
   # --force: nothing replayed from a cache. --continue: every package.
   pnpm exec turbo run "$task" --only --force --continue --output-logs=errors-only \
-    -- --sequence.shuffle --sequence.seed="$seed" || status=$?
+    -- "$shuffle" --sequence.seed="$seed" || status=$?
   took=$(($(date +%s) - started))
   if [[ "$status" -eq 0 ]]; then
     result="passed"
@@ -57,7 +68,7 @@ for ((pass = 1; pass <= passes; pass++)); do
     result="failed"
     failed+=("$seed")
     if [[ "${GITHUB_ACTIONS:-}" = "true" ]]; then
-      echo "::error title=$task, seed $seed::pass $pass failed: pnpm exec turbo run $task --only --force -- --sequence.shuffle --sequence.seed=$seed"
+      echo "::error title=$task, seed $seed::pass $pass failed: pnpm exec turbo run $task --only --force -- $shuffle --sequence.seed=$seed"
     fi
   fi
   echo "Pass $pass of $passes, seed $seed: $result in ${took}s"
@@ -71,7 +82,7 @@ done
 
 if [[ "${#failed[@]}" -gt 0 ]]; then
   echo "$task failed with the seeds: ${failed[*]}. One order again:" >&2
-  echo "  pnpm exec turbo run $task --only --force -- --sequence.shuffle --sequence.seed=${failed[0]}" >&2
+  echo "  pnpm exec turbo run $task --only --force -- $shuffle --sequence.seed=${failed[0]}" >&2
   exit 1
 fi
 echo "$task passed $passes times, each in another order."

@@ -57,10 +57,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Ten passes, each in another order
-        run: scripts/shuffled-passes.sh 10 "$GITHUB_RUN_ID" test
+        run: scripts/shuffled-passes.sh 10 "$GITHUB_RUN_ID" test tests
 
-  # The integration suites the same way, against PostgreSQL and the
-  # client engines, five passes each.
+  # The integration suites five times each, against PostgreSQL and the
+  # client engines, every pass with the files in another order. A file's
+  # tests keep theirs: each file tells one story step by step (the first
+  # account, then what it does), and a test leans on the ones before it.
   integration:
     name: integration ${{ matrix.suite }}, shuffled
     runs-on: ubuntu-latest
@@ -87,10 +89,10 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Five passes, each in another order
+      - name: Five passes, each with the files in another order
         env:
           SUITE: ${{ matrix.suite }}
-        run: scripts/shuffled-passes.sh 5 "$GITHUB_RUN_ID" "test:integration:$SUITE"
+        run: scripts/shuffled-passes.sh 5 "$GITHUB_RUN_ID" "test:integration:$SUITE" files
 
   # Every journey in Chromium, Firefox and WebKit, each played three times
   # in a row on the same instance, one at a time: a journey that leans on
