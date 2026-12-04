@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { convertCell, restoredCell } from "./cell-conversion";
 import {
   assertCellValue,
@@ -9,7 +9,9 @@ import {
 } from "./cell-values";
 import type { ColumnConfig } from "./field-config";
 import { FIELD_TYPES, WRITABLE_TYPES, type WritableType } from "./field-types";
-import { propertyRuns } from "./property.test-helpers";
+import { PROPERTY_TIMEOUT, propertyRuns } from "./property.test-helpers";
+
+vi.setConfig({ testTimeout: PROPERTY_TIMEOUT });
 
 const REFUSALS: ReadonlySet<CellRefusal["code"]> = new Set([
   "value_too_long",

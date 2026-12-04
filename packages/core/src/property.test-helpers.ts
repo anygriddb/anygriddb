@@ -14,3 +14,7 @@ export function propertyRuns<T>(runs: number): Parameters<T> {
     numRuns: Number.isSafeInteger(asked) && asked > 0 ? asked : runs,
   };
 }
+
+/** A property's time: the usual, or an hour when a bench asks for more runs. */
+export const PROPERTY_TIMEOUT =
+  process.env.FC_NUM_RUNS === undefined ? 30_000 : 3_600_000;

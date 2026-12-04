@@ -1,7 +1,9 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DelimitedReader, parseDelimited, toCsv } from "./csv";
-import { propertyRuns } from "./property.test-helpers";
+import { PROPERTY_TIMEOUT, propertyRuns } from "./property.test-helpers";
+
+vi.setConfig({ testTimeout: PROPERTY_TIMEOUT });
 
 /** What a spreadsheet runs when a cell starts with it. */
 const RUNS_AT_START = ["=", "+", "-", "@", "\t", "\r"] as const;
