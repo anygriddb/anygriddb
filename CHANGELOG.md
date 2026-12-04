@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.20.2 - 2026-12-04
+
+**Nothing to do before or after upgrading.** With an S3 store, a large
+file now downloads whole; a client that read 500 `internal_error` when the
+database, its disk or the object store failed now reads what failed.
+
 ### Changed
 
 - A request that AnyGridDB's own database gives no connection (it is
