@@ -27,6 +27,13 @@ first.
 
 ### Fixed
 
+- With an S3 store, a file that took more than a minute to read or to
+  write was cut off: a large file downloaded over a slow link, restored,
+  or copied by `storage migrate` stopped part way, and a download said
+  nothing of it but a broken file. A minute bounded the whole transfer.
+  It now bounds how long the store keeps a transfer waiting, for its
+  answer or its next bytes: a transfer goes on as long as the store keeps
+  up, and as slowly as the person on the other side reads.
 - The alert that a source does not answer now opens for a source that
   takes the connection and answers nothing, as a server that hangs or a
   firewall that drops does, and stays open when a source that refused
