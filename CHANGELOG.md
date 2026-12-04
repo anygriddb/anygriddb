@@ -8,6 +8,18 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **Fields added to one table at the same moment each take a place of
+  their own.** Each moves the fields after its place; two at once
+  deadlocked on those fields, or each missed the other's new field and
+  left two in one place, so the order of the table's fields was no longer
+  certain. One waits for the other now, on AnyGridDB's own tables, a
+  client's table and a table of a base put in a source.
+- **Listing one's jobs no longer warns in the log** that it checks a right
+  it does not declare: whether a finished export or snapshot may still be
+  downloaded asks the same rights as the download itself.
+
 ### Security
 
 - **Over TLS 1.2, the instance offers only suites that authenticate what

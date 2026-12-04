@@ -124,4 +124,29 @@ describe("adrProblems", () => {
       ].toSorted(),
     );
   });
+
+  it("reads a remark that holds a link as a remark", () => {
+    assert.deepEqual(
+      adrProblems(
+        files([
+          ["0001", "One", { Status: "Accepted; amended by 0003" }],
+          ["0002", "Two", { Status: "Accepted" }],
+          [
+            "0003",
+            "Three",
+            {
+              Status: "Accepted",
+              Amends: "0001 (in the light of [0002](0002-x.md))",
+            },
+          ],
+        ]),
+        index([
+          ["0001", "One", "Accepted; amended by 0003"],
+          ["0002", "Two", "Accepted"],
+          ["0003", "Three", "Accepted"],
+        ]),
+      ),
+      [],
+    );
+  });
 });

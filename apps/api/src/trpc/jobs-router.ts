@@ -30,8 +30,15 @@ export function queueDeps(ctx: Context): QueueDeps {
 }
 
 export const jobsRouter = t.router({
-  /** The caller's recent jobs, newest first. */
-  list: asking({ exception: "ownAccount" })
+  /**
+   * The caller's recent jobs, newest first. A file still in date is
+   * offered only if today's rights still give it (`presentJob`):
+   * data.export, and base.manage for a base's snapshot.
+   */
+  list: asking({
+    exception: "ownAccount",
+    also: ["data.export", "base.manage"],
+  })
     .input(listJobsInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -47,7 +54,10 @@ export const jobsRouter = t.router({
         };
       }),
     ),
-  get: asking({ exception: "ownAccount" })
+  get: asking({
+    exception: "ownAccount",
+    also: ["data.export", "base.manage"],
+  })
     .input(jobIdInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {

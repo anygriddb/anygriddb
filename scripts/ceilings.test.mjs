@@ -32,3 +32,16 @@ test("leaves alone what reads the catalogue, what is no ceiling, and what holds 
   ].join("\n");
   assert.deepEqual(ceilingsIn(text), []);
 });
+
+test("finds a ceiling whose type runs over lines, on the line of its name", () => {
+  const text = [
+    "",
+    "export const MAX_SIZES: {",
+    "  rows: number;",
+    "} = { rows: 1_000 };",
+  ].join("\n");
+  assert.deepEqual(
+    ceilingsIn(text).map(({ name, line }) => [name, line]),
+    [["MAX_SIZES", 2]],
+  );
+});

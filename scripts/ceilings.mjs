@@ -7,7 +7,8 @@
  */
 const NAME =
   /(?:^|_)(?:MAX|MIN|LIMITS?|CAP|BUDGET|TTL|TIMEOUT|ATTEMPTS|RETRIES|DAYS|HOURS|MINUTES)(?:_|$)/;
-const DECLARATION = /^\s*(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\b[^=]*=\s*/gm;
+/** A `const` with an upper-case name, at the start of its line. */
+const CONST_NAME = /^[ \t]*(?:export[ \t]+)?const[ \t]+([A-Z][A-Z0-9_]*)\b/gm;
 
 /** The initializer from `start`, to the `;` that ends it at its own depth. */
 function initializer(text, start) {
@@ -19,6 +20,19 @@ function initializer(text, start) {
     else if (char === ";" && depth === 0) return text.slice(start, index);
   }
   return text.slice(start);
+}
+
+/**
+ * Where the value of a `const` begins: past the first `=` after its name
+ * (a type may stand between, over several lines) and the blanks after it.
+ * -1 when nothing is assigned.
+ */
+function valueStart(text, afterName) {
+  const equals = text.indexOf("=", afterName);
+  if (equals === -1) return -1;
+  let index = equals + 1;
+  while (index < text.length && /\s/.test(text[index])) index += 1;
+  return index;
 }
 
 /** Whether an initializer is made of numbers alone, or an object of them. */
@@ -44,10 +58,11 @@ function numeric(source) {
 /** The ceilings `text` declares, by name and line (from 1). */
 export function ceilingsIn(text) {
   const found = [];
-  for (const match of text.matchAll(DECLARATION)) {
+  for (const match of text.matchAll(CONST_NAME)) {
     const name = match[1];
     if (!NAME.test(name)) continue;
-    const start = match.index + match[0].length;
+    const start = valueStart(text, match.index + match[0].length);
+    if (start < 0) continue;
     if (!numeric(initializer(text, start))) continue;
     found.push({ name, line: text.slice(0, match.index).split("\n").length });
   }
