@@ -771,9 +771,10 @@ an upload, an export or a snapshot answers `507 instance_storage_full`
 and keeps nothing of the file; the alert `storage_full` (`disk.low` on
 the channels) opens at 90 % used, by default, and closes once there is
 room. PostgreSQL's volume: a write answers `507 database_full` while
-PostgreSQL can still say so; once it cannot write its log it stops and
-restarts until there is room, and meanwhile every request answers
-`503 database_unreachable`. Whatever it acknowledged is kept, and it
+PostgreSQL can still say so, the one it was writing for when it stopped
+included, each counted in `anygriddb_database_full_total`; once it
+cannot write its log it stops and restarts until there is room, and
+meanwhile every request answers `503 database_unreachable`. Whatever it acknowledged is kept, and it
 takes up again on its own within half a minute of room being made: free
 space or grow the volume, nothing else. AnyGridDB cannot read that
 volume's free space: watch it from the host.
@@ -895,6 +896,7 @@ scrape_configs:
 | `anygriddb_db_query_duration_seconds`                                                  | own-DB query time (no statement label)        |
 | `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers) |
 | `anygriddb_database_unreachable_total`                                                 | connections the DB did not give, or ended     |
+| `anygriddb_database_full_total`                                                        | statements refused for a full DB disk         |
 | `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                 |
 | `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                          |
 | `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed   |

@@ -6,6 +6,7 @@ import { readerRulesPrint } from "./data/acl.js";
 import {
   accountExportJobInputSchema,
   AppError,
+  ERRORS,
   type Binding,
   effectiveTableRole,
   JOB_HEARTBEAT_MS,
@@ -543,7 +544,8 @@ export async function runJob(
       });
     } else {
       const failure = jobError(cause);
-      if (failure.code === "internal_error") deps.log(cause, "job failed");
+      // A fault, or the database's: never one its author made.
+      if (ERRORS[failure.code][0] >= 500) deps.log(cause, "job failed");
       finished = await finishJob(deps.db, job, {
         status: "failed",
         error: failure,

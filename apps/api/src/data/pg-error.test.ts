@@ -31,7 +31,8 @@ async function writeMeeting(ending: StandInAnswer) {
     statement.startsWith("insert") ? ending : undefined,
   );
   const onUnreachable = vi.fn();
-  const { db, close } = createDb(server.url, { onUnreachable });
+  const onFull = vi.fn();
+  const { db, close } = createDb(server.url, { onUnreachable, onFull });
   try {
     const failure: unknown = await db
       .transaction()
@@ -43,6 +44,7 @@ async function writeMeeting(ending: StandInAnswer) {
     return {
       failure,
       counted: onUnreachable.mock.calls.length,
+      full: onFull.mock.calls.length,
       statements: [...server.statements],
     };
   } finally {
@@ -234,6 +236,33 @@ describe("a database that gives no connection", () => {
       );
       expect(counted, how).toBe(0);
     }
+  });
+
+  it("says a full disk the server told as it stopped, past the rollback that failed", async () => {
+    // PostgreSQL that cannot write its log stops: the statement that asked
+    // is told why, then its connection ends with every other.
+    const { failure, counted, full } = await writeMeeting({
+      error: "53100",
+      severity: "PANIC",
+    });
+    expect(failure).toMatchObject({ code: "53100" });
+    expect(databaseFailure(failure)?.code).toBe("database_full");
+    expect(databaseFailure(failure)?.status).toBe(507);
+    expect(full).toBe(1);
+    // The connection did end: counted as one lost.
+    expect(counted).toBe(1);
+  });
+
+  it("says a full disk the server told and lived through, and counts it", async () => {
+    // A table's file that could not grow: the session goes on.
+    const { failure, counted, full } = await writeMeeting({ error: "53100" });
+    expect(databaseFailure(failure)?.code).toBe("database_full");
+    expect(full).toBe(1);
+    expect(counted).toBe(0);
+    // Out of memory is another matter, neither counted nor said so.
+    const memory = await writeMeeting({ error: "53200" });
+    expect(databaseFailure(memory.failure)).toBeNull();
+    expect(memory.full).toBe(0);
   });
 
   it("is what a query meets when nothing listens, and is counted once", async () => {

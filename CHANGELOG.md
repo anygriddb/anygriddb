@@ -22,6 +22,15 @@ first.
   in turn (an export) that loses it ends at once: it waited forever, and
   kept a connection of the pool. `anygriddb_database_unreachable_total`
   counts these connections too.
+- **A write that PostgreSQL refuses for a full disk answers
+  `507 database_full` each time it says so,** the write it was making
+  when it stopped included. As it stops, PostgreSQL tells that
+  statement its disk is full; the rollback that followed on the closed
+  connection failed in turn, took the place of what PostgreSQL said,
+  and the write answered `500 internal_error`. A write from a page,
+  refused so, carried the code under the status 400. Each refusal is
+  counted in `anygriddb_database_full_total`, and a job that meets one,
+  or loses its database, is logged as a request is.
 
 ## 0.21.3 - 2026-12-04
 

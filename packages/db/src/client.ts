@@ -158,24 +158,30 @@ class EndingCursor<Row> extends Cursor<Row> {
 
 type Connection = Awaited<ReturnType<PostgresDriver["acquireConnection"]>>;
 
+/** PostgreSQL found no room left on its disk for what it had to write. */
+const DISK_FULL = "53100";
+
+type Watchers = {
+  onUnreachable: (error: DatabaseUnreachable) => void;
+  onFull: (error: Error) => void;
+};
+
 /**
  * Kysely's driver, with what a statement meets when its connection ends
  * told apart from a statement that failed: it becomes `DatabaseUnreachable`,
  * as a connection the pool could not give does, counted once for each
  * connection it ends. Without it a request that was writing when the
- * server stopped would end as an internal fault.
+ * server stopped would end as an internal fault. A statement refused for
+ * a full disk is counted too.
  */
 class WatchedDriver extends PostgresDriver {
   readonly #watched = new WeakSet<Connection>();
   readonly #ended = new WeakSet<Connection>();
-  readonly #onUnreachable: (error: DatabaseUnreachable) => void;
+  readonly #watchers: Watchers;
 
-  constructor(
-    config: PostgresDialectConfig,
-    onUnreachable: (error: DatabaseUnreachable) => void,
-  ) {
+  constructor(config: PostgresDialectConfig, watchers: Watchers) {
     super(config);
-    this.#onUnreachable = onUnreachable;
+    this.#watchers = watchers;
   }
 
   override async acquireConnection(
@@ -189,14 +195,34 @@ class WatchedDriver extends PostgresDriver {
     return connection;
   }
 
+  /**
+   * A rollback on a connection that has ended has nothing left to undo:
+   * the session took the transaction with it. Its failure would take the
+   * place of the error that ended the transaction (a full disk, said by
+   * the server as it stopped), which goes on instead.
+   */
+  override async rollbackTransaction(
+    connection: Parameters<PostgresDriver["rollbackTransaction"]>[0],
+  ): Promise<void> {
+    try {
+      await super.rollbackTransaction(connection);
+    } catch (error) {
+      if (!(error instanceof DatabaseUnreachable)) throw error;
+    }
+  }
+
   #told(connection: Connection, error: unknown): unknown {
-    if (error instanceof DatabaseUnreachable || !connectionEnded(error)) {
+    if (error instanceof DatabaseUnreachable) return error;
+    if (!connectionEnded(error)) {
+      if (error instanceof Error && Reflect.get(error, "code") === DISK_FULL) {
+        this.#watchers.onFull(error);
+      }
       return error;
     }
     const unreachable = new DatabaseUnreachable(error);
     if (!this.#ended.has(connection)) {
       this.#ended.add(connection);
-      this.#onUnreachable(unreachable);
+      this.#watchers.onUnreachable(unreachable);
     }
     return unreachable;
   }
@@ -234,6 +260,8 @@ export function createDb(
      * once for each connection asked for or lost.
      */
     onUnreachable?: (error: DatabaseUnreachable) => void;
+    /** A statement found no room left on the database's disk (53100). */
+    onFull?: (error: Error) => void;
     waitMs?: number;
   } = {},
 ) {
@@ -284,7 +312,10 @@ export function createDb(
   const db = new Kysely<DB>({
     dialect: new (class extends PostgresDialect {
       override createDriver() {
-        return new WatchedDriver(config, onUnreachable);
+        return new WatchedDriver(config, {
+          onUnreachable,
+          onFull: options.onFull ?? (() => undefined),
+        });
       }
     })(config),
     plugins: [
