@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-04
+
+**Before upgrading:** a script that makes, changes, lists or runs
+automations or webhooks with an API token, or sets the map's tile server
+with a token of the administration API, is now refused: move it to the
+screens. **After:** each sealed row of a client's table gets one
+`resealed` entry in its trail, and the Security entries below say what
+to look at for each fault this version closes (advisory
+GHSA-jpf4-7rrf-983x).
+
 ### Breaking
 
 - **An API token no longer makes, changes, lists or runs automations or
