@@ -10,6 +10,16 @@ first.
 
 ### Changed
 
+- `POSTGRES_PASSWORD` may hold any character: the step that prepares the
+  database takes it apart from the address, as the application already
+  took its own. A `/`, `?` or `#` in it stopped the start, and a `%` and
+  two hexadecimal digits made PostgreSQL refuse it. `DATABASE_PASSWORD`
+  (or `DATABASE_PASSWORD_FILE`) gives a password apart from
+  `DATABASE_URL` wherever the address is set by hand, the composition
+  for a PostgreSQL of your own included: a provider's password goes in
+  `.env` as it is, single-quoted. A server that asks for a password none
+  of them gave is now told as such at the start, where the driver's own
+  words named no setting.
 - `anygriddb trail verify` names the batches the instance sent that the
   file does not hold, before its first or after its last: what they
   carried was not checked. Before, a file cut at either end was reported

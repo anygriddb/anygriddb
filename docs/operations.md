@@ -69,9 +69,9 @@ the same way and added with their own `-f`.
 
 **Product constraints on first start**
 
-- `POSTGRES_PASSWORD`: letters and digits (`openssl rand -hex 24`). `/`, `?`,
-  `#` break the DB URL; `%` + two hex digits is URL-decoded. Wrong password
-  on empty volumes: `down -v` then `up -d`.
+- `POSTGRES_PASSWORD`: any character (`openssl rand -hex 24` makes one);
+  single-quoted in `.env` when it holds `$` or a space. Wrong password on
+  empty volumes: `down -v` then `up -d`.
 - `POSTGRES_USER`: any name but `postgres` (refused before create).
 - First account: one-shot token (ADR 0080), once, one hour:
 
@@ -118,11 +118,14 @@ A modified build that must offer its source: set `SOURCE_URL` before build
 
 ### Secrets from files
 
-Any of `DATABASE_URL`, `AUTH_ENCRYPTION_KEY`,
+Any of `DATABASE_URL`, `DATABASE_PASSWORD`, `AUTH_ENCRYPTION_KEY`,
 `AUTH_ENCRYPTION_PREVIOUS_KEYS`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
 `SMTP_PASSWORD`, `OIDC_CLIENT_SECRET`, `METRICS_TOKEN`,
 `OTEL_EXPORTER_OTLP_HEADERS` may use `NAME_FILE` instead of `NAME`. Both set
 is refused at start. Trailing newline ignored. App user is 1000.
+`DATABASE_PASSWORD` gives the password apart from `DATABASE_URL`, which then
+needs none: it may hold any character, where the address would need `/`,
+`?`, `#` and `%` percent-encoded.
 
 Bundled DB secrets out of `.env`:
 
@@ -569,11 +572,18 @@ Per-base export: Settings → `.anygriddb.json` / `.anygriddb.zip` (ADR 0039).
 
 ## A PostgreSQL of your own
 
+In `docker/.env`, the address, and the password apart (any character, single-quoted):
+
 ```sh
-# docker/.env
-DATABASE_URL=postgres://anygriddb:…@pg.example.net:5432/anygriddb?sslmode=verify-full&sslrootcert=/managed-ca/ca.pem
+DATABASE_URL=postgres://anygriddb@pg.example.net:5432/anygriddb?sslmode=verify-full&sslrootcert=/managed-ca/ca.pem
+DATABASE_PASSWORD='…'
+```
+
+Then, from the checkout:
+
+```sh
 mkdir -p docker/managed-ca && cp provider-ca.pem docker/managed-ca/ca.pem
-docker compose -f compose.managed.yml up -d --build
+cd docker && docker compose -f compose.managed.yml up -d --build
 ```
 
 - PostgreSQL ≥ 16 (17/18 recommended); no extension.
@@ -607,17 +617,19 @@ CREATE ROLE anygriddb_app LOGIN PASSWORD '…'
 GRANT anygriddb_app TO anygriddb WITH INHERIT FALSE, SET TRUE;
 ```
 
-Before each new version, migrate as owner:
+Before each new version, migrate as owner: its address, then its password
+(an empty line when the address holds it).
 
 ```sh
-read -rs DATABASE_URL && export DATABASE_URL
-docker compose -f compose.managed.yml run --rm --no-deps -T \
-  -e DATABASE_URL app anygriddb database prepare
-unset DATABASE_URL
+read -rs DATABASE_URL && read -rs DATABASE_PASSWORD
+export DATABASE_URL DATABASE_PASSWORD
+docker compose -f compose.managed.yml run --rm --no-deps -T -e DATABASE_URL \
+  -e DATABASE_PASSWORD -e DATABASE_PASSWORD_FILE= app anygriddb database prepare
+unset DATABASE_URL DATABASE_PASSWORD
 ```
 
-Then `.env` `DATABASE_URL` is `anygriddb_app`. App refuses start until
-`prepare` ran.
+Then `.env`'s `DATABASE_URL` names `anygriddb_app`, and `DATABASE_PASSWORD`
+is its password. App refuses start until `prepare` ran.
 
 ## Provisioning with SCIM
 

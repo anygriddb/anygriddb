@@ -68,6 +68,25 @@ describe("the two ways to run AnyGridDB under Compose", () => {
     assert.doesNotMatch(app, /POSTGRES_USER|POSTGRES_PASSWORD/);
   });
 
+  it("give the tables' owner its password apart from its address", async () => {
+    const [bundled, secrets] = await Promise.all(
+      ["compose.yml", "compose.secrets.yml"].map((file) =>
+        readFile(join(root, "docker", file), "utf8"),
+      ),
+    );
+    const lines = bundled.split("\n");
+    const start = lines.indexOf("  prepare: &owner-step");
+    const end = lines.findIndex(
+      (line, at) => at > start && /^ {2}[a-z_-]+:/.test(line),
+    );
+    const prepare = lines.slice(start, end).join("\n");
+    // A "/", "?", "#" or "%" in the password would break the address.
+    assert.match(prepare, /DATABASE_URL: postgres:\/\/\$\{POSTGRES_USER\}@db:/);
+    assert.match(prepare, /DATABASE_PASSWORD: \$\{POSTGRES_PASSWORD\}/);
+    // From files, the address made by the installer carries it, encoded.
+    assert.equal(secrets.match(/^ {6}DATABASE_PASSWORD: ""$/gm)?.length, 2);
+  });
+
   it("would see one added to a single file", () => {
     const one =
       "  app:\n    environment:\n      A: a\n      # note\n      B: b\n    volumes:\n";
