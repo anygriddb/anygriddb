@@ -26,6 +26,9 @@ minimumReleaseAge: 10080
 # to the first fixed line, whose API is the same:
 # - glob 9 to 14.0.5 (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c), asked by
 #   @fastify/static and, through testcontainers, archiver-utils 5;
+# - glob 7 (GHSA-c6wh-w8c3-cv3g), asked by archiver-utils 2 and 3 under
+#   exceljs: 14 changed glob's API, but they call `glob.sync` alone, which
+#   14 keeps;
 # - minimatch 7 to 11.0.0 (GHSA-g3hv-75wg-m249), asked by the lint tooling,
 #   at a version the glob above takes (11.0.5 or later);
 # - uuid 8 asked by exceljs; 11 keeps `v4`;
@@ -35,9 +38,10 @@ minimumReleaseAge: 10080
 # - @hono/node-server 2.0 to 2.1.5 (GHSA-jpvv-r467-5p4w, GHSA-qv5m-9pm6-hqp3),
 #   asked by the MCP transport, which converts /mcp's requests with it;
 # - ws 8 to 8.22 (GHSA-37g9-w4hg-h9qr), asked by @fastify/websocket.
-# Older lines outside the advisories (glob 7, minimatch 3 and 5) stay.
+# Older lines outside the advisories (minimatch 3 and 5) stay.
 overrides:
   "glob@>=9.0.0 <14.0.6": "14.0.6"
+  "archiver-utils>glob": "14.0.6"
   "minimatch@>=7.0.0 <11.0.5": "11.0.8"
   "exceljs>uuid": "11.1.1"
   "exceljs>unzipper": "0.12.5"
