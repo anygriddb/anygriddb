@@ -1022,10 +1022,6 @@ function postgresIsoInstant(text: string, tz: string): string {
 const MYSQL_ISO = `'(?-i)^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,6})?)?)?[[:space:]]*(Z|[+-][0-9]{2}(:?[0-9]{2})?)?$'`;
 
 /**
- * Parts sit at fixed places once the pattern matched: the date at 1–10,
- * the time at 12–16, seconds at 18–19, a fraction after 20, then the zone.
- */
-/**
  * A value named once and read many times, as a FROM item: `alias.column`.
  * MySQL reads it from a derived table; MariaDB's cannot see the outer
  * query, so it comes through JSON_TABLE, which can.
@@ -1041,8 +1037,23 @@ function mysqlBound(
     : `json_table(json_array(${sql}), '$[*]' columns (v ${type} path '$')) ${alias}`;
 }
 
-/** A column, read as many times as it is named; anything else is named once. */
-const MYSQL_PLAIN_REF = /^(?:`[^`]*`|\w+)(?:\.(?:`[^`]*`|\w+))*$/;
+/** A column (`r."name"`, `z.v`), a bound value, or a literal. */
+const MYSQL_ATOM = String.raw`(?:\w+\.)?(?:"(?:[^"]|"")+"|\w+)|\$\d+|'(?:[^']|'')*'`;
+
+/**
+ * A value as cheap to name again as to read: an atom, or a cast of one.
+ * MariaDB holds some 2 MB for each subquery a statement names, and next to
+ * nothing for a column named again: a page that bound each date it read
+ * in a zone took twice the memory it takes with them written in place.
+ */
+const MYSQL_PLAIN = new RegExp(
+  String.raw`^(?:${MYSQL_ATOM}|cast\((?:${MYSQL_ATOM}) as [a-z]+(?:\(\d+\))?\))$`,
+);
+
+/** `sql` as a `datetime(6)`, as JSON_TABLE would read it. */
+function mysqlDatetime(sql: string): string {
+  return sql.endsWith(" as datetime(6))") ? sql : `cast(${sql} as datetime(6))`;
+}
 
 /**
  * `sql`, a wall clock of the zone `tz` (`toUtc`) or an instant in UTC
@@ -1097,11 +1108,16 @@ function mysqlZoned(
   };
   const read = (value: string) =>
     `(case when ${value} >= '${CONVERTED_SPAN.from}' and ${value} < '${CONVERTED_SPAN.until}' then ${converted(value)} else ${shifted(value)} end)`;
-  return MYSQL_PLAIN_REF.test(sql)
-    ? read(sql)
+  return MYSQL_PLAIN.test(sql)
+    ? read(mysqlDatetime(sql))
     : `(select ${read("z.v")} from ${mysqlBound(name, sql, "datetime(6)", "z")})`;
 }
 
+/**
+ * Text read as an instant, by the grammar of `postgresIsoInstant`. Parts
+ * sit at fixed places once the pattern matched: the date at 1–10, the
+ * time at 12–16, seconds at 18–19, a fraction after 20, then the zone.
+ */
 function mysqlIsoInstant(
   name: "mysql" | "mariadb",
   text: string,

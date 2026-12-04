@@ -8,6 +8,22 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A count, a footer, a chart and a page that shows some fields compute
+  only the fields they read.** Each carried every field of its table,
+  each formula computed and each link and lookup read, and MariaDB
+  compiles them all: a footer of six figures over a table of 160
+  formulas held 2.1 GB of a MariaDB source's memory, 7 MB now, and the
+  count read beside each page of it some 240 MB. A table with many
+  formulas on a MySQL or MariaDB source asks much less of its server.
+- **A MySQL or MariaDB date and time read in a zone is read where it is
+  used,** not through a subquery each time, which MariaDB holds some
+  2 MB for: a page of those 160 formulas takes half the memory it took.
+- **A lookup or a rollup of a list whose formula reads a number or a date
+  out of text** no longer fails its table's page with a syntax error:
+  the end of the formula's pattern was replaced by the link's condition.
+
 ## 0.21.0 - 2026-12-04
 
 **Before upgrading:** a script that makes, changes, lists or runs
