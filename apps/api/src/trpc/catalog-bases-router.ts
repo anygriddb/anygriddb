@@ -431,7 +431,7 @@ export const catalogBaseProcedures = {
       }));
     }),
   ),
-  sourceHomes: asking({ exception: "ownBases" }).query(({ ctx }) =>
+  sourceHomes: asking({ filters: ["bases.create"] }).query(({ ctx }) =>
     handle(ctx, async () => {
       const { user } = await authorize(ctx, true);
       if (!holds(user, "bases.create")) return [];
