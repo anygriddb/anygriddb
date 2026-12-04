@@ -32,6 +32,7 @@ import {
 } from "./auth/admin-tokens.js";
 import type { Env } from "./env.js";
 import { saveInstanceSettings } from "./instance-settings.js";
+import { TOO_LONG } from "./public-api/openapi.js";
 import { readSettings } from "./settings.js";
 
 type Deps = {
@@ -235,6 +236,7 @@ const REFUSALS = {
   },
   "403": { description: "The token does not have the scope the request asks." },
   "429": { description: "Too many requests from this address this minute." },
+  ...TOO_LONG,
 };
 
 /**

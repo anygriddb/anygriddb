@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- The API's documents, the tables' and Administration's, say that any
+  request may be answered 431: Node refuses an address and headers
+  longer than 16 KB together before the request is read, a long filter
+  or list of ids included.
+
 ## 0.21.3 - 2026-12-04
 
 **Nothing to do before or after upgrading.** A script or client that gave
