@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Added
+
+- `compose.managed.release.yml` runs the composition for a PostgreSQL of
+  your own from the published image, pinned by version and digest, as
+  `compose.release.yml` does for the bundled one: the image an operator
+  can verify, where building it from a checkout was the only way.
+
 ### Changed
 
 - `POSTGRES_PASSWORD` may hold any character: the step that prepares the

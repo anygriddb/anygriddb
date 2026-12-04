@@ -6,8 +6,8 @@
 #     --env-file .env --env-file image-pin.env up -d
 #
 # Both env files: the second one alone would hide .env. A PostgreSQL of
-# your own (compose.managed.yml) has no `certs` service: build from a
-# checkout there (docs/operations.md).
+# your own (compose.managed.yml) has no `certs` service: its own overlay,
+# compose.managed.release.yml, pins its image the same way.
 
 name: anygriddb
 

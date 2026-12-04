@@ -87,6 +87,34 @@ describe("the two ways to run AnyGridDB under Compose", () => {
     assert.equal(secrets.match(/^ {6}DATABASE_PASSWORD: ""$/gm)?.length, 2);
   });
 
+  it("pin the published image the same way for a PostgreSQL of your own", async () => {
+    const [release, managedRelease, managed] = await Promise.all(
+      [
+        "compose.release.yml",
+        "compose.managed.release.yml",
+        "compose.managed.yml",
+      ].map((file) => readFile(join(root, "docker", file), "utf8")),
+    );
+    const services = (text) =>
+      [...text.matchAll(/^ {2}([a-z_-]+):$/gm)].map((match) => match[1]);
+    const block = (text, name) => {
+      const lines = text.split("\n");
+      const start = lines.indexOf(`  ${name}:`);
+      const end = lines.findIndex(
+        (line, at) => at > start && /^ {2}[a-z_-]+:/.test(line),
+      );
+      return lines
+        .slice(start + 1, end === -1 ? undefined : end)
+        .join("\n")
+        .trim();
+    };
+    // An overlay that named a service the composition lacks would make one.
+    assert.deepEqual(services(managedRelease), ["app"]);
+    assert.ok(services(managed).includes("app"));
+    assert.equal(block(managedRelease, "app"), block(release, "app"));
+    assert.match(block(managedRelease, "app"), /build: !reset null/);
+  });
+
   it("would see one added to a single file", () => {
     const one =
       "  app:\n    environment:\n      A: a\n      # note\n      B: b\n    volumes:\n";

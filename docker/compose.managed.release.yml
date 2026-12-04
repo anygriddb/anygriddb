@@ -1,0 +1,14 @@
+# compose.managed.yml from the published image, pinned by version and
+# digest, as compose.release.yml does for compose.yml (ADR 0048). Next to
+# .env, with the pin file attached to the GitHub Release:
+#
+#   docker compose -f compose.managed.yml -f compose.managed.release.yml \
+#     --env-file .env --env-file image-pin.env up -d
+#
+# Both env files: the second one alone would hide .env.
+name: anygriddb
+services:
+  app:
+    image: ${ANYGRIDDB_IMAGE:?set ANYGRIDDB_IMAGE}@${ANYGRIDDB_DIGEST:?set ANYGRIDDB_DIGEST}
+    build: !reset null
+    pull_policy: missing

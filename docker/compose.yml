@@ -13,7 +13,8 @@
 #
 #   docker compose -f compose.yml -f compose.dev.yml up -d db
 #
-# On a PostgreSQL of your own (managed): compose.managed.yml alone. From a
+# On a PostgreSQL of your own (managed): compose.managed.yml instead, with
+# compose.managed.release.yml for the published image. From a
 # PostgreSQL 17 stack: scripts/upgrade-postgres.sh. Backups:
 # scripts/backup.sh and scripts/restore.sh. See docs/operations.md.
 #

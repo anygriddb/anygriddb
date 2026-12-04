@@ -14,7 +14,12 @@
 # theirs), put it in docker/managed-ca/ca.pem (mkdir -p docker/managed-ca)
 # and end the address with &sslrootcert=/managed-ca/ca.pem.
 #
-#   docker compose -f compose.managed.yml up -d --build
+# From the published image, pinned (the pin file of the GitHub Release):
+#
+#   docker compose -f compose.managed.yml -f compose.managed.release.yml \
+#     --env-file .env --env-file image-pin.env up -d
+#
+# From a checkout: docker compose -f compose.managed.yml up -d --build
 #
 # Behind a reverse proxy on the same host:
 #
