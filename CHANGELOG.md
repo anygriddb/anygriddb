@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.21.2 - 2026-12-04
+
+**Nothing to do before or after upgrading,** unless something reaches
+the instance over TLS 1.2 with CBC suites alone: it is refused now
+(Security, below). Fields added to one table at the same moment each
+take a place of their own.
+
 ### Fixed
 
 - **Fields added to one table at the same moment each take a place of
