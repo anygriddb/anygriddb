@@ -64,6 +64,10 @@ msgid "“{name}” could not be sent"
 msgstr "“{name}” could not be sent"
 
 #: components/views/form-files.tsx
+msgid "“{name}” could not be sent right now. Try again in a moment."
+msgstr "“{name}” could not be sent right now. Try again in a moment."
+
+#: components/views/form-files.tsx
 msgid "“{name}” is too large"
 msgstr "“{name}” is too large"
 
@@ -14557,6 +14561,10 @@ msgstr "The instance"
 #: lib/errors.ts
 msgid "The instance cannot reach its database: nothing was done. Try again in a moment."
 msgstr "The instance cannot reach its database: nothing was done. Try again in a moment."
+
+#: lib/errors.ts
+msgid "The instance cannot reach its file storage right now. Try again in a moment."
+msgstr "The instance cannot reach its file storage right now. Try again in a moment."
 
 #: components/admin/integrations-tab.tsx
 msgid "The instance falls back to environment variables, if any."

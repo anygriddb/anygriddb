@@ -17,7 +17,10 @@ export type FileSettings = {
   S3_KMS_KEY_ID?: string;
 };
 
-export function createFileStore(settings: FileSettings): FileStore {
+export function createFileStore(
+  settings: FileSettings,
+  hooks: { onUnavailable?: () => void } = {},
+): FileStore {
   if (settings.STORAGE_DRIVER === "disk") {
     return new DiskStore(settings.STORAGE_PATH);
   }
@@ -39,5 +42,6 @@ export function createFileStore(settings: FileSettings): FileStore {
     bucket: settings.S3_BUCKET,
     serverSideEncryption: settings.S3_SERVER_SIDE_ENCRYPTION,
     kmsKeyId: settings.S3_KMS_KEY_ID,
+    onUnavailable: hooks.onUnavailable,
   });
 }

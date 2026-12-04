@@ -42,6 +42,8 @@ export function FormFiles({
         return t`“${{ name }}” is too large`;
       case "full":
         return t`“${{ name }}” could not be kept: the storage an administrator allows is full`;
+      case "unavailable":
+        return t`“${{ name }}” could not be sent right now. Try again in a moment.`;
       case "busy":
         return t`Too many files are being sent right now. Try again in a moment.`;
       case "too_many":

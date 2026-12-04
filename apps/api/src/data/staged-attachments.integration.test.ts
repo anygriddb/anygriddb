@@ -12,7 +12,8 @@ import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AppError } from "@anygriddb/core";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import {
   assertAttachmentKeys,
@@ -276,6 +277,30 @@ describe("files sent to a public form", () => {
     expect(
       await errorCode(answer(form.token, { title: "Encore", files: [key] })),
     ).toBe("invalid_attachment");
+  });
+
+  it("says a store that could not serve as such, never as a file that is gone", async () => {
+    const key = await staged(form.token);
+    expect(
+      await errorCode(answer(form.token, { title: "Lu", files: [key] })),
+    ).toBe("ok");
+    const read = () =>
+      app.inject({
+        method: "GET",
+        url: `/api/attachments/${key}`,
+        headers: { authorization: `Bearer ${editorToken}` },
+      });
+    expect((await read()).statusCode).toBe(200);
+    const away = new AppError("storage_unavailable");
+    vi.spyOn(store, "open").mockRejectedValueOnce(away);
+    const refused = await read();
+    expect(refused.statusCode).toBe(503);
+    expect(refused.json<{ code?: string }>().code).toBe("storage_unavailable");
+    vi.spyOn(store, "putFile").mockRejectedValueOnce(away);
+    const sent = await send(form.token, "files");
+    expect(sent.statusCode).toBe(503);
+    expect(sent.json<{ code?: string }>().code).toBe("storage_unavailable");
+    expect((await read()).statusCode).toBe(200);
   });
 
   it("leaves the files of an answer that fails waiting", async () => {

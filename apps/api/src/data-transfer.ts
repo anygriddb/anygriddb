@@ -844,7 +844,9 @@ export function registerDataTransferRoutes(
         file = await deps.files.open(job.fileKey);
       } catch (error) {
         request.log.error({ err: error }, "job file read failed");
-        return deny(reply, 500);
+        return error instanceof AppError
+          ? deny(reply, error.status, error.code)
+          : deny(reply, 500);
       }
       if (!file) return deny(reply, 404);
       reply

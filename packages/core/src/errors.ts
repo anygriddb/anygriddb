@@ -51,6 +51,8 @@ export const ERRORS = {
   database_full: [507, "Database full"],
   /** The volume that holds the instance's files has no room left: nothing was saved. */
   instance_storage_full: [507, "File storage full"],
+  /** The object store did not answer, or failed to serve: nothing was saved or read. */
+  storage_unavailable: [503, "File storage unavailable"],
   uploads_busy: [503, "Too many uploads at once"],
   reads_busy: [503, "Too many large reads at once"],
   /** The client went away during its read: nobody waits for an answer. */

@@ -944,7 +944,7 @@ function AttachmentEditor({ column, row, onDone }: EditorProps) {
         } catch (cause) {
           if (!(cause instanceof FileRefused)) throw cause;
           toast.error(
-            cause.reason === "full"
+            cause.reason === "full" || cause.reason === "unavailable"
               ? errorText(cause)
               : cause.reason === "too_large"
                 ? t`File too large`

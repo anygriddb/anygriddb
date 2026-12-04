@@ -84,17 +84,23 @@ export async function* touching<T>(
 /**
  * The bytes of a download, each wait for the store's next bytes bounded by
  * `ms`. While the reader takes its time between two reads the store is not
- * waited on, and nothing is counted. The body is let go however the reading
- * ends.
+ * waited on, and nothing is counted. A failure is what `failure` makes of
+ * it. The body is let go however the reading ends.
  */
 export async function* untilSilent(
   body: Readable,
   ms: number,
+  failure: (error: unknown) => unknown,
 ): AsyncGenerator<Buffer> {
   const chunks = body[Symbol.asyncIterator]() as AsyncIterator<Buffer>;
   try {
     for (;;) {
-      const next = await within(chunks.next(), ms);
+      let next: IteratorResult<Buffer>;
+      try {
+        next = await within(chunks.next(), ms);
+      } catch (error) {
+        throw failure(error);
+      }
       if (next.done) return;
       yield next.value;
     }

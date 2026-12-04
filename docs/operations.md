@@ -247,6 +247,15 @@ over a slow link, or copied by `storage migrate`, streams to its end. What
 is bounded is how long the store keeps it waiting: 60 s for its answer,
 and 60 s for its next bytes either way (`timeout.object_store_ms`).
 
+A store that cannot serve (down, unreachable, silent past that minute, or
+answering that it failed) loses nothing, and rows are still written. An
+upload or a file's read answers `503 storage_unavailable` with
+`Retry-After`, never as a file that is gone, and
+`anygriddb_storage_unavailable_total` counts such calls. Health's storage
+check waits 10 s for the store (`timeout.object_store_connect_ms`) and
+then says `s3: storage_unavailable`. Once the store is back, everything
+it held is read again.
+
 ### When the key does not open the certificates
 
 Authority keys on `tls` are sealed with `AUTH_ENCRYPTION_KEY`. Wrong key →
