@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Context } from "./context.js";
 import { SESSION_COOKIE } from "../auth/session.js";
+import { loggedError } from "../logged-error.js";
 import { baseProcedure as procedure, t } from "./init.js";
 import { describeTRPCError, mapProcedureError } from "./map-error.js";
 
@@ -72,6 +73,7 @@ describe("tRPC errors", () => {
     });
     // What the driver said rides along, for the log alone.
     expect(error.cause?.cause).toBeInstanceOf(DatabaseUnreachable);
+    expect(JSON.stringify(loggedError(error))).toContain('"ECONNREFUSED"');
   });
 
   it("says so too when the session cannot be read, before the body runs", async () => {
