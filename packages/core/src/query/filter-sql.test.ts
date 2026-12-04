@@ -6,10 +6,13 @@ import type {
   FilterGroup,
   WithinMode,
 } from "../filter";
-import { POSTGRES } from "./dialect";
+import { MYSQL, POSTGRES, type SqlDialect } from "./dialect";
+import { ORACLE } from "./dialect-oracle";
+import { SQLSERVER } from "./dialect-sqlserver";
 import {
   compileCondition,
   compileFilter,
+  compileSearch,
   type ColumnRef,
   type FilterCheck,
 } from "./filter-sql";
@@ -281,5 +284,56 @@ describe("a text compared by a part of it", () => {
     expect(compileText("ends_with", "_01").pattern).toBe(String.raw`%\_01`);
     expect(compileText("starts_with", "north").pattern).toBe("north%");
     expect(compileText("ends_with", "north").pattern).toBe("%north");
+  });
+});
+
+describe("a bracket in a text compared by a part of it", () => {
+  const patternOn = (
+    d: SqlDialect,
+    op: "contains" | "starts_with" | "ends_with",
+    value: string,
+  ) => {
+    const params = new SqlParams();
+    compileCondition(
+      {
+        params,
+        d,
+        tz: params.bind("UTC"),
+        columns: new Map<string, ColumnRef>([
+          ["code", { name: "code", kind: "text" }],
+        ]),
+      },
+      { column: "code", op, value },
+    );
+    return params.values.at(-1);
+  };
+
+  it("is itself on SQL Server, where LIKE reads one as a set of characters", () => {
+    expect(patternOn(SQLSERVER, "contains", "[ab]")).toBe(String.raw`%\[ab]%`);
+    expect(patternOn(SQLSERVER, "starts_with", "[PUB] 50%")).toBe(
+      String.raw`\[PUB] 50\%%`,
+    );
+    expect(patternOn(SQLSERVER, "ends_with", "x[^y]")).toBe(
+      String.raw`%x\[^y]`,
+    );
+    const params = new SqlParams();
+    compileSearch(
+      {
+        params,
+        d: SQLSERVER,
+        tz: params.bind("UTC"),
+        columns: new Map<string, ColumnRef>([
+          ["code", { name: "code", kind: "text" }],
+        ]),
+      },
+      "[1]",
+    );
+    expect(params.values.at(-1)).toBe(String.raw`%\[1]%`);
+  });
+
+  it("stays as it is where LIKE has no set, and Oracle refuses an escape before it", () => {
+    for (const d of [POSTGRES, MYSQL, ORACLE]) {
+      expect(patternOn(d, "contains", "[ab]"), d.name).toBe("%[ab]%");
+    }
   });
 });

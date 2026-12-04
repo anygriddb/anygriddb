@@ -83,6 +83,10 @@ const SETUP = [
   "create table pays (id int primary key, holder nvarchar(20), pay float, bonus real)",
   "insert into pays values (1, N'me', 41000.5, 1.5), (2, N'them', 123456.75, 9.5)",
   "grant select on pays to reader",
+  // Labels a rule takes by their start, one with a bracket.
+  "create table codes (id int primary key, label nvarchar(40))",
+  "insert into codes values (1, N'[PUB] report'), (2, N'PUB notes'), (3, N'Budget'), (4, N'Unit')",
+  "grant select on codes to reader",
 ].join("\n");
 
 describe("SQL Server sources", () => {
@@ -270,6 +274,7 @@ describe("SQL Server sources", () => {
     });
     // `salaries` was never granted: the account does not see it.
     expect(tables.map((table) => `${table.schema}.${table.name}`)).toEqual([
+      "dbo.codes",
       "dbo.customers",
       "dbo.invoices",
       "dbo.lines",
@@ -448,6 +453,39 @@ describe("SQL Server sources", () => {
       conditions: [{ column: "pay", op: "gt", value: 100000 }],
     });
     expect(above.rows).toEqual([]);
+  });
+
+  it("takes a bracket in a row rule as itself, not as a set of characters", async () => {
+    const { tableId, userId: ruled } = await exposedTo("codes", "reader");
+    await narrowOn(db, admin, {
+      tableId,
+      userId: ruled,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "label", op: "starts_with", value: "[PUB]" }],
+      },
+      columns: [],
+    });
+    const { engine } = await readerEngine(db, tableId, {
+      userId: ruled,
+      bindings: await loadBindings(db, ruled),
+    });
+    const read = (filter?: FilterGroup) =>
+      readPage(
+        db,
+        engine,
+        { limit: 10, timeZone: "UTC", ...(filter ? { filter } : {}) },
+        { total: false },
+      );
+    // SQL Server's LIKE reads "[PUB]" as one of P, U or B.
+    expect((await read()).rows.map((row) => row.label)).toEqual([
+      "[PUB] report",
+    ]);
+    const near = await read({
+      conjunction: "and",
+      conditions: [{ column: "label", op: "contains", value: "[PUB" }],
+    });
+    expect(near.rows.map((row) => row.label)).toEqual(["[PUB] report"]);
   });
 
   it("writes, for a person under a row rule, only a row inside it", async () => {
