@@ -53,4 +53,4 @@ if [[ -n "${E2E_COVERAGE_DIR:-}" ]]; then
   exit "$status"
 fi
 
-pnpm --filter @anygriddb/web exec playwright test "$@"
+pnpm --filter @anygriddb/web exec playwright test

@@ -21,12 +21,22 @@ if (!browserName) {
 if (coverageDir && browserName !== "chromium") {
   throw new Error("The journeys are measured in Chromium only");
 }
+// Each journey played that many times in a row on the one instance, one
+// at a time: two side by side would trash each other's bases. Not
+// `--repeat-each`: Playwright repeats with it the last project of a chain
+// alone, and every project here but the last is another's dependency.
+const repeatEach = Number(process.env.E2E_REPEAT_EACH ?? "1");
+if (!Number.isInteger(repeatEach) || repeatEach < 1) {
+  throw new Error("E2E_REPEAT_EACH is a whole number from 1");
+}
 const serve = coverageDir
   ? `NODE_V8_COVERAGE=${JSON.stringify(`${coverageDir}/server-raw`)} pnpm exec tsx src/index.ts`
   : "pnpm exec tsx src/index.ts";
 
 export default defineConfig({
   testDir: "e2e",
+  repeatEach,
+  ...(repeatEach > 1 ? { workers: 1 } : {}),
   timeout: 90_000,
   expect: { timeout: 15_000 },
   use: {

@@ -25,12 +25,22 @@ test.use({
   // takes them for public sites asking for a page of this machine, and
   // refuses that before any policy is read: a real site and its instance
   // are on the same side of that line, so the check is left out here.
-  launchOptions: {
-    args: [
-      "--ignore-certificate-errors",
-      "--disable-features=LocalNetworkAccessChecks",
-    ],
-  },
+  // Chromium's own switches: another browser refuses to start with them.
+  launchOptions: [
+    async ({ browserName }, use) => {
+      await use(
+        browserName === "chromium"
+          ? {
+              args: [
+                "--ignore-certificate-errors",
+                "--disable-features=LocalNetworkAccessChecks",
+              ],
+            }
+          : {},
+      );
+    },
+    { scope: "worker" },
+  ],
 });
 
 // A role given to an address: the owner is told the same thing whether or

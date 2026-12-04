@@ -1431,7 +1431,13 @@ test.describe("a cell being edited, as another person changes the rows", () => {
 test.describe("what is copied, pasted, and typed in the grid", () => {
   test.use({
     extraHTTPHeaders: { "x-forwarded-for": "198.51.100.99" },
-    permissions: ["clipboard-read", "clipboard-write"],
+    // Playwright grants these in Chromium alone: another browser refuses
+    // to open a page asked for them, and is asked for none.
+    permissions: async ({ browserName }, use) => {
+      await use(
+        browserName === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
+      );
+    },
   });
 
   test("comes back exact, or is refused and counted", async ({ page }) => {

@@ -127,8 +127,12 @@ jobs:
       - name: The browser and its system libraries
         run: pnpm --filter @anygriddb/web exec playwright install --with-deps "$E2E_BROWSER"
 
+      # Repeated by the config (playwright.config.ts), each project of the
+      # chain included, one journey at a time.
       - name: Every journey three times
-        run: bash scripts/e2e.sh --repeat-each=3 --workers=1
+        env:
+          E2E_REPEAT_EACH: "3"
+        run: bash scripts/e2e.sh
 
       - name: Keep what a failed journey left
         if: failure()
