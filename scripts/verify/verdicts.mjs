@@ -188,7 +188,8 @@ export function fuzzVerdict(reports) {
 /**
  * A load run against its thresholds: the server errors the instance
  * counted, the clients' error rate, the p95 of the API's reads and
- * writes, and the application's memory at its peak.
+ * writes, the share of the pace asked of the API that it kept, and the
+ * application's memory at its peak.
  */
 export function loadVerdict(report, thresholds) {
   const { load } = report;
@@ -224,10 +225,11 @@ export function loadVerdict(report, thresholds) {
     [`API p95 under ${String(thresholds.maxP95Ms)} ms`]:
       p95 < thresholds.maxP95Ms,
     [`memory peak under ${String(thresholds.maxMemoryMiB)} MiB`]:
-      measured.memoryPeakMiB === null ||
+      measured.memoryPeakMiB !== null &&
       measured.memoryPeakMiB < thresholds.maxMemoryMiB,
-    [`at least ${String(thresholds.minRequests)} requests`]:
-      measured.requests >= thresholds.minRequests,
+    [`at least ${String(thresholds.minPace * 100)}% of the pace kept`]:
+      measured.apiPerSecond !== null &&
+      measured.apiPerSecond >= thresholds.minPace * (report.apiRps ?? Infinity),
   };
   return { pass: Object.values(checks).every(Boolean), measured, checks };
 }

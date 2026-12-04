@@ -10,8 +10,8 @@
 #             token, attacked (active scan) for the time it is given.
 #
 # Each alert is decided by scripts/verify/zap-rules.tsv (its id, then
-# FAIL, WARN or IGNORE), or else by its risk: high and medium fail. It
-# prints counts only. The SARIF reports it leaves, without the tokens,
+# FAIL, WARN or IGNORE), or else by its risk and ZAP's confidence in it
+# (`byRisk`, scripts/verify/verdicts.mjs). It prints counts only. The SARIF reports it leaves, without the tokens,
 # are for code scanning, which maintainers alone read:
 # $VERIFY_DIR/zap/baseline.sarif and api.sarif.
 #
@@ -133,7 +133,7 @@ jobs:
 YAML
   reports api
 } >"$out/api.yaml"
-chmod 644 "$out"/*.yaml "$out"/*.json
+chmod 644 "$out/baseline.yaml" "$out/api.yaml" "$out/public.json" "$out/admin.json"
 
 zap() { # name
   # What it prints names what it found: it stays on this machine.

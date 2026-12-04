@@ -46,9 +46,10 @@ upgrade() {
 
   echo "== $version: installed by its own guide"
   mkdir -p "$release"
-  curl --fail --silent --show-error --location -o "$release/compose.yml" "$files/v$version/docker/compose.yml"
-  curl --fail --silent --show-error --location -o "$release/compose.s3.yml" "$files/v$version/docker/compose.s3.yml"
-  curl --fail --silent --show-error --location -o "$release/image-pin.env" "$repository/releases/download/v$version/image-pin.env"
+  local fetch=(curl --fail --silent --show-error --proto "=https" --location --proto-redir "=https")
+  "${fetch[@]}" -o "$release/compose.yml" "$files/v$version/docker/compose.yml"
+  "${fetch[@]}" -o "$release/compose.s3.yml" "$files/v$version/docker/compose.s3.yml"
+  "${fetch[@]}" -o "$release/image-pin.env" "$repository/releases/download/v$version/image-pin.env"
   local image digest
   image="$(sed -n 's/^ANYGRIDDB_IMAGE=//p' "$release/image-pin.env")"
   digest="$(sed -n 's/^ANYGRIDDB_DIGEST=//p' "$release/image-pin.env")"

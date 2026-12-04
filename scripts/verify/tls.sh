@@ -16,20 +16,30 @@ here="$root/scripts/verify"
 image="ghcr.io/testssl/testssl.sh:3.2@sha256:4f300dd51db6bd523f7c79aff7f5dc9b03faefe56e0822f493c2cecc8680fe25"
 eval "$("$here/stack.sh" env)"
 
+# testssl.sh sees this folder alone, not the stack's, which holds its
+# secrets: the authority, and what it writes.
 out="$VERIFY_DIR/tls"
 rm -rf "$out"
 mkdir -p "$out"
 chmod 777 "$out"
+cp "$VERIFY_CA" "$out/authority.crt"
+chmod 644 "$out/authority.crt"
 
 testssl() {
   # What it prints holds its findings: it stays on this machine.
-  docker run --rm --network host --volume "$VERIFY_DIR:/verify" "$image" \
+  docker run --rm --network host --volume "$out:/verify" "$image" \
     --quiet --color 0 --warnings off --add-ca /verify/authority.crt \
     "$@" "$VERIFY_URL" >>"$out/testssl.log" 2>&1 || true
 }
 
-testssl --jsonfile /verify/tls/checks.json
-testssl --cipher-per-proto --jsonfile /verify/tls/protocols.json
+testssl --jsonfile /verify/checks.json
+testssl --cipher-per-proto --jsonfile /verify/protocols.json
 
 echo "testssl.sh 3.2.5 ($image), against $VERIFY_URL"
+for report in checks protocols; do
+  if [[ ! -s "$out/$report.json" ]]; then
+    echo "testssl.sh wrote no report ($report)." >&2
+    exit 1
+  fi
+done
 node "$here/verdicts.mjs" tls "$out/checks.json" "$out/protocols.json"

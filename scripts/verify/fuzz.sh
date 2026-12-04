@@ -29,10 +29,13 @@ for number in "$seed" "$seconds"; do
 done
 eval "$("$here/stack.sh" env)"
 
+# Schemathesis sees this folder alone, not the stack's, which holds its
+# secrets: the documents, the authority, and what it writes.
 out="$VERIFY_DIR/fuzz"
 rm -rf "$out"
 mkdir -p "$out"
 chmod 777 "$out"
+cp "$VERIFY_CA" "$out/authority.crt"
 
 # The documents, as a client reads them: the base's with its token.
 curl --fail --silent --show-error --cacert "$VERIFY_CA" \
@@ -58,19 +61,23 @@ node --input-type=module -e '
     writeFileSync(file, JSON.stringify(strip(JSON.parse(readFileSync(file, "utf8")))));
   }
 ' "$out/public.json" "$out/admin.json"
+chmod 644 "$out/public.json" "$out/admin.json" "$out/authority.crt"
 
 fuzz() { # name, the API's address, its token, seconds
   mkdir -p "$out/$1"
   chmod 777 "$out/$1"
   # What it prints holds each case it sent: it stays on this machine.
-  docker run --rm --network host --volume "$VERIFY_DIR:/verify" "$image" \
-    run "/verify/fuzz/$1.json" --url "$2" \
+  local code=0
+  docker run --rm --network host --volume "$out:/verify" "$image" \
+    run "/verify/$1.json" --url "$2" \
     --header "Authorization: Bearer $3" \
     --tls-verify /verify/authority.crt \
     --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance \
     --seed "$seed" --max-time "$4" --rate-limit 400/m \
-    --report json --report-dir "/verify/fuzz/$1" \
-    >"$out/$1/schemathesis.log" 2>&1 || true
+    --report json --report-dir "/verify/$1" \
+    >"$out/$1/schemathesis.log" 2>&1 || code=$?
+  # 1 when it found something; anything else, it could not run.
+  echo "$code" >"$out/$1/exit"
 }
 
 # Two thirds of the time for the public API, the rest for Administration's,
@@ -86,7 +93,7 @@ for name in public admin; do
   echo "== $name API"
   report=("$out/$name"/json-*.json)
   if [[ ! -f "${report[0]}" ]]; then
-    echo "Schemathesis wrote no report." >&2
+    echo "Schemathesis wrote no report (exit $(cat "$out/$name/exit"))." >&2
     status=1
     continue
   fi

@@ -216,11 +216,13 @@ describe("loadVerdict", () => {
     maxErrorRate: 0.01,
     maxP95Ms: 500,
     maxMemoryMiB: 1024,
-    minRequests: 100,
+    minPace: 0.95,
   };
   const call = (ok, errors, p95) => ({ ok, errors, latency: { p95 } });
   const report = (overrides = {}) => ({
+    apiRps: 20,
     load: {
+      seconds: 10,
       health: call(100, 0, 5),
       write: call(100, 0, 120),
       read: call(100, 0, 80),
@@ -243,7 +245,7 @@ describe("loadVerdict", () => {
     );
   });
 
-  it("fails a slow p95, many errors, a memory peak and a short run", () => {
+  it("fails a slow p95, many errors, a memory peak and a pace not kept", () => {
     const slow = report();
     slow.load.read = call(100, 0, 900);
     assert.equal(loadVerdict(slow, thresholds).pass, false);
@@ -254,8 +256,13 @@ describe("loadVerdict", () => {
       loadVerdict(report({ memoryPeakBytes: 2 * 1024 ** 3 }), thresholds).pass,
       false,
     );
+    assert.equal(loadVerdict(report({ apiRps: 40 }), thresholds).pass, false);
     assert.equal(
-      loadVerdict(report(), { ...thresholds, minRequests: 1000 }).pass,
+      loadVerdict(report({ memoryPeakBytes: null }), thresholds).pass,
+      false,
+    );
+    assert.equal(
+      loadVerdict(report({ apiRps: undefined }), thresholds).pass,
       false,
     );
   });
