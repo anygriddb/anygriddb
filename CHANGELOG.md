@@ -10,6 +10,14 @@ first.
 
 ### Fixed
 
+- The container's health check, `anygriddb health`, loads its probe
+  alone: some 57 MiB for under a tenth of a second. It loaded what every
+  command needs, PostgreSQL's client and each client engine's driver among
+  them: some 145 MiB and a quarter of a second, every ten seconds in the
+  bundled composition, beside the application and within its memory
+  limit. With the application held to 320 MiB, the kernel stopped it
+  while a table was being filled. The other commands load what they use
+  when they are asked for.
 - A migration that fails as it runs is named. The start said "database
   migration failed" and the kinds of the errors; it now says which
   migration failed with PostgreSQL's code, whether this start kept the
