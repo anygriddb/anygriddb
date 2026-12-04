@@ -12,13 +12,16 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage --testTimeout=20000"
+    "test:coverage": "vitest run --coverage --testTimeout=20000",
+    "test:mutation": "stryker run"
   },
   "dependencies": {
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@anygriddb/tsconfig": "workspace:*",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.11.0",
