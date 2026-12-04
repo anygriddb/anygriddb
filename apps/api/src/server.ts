@@ -80,7 +80,11 @@ import { setSourcePools, SourcePools } from "./sources/pools.js";
 import type { SourceSettings } from "./sources/types.js";
 import { refreshTls, TLS_CHECK_MS, type TlsState } from "./tls/authority.js";
 import { serializeError } from "./logged-error.js";
-import { redirectPlainHttp } from "./tls/listener.js";
+import {
+  redirectPlainHttp,
+  serveCertificate,
+  serverTls,
+} from "./tls/listener.js";
 import { RENEW_MS, seatFor, SocketSeats } from "./socket-seats.js";
 import { readGateSettings } from "./settings.js";
 import { registerWebApp } from "./web-app.js";
@@ -132,21 +136,15 @@ export async function createApp(deps: {
    */
   tls?: TlsState;
 }) {
-  let tls = deps.tls;
+  const first = deps.tls;
+  let tls = first;
   let secure: Server | undefined;
   const app = Fastify({
-    ...(tls
+    ...(first
       ? {
           // HTTPS only; plain HTTP on the same port gets a redirect.
           serverFactory: (handler: Parameters<typeof createHttpsServer>[1]) => {
-            secure = createHttpsServer(
-              {
-                key: tls?.key,
-                cert: tls?.cert,
-                minVersion: "TLSv1.2",
-              },
-              handler,
-            );
+            secure = createHttpsServer(serverTls(first), handler);
             redirectPlainHttp(secure);
             return secure;
           },
@@ -403,7 +401,7 @@ export async function createApp(deps: {
         .then((next) => {
           if (next === tls) return;
           tls = next;
-          secure?.setSecureContext({ key: next.key, cert: next.cert });
+          if (secure) serveCertificate(secure, next);
           app.log.info(
             {
               fingerprint: next.server.fingerprint,

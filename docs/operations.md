@@ -110,7 +110,11 @@ docker compose up -d
 
 HTTPS only on `PUBLIC_URL` (ADR 0029). Without your cert, the instance
 makes its own authority; fingerprint in the start log and Administration >
-Health. `AUTH_ENCRYPTION_KEY` seals source passwords, second factors, and
+Health. TLS 1.2 or 1.3; over 1.2, AES-GCM and ChaCha20-Poly1305 with an
+ECDHE exchange only, never CBC, for browsers and a proxy in front alike.
+HSTS comes with your certificate only: with the instance's authority, it
+would leave a browser that does not trust it yet no way past its warning.
+`AUTH_ENCRYPTION_KEY` seals source passwords, second factors, and
 TLS keys — lose it and they stay closed. Leave disk room under `/tmp` for
 the largest upload/import/export/snapshot.
 

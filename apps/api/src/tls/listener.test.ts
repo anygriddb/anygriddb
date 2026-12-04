@@ -3,9 +3,16 @@ import { once } from "node:events";
 import { get as httpGet } from "node:http";
 import { createServer, get as httpsGet } from "node:https";
 import type { AddressInfo } from "node:net";
+import { type ConnectionOptions, connect } from "node:tls";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { issueAuthority, issueServer } from "./certificate.js";
-import { listeningText, plainResponse, redirectPlainHttp } from "./listener.js";
+import {
+  listeningText,
+  plainResponse,
+  redirectPlainHttp,
+  serveCertificate,
+  serverTls,
+} from "./listener.js";
 
 describe("plainResponse", () => {
   it("redirects to the same host and path over HTTPS", () => {
@@ -61,12 +68,10 @@ describe("one port, HTTPS only", () => {
       commonName: "AnyGridDB test",
     },
   });
-  const server = createServer(
-    { key: issued.key, cert: issued.cert + authority.cert },
-    (_request, response) => {
-      response.end("secure");
-    },
-  );
+  const chain = { key: issued.key, cert: issued.cert + authority.cert };
+  const server = createServer(serverTls(chain), (_request, response) => {
+    response.end("secure");
+  });
   let port = 0;
 
   beforeAll(async () => {
@@ -122,5 +127,43 @@ describe("one port, HTTPS only", () => {
       ).on("error", reject);
     });
     expect(body).toBe("secure");
+  });
+
+  /** The suite a TLS 1.2 handshake settles on, or why it failed. */
+  const settled = (options: ConnectionOptions) =>
+    new Promise<string>((resolve) => {
+      const socket = connect(
+        {
+          host: "127.0.0.1",
+          port,
+          ca: authority.cert,
+          servername: "localhost",
+          maxVersion: "TLSv1.2",
+          ...options,
+        },
+        () => {
+          resolve(socket.getCipher().name);
+          socket.end();
+        },
+      );
+      socket.on("error", (error: NodeJS.ErrnoException) => {
+        resolve(`refused: ${error.code ?? ""}`);
+      });
+    });
+  const CBC = "ECDHE-ECDSA-AES128-SHA256:ECDHE-ECDSA-AES256-SHA";
+
+  it("offers over TLS 1.2 only suites that authenticate what they encrypt", async () => {
+    expect(await settled({ ciphers: CBC })).toMatch(/^refused: /);
+    expect(await settled({ ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256" })).toBe(
+      "ECDHE-ECDSA-AES128-GCM-SHA256",
+    );
+  });
+
+  it("keeps them with a new certificate", async () => {
+    serveCertificate(server, chain);
+    expect(await settled({ ciphers: CBC })).toMatch(/^refused: /);
+    expect(await settled({ ciphers: "ECDHE-ECDSA-CHACHA20-POLY1305" })).toBe(
+      "ECDHE-ECDSA-CHACHA20-POLY1305",
+    );
   });
 });

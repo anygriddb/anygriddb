@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+### Security
+
+- **Over TLS 1.2, the instance offers only suites that authenticate what
+  they encrypt:** AES-GCM and ChaCha20-Poly1305, with an ECDHE exchange.
+  It also offered AES-CBC, some suites with SHA-1, as Node does by
+  default. TLS 1.3 is unchanged. A client that offers nothing else over
+  TLS 1.2 is refused; no browser or HTTP library of the last ten years
+  is such a client. A proxy in front that forwards over HTTPS must offer
+  one of these suites, as every current one does. A certificate renewed
+  or replaced keeps the same list.
+
 ## 0.21.1 - 2026-12-04
 
 **Nothing to do before or after upgrading.** A field shown on some rows

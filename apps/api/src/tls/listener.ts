@@ -7,7 +7,53 @@
  */
 import { ceilingOf } from "@anygriddb/core";
 import type { Socket } from "node:net";
-import type { Server } from "node:tls";
+import type { SecureVersion, Server } from "node:tls";
+
+/**
+ * The suites offered: TLS 1.3's, and over TLS 1.2 only those that
+ * authenticate what they encrypt, each with a key of its own exchange
+ * (AES-GCM, ChaCha20-Poly1305; the ANSSI's guide to TLS). Node's own list
+ * adds AES-CBC, some with SHA-1, which no browser of the last ten years
+ * needs. ECDSA and RSA both: an operator's certificate may be either.
+ */
+const CIPHERS = [
+  "TLS_AES_256_GCM_SHA384",
+  "TLS_CHACHA20_POLY1305_SHA256",
+  "TLS_AES_128_GCM_SHA256",
+  "ECDHE-ECDSA-AES256-GCM-SHA384",
+  "ECDHE-RSA-AES256-GCM-SHA384",
+  "ECDHE-ECDSA-CHACHA20-POLY1305",
+  "ECDHE-RSA-CHACHA20-POLY1305",
+  "ECDHE-ECDSA-AES128-GCM-SHA256",
+  "ECDHE-RSA-AES128-GCM-SHA256",
+].join(":");
+
+/** What the HTTPS server is given at its start (`serveCertificate` after). */
+export function serverTls(certificate: { key: string; cert: string }): {
+  key: string;
+  cert: string;
+  minVersion: SecureVersion;
+  ciphers: string;
+} {
+  return {
+    key: certificate.key,
+    cert: certificate.cert,
+    minVersion: "TLSv1.2",
+    ciphers: CIPHERS,
+  };
+}
+
+/**
+ * Serves `certificate` from now on, with the same versions and suites: a
+ * context set again with a key and a certificate alone goes back to
+ * Node's own suites.
+ */
+export function serveCertificate(
+  server: Server,
+  certificate: { key: string; cert: string },
+): void {
+  server.setSecureContext(serverTls(certificate));
+}
 
 /** At most this much of a plain request is read to find its host. */
 const HEAD_LIMIT = 8 * 1024;
