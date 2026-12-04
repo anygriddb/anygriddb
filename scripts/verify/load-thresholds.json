@@ -1,0 +1,6 @@
+{
+  "maxErrorRate": 0.01,
+  "maxP95Ms": 1000,
+  "maxMemoryMiB": 1024,
+  "minRequests": 1000
+}

@@ -1,0 +1,322 @@
+name: Verify live
+
+# The image of this commit, started as an operator starts it
+# (scripts/verify/stack.sh: docker/compose.yml with the object store, its
+# own TLS, its first administrator made through the install flow), then
+# attacked and loaded: its APIs fuzzed from their OpenAPI documents, its
+# web app and APIs scanned by ZAP, its TLS read, a fixed time of load held
+# to thresholds, and the last three releases upgraded to it with their
+# data. Each night for hours; on a pull request that changes it, for
+# minutes.
+#
+# The logs and artifacts of this repository are public: a scanner's
+# findings are printed as counts only, and ZAP's go to code scanning,
+# which maintainers alone read. Each script, run against a local stack,
+# shows what it found.
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Schemathesis's seed
+        required: false
+        default: "20261204"
+  pull_request:
+    paths:
+      - .github/workflows/verify-live.yml
+      - scripts/verify/**
+      - scripts/vps/load.mjs
+
+permissions:
+  contents: read
+
+# A pull request's newer push replaces its older run; a night's run is
+# never cancelled by another.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Each night: hours. On a pull request: enough to see each job work.
+  VERIFY_FUZZ_SECONDS: ${{ github.event_name == 'pull_request' && '600' || '10800' }}
+  VERIFY_ZAP_MINUTES: ${{ github.event_name == 'pull_request' && '10' || '120' }}
+  VERIFY_LOAD_SECONDS: ${{ github.event_name == 'pull_request' && '300' || '1800' }}
+  VERIFY_IMAGE: anygriddb:local
+  VERIFY_PROJECT: verify
+
+jobs:
+  # The image under test, built once for every job, and the releases the
+  # upgrade starts from.
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      versions: ${{ steps.releases.outputs.versions }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The last three releases
+        id: releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          versions="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 3 \
+            --exclude-drafts --exclude-pre-releases --json tagName \
+            --jq '[.[].tagName | ltrimstr("v")] | tostring')"
+          echo "Upgrades from: $versions"
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+      - name: Version of this commit
+        id: version
+        run: |
+          set -euo pipefail
+          {
+            echo "version=$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' package.json | head -n 1)"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          build-args: |
+            ANYGRIDDB_VERSION=${{ steps.version.outputs.version }}
+            ANYGRIDDB_COMMIT=${{ github.sha }}
+            ANYGRIDDB_CREATED=${{ steps.version.outputs.created }}
+          tags: anygriddb:local
+          outputs: type=docker,dest=${{ runner.temp }}/anygriddb.tar
+          cache-from: type=gha,scope=image
+          provenance: false
+
+      - name: Keep it for the jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/anygriddb.tar
+          retention-days: 1
+
+  api-fuzz:
+    name: api-fuzz
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: The image under test
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Start it as an operator would
+        run: |
+          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          scripts/verify/stack.sh up
+
+      - name: Fuzz the public and administration APIs
+        env:
+          VERIFY_SEED: ${{ inputs.seed || '20261204' }}
+        run: scripts/verify/fuzz.sh
+
+      - name: Remove the stack
+        if: always()
+        run: scripts/verify/stack.sh down
+
+  dast:
+    name: dast
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      security-events: write # ZAP's findings, to code scanning
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: The image under test
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Start it as an operator would
+        run: |
+          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          scripts/verify/stack.sh up
+
+      - name: Scan the web app and the APIs
+        run: scripts/verify/zap.sh
+
+      # Not from a pull request: its code scanning results would show
+      # beside it.
+      - name: ZAP's findings, for maintainers
+        if: always() && github.event_name != 'pull_request' && hashFiles('data/verify/verify/zap/baseline.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: data/verify/verify/zap/baseline.sarif
+          category: zap-baseline
+
+      - name: ZAP's findings on the APIs, for maintainers
+        if: always() && github.event_name != 'pull_request' && hashFiles('data/verify/verify/zap/api.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: data/verify/verify/zap/api.sarif
+          category: zap-api
+
+      - name: Remove the stack
+        if: always()
+        run: scripts/verify/stack.sh down
+
+  tls:
+    name: tls
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: The image under test
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Start it as an operator would
+        run: |
+          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          scripts/verify/stack.sh up
+
+      - name: Read what it offers over TLS
+        run: scripts/verify/tls.sh
+
+      - name: Remove the stack
+        if: always()
+        run: scripts/verify/stack.sh down
+
+  load:
+    name: load
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: The image under test
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Start it as an operator would
+        run: |
+          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          scripts/verify/stack.sh up
+
+      - name: Load it, held to thresholds
+        run: scripts/verify/load.sh
+
+      - name: What the stack said
+        if: failure()
+        run: scripts/verify/stack.sh logs
+
+      - name: Remove the stack
+        if: always()
+        run: scripts/verify/stack.sh down
+
+  upgrade:
+    name: upgrade (${{ matrix.version }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.build.outputs.versions) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: The image under test
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Upgrade it to this commit, its data kept
+        env:
+          VERSION: ${{ matrix.version }}
+          VERIFY_COMMIT: ${{ github.sha }}
+        run: |
+          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          scripts/verify/upgrade.sh "$VERSION"
+
+  # The one check that says whether everything passed.
+  verify-live-ok:
+    name: verify-live-ok
+    if: always()
+    needs: [build, api-fuzz, dast, tls, load, upgrade]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -eu
+          echo "build api-fuzz dast tls load upgrade: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "a job ended $result" >&2
+              exit 1
+            fi
+          done

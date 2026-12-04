@@ -7,22 +7,22 @@
 # loopback, removed afterwards whatever happened.
 #
 #   scripts/smoke-image.sh                        # the image anygriddb:local
+#   SMOKE_IMAGE=anygriddb:x scripts/smoke-image.sh  # another image
 #   SMOKE_PORT=3443 scripts/smoke-image.sh        # another port
+#   SMOKE_PROJECT=smoke-x scripts/smoke-image.sh  # another project name
 #   SMOKE_VERSION=0.2.0 scripts/smoke-image.sh    # the version it must report
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 port="${SMOKE_PORT:-3443}"
 work="$(mktemp -d)"
-project="anygriddb-smoke-$$"
+project="${SMOKE_PROJECT:-anygriddb-smoke-$$}"
+# The stack the verification scripts start (scripts/verify/stack.sh), its
+# files on the volume, and no account: what a first start leaves is read.
+export VERIFY_PROJECT="$project" VERIFY_PORT="$port" VERIFY_DIR="$work/stack" \
+  VERIFY_IMAGE="${SMOKE_IMAGE:-anygriddb:local}" VERIFY_S3=0 VERIFY_ACCOUNTS=0 \
+  VERIFY_OVERLAY="$work/compose.smoke.yml"
 
-cat > "$work/smoke.env" <<EOF
-POSTGRES_USER=anygriddb
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-POSTGRES_DB=anygriddb
-AUTH_ENCRYPTION_KEY=$(openssl rand -base64 32)
-PUBLIC_URL=https://localhost:${port}
-EOF
 # The new cluster takes its time, as on a slow disk. The image keeps a
 # server on its socket alone meanwhile: AnyGridDB must wait for the one
 # it can reach.
@@ -36,13 +36,9 @@ services:
     configs:
       - source: slow-first-start
         target: /docker-entrypoint-initdb.d/00-slow-first-start.sh
-  app:
-    ports: !override
-      - "127.0.0.1:${port}:4000"
 EOF
 
-compose=(docker compose -p "$project" --env-file "$work/smoke.env"
-  -f "$root/docker/compose.yml" -f "$work/compose.smoke.yml")
+compose=("$root/scripts/verify/stack.sh" compose)
 
 cleanup() {
   status=$?
@@ -51,13 +47,13 @@ cleanup() {
     "${compose[@]}" ps --all >&2 || true
     "${compose[@]}" logs --no-color --tail 80 certs db app >&2 || true
   fi
-  "${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
+  "$root/scripts/verify/stack.sh" down >/dev/null 2>&1 || true
   rm -rf "$work"
   exit "$status"
 }
 trap cleanup EXIT
 
-"${compose[@]}" up --detach --no-build --wait --wait-timeout 240
+"$root/scripts/verify/stack.sh" up
 
 # AnyGridDB was started once: its database could be reached when it
 # asked, and nothing else stopped it on the way.
@@ -158,8 +154,9 @@ fi
 # A backup and its restore, as the guide has an operator make them
 # (docs/operations.md, Backups). A table and a file made before the
 # backup, and taken out after it, are there again once it is restored.
-as_operator=(env ENV_FILE="$work/smoke.env" BACKUP_DIR="$work/backups")
-options=(-p "$project" -f "$root/docker/compose.yml" -f "$work/compose.smoke.yml")
+as_operator=(env ENV_FILE="$work/stack/compose.env" BACKUP_DIR="$work/backups")
+options=(-p "$project" -f "$root/docker/compose.yml"
+  -f "$work/stack/compose.verify.yml" -f "$work/compose.smoke.yml")
 ask() {
   "${compose[@]}" exec -T db psql -U anygriddb -d anygriddb -tAc "$1"
 }

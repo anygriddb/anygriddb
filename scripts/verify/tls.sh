@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# What the instance offers over TLS, read by testssl.sh (GPL-2.0, its
+# image pinned by digest) on the stack scripts/verify/stack.sh started:
+# every check it makes, then every suite of every protocol. The instance's
+# own authority is trusted as a client is told to trust it
+# (docs/operations.md, Install). It fails on a protocol below TLS 1.2, a
+# suite without AEAD over TLS 1.2, a weak key, or a finding of medium
+# severity or above that scripts/verify/verdicts.mjs does not accept, and
+# prints counts only.
+#
+#   scripts/verify/tls.sh
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+here="$root/scripts/verify"
+image="ghcr.io/testssl/testssl.sh:3.2@sha256:4f300dd51db6bd523f7c79aff7f5dc9b03faefe56e0822f493c2cecc8680fe25"
+eval "$("$here/stack.sh" env)"
+
+out="$VERIFY_DIR/tls"
+rm -rf "$out"
+mkdir -p "$out"
+chmod 777 "$out"
+
+testssl() {
+  # What it prints holds its findings: it stays on this machine.
+  docker run --rm --network host --volume "$VERIFY_DIR:/verify" "$image" \
+    --quiet --color 0 --warnings off --add-ca /verify/authority.crt \
+    "$@" "$VERIFY_URL" >>"$out/testssl.log" 2>&1 || true
+}
+
+testssl --jsonfile /verify/tls/checks.json
+testssl --cipher-per-proto --jsonfile /verify/tls/protocols.json
+
+echo "testssl.sh 3.2.5 ($image), against $VERIFY_URL"
+node "$here/verdicts.mjs" tls "$out/checks.json" "$out/protocols.json"
