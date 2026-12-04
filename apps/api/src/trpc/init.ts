@@ -16,7 +16,7 @@ import { runActing } from "../data/acting-context.js";
 import { type Declaration, runDeclared } from "../access/declaration.js";
 import type { SessionUser } from "../auth/session.js";
 import type { Context } from "./context.js";
-import { databaseUnreachable } from "../data/pg-error.js";
+import { databaseFailure } from "../data/pg-error.js";
 import { describeTRPCError, toTRPCError } from "./map-error.js";
 import { measureProcedure } from "../observability.js";
 import { madeNamesFor } from "../settings.js";
@@ -51,11 +51,11 @@ export const t = initTRPC
 const READ_BACK: ReadonlySet<string> = new Set(["expected", "seen"]);
 
 /**
- * A failure the client is told of by its code: a public error, or a
- * connection AnyGridDB's database did not give. Anything else is internal.
+ * A failure the client is told of by its code: a public error, or what
+ * AnyGridDB's database did (`databaseFailure`). Anything else is internal.
  */
 function publicFailure(error: unknown): AppError | null {
-  return error instanceof AppError ? error : databaseUnreachable(error);
+  return error instanceof AppError ? error : databaseFailure(error);
 }
 
 /**

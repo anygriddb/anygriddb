@@ -14562,6 +14562,10 @@ msgstr "L’instance ne joint pas sa base de données : rien n’a été fait. 
 msgid "The instance falls back to environment variables, if any."
 msgstr "L’instance repasse aux variables d’environnement, s’il y en a."
 
+#: lib/errors.ts
+msgid "The instance has no room left for files: nothing was saved. Tell its administrator."
+msgstr "L’instance n’a plus de place pour les fichiers : rien n’a été enregistré. Prévenez son administrateur."
+
 #: components/auth/auth-page.tsx
 msgid "The instance is under maintenance: only administrators can sign in for now."
 msgstr "L’instance est en maintenance : seuls les administrateurs peuvent se connecter pour l’instant."
@@ -14577,6 +14581,10 @@ msgstr "L’instance n’envoie pas encore d’email : configurez-le dans Conne
 #: components/admin/alerts-section.tsx
 msgid "The instance's certificate expires on {when}."
 msgstr "Le certificat de l’instance expire le {when}."
+
+#: lib/errors.ts
+msgid "The instance's database has no room left: nothing was saved. Tell its administrator."
+msgstr "La base de données de l’instance n’a plus de place : rien n’a été enregistré. Prévenez son administrateur."
 
 #: lib/errors.ts
 msgid "The instance's environment sets this: its operator changes it where the instance is installed"

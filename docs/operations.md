@@ -723,6 +723,18 @@ answers nor refuses. A server that keeps its connections and stops
 answering (a stalled disk) holds the requests already sent to it until
 it answers again.
 
+A full disk refuses writes, never what was written. The files' volume:
+an upload, an export or a snapshot answers `507 instance_storage_full`
+and keeps nothing of the file; the alert `storage_full` (`disk.low` on
+the channels) opens at 90 % used, by default, and closes once there is
+room. PostgreSQL's volume: a write answers `507 database_full` while
+PostgreSQL can still say so; once it cannot write its log it stops and
+restarts until there is room, and meanwhile every request answers
+`503 database_unreachable`. Whatever it acknowledged is kept, and it
+takes up again on its own within half a minute of room being made: free
+space or grow the volume, nothing else. AnyGridDB cannot read that
+volume's free space: watch it from the host.
+
 ## Limits and usage
 
 Administration › Instance › **Limits and usage** lists every limit the

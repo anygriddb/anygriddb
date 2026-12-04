@@ -24,6 +24,16 @@ import { AppError } from "@anygriddb/core";
 const TYPE_SUFFIX = ".type";
 const TEMP_MARK = ".tmp-";
 
+/** The volume has no room left, or the quota of its owner is spent. */
+export function outOfRoom(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error.code === "ENOSPC" || error.code === "EDQUOT")
+  );
+}
+
 function missing(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -87,15 +97,40 @@ export class DiskStore implements FileStore {
   }
 
   async put(key: string, body: Buffer, contentType: string): Promise<void> {
-    const path = await this.prepare(key, contentType);
-    await this.writeAtomic(path, (handle) => handle.writeFile(body));
+    await this.store(key, contentType, (handle) => handle.writeFile(body));
   }
 
   async putFile(key: string, file: StoredFile): Promise<void> {
-    const path = await this.prepare(key, file.contentType);
-    await this.writeAtomic(path, (handle) =>
+    await this.store(key, file.contentType, (handle) =>
       handle.writeFile(exactBytes(file.body, file.size)),
     );
+  }
+
+  /**
+   * A file and its type, or neither: a type whose file could not be
+   * written goes too. A volume with no room left says so, as the public
+   * `instance_storage_full`, the system's error as its cause.
+   */
+  private async store(
+    key: string,
+    contentType: string,
+    write: (handle: FileHandle) => Promise<void>,
+  ): Promise<void> {
+    const path = this.pathOf(key);
+    try {
+      await this.prepare(key, contentType);
+      try {
+        await this.writeAtomic(path, write);
+      } catch (error) {
+        await rm(`${path}${TYPE_SUFFIX}`, { force: true });
+        throw error;
+      }
+    } catch (error) {
+      if (outOfRoom(error)) {
+        throw new AppError("instance_storage_full", { cause: error });
+      }
+      throw error;
+    }
   }
 
   async open(key: string) {

@@ -8,6 +8,15 @@ import { readFile } from "./store.js";
 
 const job = "6f7d1c2a-3b4e-4f5a-8b9c-0d1e2f3a4b5c";
 
+/** Every file under a folder, by its path from there. */
+async function below(root: string): Promise<string[]> {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1))
+    .sort();
+}
+
 async function store() {
   return new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-disk-")));
 }
@@ -82,9 +91,46 @@ describe("disk file store", () => {
       ).rejects.toThrow("File size mismatch");
     }
     expect(await files.open(other)).toBeUndefined();
-    // No temporary file is left behind; only the type file waits for tidy.
-    const names = await readdir(files.root);
-    expect(names.filter((name) => name.includes(".tmp-"))).toEqual([]);
+    // Nothing is left behind of the file refused: no temporary file, no type.
+    expect(await below(files.root)).toEqual([
+      `exports/${job}`,
+      `exports/${job}.type`,
+    ]);
+  });
+
+  it("says a volume with no room left, and leaves nothing of the file", async () => {
+    const files = await store();
+    const key = "att" + "c".repeat(32);
+    const full = Object.assign(new Error("no space left on device, write"), {
+      code: "ENOSPC",
+    });
+    const body = new Readable({
+      read() {
+        this.destroy(full);
+      },
+    });
+    const failure: unknown = await files
+      .putFile(key, { body, size: 4, contentType: "text/plain" })
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    expect(failure).toMatchObject({
+      code: "instance_storage_full",
+      status: 507,
+      cause: full,
+    });
+    expect(await below(files.root)).toEqual([]);
+    // Another failure keeps what it is.
+    const broken = new Readable({
+      read() {
+        this.destroy(new Error("stream broke"));
+      },
+    });
+    await expect(
+      files.putFile(key, { body: broken, size: 4, contentType: "text/plain" }),
+    ).rejects.toThrow("stream broke");
+    expect(await below(files.root)).toEqual([]);
   });
 
   it("tidies old temporary files and lone type files only", async () => {

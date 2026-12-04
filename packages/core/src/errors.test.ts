@@ -40,9 +40,10 @@ describe("public errors", () => {
     for (const code of ERROR_CODES) {
       expect(code).toMatch(/^[a-z]+(?:_[a-z]+)*$/);
       // 499 is for the logs alone: its client has gone and reads nothing.
-      expect([400, 401, 403, 404, 409, 412, 413, 429, 499, 500, 503]).toContain(
-        ERRORS[code][0],
-      );
+      // 507: a disk with no room left, which waits for its operator.
+      expect([
+        400, 401, 403, 404, 409, 412, 413, 429, 499, 500, 503, 507,
+      ]).toContain(ERRORS[code][0]);
     }
     expect(isErrorCode("unknown_table")).toBe(true);
     expect(isErrorCode("toString")).toBe(false);

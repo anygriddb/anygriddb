@@ -532,13 +532,13 @@ async function receiveAttachment(
         size,
       });
     } catch (error) {
-      // A refused type is the administrator's rule, not a broken store.
+      // A refused type is the administrator's rule, not a broken store; a
+      // store that failed, or has no room left, is the operator's.
       const failure = attachmentUploadStatus(error);
-      if (failure.status !== 500) {
-        return await deny(reply, failure.status, failure.code);
+      if (failure.status >= 500) {
+        request.log.error({ err: error }, "attachment upload failed");
       }
-      request.log.error({ err: error }, "attachment upload failed");
-      return await deny(reply, 500);
+      return await deny(reply, failure.status, failure.code);
     }
     return await reply.send(answer(meta));
   } finally {
