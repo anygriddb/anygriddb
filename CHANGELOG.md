@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+## 0.20.1 - 2026-12-04
+
+**Nothing to do before or after upgrading.** A `POSTGRES_PASSWORD` that
+holds a `$` or a space is written single-quoted in `.env`.
+
 ### Added
 
 - `compose.managed.release.yml` runs the composition for a PostgreSQL of
