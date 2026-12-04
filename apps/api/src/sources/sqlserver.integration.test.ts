@@ -13,6 +13,7 @@ import {
   type StartedTestContainer,
 } from "testcontainers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import { keyRing } from "../auth/key-ring.js";
 import { readerEngine } from "../data/acl.js";
 import { loadEngine } from "../data/engine.js";
@@ -20,7 +21,6 @@ import { aggregateRows, readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
 import { loadBindings } from "../auth/access.js";
 import { narrowOn } from "../data/rules.test-helpers.js";
-import { setTableRole } from "../data/sharing.js";
 import { loadRowScope, updateRows } from "../services/rows.js";
 import { createTestDatabase } from "../test-database.js";
 import { exposeTables, setTableWrites } from "./expose.js";
@@ -214,13 +214,7 @@ describe("SQL Server sources", () => {
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
-    await setTableRole(
-      db,
-      admin,
-      { id: tableId, baseId: base.id },
-      { userId },
-      role,
-    );
+    await giveOnTableOnly(db, admin, tableId, userId, role);
     return { tableId, baseId: base.id, userId };
   }
 

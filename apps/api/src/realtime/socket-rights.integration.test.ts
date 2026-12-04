@@ -15,6 +15,7 @@ import { authorizeGrid, gridChannelRights } from "../auth/access.js";
 import { keyRing } from "../auth/key-ring.js";
 import { sessionIdentities } from "../auth/session.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import type { Env } from "../env.js";
 import { registerScim } from "../scim/routes.js";
 import { setGroupRole } from "../scim/groups.js";
@@ -279,11 +280,7 @@ describe("what an open socket hears", () => {
       {
         name: "table role removed",
         give: async (member) => {
-          await admin.call().catalog.setTableRole({
-            tableId,
-            userId: member.id,
-            role: "viewer",
-          });
+          await giveOnTableOnly(db, adminId, tableId, member.id, "viewer");
         },
         take: async (member) => {
           await admin.call().catalog.setTableRole({
@@ -553,11 +550,7 @@ describe("what an open socket hears", () => {
         columns: [{ name: "title", fieldType: "text", label: "Title" }],
       })
     ).id;
-    await admin.call().catalog.setTableRole({
-      tableId: otherTable,
-      userId: member.id,
-      role: "viewer",
-    });
+    await giveOnTableOnly(db, adminId, otherTable, member.id, "viewer");
     const channels = [
       member.id,
       stranger.id,

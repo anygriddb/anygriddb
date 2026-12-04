@@ -8,6 +8,24 @@ first.
 
 ## Unreleased
 
+## 0.21.3 - 2026-12-04
+
+**Nothing to do before or after upgrading.** A script or client that gave
+a role on a table, by an account's id, to someone the base does not
+reach yet is answered `unknown_account` now: it invites that person to
+the base first (Security, below).
+
+### Security
+
+- **A role on a table is given only to someone its base already
+  reaches** (GHSA-x8c4-3h24-53fg): a role there, on the base or one of
+  its tables, their own or a group's, current or ended. Anyone else is
+  invited by address, as on the base's screen. Given any other id, the
+  call answers as for an id that names no account. Until now someone
+  who manages a base's members could give a table's role to any account
+  of the instance by its id, without an invitation, and then see that
+  account's address and name among the table's people.
+
 ## 0.21.2 - 2026-12-04
 
 **Nothing to do before or after upgrading,** unless something reaches

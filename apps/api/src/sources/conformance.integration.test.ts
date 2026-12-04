@@ -12,7 +12,6 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { loadBindings } from "../auth/access.js";
-import { setTableRole } from "../data/sharing.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   AppError,
@@ -46,6 +45,7 @@ import {
   type StartedTestContainer,
 } from "testcontainers";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import { loadEngine } from "../data/engine.js";
 import {
   aggregateRows,
@@ -4680,13 +4680,7 @@ describe("conformance of formulas across engines", () => {
       const owned = await loadEngine(db, tableId, () => true);
       const field = (physical: string) => columnOf(owned.engine, physical);
       // Sales only; salaries hidden; names read-only.
-      await setTableRole(
-        db,
-        actorId,
-        { id: tableId, baseId },
-        { userId: member },
-        "editor",
-      );
+      await giveOnTableOnly(db, actorId, tableId, member, "editor");
       await narrowOn(db, actorId, {
         tableId,
         userId: member,
@@ -5547,13 +5541,7 @@ describe("conformance of formulas across engines", () => {
           .returning("id")
           .executeTakeFirstOrThrow()
       ).id;
-      await setTableRole(
-        db,
-        actorId,
-        { id: ledgerId, baseId: table.baseId },
-        { userId: ruledUser },
-        "editor",
-      );
+      await giveOnTableOnly(db, actorId, ledgerId, ruledUser, "editor");
       await narrowOn(db, actorId, {
         tableId: ledgerId,
         userId: ruledUser,
