@@ -4,6 +4,7 @@ import {
   type ErrorCode,
   type PublicError,
 } from "@anygriddb/core";
+import { databaseUnreachable } from "./data/pg-error.js";
 import { isLoopback } from "./env.js";
 
 type HeaderReply = {
@@ -208,8 +209,10 @@ export function replyFromError(error: unknown): {
   status: number;
   body: ReturnType<typeof publicErrorBody>;
 } {
-  if (error instanceof AppError) {
-    return { status: error.status, body: errorBody(publicError(error)) };
+  const failure =
+    error instanceof AppError ? error : databaseUnreachable(error);
+  if (failure) {
+    return { status: failure.status, body: errorBody(publicError(failure)) };
   }
   const statusCode =
     typeof error === "object" &&

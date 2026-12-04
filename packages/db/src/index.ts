@@ -1,5 +1,6 @@
 export {
   createDb,
+  DatabaseUnreachable,
   POOL_WAIT_MS,
   readWithin,
   runStatement,

@@ -29,6 +29,7 @@ import { metricsBearer } from "./notify/metrics-token.js";
 import { PgBus } from "./realtime/bus.js";
 import { createApp } from "./server.js";
 import {
+  databaseUnreachableCounted,
   registerDatabaseReachableGauge,
   registerDatabaseSizeGauge,
   registerPoolGauge,
@@ -64,6 +65,7 @@ const { db, pool, close } = createDb(env.DATABASE_URL, {
     console.error("database connection failed", loggedError(error));
     processLog.rememberFailure("database connection failed", error);
   },
+  onUnreachable: databaseUnreachableCounted,
 });
 // Row writes queue their events in graphile-worker: its schema comes with
 // the migrations. A role of its own finds them done (ADR 0119).

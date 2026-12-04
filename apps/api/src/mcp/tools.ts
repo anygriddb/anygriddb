@@ -2,6 +2,7 @@ import { AppError, publicError, rowIdSchema } from "@anygriddb/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { runDeclared } from "../access/declaration.js";
+import { databaseUnreachable } from "../data/pg-error.js";
 import {
   type Actor,
   createRecords,
@@ -26,7 +27,9 @@ function toolError(error: unknown): {
   isError: true;
 } {
   const body = publicError(
-    error instanceof AppError ? error : new AppError("internal_error"),
+    error instanceof AppError
+      ? error
+      : (databaseUnreachable(error) ?? new AppError("internal_error")),
   );
   return {
     isError: true,

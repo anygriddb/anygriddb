@@ -45,6 +45,8 @@ export const ERRORS = {
   base_creation_restricted: [403, "Base creation restricted to administrators"],
   invitation_domain_not_allowed: [403, "Invitation domain not allowed"],
   instance_maintenance: [503, "Instance under maintenance"],
+  /** AnyGridDB's own database gave no connection: nothing was done. */
+  database_unreachable: [503, "Database unreachable"],
   uploads_busy: [503, "Too many uploads at once"],
   reads_busy: [503, "Too many large reads at once"],
   /** The client went away during its read: nobody waits for an answer. */

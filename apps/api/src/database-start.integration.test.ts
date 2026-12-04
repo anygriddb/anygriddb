@@ -1,4 +1,11 @@
-import { DatabaseNewer, grantRuntimeRole, migrateDb } from "@anygriddb/db";
+import {
+  createDb,
+  DatabaseNewer,
+  DatabaseUnreachable,
+  grantRuntimeRole,
+  migrateDb,
+} from "@anygriddb/db";
+import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -15,12 +22,14 @@ describe("what a process checks of its database at the start", () => {
   let owner: pg.Pool;
   let close: (() => Promise<void>) | undefined;
   let ownerUrl = "";
+  let applicationUrl = "";
 
   beforeAll(async () => {
     const created = await createTestDatabase("database_start");
     application = created.pool;
     owner = created.owner.pool;
     ownerUrl = created.owner.url;
+    applicationUrl = created.url;
     close = created.close;
   });
 
@@ -141,5 +150,30 @@ describe("what a process checks of its database at the start", () => {
     await expect(grantRuntimeRole(owner, rows[0]?.me ?? "")).rejects.toThrow(
       /owns the tables/,
     );
+  });
+
+  it("tells a connection the server refused from a statement it refused", async () => {
+    const wrong = new URL(applicationUrl);
+    wrong.password = "not-the-password";
+    const refused = createDb(wrong.toString());
+    const reached = createDb(applicationUrl);
+    try {
+      const signIn: unknown = await sql`select 1`.execute(refused.db).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(signIn).toBeInstanceOf(DatabaseUnreachable);
+      const statement: unknown = await sql`select * from no_such_table`
+        .execute(reached.db)
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+      expect(statement).toMatchObject({ code: "42P01" });
+      expect(statement).not.toBeInstanceOf(DatabaseUnreachable);
+    } finally {
+      await refused.close();
+      await reached.close();
+    }
   });
 });

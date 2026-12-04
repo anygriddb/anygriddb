@@ -14554,6 +14554,10 @@ msgstr "The installation token"
 msgid "The instance"
 msgstr "The instance"
 
+#: lib/errors.ts
+msgid "The instance cannot reach its database: nothing was done. Try again in a moment."
+msgstr "The instance cannot reach its database: nothing was done. Try again in a moment."
+
 #: components/admin/integrations-tab.tsx
 msgid "The instance falls back to environment variables, if any."
 msgstr "The instance falls back to environment variables, if any."
