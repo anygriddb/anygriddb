@@ -121,7 +121,7 @@ export function registerPublicApiTools(
     {
       title: "List bases",
       description:
-        "List bases the API token can see (id, name, role, and the permissions it gives).",
+        "List bases the API token reaches (id, name, and the role it holds on the base itself with the permissions it gives; none when it holds roles on some of its tables only).",
       inputSchema: z.object({}),
       annotations: reads,
     },

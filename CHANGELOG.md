@@ -22,6 +22,12 @@ first.
   request may be answered 431: Node refuses an address and headers
   longer than 16 KB together before the request is read, a long filter
   or list of ids included.
+- `GET /api/v1/bases` and the MCP tool `list_bases` list a base reached
+  through roles on some of its tables only, as when a member's role is
+  given table by table: until now they left it out, while its tables
+  and records answered the same token. Such a base comes with `role`
+  null and no `permissions`, which say what is held on the base itself;
+  its list of tables says what the token reads.
 - **A write under way when PostgreSQL stops, restarts or crashes answers
   `503 database_unreachable`,** as one that finds it down does. It
   answered `500 internal_error` now and then, which reads as a fault of
