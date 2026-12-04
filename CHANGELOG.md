@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Security
+
+- The image no longer carries glob 7.2.3, which the spreadsheet writer's
+  zip library pulled in (GHSA-c6wh-w8c3-cv3g): it takes glob 14.0.6, as
+  the rest of the image already did. AnyGridDB never reached the path
+  the advisory fixes, a glob with an absolute pattern to ignore; image
+  scanners named it.
+
 ## 0.21.3 - 2026-12-04
 
 **Nothing to do before or after upgrading.** A script or client that gave
