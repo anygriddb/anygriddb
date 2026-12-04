@@ -16,6 +16,7 @@ export {
   DatabaseNewer,
   knownMigrations,
   migrateDb,
+  MigrationFailed,
   migrationNames,
   PostgresTooOld,
   UpgradeRefused,

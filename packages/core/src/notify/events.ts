@@ -126,11 +126,18 @@ export function instanceEventText(event: {
         title: "A source is reachable again",
         body: `Source ${event.subject} can be reached again.`,
       };
-    case "migration.failed":
+    case "migration.failed": {
+      // The subject is the start; the migration, when one failed as it
+      // ran, is a field of its own.
+      const migration = event.fields.migration;
       return {
         title: "A database migration failed",
-        body: `Migration ${event.subject} failed${code ? `: ${code}` : ""}.`,
+        body:
+          typeof migration === "string"
+            ? `Migration ${migration} failed: correct the cause, which PostgreSQL's log names, then start again.`
+            : "The database's migrations failed at startup: the start's log says why.",
       };
+    }
     case "disk.low": {
       const percent = event.fields.percent;
       const full =

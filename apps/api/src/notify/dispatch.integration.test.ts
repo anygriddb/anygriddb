@@ -4,8 +4,8 @@
  * task, a private address refused until an administrator allows it.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MigrationFailed, type Database } from "@anygriddb/db";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { decryptSecret } from "../auth/crypto.js";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
@@ -23,6 +23,7 @@ import {
   testIntegration,
   type NotifyRuntime,
 } from "./dispatch.js";
+import { notifyMigrationFailure } from "./migrate.js";
 import { savedTracing } from "./tracing.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -336,6 +337,58 @@ describe("notification channels", () => {
     expect(paused.lastError).not.toContain(SECRET);
     const listed = await admin.call().admin.notify.list();
     expect(JSON.stringify(listed)).not.toContain(SECRET);
+  });
+
+  it("tells a failed migration at once from a process that can, and queues it from one that cannot", async () => {
+    const saved = await admin.call().admin.notify.create({
+      provider: "webhook",
+      name: "Upgrades",
+      events: ["migration.failed"],
+      config: { url: "https://203.0.113.11/hook" },
+      secrets: { secret: SECRET },
+    });
+    const failed = new MigrationFailed(
+      "0178_feeds",
+      ["0177_trail"],
+      new Error("relation already exists (ada@example.org)"),
+    );
+    const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+    const statuses = () =>
+      db
+        .selectFrom("deliveries")
+        .select("status")
+        .where("integrationId", "=", saved.id)
+        .execute();
+    try {
+      // `prepare`: no key to the channels' secrets, no way out to them.
+      await notifyMigrationFailure(db, failed);
+      expect(await statuses()).toEqual([{ status: "pending" }]);
+
+      // The channel hears an event once in a while: start that afresh.
+      await db
+        .deleteFrom("deliveries")
+        .where("integrationId", "=", saved.id)
+        .execute();
+      const bodies: string[] = [];
+      await notifyMigrationFailure(db, failed, {
+        key: env.AUTH_ENCRYPTION_KEY,
+        log: () => undefined,
+        send: (request) => {
+          bodies.push(request.body ?? "");
+          return Promise.resolve({ status: 204, body: "" });
+        },
+      });
+      expect(bodies).toHaveLength(1);
+      expect(JSON.parse(bodies[0] ?? "")).toMatchObject({
+        type: "migration.failed",
+        fields: { code: "migration_failed", migration: "0178_feeds" },
+      });
+      expect(bodies[0]).not.toContain("example.org");
+      expect(await statuses()).toEqual([{ status: "success" }]);
+    } finally {
+      printed.mockRestore();
+      await admin.call().admin.notify.delete({ id: saved.id });
+    }
   });
 
   it("pings a Healthchecks address when an administrator sends a test", async () => {

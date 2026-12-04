@@ -443,7 +443,19 @@ Checkout: `git checkout v$version` → `scripts/build-image.sh` → `compose up 
 
 Read notes before major (or minor before 1.0). Migrations run in one-shot
 `prepare` under a lock; failure → app does not start
-(`docker compose logs prepare`). A release that needs a pre-step refuses
+(`docker compose logs prepare`). Its log names the migration that failed
+and says whether this start kept the ones before it: then the version
+that ran before no longer starts on the database. PostgreSQL's log
+says what it refused (`docker compose logs db`): correct that and start
+the version again. A channel told of `migration.failed` is given the
+migration's name: at once where the application migrates as the tables'
+owner (a PostgreSQL of your own), and at the application's next start
+in the bundled composition, whose `prepare` holds neither the channels'
+secrets nor a way out to them. A `prepare` stopped mid-way (killed, the
+host restarted) keeps nothing of the migration it was running, and the
+next start runs it again; if it was waiting on a lock, PostgreSQL keeps
+its session until the lock comes, and the next start waits behind it
+(`pg_stat_activity` shows both). A release that needs a pre-step refuses
 with "Upgrade refused" and changes nothing (ADR 0106): start the previous
 version, do the step, upgrade again. When the refusal says what the upgrade
 would change and that it may be accepted (0.12.0, where roles add up: ADR
