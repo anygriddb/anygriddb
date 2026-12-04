@@ -8,9 +8,12 @@ import {
   buildReadRows,
   describeColumns,
   MAX_COMPUTED_TEXT,
+  MAX_GROUPS,
+  MAX_READ_LIMIT,
   readsComputedText,
   rowAfter,
 } from "./read";
+import { ceilingOf } from "../limits";
 import {
   catalogFor,
   clients,
@@ -162,6 +165,61 @@ describe("buildReadRows", () => {
         },
       }),
     ).toThrow("Invalid filter");
+  });
+
+  it("reads 1 to 1000 whole rows a page, from an offset up to its ceiling", () => {
+    const read = (spec: { limit: number; offset?: number }) => () =>
+      buildReadRows(catalogFor(), spec);
+    for (const limit of [0, -1, 1.5, Number.NaN, MAX_READ_LIMIT + 1]) {
+      expect(read({ limit }), String(limit)).toThrow(
+        expect.objectContaining({ code: "invalid_limit" }),
+      );
+    }
+    const offsetCeiling = ceilingOf("read.offset");
+    for (const offset of [-1, 0.5, Number.NaN, offsetCeiling + 1]) {
+      expect(read({ limit: 1, offset }), String(offset)).toThrow(
+        expect.objectContaining({ code: "invalid_offset" }),
+      );
+    }
+    // Just inside each bound, the page is read and its bounds bound.
+    for (const [limit, offset] of [
+      [1, 0],
+      [MAX_READ_LIMIT, offsetCeiling],
+    ] as const) {
+      expect(read({ limit, offset })().values.slice(-2)).toEqual([
+        limit,
+        offset,
+      ]);
+    }
+  });
+
+  it("names 1 to 1000 rows to read, and up to 1000 to leave out", () => {
+    const ids = (count: number) =>
+      Array.from(
+        { length: count },
+        (_, index) =>
+          `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      );
+    const read = (spec: { rowIds?: string[]; excludeRowIds?: string[] }) =>
+      buildReadRows(catalogFor(), { limit: 10, ...spec });
+    const refused: Array<[string, Parameters<typeof read>[0]]> = [
+      ["no row", { rowIds: [] }],
+      ["too many rows", { rowIds: ids(MAX_READ_LIMIT + 1) }],
+      ["too many left out", { excludeRowIds: ids(MAX_READ_LIMIT + 1) }],
+    ];
+    for (const [label, spec] of refused) {
+      expect(() => read(spec), label).toThrow(
+        expect.objectContaining({ code: "invalid_limit" }),
+      );
+    }
+    // The list travels as one bound value, whole.
+    const list = JSON.stringify(ids(MAX_READ_LIMIT));
+    const wanted = read({ rowIds: ids(MAX_READ_LIMIT) });
+    expect(wanted.values).toContain(list);
+    expect(wanted.text).toContain(`q."id" = any(`);
+    const left = read({ excludeRowIds: ids(MAX_READ_LIMIT) });
+    expect(left.values).toContain(list);
+    expect(left.text).toContain(`not (q."id" = any(`);
   });
 });
 
@@ -1161,6 +1219,23 @@ describe("buildGroupAggregates", () => {
     expect(keyOf("created", "month", "Europe/Paris")).toMatch(
       /to_jsonb\(date_trunc\('month', .*at time zone.*\)::date\) as "k0"/,
     );
+  });
+
+  it("returns as many groups as asked, never more than the ceiling", () => {
+    const limitOf = (limit?: number) =>
+      buildGroupAggregates(
+        catalogFor(),
+        {},
+        {
+          groups: ["status"],
+          item: { column: "total", fn: "sum" },
+          ...(limit === undefined ? {} : { limit }),
+        },
+      ).values.at(-1);
+    expect(limitOf(10)).toBe(10);
+    expect(limitOf(MAX_GROUPS)).toBe(MAX_GROUPS);
+    expect(limitOf(MAX_GROUPS + 1)).toBe(MAX_GROUPS);
+    expect(limitOf()).toBe(MAX_GROUPS);
   });
 
   it("leaves a date to its day without a span, and a span means nothing to a text", () => {
