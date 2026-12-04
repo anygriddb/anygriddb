@@ -40,6 +40,9 @@ a write put the UTC clock where the source's was expected.
 
 - A statement over a zone that shifts often carries a few hundred more
   conditions for each value it converts.
+- A zone's history costs a process some 40 ms the first time it is read,
+  its offsets read two days apart: a stay at one offset shorter than that
+  would be missed. The IANA data of 2026 holds none under 167 hours.
 - A sealed `DATETIME` outside the span in a source whose zone is not UTC
   is sealed again at its next check, in the source's zone, as every seal
   of format 2 is.

@@ -26,6 +26,18 @@ describe("a zone's offsets outside the span CONVERT_TZ converts", () => {
     });
   });
 
+  it("finds the shortest stay at one offset the IANA data holds", () => {
+    // Gaza leaves summer time for Ramadan and takes it back for 167 hours
+    // before winter, in October 2040: the step between two readings must
+    // stay shorter than that.
+    const gaza = zoneHistory("Asia/Gaza");
+    if (!gaza) throw new Error("no history for Gaza");
+    expect(offsetAt(gaza, at("2040-10-19T23:59:59Z"))).toBe(2 * 3600);
+    expect(offsetAt(gaza, at("2040-10-20T00:00:00Z"))).toBe(3 * 3600);
+    expect(offsetAt(gaza, at("2040-10-26T22:59:59Z"))).toBe(3 * 3600);
+    expect(offsetAt(gaza, at("2040-10-26T23:00:00Z"))).toBe(2 * 3600);
+  });
+
   it("knows no zone that is not one, and leaves the span to the engine", () => {
     expect(zoneHistory("Mars/Olympus_Mons")).toBeUndefined();
     expect(zoneHistory("'; drop table x; --")).toBeUndefined();

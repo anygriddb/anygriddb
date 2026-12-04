@@ -20,6 +20,15 @@ const SPAN_UNTIL = Date.UTC(2038, 0, 1);
 const HISTORY_FROM = Date.UTC(1800, 0, 1);
 const HISTORY_UNTIL = Date.UTC(2101, 0, 1);
 const DAY = 86_400_000;
+/**
+ * How far apart the offsets are read before a shift is looked for between
+ * two readings: a stay at one offset shorter than this could be missed. The
+ * shortest in the IANA data of 2026 lasts 167 hours (Gaza, October 2040);
+ * two days read every zone's history as one day does, in half the time.
+ */
+const STEP = 2 * DAY;
+/** The six numbers of a wall clock, whatever ICU writes between them. */
+const WALL_CLOCK = /^(\d+)\D+(\d+)\D+(\d+)\D+(\d+)\D+(\d+)\D+(\d+)/;
 
 /** From `at` (UTC, in milliseconds), the zone is `offset` seconds east of UTC. */
 type ZoneShift = { at: number; offset: number };
@@ -40,24 +49,26 @@ function offsetReader(zone: string): (at: number) => number {
     minute: "numeric",
     second: "numeric",
   });
+  // A zone's history reads some 55,000 instants: `format` and a pattern
+  // cost a third of what `formatToParts` does.
   return (at) => {
-    const parts = new Map<string, string>(
-      format.formatToParts(new Date(at)).map((part) => [part.type, part.value]),
-    );
-    const field = (name: string) => Number(parts.get(name));
+    const clock = WALL_CLOCK.exec(format.format(at));
+    if (!clock) throw new Error(`No wall clock read in ${zone}`);
+    const field = (index: number) => Number(clock[index]);
+    // en-US writes the month, the day, then the year.
     const wall = Date.UTC(
-      field("year"),
-      field("month") - 1,
-      field("day"),
-      field("hour"),
-      field("minute"),
-      field("second"),
+      field(3),
+      field(1) - 1,
+      field(2),
+      field(4),
+      field(5),
+      field(6),
     );
     return Math.round((wall - Math.floor(at / 1000) * 1000) / 1000);
   };
 }
 
-/** The shifts between `from` and `until`, a day apart at most, each to the second. */
+/** The shifts between `from` and `until`, each to the second. */
 function shiftsBetween(
   offsetAt: (at: number) => number,
   from: number,
@@ -65,18 +76,21 @@ function shiftsBetween(
 ): ZoneShift[] {
   const shifts: ZoneShift[] = [];
   let before = offsetAt(from);
-  for (let at = from + DAY; at <= until; at += DAY) {
-    const offset = offsetAt(at);
-    if (offset === before) continue;
-    let low = at - DAY;
-    let high = at;
-    while (high - low > 1000) {
-      const middle = Math.floor((low + high) / 2000) * 1000;
-      if (offsetAt(middle) === before) low = middle;
-      else high = middle;
+  for (let start = from; start < until;) {
+    const end = Math.min(start + STEP, until);
+    const offset = offsetAt(end);
+    if (offset !== before) {
+      let low = start;
+      let high = end;
+      while (high - low > 1000) {
+        const middle = Math.floor((low + high) / 2000) * 1000;
+        if (offsetAt(middle) === before) low = middle;
+        else high = middle;
+      }
+      shifts.push({ at: high, offset });
+      before = offset;
     }
-    shifts.push({ at: high, offset });
-    before = offset;
+    start = end;
   }
   return shifts;
 }

@@ -324,10 +324,9 @@ function utcTimestamp(value: string): string {
 function wallClockOutsideSpan(utc: string, zone: string): string | undefined {
   const [whole = "", fraction = ""] = utc.split(".");
   const at = Date.parse(`${whole.replace(" ", "T")}Z`);
+  if (Number.isNaN(at) || insideConvertedSpan(at)) return undefined;
   const history = zoneHistory(zone);
-  if (!history || Number.isNaN(at) || insideConvertedSpan(at)) {
-    return undefined;
-  }
+  if (!history) return undefined;
   const local = new Date(at + offsetAt(history, at) * 1000).toISOString();
   return `${local.slice(0, 10)} ${local.slice(11, 19)}${fraction ? `.${fraction}` : ""}`;
 }
