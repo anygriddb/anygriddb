@@ -2,6 +2,7 @@ import { purgeParseLeftovers } from "./import-isolated.js";
 import {
   createDb,
   DatabaseNewer,
+  MigrationFailed,
   PostgresTooOld,
   UpgradeRefused,
 } from "@anygriddb/db";
@@ -98,9 +99,16 @@ try {
   const hint = databasePasswordHint(process.env, error);
   if (hint) console.error(hint);
   const { notifyMigrationFailure } = await import("./notify/migrate.js");
-  await notifyMigrationFailure(db, error);
-  // A refusal has just said what to do: no stack to read after it.
-  if (error instanceof UpgradeRefused) process.exit(1);
+  await notifyMigrationFailure(db, error, {
+    key: env.AUTH_ENCRYPTION_KEY,
+    log: (failure, message) => console.error(message, loggedError(failure)),
+    env,
+  });
+  // A refusal, or a migration named, has just said what to do: no stack
+  // to read after it, nor what PostgreSQL said, which may quote a value.
+  if (error instanceof UpgradeRefused || error instanceof MigrationFailed) {
+    process.exit(1);
+  }
   throw error;
 }
 const listedAdmins = await promoteListedAdmins(db, env.ADMIN_EMAILS);

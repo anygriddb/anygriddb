@@ -119,6 +119,23 @@ export class UpgradeRefused extends Error {
   }
 }
 
+/**
+ * A migration that failed as it ran: nothing of it was kept, and the
+ * migrations of this upgrade before it were (`kept`), each in its own
+ * transaction. Its message names it, never what PostgreSQL said: that
+ * may quote a value.
+ */
+export class MigrationFailed extends Error {
+  constructor(
+    readonly migration: string,
+    readonly kept: readonly string[],
+    cause: unknown,
+  ) {
+    super(`Migration ${migration} failed`, { cause });
+    this.name = "MigrationFailed";
+  }
+}
+
 /** A server the migrations cannot run on: nothing was asked of it. */
 export class PostgresTooOld extends Error {
   constructor(version: string) {
@@ -320,9 +337,7 @@ export async function migrateDb(
         await client.query("commit");
       } catch (error) {
         await client.query("rollback");
-        throw new Error(`Migration ${migration.name} failed`, {
-          cause: error,
-        });
+        throw new MigrationFailed(migration.name, [...ran], error);
       }
       ran.push(migration.name);
     }

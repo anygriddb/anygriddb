@@ -8,6 +8,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   migrateDb,
+  MigrationFailed,
   migrationNames,
   UpgradeRefused,
   type Database,
@@ -725,6 +726,41 @@ describe("a migration that asks before it runs", () => {
 
       await sql`delete from things`.execute(db);
       expect(await migrateDb(pool, after)).toEqual(["0001_more", "0002_fewer"]);
+    } finally {
+      await close();
+      await rm(before, { recursive: true, force: true });
+      await rm(after, { recursive: true, force: true });
+    }
+  });
+
+  it("names a migration that fails as it runs, and what the upgrade kept before it", async () => {
+    const { db, pool, close } = await emptyDatabase();
+    const [before, after] = await Promise.all([
+      migrationsOf(first),
+      migrationsOf({
+        ...first,
+        "0001_more.sql": "alter table things add column label text;",
+        "0002_again.sql": "create table things (id int);",
+      }),
+    ]);
+    try {
+      await migrateDb(pool, before);
+      const failed = await migrateDb(pool, after).catch(
+        (error: unknown) => error,
+      );
+      expect(failed).toBeInstanceOf(MigrationFailed);
+      expect(failed).toMatchObject({
+        migration: "0002_again",
+        kept: ["0001_more"],
+        cause: { code: "42P07" },
+      });
+      expect(await appliedTo(db)).toEqual(["0000_things", "0001_more"]);
+
+      // Started again as it is: nothing of this upgrade is left to keep.
+      const again = await migrateDb(pool, after).catch(
+        (error: unknown) => error,
+      );
+      expect(again).toMatchObject({ migration: "0002_again", kept: [] });
     } finally {
       await close();
       await rm(before, { recursive: true, force: true });

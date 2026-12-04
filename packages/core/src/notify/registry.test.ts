@@ -15,6 +15,27 @@ describe("notification events", () => {
     expect(text.body).not.toMatch(/@/);
   });
 
+  it("names the migration that failed, and the start when none is named", () => {
+    expect(
+      instanceEventText({
+        type: "migration.failed",
+        subject: "startup",
+        fields: { code: "migration_failed", migration: "0178_feeds" },
+      }).body,
+    ).toBe(
+      "Migration 0178_feeds failed: correct the cause, which PostgreSQL's log names, then start again.",
+    );
+    expect(
+      instanceEventText({
+        type: "migration.failed",
+        subject: "startup",
+        fields: { code: "migration_failed" },
+      }).body,
+    ).toBe(
+      "The database's migrations failed at startup: the start's log says why.",
+    );
+  });
+
   it("uses one event for an import, and another for any other job", () => {
     expect(jobEventType("import", "failed")).toBe("import.failed");
     expect(jobEventType("export", "failed")).toBe("job.failed");

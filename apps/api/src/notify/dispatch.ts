@@ -17,6 +17,7 @@ import type { SqlExecutor } from "../queue/jobs.js";
 import {
   addDeliveries,
   noteDelivery,
+  runDelivery,
   type Destination,
 } from "../outbound/deliveries.js";
 import type { Env } from "../env.js";
@@ -279,6 +280,33 @@ async function sendToChannel(
   return response.status < 200 || response.status >= 300
     ? { status: response.status, failure: `HTTP ${String(response.status)}` }
     : { status: response.status };
+}
+
+/**
+ * Sends now, side by side, what the channels were given of one event, for
+ * a process that ends with no worker after it to send what it queued: a
+ * start whose migration failed. What fails stays queued, on its schedule.
+ */
+export async function deliverNow(
+  deps: NotifyRuntime,
+  eventId: string,
+): Promise<void> {
+  const pending = await deps.db
+    .selectFrom("deliveries")
+    .select("id")
+    .where("eventId", "=", eventId)
+    .where("origin", "=", "integration")
+    .where("status", "=", "pending")
+    .execute();
+  const destinations = { integration: channelDestination(deps) };
+  const outcomes = await Promise.allSettled(
+    pending.map(({ id }) => runDelivery(deps.db, destinations, id)),
+  );
+  for (const outcome of outcomes) {
+    if (outcome.status === "rejected") {
+      deps.log(outcome.reason, "notification was not sent");
+    }
+  }
 }
 
 /**

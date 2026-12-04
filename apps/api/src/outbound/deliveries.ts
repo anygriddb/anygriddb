@@ -100,10 +100,14 @@ export async function noteDelivery(
     .execute();
 }
 
-/** One queued attempt: sends the delivery unless it is no longer pending. */
+/**
+ * One attempt: sends the delivery unless it is no longer pending. One whose
+ * origin the caller cannot send is left to the queue's worker, which has
+ * them all.
+ */
 export async function runDelivery(
   db: Database,
-  destinations: Destinations,
+  destinations: Partial<Destinations>,
   deliveryId: string,
 ): Promise<void> {
   const delivery = await db
@@ -114,6 +118,7 @@ export async function runDelivery(
     .executeTakeFirst();
   if (!delivery) return;
   const destination = destinations[delivery.origin];
+  if (!destination) return;
   const outcome = await destination.attempt(delivery);
   await recordOutcome(db, destination, delivery, outcome);
 }

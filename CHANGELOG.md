@@ -8,6 +8,21 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A migration that fails as it runs is named. The start said "database
+  migration failed" and the kinds of the errors; it now says which
+  migration failed with PostgreSQL's code, whether this start kept the
+  migrations before it (the version that ran before then no longer
+  starts on the database), and to correct the cause, which PostgreSQL's
+  log names, and start again. A channel told of `migration.failed` is
+  given the migration's name, where one that shows a sentence read
+  "Migration startup failed", and hears it at once where the application
+  migrates as the tables' owner (on a PostgreSQL of your own); it heard
+  it only once the application started again. In the bundled
+  composition `prepare` reaches no channel, and the event still waits for
+  the application's next start.
+
 ## 0.20.2 - 2026-12-04
 
 **Nothing to do before or after upgrading.** With an S3 store, a large
