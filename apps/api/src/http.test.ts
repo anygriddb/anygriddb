@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import { AppError } from "@anygriddb/core";
+import { DatabaseUnreachable } from "@anygriddb/db";
 import {
   applyApiSecurityHeaders,
   foreignSessionWrite,
@@ -119,6 +120,14 @@ describe("API security headers", () => {
     const unknown = replyFromError(new Error("boom"));
     expect(unknown.status).toBe(500);
     expect(unknown.body.code).toBe("internal_error");
+    const unreachable = replyFromError(
+      new DatabaseUnreachable(new Error("connect ECONNREFUSED")),
+    );
+    expect(unreachable.status).toBe(503);
+    expect(unreachable.body).toEqual({
+      error: "Database unreachable",
+      code: "database_unreachable",
+    });
     const fastify = replyFromError({ statusCode: 404, message: "missing" });
     expect(fastify.status).toBe(404);
     expect(fastify.body.code).toBe("not_found");

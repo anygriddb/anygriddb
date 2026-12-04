@@ -102,6 +102,17 @@ export function clientErrorReported(kind: string): void {
   clientErrors.inc({ kind });
 }
 
+const databaseUnreachable = new Counter({
+  name: "anygriddb_database_unreachable_total",
+  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left: each answered database_unreachable.",
+  registers: [registry],
+});
+
+/** One query that got no connection (`DatabaseUnreachable`). */
+export function databaseUnreachableCounted(): void {
+  databaseUnreachable.inc();
+}
+
 const actingAs = new Counter({
   name: "anygriddb_acting_as_total",
   help: "An administrator started or stopped acting as someone, or was refused.",

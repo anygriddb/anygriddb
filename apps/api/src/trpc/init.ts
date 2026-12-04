@@ -16,6 +16,7 @@ import { runActing } from "../data/acting-context.js";
 import { type Declaration, runDeclared } from "../access/declaration.js";
 import type { SessionUser } from "../auth/session.js";
 import type { Context } from "./context.js";
+import { databaseUnreachable } from "../data/pg-error.js";
 import { describeTRPCError, toTRPCError } from "./map-error.js";
 import { measureProcedure } from "../observability.js";
 import { madeNamesFor } from "../settings.js";
@@ -50,56 +51,63 @@ export const t = initTRPC
 const READ_BACK: ReadonlySet<string> = new Set(["expected", "seen"]);
 
 /**
+ * A failure the client is told of by its code: a public error, or a
+ * connection AnyGridDB's database did not give. Anything else is internal.
+ */
+function publicFailure(error: unknown): AppError | null {
+  return error instanceof AppError ? error : databaseUnreachable(error);
+}
+
+/**
  * The base of every procedure: a public error thrown anywhere in a body
  * reaches the client with its status and code, never as an internal one.
  */
 export const baseProcedure = t.procedure.use(
   async ({ ctx, next, path, type, getRawInput, meta }) => {
-    const raw = await getRawInput();
-    if (nestsPast(raw) || holdsUnwritableText(raw, READ_BACK)) {
-      throw toTRPCError(new AppError("invalid_input"));
-    }
-    await assertTokenMayCall(ctx, type, path);
-    // A token never acts as someone. A session does, for this call only.
-    // A caller built without a request (a test of error mapping) is no one.
-    const request = ctx.req as typeof ctx.req | undefined;
-    const acting = request
-      ? await actingOf(
-          ctx.db,
-          request.headers.authorization,
-          request.cookies[SESSION_COOKIE],
-        )
-      : null;
-    // Timed and traced per procedure, under its HTTP request (ADR 0018).
-    const run = () =>
-      measureProcedure(path, ctx.req, () =>
-        runActing(acting, () =>
-          runDeclared(
-            path,
-            meta ?? {},
-            () => next(),
-            (message) => {
-              ctx.req.log.warn(message);
-            },
+    try {
+      const raw = await getRawInput();
+      if (nestsPast(raw) || holdsUnwritableText(raw, READ_BACK)) {
+        throw toTRPCError(new AppError("invalid_input"));
+      }
+      await assertTokenMayCall(ctx, type, path);
+      // A token never acts as someone. A session does, for this call only.
+      // A caller built without a request (a test of error mapping) is no one.
+      const request = ctx.req as typeof ctx.req | undefined;
+      const acting = request
+        ? await actingOf(
+            ctx.db,
+            request.headers.authorization,
+            request.cookies[SESSION_COOKIE],
+          )
+        : null;
+      // Timed and traced per procedure, under its HTTP request (ADR 0018).
+      const run = () =>
+        measureProcedure(path, ctx.req, () =>
+          runActing(acting, () =>
+            runDeclared(
+              path,
+              meta ?? {},
+              () => next(),
+              (message) => {
+                ctx.req.log.warn(message);
+              },
+            ),
           ),
-        ),
-      );
-    const subject = request
-      ? await guessSubject(ctx, path, meta, await getRawInput())
-      : null;
-    const result = await (subject === null
-      ? run()
-      : inTurn(subject, run).catch((error: unknown) => {
-          throw error instanceof AppError ? toTRPCError(error) : error;
-        }));
-    if (
-      !result.ok &&
-      result.error.code === "INTERNAL_SERVER_ERROR" &&
-      result.error.cause instanceof AppError
-    ) {
-      throw toTRPCError(result.error.cause);
+        );
+      const subject = request
+        ? await guessSubject(ctx, path, meta, await getRawInput())
+        : null;
+      const result = await (subject === null ? run() : inTurn(subject, run));
+      const failure =
+        !result.ok && result.error.code === "INTERNAL_SERVER_ERROR"
+          ? publicFailure(result.error.cause)
+          : null;
+      if (failure) throw toTRPCError(failure);
+      return result;
+    } catch (error) {
+      const failure = publicFailure(error);
+      throw failure ? toTRPCError(failure) : error;
     }
-    return result;
   },
 );
 

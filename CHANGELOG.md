@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A request that AnyGridDB's own database gives no connection (it is
+  down, refuses the sign-in, or has none left) answers
+  `database_unreachable`: a 503 with `Retry-After` to the web app and the
+  REST API, a tool's error on MCP. It has done nothing, and a page says
+  to try again in a moment. It answered `internal_error`, as a fault
+  would. `anygriddb_database_unreachable_total` counts such queries.
+
 ### Fixed
 
 - The alert that a source does not answer now opens for a source that

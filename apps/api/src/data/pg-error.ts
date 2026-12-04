@@ -1,4 +1,5 @@
 import { AppError } from "@anygriddb/core";
+import { DatabaseUnreachable } from "@anygriddb/db";
 
 /**
  * A foreign key refused the change: `23503`, or `23001` from PostgreSQL 18
@@ -48,6 +49,23 @@ function constraintName(error: unknown): string | undefined {
 /** The index or constraint a unique violation names, when it is one. */
 export function violatedUnique(error: unknown): string | undefined {
   return postgresCode(error) === "23505" ? constraintName(error) : undefined;
+}
+
+/**
+ * A request that got no connection to AnyGridDB's database, as a public
+ * error. What the driver said rides along as its cause, for the log only.
+ */
+export function databaseUnreachable(error: unknown): AppError | null {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current && typeof current === "object" && !seen.has(current)) {
+    if (current instanceof DatabaseUnreachable) {
+      return new AppError("database_unreachable", { cause: current });
+    }
+    seen.add(current);
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return null;
 }
 
 /**

@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { createDb, DatabaseUnreachable } from "@anygriddb/db";
+import { sql } from "kysely";
+import { describe, expect, it, vi } from "vitest";
 import { loggedError } from "../logged-error.js";
 import {
+  databaseUnreachable,
   rethrowAuditError,
   uniqueViolation,
   violatedUnique,
@@ -80,5 +83,43 @@ describe("PostgreSQL errors", () => {
       constraint: "users_email_unique",
     });
     expect(JSON.stringify(loggedError(unique()))).not.toContain("ada@");
+  });
+});
+
+describe("a database that gives no connection", () => {
+  it("is told apart from a statement that failed, through what wraps it", () => {
+    const refused = new DatabaseUnreachable(new Error("connect ECONNREFUSED"));
+    expect(databaseUnreachable(refused)?.code).toBe("database_unreachable");
+    expect(
+      databaseUnreachable(new Error("transaction failed", { cause: refused }))
+        ?.code,
+    ).toBe("database_unreachable");
+    expect(databaseUnreachable(unique())).toBeNull();
+    expect(
+      databaseUnreachable(
+        Object.assign(new Error("terminating connection"), { code: "57P01" }),
+      ),
+    ).toBeNull();
+    expect(databaseUnreachable(new Error("boom"))).toBeNull();
+  });
+
+  it("is what a query meets when nothing listens, and is counted once", async () => {
+    const onUnreachable = vi.fn();
+    // Port 9 takes no connection here: refused at once.
+    const { db, close } = createDb("postgres://nobody:none@127.0.0.1:9/none", {
+      waitMs: 2_000,
+      onUnreachable,
+    });
+    try {
+      const failure: unknown = await sql`select 1`.execute(db).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(DatabaseUnreachable);
+      expect(onUnreachable).toHaveBeenCalledOnce();
+      expect(JSON.stringify(loggedError(failure))).toContain("ECONNREFUSED");
+    } finally {
+      await close();
+    }
   });
 });

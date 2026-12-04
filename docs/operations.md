@@ -714,6 +714,15 @@ Supported shape: **one** API process. Multiple behind a balancer:
 Balancer: `/ready` (Postgres ≤ 2 s) / `/readyz` (+ migrations). `/health` /
 `/healthz` = process up. See [Health](integrations/health.md).
 
+While PostgreSQL gives no connection (down, refusing the sign-in, or out
+of connections), a request answers `503 database_unreachable` with
+`Retry-After`, and has done nothing; the process stays up and takes the
+database back on its own once it answers, its jobs and realtime with it.
+A pool can wait up to 30 s to open a connection to a server that neither
+answers nor refuses. A server that keeps its connections and stops
+answering (a stalled disk) holds the requests already sent to it until
+it answers again.
+
 ## Limits and usage
 
 Administration › Instance › **Limits and usage** lists every limit the
@@ -830,6 +839,7 @@ scrape_configs:
 | `anygriddb_db_pool_connections`                                                        | pool open/idle/waiting                        |
 | `anygriddb_db_query_duration_seconds`                                                  | own-DB query time (no statement label)        |
 | `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers) |
+| `anygriddb_database_unreachable_total`                                                 | queries the DB gave no connection             |
 | `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                 |
 | `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                          |
 | `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed   |

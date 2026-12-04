@@ -3,6 +3,7 @@ import {
   CompiledQuery,
   Kysely,
   PostgresDialect,
+  type PostgresPool,
   sql,
   type Transaction,
 } from "kysely";
@@ -69,12 +70,26 @@ export const SESSION_OPTIONS = [
 /** What pg_stat_activity and a slow-statement log call this process. */
 const APPLICATION_NAME = "anygriddb-api";
 
+/**
+ * AnyGridDB's database gave no connection: it does not answer, refuses
+ * the sign-in, or has none left. Nothing was sent, so nothing was done.
+ * The cause says which.
+ */
+export class DatabaseUnreachable extends Error {
+  constructor(cause: unknown) {
+    super("The database gave no connection", { cause });
+    this.name = "DatabaseUnreachable";
+  }
+}
+
 export function createDb(
   connectionString: string,
   options: {
     max?: number;
     /** An idle connection failed, e.g. the server restarted. */
     onError?: (error: Error) => void;
+    /** A query got no connection: the database did not give one. */
+    onUnreachable?: (error: DatabaseUnreachable) => void;
     waitMs?: number;
   } = {},
 ) {
@@ -102,8 +117,24 @@ export function createDb(
   pool.on("connect", (client) => {
     client.on("error", onError);
   });
+  const onUnreachable = options.onUnreachable ?? (() => undefined);
+  // A connection the pool cannot give is told apart from a statement that
+  // failed: the request did nothing, and its caller may say so. The rest
+  // is the pool's own, which Kysely reads to cancel a query.
+  const own: PostgresPool = pool;
+  const connecting: PostgresPool = {
+    Client: own.Client,
+    options: own.options,
+    connect: () =>
+      pool.connect().catch((error: unknown) => {
+        const unreachable = new DatabaseUnreachable(error);
+        onUnreachable(unreachable);
+        throw unreachable;
+      }),
+    end: () => pool.end(),
+  };
   const db = new Kysely<DB>({
-    dialect: new PostgresDialect({ pool, cursor: Cursor }),
+    dialect: new PostgresDialect({ pool: connecting, cursor: Cursor }),
     plugins: [
       // Column names only: keys inside jsonb documents (audit snapshots,
       // view and field configs) are data and stay as written.

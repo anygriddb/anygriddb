@@ -14554,6 +14554,10 @@ msgstr "Jeton d’installation"
 msgid "The instance"
 msgstr "L’instance"
 
+#: lib/errors.ts
+msgid "The instance cannot reach its database: nothing was done. Try again in a moment."
+msgstr "L’instance ne joint pas sa base de données : rien n’a été fait. Réessayez dans un instant."
+
 #: components/admin/integrations-tab.tsx
 msgid "The instance falls back to environment variables, if any."
 msgstr "L’instance repasse aux variables d’environnement, s’il y en a."
