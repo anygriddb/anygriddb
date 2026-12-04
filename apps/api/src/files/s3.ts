@@ -20,6 +20,7 @@ import {
   type FileStore,
   type StoredFile,
 } from "./store.js";
+import { Silence, touching, untilSilent } from "./silence.js";
 
 export type S3Config = {
   endpoint: string;
@@ -37,8 +38,14 @@ export type S3Config = {
   kmsKeyId?: string;
 };
 
-/** Wall time for one S3 HTTP round-trip (handler + AbortSignal). */
-const REQUEST_TIMEOUT_MS = ceilingOf("timeout.object_store_ms");
+/**
+ * How long the store may keep a call waiting: for its answer, or, while a
+ * file streams either way, for its next bytes. Never how long a transfer
+ * takes (`silence.ts`).
+ */
+const SILENCE_MS = ceilingOf("timeout.object_store_ms");
+/** The pieces a buffer is sent in, each one a sign that the store keeps up. */
+const SLICE_BYTES = 65_536;
 /** Time to open a TCP/TLS socket to the endpoint. */
 const CONNECT_TIMEOUT_MS = ceilingOf("timeout.object_store_connect_ms");
 
@@ -63,7 +70,7 @@ export class S3Store implements FileStore {
       maxAttempts: 3,
       requestHandler: new NodeHttpHandler({
         connectionTimeout: CONNECT_TIMEOUT_MS,
-        requestTimeout: REQUEST_TIMEOUT_MS,
+        requestTimeout: SILENCE_MS,
       }),
       credentials: {
         accessKeyId: config.accessKey,
@@ -85,36 +92,28 @@ export class S3Store implements FileStore {
   }
 
   async put(key: string, body: Buffer, contentType: string): Promise<void> {
-    assertFileKey(key);
-    await this.client.send(
-      new PutObjectCommand({
-        Bucket: this.config.bucket,
-        Key: key,
-        Body: body,
-        ContentType: contentType,
-        ...this.encryption,
-      }),
-      { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
-    );
+    await this.putFile(key, {
+      body: Readable.from(slices(body)),
+      size: body.length,
+      contentType,
+    });
   }
 
   async putFile(key: string, file: StoredFile): Promise<void> {
     assertFileKey(key);
-    const body = Readable.from(exactBytes(file.body, file.size));
+    const silence = new Silence(SILENCE_MS);
+    const body = Readable.from(
+      touching(exactBytes(file.body, file.size), silence),
+    );
     // The SDK pipes the body into the request without watching it: a
     // body that fails would leave the request waiting for its bytes.
-    const abort = new AbortController();
-    const wall = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-    wall.addEventListener("abort", () => abort.abort(wall.reason), {
-      once: true,
-    });
     let fail: (error: Error) => void = () => undefined;
     const failed = new Promise<never>((_resolve, reject) => {
       fail = reject;
     });
     failed.catch(() => undefined);
     const onError = (error: Error) => {
-      abort.abort(error);
+      silence.abort(error);
       fail(error);
     };
     body.once("error", onError);
@@ -129,40 +128,51 @@ export class S3Store implements FileStore {
             ContentType: file.contentType,
             ...this.encryption,
           }),
-          { abortSignal: abort.signal },
+          { abortSignal: silence.signal },
         ),
         failed,
       ]);
     } finally {
+      silence.end();
       body.off("error", onError);
       body.destroy();
     }
   }
 
+  /**
+   * The file as it streams from the store: the wait for its answer and each
+   * wait for its next bytes are bounded, the whole read is not.
+   */
   async open(key: string) {
     assertFileKey(key);
+    const silence = new Silence(SILENCE_MS);
+    let response;
     try {
-      const response = await this.client.send(
+      response = await this.client.send(
         new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
-        { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+        { abortSignal: silence.signal },
       );
-      if (!(response.Body instanceof Readable)) return undefined;
-      return {
-        body: response.Body,
-        contentType: response.ContentType ?? "application/octet-stream",
-        size: response.ContentLength ?? 0,
-      };
     } catch (error) {
       if (error instanceof NoSuchKey) return undefined;
       throw error;
+    } finally {
+      silence.end();
     }
+    if (!(response.Body instanceof Readable)) return undefined;
+    return {
+      body: Readable.from(untilSilent(response.Body, SILENCE_MS), {
+        objectMode: false,
+      }),
+      contentType: response.ContentType ?? "application/octet-stream",
+      size: response.ContentLength ?? 0,
+    };
   }
 
   async delete(key: string): Promise<void> {
     assertFileKey(key);
     await this.client.send(
       new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }),
-      { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+      { abortSignal: AbortSignal.timeout(SILENCE_MS) },
     );
   }
 
@@ -176,7 +186,7 @@ export class S3Store implements FileStore {
             Bucket: this.config.bucket,
             ContinuationToken: token,
           }),
-          { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+          { abortSignal: AbortSignal.timeout(SILENCE_MS) },
         );
       } catch (error) {
         // A bucket not created yet holds no files.
@@ -205,13 +215,20 @@ export class S3Store implements FileStore {
     try {
       await this.client.send(
         new HeadBucketCommand({ Bucket: this.config.bucket }),
-        { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+        { abortSignal: AbortSignal.timeout(SILENCE_MS) },
       );
     } catch {
       await this.client.send(
         new CreateBucketCommand({ Bucket: this.config.bucket }),
-        { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+        { abortSignal: AbortSignal.timeout(SILENCE_MS) },
       );
     }
+  }
+}
+
+/** A buffer as the pieces a request sends it in, without copying it. */
+function* slices(bytes: Buffer): Generator<Buffer> {
+  for (let at = 0; at < bytes.length; at += SLICE_BYTES) {
+    yield bytes.subarray(at, at + SLICE_BYTES);
   }
 }

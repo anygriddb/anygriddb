@@ -242,6 +242,11 @@ docker compose exec app anygriddb storage migrate --from disk --to s3
 `anygriddb storage sweep [--dry-run]` removes orphan uploads older than a
 day. One store per instance; restore DB with files of the same moment.
 
+A transfer with an S3 store takes as long as it needs: a large file read
+over a slow link, or copied by `storage migrate`, streams to its end. What
+is bounded is how long the store keeps it waiting: 60 s for its answer,
+and 60 s for its next bytes either way (`timeout.object_store_ms`).
+
 ### When the key does not open the certificates
 
 Authority keys on `tls` are sealed with `AUTH_ENCRYPTION_KEY`. Wrong key →
