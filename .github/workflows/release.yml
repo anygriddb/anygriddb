@@ -1,8 +1,9 @@
 # Publish a release image when a version tag is pushed (ADR 0048, 0061).
 # The annotated tag's message is the operator release notes. Nothing is
-# published unless main's CI passed on the tagged commit and each
-# architecture's image started and was scanned first. Run by hand on a
-# commit of main, it does everything but publish: a rehearsal.
+# published unless main's CI passed on the tagged commit, so did each
+# workflow of the job verified, and each architecture's image started and
+# was scanned. Run by hand on a commit of main, it does everything but
+# publish: a rehearsal.
 name: Release
 
 on:
@@ -105,11 +106,72 @@ jobs:
             sleep 30
           done
 
+  # The suites that take hours run each night and by hand, not on each
+  # pull request: a version is published only from a commit each of these
+  # workflows passed on. The list is the matrix. A workflow missing from
+  # the commit fails here, as one that did not pass does; one still running
+  # on the commit is waited for.
+  verified:
+    name: verified (${{ matrix.workflow }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read # reads the workflow's runs on the tagged commit
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [verify.yml, verify-live.yml]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: It passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ matrix.workflow }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          # A tag runs it on exactly its commit; by hand, main is that commit.
+          if [ "$EVENT_NAME" = "push" ]; then
+            ref="$GITHUB_REF_NAME"
+          else
+            ref="main"
+          fi
+          start="gh workflow run $WORKFLOW --ref $ref"
+          if [ ! -f ".github/workflows/$WORKFLOW" ]; then
+            echo "::error::$WORKFLOW is not in $GITHUB_SHA: nothing can have verified this commit. Land it on main, then release a commit that holds it."
+            exit 1
+          fi
+          while true; do
+            # A pull request's run tried its merge with main, not this commit.
+            runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WORKFLOW" \
+              --commit "$GITHUB_SHA" --limit 100 \
+              --json status,conclusion,event,url \
+              --jq '[.[] | select(.event != "pull_request")]')"
+            passed="$(jq -r 'map(select(.status == "completed" and .conclusion == "success")) | .[0].url // empty' <<<"$runs")"
+            if [ -n "$passed" ]; then
+              echo "$WORKFLOW passed on $GITHUB_SHA: $passed"
+              break
+            fi
+            running="$(jq -r 'map(select(.status != "completed")) | .[0].url // empty' <<<"$runs")"
+            if [ -z "$running" ]; then
+              last="$(jq -r '.[0] | if . then "its last run ended \(.conclusion): \(.url)" else "it never ran there" end' <<<"$runs")"
+              echo "::error::$WORKFLOW has not passed on $GITHUB_SHA ($last). Start it with \`$start\`, and once it has passed, run this release again (gh run rerun $GITHUB_RUN_ID --failed)."
+              exit 1
+            fi
+            echo "Waiting for $WORKFLOW on $GITHUB_SHA: $running"
+            sleep 60
+          done
+
   # Each architecture on a runner of its own, natively: built, started as
   # an operator starts it, scanned, then pushed by digest only.
   build:
     name: build (${{ matrix.arch }})
-    needs: checks
+    needs: [checks, verified]
     strategy:
       fail-fast: true
       matrix:
