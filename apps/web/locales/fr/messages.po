@@ -14834,6 +14834,10 @@ msgstr "Le rôle de {name} sur {where} ({role}) dure jusqu’au {day}"
 msgid "The role of the group {group} on {where} ({role}) lasts until {day}"
 msgstr "Le rôle du groupe {group} sur {where} ({role}) dure jusqu’au {day}"
 
+#: components/admin/health-tab.tsx
+msgid "The role that owns AnyGridDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
+msgstr "Le rôle propriétaire des tables d’AnyGridDB dans PostgreSQL est superutilisateur, comme le garde un volume créé avant que ce rôle soit limité. Cela fonctionne, mais une faille dans une fonction qu’il possède atteindrait alors tout le serveur. Le guide d’exploitation indique comment passer à un rôle limité."
+
 #: components/admin/reviews-tab.tsx
 msgid "The roles of Administration too: support, auditors, account and source managers"
 msgstr "Les rôles de l’Administration aussi : support, auditeurs, gestionnaires des comptes et des sources"

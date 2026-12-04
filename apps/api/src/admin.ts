@@ -934,6 +934,22 @@ async function timed(run: () => Promise<unknown>): Promise<Check> {
 }
 
 /**
+ * Whether the role that owns the instance's tables is a superuser, as a
+ * volume made before the role was limited keeps `POSTGRES_USER`: the
+ * functions it owns, which the application calls, run with its rights.
+ * The application's own role is limited at every start and would not
+ * say it. Told, never refused.
+ */
+export async function databaseOwnerIsSuperuser(db: Database): Promise<boolean> {
+  const found = await sqlTag<{ superuser: boolean }>`
+    select r.rolsuper as superuser
+      from pg_class c join pg_roles r on r.oid = c.relowner
+     where c.oid = 'public.audit_events'::regclass
+  `.execute(db);
+  return found.rows[0]?.superuser === true;
+}
+
+/**
  * Whether the role the instance signs in as owns its tables: it could then
  * rewrite the trails (ADR 0119). Told, never refused.
  */
@@ -1056,12 +1072,16 @@ export async function instanceHealth(deps: {
   const databaseSuperuser = await databaseRoleIsSuperuser(deps.db).catch(
     () => false,
   );
+  const databaseOwnerSuperuser = await databaseOwnerIsSuperuser(deps.db).catch(
+    () => false,
+  );
   const databaseOwnsTables = await databaseRoleOwnsTables(deps.db).catch(
     () => false,
   );
   return {
     build: BUILD,
     databaseSuperuser,
+    databaseOwnerSuperuser,
     databaseOwnsTables,
     checks: { database, realtime, storage },
     queue: {
