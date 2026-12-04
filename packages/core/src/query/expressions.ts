@@ -868,11 +868,16 @@ function compileComputed(
     });
   }
   const order = `order by ${stableOrderSql(target, inner).join(", ")}`;
-  const scope = `from ${source.from} where ${source.where}${kept}`;
+  const where = `where ${source.where}${kept}`;
+  const scope = `from ${source.from} ${where}`;
+  // Each linked row's values, one row each: written whole, never by a
+  // replace, which reads `$'` in the SQL of a value as what follows.
+  const unnested = (list: string) =>
+    `from ${source.from} cross join unnest(${list}) v ${where}`;
   if (lookup || !fn) {
     if (value.kind === "array") {
       return {
-        sql: `array(select v ${scope.replace(" where ", ` cross join unnest(${value.sql}) v where `)} ${order})`,
+        sql: `array(select v ${unnested(value.sql)} ${order})`,
         kind: "array",
         elem: value.elem,
       };
@@ -890,10 +895,7 @@ function compileComputed(
       ? {
           sql: "v",
           kind: value.elem,
-          from: scope.replace(
-            " where ",
-            ` cross join unnest(${value.sql}) v where `,
-          ),
+          from: unnested(value.sql),
         }
       : { sql: value.sql, kind: value.kind, from: scope };
   const flatTyped: Typed =

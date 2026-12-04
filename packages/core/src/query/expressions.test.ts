@@ -402,3 +402,35 @@ describe("a lookup compared to a value of its elements", () => {
     expect(typed.sql).not.toContain("string_agg");
   });
 });
+
+describe("a date read in a zone on MySQL and MariaDB", () => {
+  // MariaDB holds some 2 MB for each subquery a statement names.
+  it("writes a column, a bound value or a cast of one where it is used", () => {
+    for (const d of [MYSQL, MARIADB]) {
+      for (const [value, read] of [
+        [`r."created"`, `cast(r."created" as datetime(6))`],
+        [`$3`, `cast($3 as datetime(6))`],
+        [`cast(r."due" as datetime(6))`, `cast(r."due" as datetime(6))`],
+      ] as const) {
+        const sql = d.localTimestamp(value, `'Europe/Paris'`, "Europe/Paris");
+        expect(sql, d.name).toContain(
+          `convert_tz(${read}, '+00:00', 'Europe/Paris')`,
+        );
+        expect(sql, d.name).not.toContain("select");
+      }
+    }
+  });
+
+  it("names anything else once a value", () => {
+    const value = `date_add(r."created", interval 1 day)`;
+    const zoned = (d: SqlDialect) =>
+      d.localTimestamp(value, `'Europe/Paris'`, "Europe/Paris");
+    expect(zoned(MARIADB)).toContain(
+      `from json_table(json_array(${value}), '$[*]' columns (v datetime(6) path '$')) z)`,
+    );
+    expect(zoned(MYSQL)).toContain(`from (select ${value} as v) z)`);
+    for (const d of [MYSQL, MARIADB]) {
+      expect(zoned(d).split(value), d.name).toHaveLength(2);
+    }
+  });
+});

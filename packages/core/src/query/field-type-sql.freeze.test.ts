@@ -3,11 +3,10 @@
  * native engine and for every side-eligible type on each client dialect.
  * A field-type definition refactor must leave these strings unchanged.
  *
- * Regenerate the map with:
- *   pnpm --filter @anygriddb/api exec tsx scripts/field-type-sql-freeze.mjs
- * then read the diff before committing.
+ * Regenerate after a change made on purpose, then read the diff:
+ *   FREEZE_WRITE=1 pnpm --filter @anygriddb/core exec vitest run src/query/field-type-sql.freeze.test.ts
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -22,14 +21,21 @@ import {
 
 type FreezeEntry = { text: string; values: unknown[] };
 
-const frozen = JSON.parse(
-  readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "field-type-sql.freeze.json"),
-    "utf8",
-  ),
-) as Record<string, FreezeEntry>;
+const FREEZE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "field-type-sql.freeze.json",
+);
+const frozen = JSON.parse(readFileSync(FREEZE, "utf8")) as Record<
+  string,
+  FreezeEntry
+>;
 
 function expectFrozen(key: string, got: FreezeEntry): void {
+  if (process.env["FREEZE_WRITE"]) {
+    frozen[key] = { text: got.text, values: got.values };
+    writeFileSync(FREEZE, `${JSON.stringify(frozen, null, 2)}\n`);
+    return;
+  }
   const want = frozen[key];
   expect(want, `missing freeze entry ${key}`).toBeDefined();
   expect({ text: got.text, values: got.values }, key).toEqual(want);

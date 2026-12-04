@@ -530,17 +530,20 @@ describe("reading a client's table", () => {
       // Paris's 185 shifts the value has reached, ELT its offset, one of
       // four, by its digit (ADR 0187). Paris left its mean time on 11 March
       // 1911, 3,508,704,000 seconds after the history's origin.
+      const at = `cast(r."at" as datetime(6))`;
       expect(sql).toContain(
-        "date_sub(z.v, interval elt(ascii(substr('012121212",
+        `date_sub(${at}, interval elt(ascii(substr('012121212`,
       );
       expect(sql).toContain(
-        "interval(timestampdiff(second, '1800-01-01 00:00:00', z.v), 3508704000, ",
+        `interval(timestampdiff(second, '1800-01-01 00:00:00', ${at}), 3508704000, `,
       );
       expect(sql).toContain(", 1)) - 47, 561, 0, 3600, 7200) second)");
       // MariaDB pays for every number a statement names: a condition a
       // shift took some 70 KB to compile.
-      expect(sql).not.toMatch(/when z\.v < '1[89]/);
+      expect(sql).not.toMatch(/when cast\(r\."at" as datetime\(6\)\) < '1[89]/);
       expect(sql.length).toBeLessThan(5000);
+      // And some 2 MB for each subquery: a column is written in place.
+      expect(sql).not.toContain("json_table");
     });
 
     it("reads a SQL Server float past decimal(38,10) empty, and says so", () => {

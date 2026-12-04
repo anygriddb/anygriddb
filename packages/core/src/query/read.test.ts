@@ -818,6 +818,126 @@ describe("count, groups, aggregates", () => {
     ).toThrow("Invalid aggregate");
   });
 
+  it("carries only the columns each statement names", () => {
+    const total = `(r."price" * r."qty") as "total"`;
+    const link = `jsonb_build_object('id', t`;
+    const lookup = `as "client_city"`;
+    // A median reads the rows twice: both carry the one column summed.
+    const median = buildAggregates(catalogFor(), {}, [
+      { column: "total", fn: "median" },
+    ]);
+    expect(median.text.split(total)).toHaveLength(3);
+    const count = buildCountRows(catalogFor(), {});
+    for (const statement of [median, count]) {
+      expect(statement.text).not.toContain(link);
+      expect(statement.text).not.toContain(lookup);
+      expect(statement.text).not.toContain("\u0000");
+    }
+    expect(count.text).toMatch(
+      /^select count\(\*\)::int as "total" from \(select r\."id" from "t_orders" r\) q$/,
+    );
+    // What a filter, a search, a sort or a group reads is carried.
+    const filtered = buildCountRows(catalogFor(), {
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "client_city", op: "is_not_empty" }],
+      },
+    });
+    expect(filtered.text).toContain(lookup);
+    expect(filtered.text).not.toContain(total);
+    const grouped = buildGroupCounts(catalogFor(), {
+      groupBy: [{ column: "total", direction: "asc" }],
+    });
+    expect(grouped?.text).toContain(total);
+    expect(grouped?.text).not.toContain(link);
+    const page = buildReadRows(catalogFor(), {
+      limit: 10,
+      fields: ["title"],
+      sort: [{ column: "total", direction: "desc" }],
+    });
+    expect(page.text).toContain(total);
+    expect(page.text).not.toContain(link);
+    // A page of every field carries every field.
+    const whole = buildReadRows(catalogFor(), { limit: 10 });
+    for (const sql of [total, link, lookup]) expect(whole.text).toContain(sql);
+  });
+
+  it("writes a column's SQL as it is, a `$'` in it included", () => {
+    const catalog = {
+      ...catalogFor(),
+      table: {
+        ...orders,
+        columns: [
+          ...orders.columns,
+          {
+            id: "v",
+            name: "v",
+            label: "v",
+            fieldType: "formula" as const,
+            config: {
+              expr: parseFormula("VALUE({Title})", [
+                { name: "title", label: "Title" },
+              ]),
+            },
+          },
+        ],
+      },
+    };
+    // A number's pattern ends the text: `$'`.
+    const statement = buildCountRows(catalog, {
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "v", op: "is_not_empty" }],
+      },
+    });
+    expect(statement.text).toContain(
+      `\\s*$' then trim(r."title")::numeric end) as "v" from "t_orders" r) q where `,
+    );
+    expect(statement.text.match(/ from "t_orders" r\) q/g)).toHaveLength(1);
+  });
+
+  it("looks up a list whose SQL holds `$'` as it is", () => {
+    const parts = {
+      id: "c3",
+      name: "parts",
+      label: "Parts",
+      fieldType: "formula" as const,
+      config: {
+        expr: parseFormula('SPLIT(IF(VALUE({City}) > 0, {City}, ""), ",")', [
+          { name: "city", label: "City" },
+        ]),
+      },
+    };
+    const base = catalogFor();
+    const catalog = {
+      ...base,
+      table: {
+        ...orders,
+        columns: [
+          ...orders.columns,
+          {
+            id: "o20",
+            name: "client_parts",
+            label: "Client parts",
+            fieldType: "lookup" as const,
+            config: { relation: "client", target: "parts" },
+          },
+        ],
+      },
+      tables: new Map([
+        ...base.tables,
+        [CLIENTS_ID, { ...clients, columns: [...clients.columns, parts] }],
+      ]),
+    };
+    const { text } = buildReadRows(catalog, {
+      limit: 5,
+      fields: ["client_parts"],
+    });
+    expect(text).toMatch(
+      /from "t_clients" (t\d+) cross join unnest\(string_to_array\(\(case when coalesce\(\(\(case when \1\."city" ~ '[^']*\\s\*\$' then trim\(\1\."city"\)::numeric end\)/,
+    );
+  });
+
   it("describes column kinds, including formula results", () => {
     const kinds = Object.fromEntries(
       describeColumns(catalogFor()).map((column) => [column.name, column.kind]),

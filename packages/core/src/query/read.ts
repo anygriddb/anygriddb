@@ -155,7 +155,12 @@ type Prepared = {
   d: SqlDialect;
   /** Columns of `q` that put rows in a stable order, last in every sort. */
   orderKeys: readonly string[];
+  /** The rows read, `q`, written out by `finish` (`ROWS`). */
   derived: string;
+  /** Every column `q` can give: its quoted name, then its SQL on `r`. */
+  items: ReadonlyArray<readonly [string, string]>;
+  /** `from <table> r`, and the rows the reader may see. */
+  source: string;
   columns: Map<string, ProjectedColumn>;
   filterContext: FilterContext;
   where: string;
@@ -166,6 +171,39 @@ type Prepared = {
 /** `sql as "name"`, or `sql` alone when it already reads that column. */
 function aliased(sql: string, name: string): string {
   return sql === `r."${name}"` ? sql : `${sql} as "${name}"`;
+}
+
+/**
+ * Where a statement reads its rows from, `q`, until `finish` writes the
+ * derived table there. No SQL holds a NUL: PostgreSQL's text cannot.
+ */
+const ROWS = "\u0000rows\u0000";
+
+/** A column of `q` a statement names: `q."name"`. */
+const NAMED_COLUMN = /(?<![\w"])q\.("[a-z_][a-z0-9_]*")/g;
+
+/**
+ * The statement, with `q` written out at each `ROWS` with only the columns
+ * the statement names, and its id. A count, a footer or a chart reads a
+ * few columns of the page, and an engine may compile every column of a
+ * derived table it materializes, read or not: on MariaDB, a footer of six
+ * figures over a table of 160 formulas took 2.1 GB, and 7 MB once it
+ * carried only the two columns it reads.
+ */
+function finish(prepared: Prepared, text: string): ParameterizedSql {
+  const named = new Set(['"id"']);
+  for (const [, name] of text.matchAll(NAMED_COLUMN)) {
+    if (name) named.add(name);
+  }
+  const select = prepared.items
+    .filter(([name]) => named.has(name))
+    .map(([name, sql]) => (sql === `r.${name}` ? sql : `${sql} as ${name}`));
+  const derived = `(select ${select.join(", ")} ${prepared.source}) q`;
+  return withoutUnreadValues({
+    // A function, which `$'` or `$&` in the SQL does not rewrite.
+    text: text.replaceAll(ROWS, () => derived),
+    values: prepared.params.values,
+  });
 }
 
 function kindOf(typed: { kind: string; elem?: ScalarKind }): FilterKind {
@@ -495,19 +533,21 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
   const stable = table.external
     ? stableOrderSql(table, "r")
     : [`r."ag_position"`];
-  const select = [
-    aliased(idSql(table, "r"), "id"),
-    aliased(systemSql(table, "r", "ag_status"), "ag_status"),
-    ...SYSTEM_FIELDS.map((field) =>
-      aliased(systemSql(table, "r", field), field),
+  const items: Array<readonly [string, string]> = [
+    ['"id"', idSql(table, "r")],
+    ['"ag_status"', systemSql(table, "r", "ag_status")],
+    ...SYSTEM_FIELDS.map(
+      (field) => [`"${field}"`, systemSql(table, "r", field)] as const,
     ),
-    ...stable.map((sql, index) => `${sql} as "ag_order_${String(index)}"`),
+    ...stable.map(
+      (sql, index) => [`"ag_order_${String(index)}"`, sql] as const,
+    ),
     ...[...columns.values()].map(
-      (projected) => `${projected.sql} as ${quoteIdent(projected.name)}`,
+      (projected) => [quoteIdent(projected.name), projected.sql] as const,
     ),
     ...[...columns.values()].flatMap((projected, index) =>
       projected.errorSql
-        ? [`${projected.errorSql} as ${errorColumn(index)}`]
+        ? [[errorColumn(index), projected.errorSql] as const]
         : [],
     ),
   ];
@@ -526,9 +566,10 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
     ) {
       return;
     }
-    select.push(
-      `${storedColumnSql(table, "r", physical.name)} as ${storedDayColumn(index)}`,
-    );
+    items.push([
+      storedDayColumn(index),
+      storedColumnSql(table, "r", physical.name),
+    ]);
     projected.stored = `q.${storedDayColumn(index)}`;
   });
   [...columns.values()].forEach((projected, index) => {
@@ -540,7 +581,7 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
       physical,
     );
     if (number) {
-      select.push(`${number} as ${storedNumberColumn(index)}`);
+      items.push([storedNumberColumn(index), number]);
       projected.storedNumber = `q.${storedNumberColumn(index)}`;
     }
   });
@@ -551,13 +592,14 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
     if (catalog.access?.hidden(table.id, projected.column.name)) return;
     const shown = ctx.shown?.(table, projected.column, "r");
     if (!shown) return;
-    select.push(
-      `(case when ${shown} then null else 1 end) as ${hiddenColumn(index)}`,
-    );
+    items.push([
+      hiddenColumn(index),
+      `(case when ${shown} then null else 1 end)`,
+    ]);
     projected.hiddenOn = `q.${hiddenColumn(index)}`;
   });
   const own = ctx.scope?.(table, "r");
-  const derived = `(select ${select.join(", ")} from ${readTableSql(table)} r${own ? ` where ${own}` : ""}) q`;
+  const source = `from ${readTableSql(table)} r${own ? ` where ${own}` : ""}`;
   const filterContext: FilterContext = {
     params,
     check: spec.filterCheck,
@@ -634,7 +676,9 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
       ...stable.map((_, index) => `ag_order_${String(index)}`),
       ...(table.external ? [] : ["ag_seq"]),
     ],
-    derived,
+    derived: ROWS,
+    items,
+    source,
     columns,
     filterContext,
     where,
@@ -1096,13 +1140,15 @@ export function buildReadRows(
     prepared.params.bind(value),
   );
   const rows = `${prepared.derived}${prepared.where}${order}${page}`;
-  return withoutUnreadValues({
-    text: `select ${projection(prepared, spec.fields, spec.place === true && !catalog.table.external)} from ${
-      prepared.d.name === "postgres" ? pageFirst(rows, order) : rows
-    }`,
-    values: prepared.params.values,
+  return {
+    ...finish(
+      prepared,
+      `select ${projection(prepared, spec.fields, spec.place === true && !catalog.table.external)} from ${
+        prepared.d.name === "postgres" ? pageFirst(rows, order) : rows
+      }`,
+    ),
     columns: [...prepared.columns.values()],
-  });
+  };
 }
 
 /**
@@ -1134,10 +1180,10 @@ export function buildCountRows(
   spec: Omit<ReadSpec, "limit">,
 ): ParameterizedSql {
   const prepared = prepare(catalog, { ...spec, limit: 1 });
-  return withoutUnreadValues({
-    text: `select ${prepared.d.count("count(*)")} as "total" from ${prepared.derived}${prepared.where}`,
-    values: prepared.params.values,
-  });
+  return finish(
+    prepared,
+    `select ${prepared.d.count("count(*)")} as "total" from ${prepared.derived}${prepared.where}`,
+  );
 }
 
 /**
@@ -1174,16 +1220,16 @@ export function buildGroupCounts(
       `row_number() over (${orderClause(prepared, spec).trim()}) as "rn"`,
     );
   }
-  return withoutUnreadValues({
-    text: prepared.d.groupCounts({
+  return finish(
+    prepared,
+    prepared.d.groupCounts({
       keys: groups.length,
       source: `select ${keys.join(", ")} from ${prepared.derived}${prepared.where}`,
       limit: MAX_GROUPS,
       starts,
       bind: (value) => prepared.params.bind(value),
     }),
-    values: prepared.params.values,
-  });
+  );
 }
 
 /**
@@ -1224,8 +1270,9 @@ export function buildGroupAggregates(
         (ref.kind === "date" || ref.kind === "datetime")
       ? ref.kind
       : "number";
-  return withoutUnreadValues({
-    text: d.groupAggregates({
+  return finish(
+    prepared,
+    d.groupAggregates({
       keys: input.groups.length,
       source: `select ${keys.join(", ")}, ${refSql(ref.name)} as ${quoteIdent(ref.name)}${ref.unread ? `, ${ref.unread}` : ""} from ${prepared.derived}${prepared.where}`,
       value: exact ? exactAggregateText(d, ref, value) : value,
@@ -1233,8 +1280,7 @@ export function buildGroupAggregates(
       limit: Math.min(input.limit ?? MAX_GROUPS, MAX_GROUPS),
       bind: (bound) => prepared.params.bind(bound),
     }),
-    values: prepared.params.values,
-  });
+  );
 }
 
 /** The most bins a histogram has: as many as a chart shows categories. */
@@ -1294,8 +1340,9 @@ export function buildHistogram(
     prepared.where.length > 0
       ? `${prepared.where} and ${read}`
       : ` where ${read}`;
-  return withoutUnreadValues({
-    text: d.groupAggregates({
+  return finish(
+    prepared,
+    d.groupAggregates({
       keys: 1,
       source: `select ${bucket} as "k0" from ${prepared.derived}${where}`,
       value: "count(*)",
@@ -1303,8 +1350,7 @@ export function buildHistogram(
       limit: input.bins,
       bind: (bound) => prepared.params.bind(bound),
     }),
-    values: prepared.params.values,
-  });
+  );
 }
 
 export const AGGREGATE_FNS = [
@@ -1537,10 +1583,10 @@ export function buildAggregates(
     value.name,
     d.json(`a."${value.name}"`, value.kind),
   ]);
-  return withoutUnreadValues({
-    text: `select ${d.row(entries)} from (select ${inner} from ${prepared.derived}${prepared.where}) a`,
-    values: prepared.params.values,
-  });
+  return finish(
+    prepared,
+    `select ${d.row(entries)} from (select ${inner} from ${prepared.derived}${prepared.where}) a`,
+  );
 }
 
 /** Kind of each column as reads see it, for clients choosing operators and renderers. */
