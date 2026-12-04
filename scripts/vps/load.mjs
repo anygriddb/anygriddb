@@ -16,12 +16,10 @@
  * TLS is verified: run it with NODE_EXTRA_CA_CERTS pointing at the
  * instance's authority (run.sh copies it to data/vps/authority.crt).
  */
-import { createHmac, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-
-const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-const STEP_MS = 30_000;
+import { signUpFirst } from "../verify/client.mjs";
 
 function parseArgs(argv) {
   const out = {
@@ -65,41 +63,6 @@ function makePacer(rps) {
   };
 }
 
-function decodeBase32(secret) {
-  let end = secret.length;
-  while (end > 0 && secret[end - 1] === "=") end -= 1;
-  const normalized = secret.slice(0, end).toUpperCase();
-  let value = 0;
-  let bits = 0;
-  const bytes = [];
-  for (const char of normalized) {
-    const index = BASE32.indexOf(char);
-    if (index < 0) throw new Error("invalid base32");
-    value = (value << 5) | index;
-    bits += 5;
-    if (bits >= 8) {
-      bytes.push((value >>> (bits - 8)) & 255);
-      bits -= 8;
-    }
-  }
-  return Buffer.from(bytes);
-}
-
-function totpCode(secretBase32, atMs = Date.now()) {
-  const secret = decodeBase32(secretBase32);
-  const counter = BigInt(Math.floor(atMs / STEP_MS));
-  const counterBytes = Buffer.alloc(8);
-  counterBytes.writeBigUInt64BE(counter);
-  const hmac = createHmac("sha1", secret).update(counterBytes).digest();
-  const offset = (hmac[hmac.length - 1] ?? 0) & 0xf;
-  const binary =
-    ((hmac[offset] & 0x7f) << 24) |
-    (hmac[offset + 1] << 16) |
-    (hmac[offset + 2] << 8) |
-    hmac[offset + 3];
-  return String(binary % 1_000_000).padStart(6, "0");
-}
-
 export function percentile(sorted, p) {
   if (sorted.length === 0) return null;
   const rank = (p / 100) * (sorted.length - 1);
@@ -121,91 +84,27 @@ export function summarizeLatencies(samplesMs) {
   };
 }
 
-function cookieHeader(jar) {
-  return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
-}
-
-function storeCookies(response, jar) {
-  const lines =
-    typeof response.headers.getSetCookie === "function"
-      ? response.headers.getSetCookie()
-      : [];
-  for (const line of lines) {
-    const pair = line.split(";", 1)[0];
-    const eq = pair.indexOf("=");
-    if (eq > 0) jar.set(pair.slice(0, eq), pair.slice(eq + 1));
-  }
-}
-
-async function request(base, jar, path, { method = "GET", body } = {}) {
-  const headers = {};
-  if (jar.size > 0) headers.cookie = cookieHeader(jar);
-  if (body !== undefined) headers["content-type"] = "application/json";
-  const response = await fetch(new URL(path, base), {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  storeCookies(response, jar);
-  const text = await response.text();
-  let json = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = { raw: text.slice(0, 500) };
-    }
-  }
-  return { status: response.status, json, text };
-}
-
-async function trpc(base, jar, path, input) {
-  const reply = await request(base, jar, `/trpc/${path}`, {
-    method: "POST",
-    body: input,
-  });
-  if (reply.status >= 400 || reply.json?.error) {
-    const detail = JSON.stringify(reply.json).slice(0, 400);
-    throw new Error(`tRPC ${path} failed (${reply.status}): ${detail}`);
-  }
-  return reply.json?.result?.data;
-}
-
 async function bootstrap(base) {
-  const jar = new Map();
   const stamp = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
-  const email = `vps-${stamp}@example.com`;
-  const password = randomBytes(18).toString("base64url");
-
   // The harness's account is its instance's first: it takes the token
   // run.sh asked the instance for (`anygriddb install-token`).
-  const installToken = process.env.VPS_INSTALL_TOKEN;
-  await trpc(base, jar, "auth.signup", {
-    email,
-    displayName: "VPS Load",
-    password,
-    ...(installToken ? { installToken } : {}),
+  const { session } = await signUpFirst(base, {
+    email: `vps-${stamp}@example.com`,
+    password: randomBytes(18).toString("base64url"),
+    installToken: process.env.VPS_INSTALL_TOKEN,
   });
-
-  const begun = await trpc(base, jar, "auth.totp.begin", {});
-  await trpc(base, jar, "auth.totp.confirm", {
-    secret: begun.secret,
-    code: totpCode(begun.secret),
-  });
-
-  const baseRow = await trpc(base, jar, "catalog.createBase", {
+  const madeBase = await session.call("catalog.createBase", {
     name: "VPS Bench",
   });
-  const table = await trpc(base, jar, "catalog.createTable", {
-    baseId: baseRow.id,
+  const table = await session.call("catalog.createTable", {
+    baseId: madeBase.id,
     name: "Items",
     columns: [{ name: "title", label: "Title", fieldType: "text" }],
   });
-  const tokenRow = await trpc(base, jar, "auth.createToken", {
+  const tokenRow = await session.call("auth.createToken", {
     name: "vps-load",
-    baseIds: [baseRow.id],
+    baseIds: [madeBase.id],
   });
-
   return { tableId: table.id, token: tokenRow.token };
 }
 

@@ -1,0 +1,7 @@
+# What each ZAP alert decides, by its id (10055) or one of its alerts'
+# (10055-6), tab-separated: FAIL, WARN or IGNORE, then why. An alert no
+# line names is decided by its risk: high fails, medium fails unless ZAP's
+# confidence in it is low, low warns, informational is ignored
+# (`byRisk`, scripts/verify/verdicts.mjs).
+10055-6	WARN	(Styles allow inline attributes: the grid positions rows with style, and toasts insert their stylesheet. Scripts allow no inline code: apps/api/src/web-app.ts.)
+10035-1	WARN	(HSTS comes with the operator's own certificate only: with the instance's authority it would leave a browser no way past its warning. docs/operations.md, Install.)
