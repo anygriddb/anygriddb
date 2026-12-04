@@ -448,6 +448,49 @@ describe("what a token reaches", () => {
     );
   });
 
+  it("lists and reads a finished file as today's rights offer it", async () => {
+    const finished = async (
+      kind: "export" | "export_snapshot",
+      tableId: string | null,
+      result: Record<string, unknown>,
+    ) =>
+      (
+        await db
+          .insertInto("jobs")
+          .values({
+            kind,
+            userId: ada,
+            baseId: baseA,
+            tableId,
+            status: "done",
+            input: {},
+            result,
+            fileKey: `exports/${randomBytes(4).toString("hex")}`,
+            fileExpiresAt: new Date(Date.now() + 3_600_000),
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    // A base's snapshot asks base.manage and data.export; a table's export
+    // made under rules that changed since is no longer offered.
+    const snapshot = await finished("export_snapshot", null, {});
+    const stale = await finished("export", tableA, {
+      rulesPrint: "rules of another day",
+    });
+    const whole = as(await token({}));
+    expect((await whole.jobs.get({ jobId: snapshot })).download).toBe(true);
+    expect((await whole.jobs.get({ jobId: stale })).download).toBe(false);
+    const { jobs } = await whole.jobs.list({ limit: 50 });
+    expect(
+      Object.fromEntries(
+        jobs
+          .filter((row) => row.id === snapshot || row.id === stale)
+          .map((row) => [row.id, row.download]),
+      ),
+    ).toEqual({ [snapshot]: true, [stale]: false });
+    await db.deleteFrom("jobs").where("id", "in", [snapshot, stale]).execute();
+  });
+
   describe("a job that makes a base, started again", () => {
     const failed = async (kind: "duplicate_base" | "restore_base") =>
       (

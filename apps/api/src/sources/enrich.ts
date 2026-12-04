@@ -15,6 +15,7 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { withAudit } from "../data/audit-context.js";
+import { lockColumnPositions } from "../data/column-lock.js";
 import { loadEngine, type TableRow } from "../data/engine.js";
 import { oracleErrorNumber } from "./oracle.js";
 import { firstSqlServerError } from "./sqlserver.js";
@@ -143,6 +144,7 @@ export async function addSideField(
       db,
       { userId, tableId: table.id, source: "web" },
       async (tx) => {
+        await lockColumnPositions(tx, table.id);
         await tx
           .updateTable("dataColumns")
           .set((eb) => ({ position: eb("position", "+", 1) }))
@@ -218,6 +220,7 @@ export async function addSideField(
     db,
     { userId, tableId: table.id, source: "web" },
     async (tx) => {
+      await lockColumnPositions(tx, table.id);
       if (!table.externalSide) {
         await tx
           .updateTable("dataTables")
