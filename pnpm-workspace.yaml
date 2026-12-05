@@ -40,7 +40,11 @@ minimumReleaseAge: 10080
 # - ws 8 to 8.22 (GHSA-37g9-w4hg-h9qr), asked by @fastify/websocket;
 # - qs before 6.16.1 (GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx,
 #   GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw), asked by the mutation
-#   tests' runner through typed-rest-client, for a reporter not used.
+#   tests' runner through typed-rest-client, for a reporter not used;
+# - cross-spawn 7 to 7.1.1 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+#   GHSA-w3gc-668g-rf8f), asked by the lint tooling and, through
+#   foreground-child, by c8: Windows command and argument handling only,
+#   same API.
 # Older lines outside the advisories (minimatch 3 and 5) stay.
 overrides:
   "glob@>=9.0.0 <14.0.6": "14.0.6"
@@ -51,6 +55,7 @@ overrides:
   "@hono/node-server@>=2.0.0 <2.1.6": "2.1.6"
   "ws@>=8.0.0 <8.23.0": "8.23.0"
   "qs@<6.16.1": "6.16.2"
+  "cross-spawn@>=7.0.0 <7.1.2": "7.1.2"
 
 # exceljs reads an XLSX import as a stream: unzipper ends it before the last
 # parts are read when a sheet is parked in a temporary file first, and the
