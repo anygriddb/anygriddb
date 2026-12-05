@@ -145,6 +145,9 @@ without two ends, is answered `invalid_filter` (Changed).
   included, may hold 256,000 characters (`formula.text_chars`). Near the
   limit, a number or a function's name is counted as the settings write
   it: `.5` as `0.5`, `AVG` as `AVERAGE`.
+- A page left while a part of the app was still loading no longer reloads
+  itself in place of the page asked for: in Firefox, a link followed or an
+  address typed just as a page opened could bring the person back to it.
 - Shift+F10 opens the grid's cell menu in Safari too, which never turned
   the key into a menu, though the list of shortcuts offers it; in every
   browser the menu opens under the active cell.
