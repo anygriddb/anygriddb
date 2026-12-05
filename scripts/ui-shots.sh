@@ -35,7 +35,7 @@ export SMTP_HOST=127.0.0.1
 export SMTP_PORT=1026
 export SMTP_FROM=grid@example.org
 
-compose=(docker compose -p anygriddb-shots -f docker/compose.yml -f docker/compose.e2e.yml)
+compose=(docker compose -p anygriddb-shots -f "$root/docker/compose.yml" -f "$root/docker/compose.e2e.yml")
 server=""
 
 cleanup() {
@@ -43,8 +43,8 @@ cleanup() {
     kill "$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
   fi
-  "${compose[@]}" down --volumes --remove-orphans
   rm -rf "$TLS_DIR" "$root/apps/web/node_modules/.shots"
+  "${compose[@]}" down --volumes --remove-orphans
 }
 trap cleanup EXIT
 
