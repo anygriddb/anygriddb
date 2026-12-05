@@ -145,51 +145,61 @@ function Section(props: { title: string; note?: string; children: ReactNode }) {
 
 /** A table of one control by state: a row per kind, a column per state. */
 function States(props: {
+  label: string;
   rows: readonly string[];
   states?: readonly State[];
   draw: (row: string, state: State) => ReactNode;
 }) {
   const states = props.states ?? STATES;
+  // Narrower than its states, the table scrolls in its own frame, by
+  // keyboard too, and the page does not.
   return (
-    <table className="w-full border-collapse text-xs">
-      <thead>
-        <tr>
-          <th className="w-28" />
-          {states.map((state) => (
-            <th
-              key={state}
-              scope="col"
-              className="px-2 pb-2 text-left font-medium text-muted-foreground"
-            >
-              {state}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {props.rows.map((row) => (
-          <tr key={row}>
-            <th
-              scope="row"
-              className="py-2 pr-2 text-left font-medium text-muted-foreground"
-            >
-              {row}
-            </th>
+    <div
+      role="region"
+      aria-label={props.label}
+      tabIndex={0}
+      className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <table className="w-full min-w-160 border-collapse text-xs">
+        <thead>
+          <tr>
+            <th className="w-28" />
             {states.map((state) => (
-              <td key={state} className="px-2 py-2 align-middle">
-                <div data-force={forced(state)}>
-                  {state === "Read-only" ? (
-                    <ReadOnly when>{props.draw(row, state)}</ReadOnly>
-                  ) : (
-                    props.draw(row, state)
-                  )}
-                </div>
-              </td>
+              <th
+                key={state}
+                scope="col"
+                className="px-2 pb-2 text-left font-medium text-muted-foreground"
+              >
+                {state}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {props.rows.map((row) => (
+            <tr key={row}>
+              <th
+                scope="row"
+                className="py-2 pr-2 text-left font-medium text-muted-foreground"
+              >
+                {row}
+              </th>
+              {states.map((state) => (
+                <td key={state} className="px-2 py-2 align-middle">
+                  <div data-force={forced(state)}>
+                    {state === "Read-only" ? (
+                      <ReadOnly when>{props.draw(row, state)}</ReadOnly>
+                    ) : (
+                      props.draw(row, state)
+                    )}
+                  </div>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -197,6 +207,7 @@ function ButtonStates() {
   return (
     <div className="flex flex-col gap-4">
       <States
+        label="Buttons' states"
         rows={VARIANTS}
         states={["Rest", "Hover", "Focus", "Disabled", "Read-only"]}
         draw={(variant, state) => (
@@ -261,6 +272,7 @@ function FieldStates() {
   };
   return (
     <States
+      label="Fields' states"
       rows={["Input", "Select", "Textarea", "Checkbox"]}
       draw={(kind, state) => field(kind, state)}
     />
@@ -271,6 +283,7 @@ function DateStates() {
   const [value, setValue] = useState<DateValue | null>(parseDate("2026-12-05"));
   return (
     <States
+      label="A date's states"
       rows={["Date"]}
       states={["Rest", "Hover", "Focus", "Error"]}
       draw={(_, state) => (
@@ -448,119 +461,123 @@ function Overlays() {
 
 export function UiGallery() {
   const { theme, setTheme } = useTheme();
+  // The page scrolls in its own frame, as the app's pages do: an open
+  // overlay stops the document's scroll, and leaves this one where it is.
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8">
-      <header className="flex items-end justify-between gap-4 border-b border-rule pb-6">
-        <div>
-          <h1 className="text-display font-semibold">Controls</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            packages/ui, each control in each of its states (docs/brand.md).
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="gallery-theme">Theme</Label>
-          <Select
-            id="gallery-theme"
-            value={theme}
-            onChange={(event) => setTheme(event.target.value as typeof theme)}
-            className="w-36"
-          >
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </Select>
-        </div>
-      </header>
-
-      <Section title="Type">
-        <dl className="flex flex-col gap-2">
-          {TYPE.map(([name, size, use]) => (
-            <div
-              key={name}
-              className="grid grid-cols-[6rem_4rem_1fr] items-baseline gap-4"
+    <div className="h-dvh overflow-y-auto">
+      <main className="mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8">
+        <header className="flex items-end justify-between gap-4 border-b border-rule pb-6">
+          <div>
+            <h1 className="text-display font-semibold">Controls</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              packages/ui, each control in each of its states (docs/brand.md).
+            </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="gallery-theme">Theme</Label>
+            <Select
+              id="gallery-theme"
+              value={theme}
+              onChange={(event) => setTheme(event.target.value as typeof theme)}
+              className="w-36"
             >
-              <dt className="font-mono text-xs text-muted-foreground">
-                {name}
-              </dt>
-              <dd className="text-xs text-muted-foreground tabular-nums">
-                {size}
-              </dd>
-              <dd className={TYPE_CLASS[name]}>{use}</dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </Select>
+          </div>
+        </header>
 
-      <Section
-        title="Colours"
-        note="The theme's tokens, then the options' colours and a colour rule's band."
-      >
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
-          {TOKENS.map((token) => (
-            <li key={token} className="flex items-center gap-2 text-xs">
-              <span
-                className="h-6 w-6 shrink-0 rounded-sm border border-border"
-                style={{ background: `var(${token})` }}
-              />
-              <span className="font-mono">{token}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {COLOURS.map((colour) => (
-            <OptionBadge key={colour} color={colour}>
-              {colour}
-            </OptionBadge>
-          ))}
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-1 sm:grid-cols-5">
-          {COLOURS.map((colour) => (
-            <div
-              key={colour}
-              className={`row-tint-${colour} border border-rule bg-card px-3 py-1.5 text-sm`}
-            >
-              {colour}
-            </div>
-          ))}
-        </div>
-      </Section>
+        <Section title="Type">
+          <dl className="flex flex-col gap-2">
+            {TYPE.map(([name, size, use]) => (
+              <div
+                key={name}
+                className="grid grid-cols-[6rem_4rem_1fr] items-baseline gap-4"
+              >
+                <dt className="font-mono text-xs text-muted-foreground">
+                  {name}
+                </dt>
+                <dd className="text-xs text-muted-foreground tabular-nums">
+                  {size}
+                </dd>
+                <dd className={TYPE_CLASS[name]}>{use}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
 
-      <Section title="Buttons">
-        <ButtonStates />
-      </Section>
+        <Section
+          title="Colours"
+          note="The theme's tokens, then the options' colours and a colour rule's band."
+        >
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+            {TOKENS.map((token) => (
+              <li key={token} className="flex items-center gap-2 text-xs">
+                <span
+                  className="h-6 w-6 shrink-0 rounded-sm border border-border"
+                  style={{ background: `var(${token})` }}
+                />
+                <span className="font-mono">{token}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {COLOURS.map((colour) => (
+              <OptionBadge key={colour} color={colour}>
+                {colour}
+              </OptionBadge>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-1 sm:grid-cols-5">
+            {COLOURS.map((colour) => (
+              <div
+                key={colour}
+                className={`row-tint-${colour} border border-rule bg-card px-3 py-1.5 text-sm`}
+              >
+                {colour}
+              </div>
+            ))}
+          </div>
+        </Section>
 
-      <Section
-        title="Fields"
-        note="Error is aria-invalid; Read-only is a region only read (ReadOnly)."
-      >
-        <FieldStates />
-      </Section>
+        <Section title="Buttons">
+          <ButtonStates />
+        </Section>
 
-      <Section title="Date">
-        <DateStates />
-      </Section>
+        <Section
+          title="Fields"
+          note="Error is aria-invalid; Read-only is a region only read (ReadOnly)."
+        >
+          <FieldStates />
+        </Section>
 
-      <Section title="Lists to pick from">
-        <Pickers />
-      </Section>
+        <Section title="Date">
+          <DateStates />
+        </Section>
 
-      <Section title="Marks">
-        <div className="flex flex-wrap items-center gap-4">
-          <Avatar name="Avery Martin" />
-          <Avatar name="Sam Rivera" />
-          <Avatar name="Noor Haddad" />
-          <Kbd>Ctrl K</Kbd>
-          <Spinner />
-          <DragHandle label="Move the card" />
-        </div>
-      </Section>
+        <Section title="Lists to pick from">
+          <Pickers />
+        </Section>
 
-      <Section
-        title="Overlays"
-        note="Each opens on its trigger: a dialog, a sheet, a popover, a menu, a context menu, a tooltip."
-      >
-        <Overlays />
-      </Section>
-    </main>
+        <Section title="Marks">
+          <div className="flex flex-wrap items-center gap-4">
+            <Avatar name="Avery Martin" />
+            <Avatar name="Sam Rivera" />
+            <Avatar name="Noor Haddad" />
+            <Kbd>Ctrl K</Kbd>
+            <Spinner />
+            <DragHandle label="Move the card" />
+          </div>
+        </Section>
+
+        <Section
+          title="Overlays"
+          note="Each opens on its trigger: a dialog, a sheet, a popover, a menu, a context menu, a tooltip."
+        >
+          <Overlays />
+        </Section>
+      </main>
+    </div>
   );
 }
