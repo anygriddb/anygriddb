@@ -501,14 +501,23 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // Kept by the server: the page says the same once read again.
     await page.reload();
     await expect(backupDelay).toHaveValue("24");
+    const restored = page.waitForResponse((response) =>
+      response.url().includes("admin.updateSettings"),
+    );
     await backupDelay.selectOption("36");
     await expect(backupDelay).toHaveValue("36");
+    expect((await restored).status()).toBe(200);
     // What this administrator is told about is theirs to choose (#48):
     // spared a kind, the page says so once read again.
     const late = page.getByLabel("Backup late", { exact: true });
     await expect(late).toBeChecked();
-    // A click, then the state it leads to: the box follows a frame later.
+    // A click, then the state it leads to: the box follows a frame later,
+    // and the server takes the choice.
+    const told = page.waitForResponse((response) =>
+      response.url().includes("admin.alertChoices.set"),
+    );
     await late.click();
+    expect((await told).status()).toBe(200);
     await expect(late).not.toBeChecked();
     await page.reload();
     await expect(late).not.toBeChecked();
