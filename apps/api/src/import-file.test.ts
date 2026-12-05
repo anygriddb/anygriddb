@@ -6,6 +6,7 @@ import {
   detectImportFormat,
   excelText,
   IMPORT_LIMITS,
+  linkedFilename,
   maxImportBytes,
   readImportFile,
   scanWorkbook,
@@ -31,6 +32,81 @@ describe("detectImportFormat", () => {
   it("rejects other files", () => {
     expect(() => detectImportFormat("macro.xlsm")).toThrow("Invalid import");
     expect(() => detectImportFormat("noextension")).toThrow("Invalid import");
+  });
+});
+
+describe("linkedFilename", () => {
+  const at = "https://files.example.org";
+
+  it("takes the name the server gives, then the address's, when either says a format", () => {
+    expect(
+      linkedFilename({
+        url: `${at}/spreadsheets/d/abc/export?format=csv`,
+        filename: "Budget - Sheet1.csv",
+        contentType: "text/csv",
+      }),
+    ).toBe("Budget - Sheet1.csv");
+    expect(
+      linkedFilename({
+        url: `${at}/data/Ventes%20%C3%A9t%C3%A9.xlsx?raw=1`,
+        filename: "download",
+        contentType: "application/octet-stream",
+      }),
+    ).toBe("Ventes été.xlsx");
+  });
+
+  it("names the format the type says when no name says one", () => {
+    expect(
+      linkedFilename({
+        url: `${at}/export`,
+        filename: undefined,
+        contentType: "text/tab-separated-values",
+      }),
+    ).toBe("export.tsv");
+    expect(
+      linkedFilename({
+        url: `${at}/`,
+        filename: undefined,
+        contentType: "application/json",
+      }),
+    ).toBe("files.example.org.json");
+    expect(
+      linkedFilename({
+        url: `${at}/report/csv`,
+        filename: undefined,
+        contentType: "text/csv",
+      }),
+    ).toBe("csv.csv");
+  });
+
+  it("says a web page is one, whatever its address ends in", () => {
+    expect(() =>
+      linkedFilename({
+        url: `${at}/owner/repo/blob/main/clients.csv`,
+        filename: undefined,
+        contentType: "text/html",
+      }),
+    ).toThrow(expect.objectContaining({ code: "download_is_a_page" }));
+  });
+
+  it("refuses a file no name and no type says an import takes", () => {
+    for (const file of [
+      {
+        url: `${at}/archive.zip`,
+        filename: undefined,
+        contentType: "application/zip",
+      },
+      {
+        url: `${at}/macro.xlsm`,
+        filename: "macro.xlsm",
+        contentType: undefined,
+      },
+      { url: `${at}/%E0%A4%A`, filename: undefined, contentType: "text/plain" },
+    ]) {
+      expect(() => linkedFilename(file)).toThrow(
+        expect.objectContaining({ code: "invalid_import" }),
+      );
+    }
   });
 });
 

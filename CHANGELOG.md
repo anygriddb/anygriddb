@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Added
+
+- An import reads its file from a link: paste the public HTTPS address
+  that downloads it, under the place a file is dropped. The file is read
+  once, through the same checks as a file sent; an address on a private
+  network is refused, and one that opens a web page (a sign-in, a file
+  shown on a page) is said to. The instance must reach the Internet over
+  HTTPS for it.
+
 ### Fixed
 
 - The colour rules dialog opens on the rules as they are. A rule added

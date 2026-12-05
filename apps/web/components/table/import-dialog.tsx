@@ -213,6 +213,7 @@ export function ImportDialog(props: {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [pasted, setPasted] = useState("");
+  const [link, setLink] = useState("");
   const [dragging, setDragging] = useState(false);
 
   const { target } = props;
@@ -281,6 +282,7 @@ export function ImportDialog(props: {
     setStripTextGuard(false);
     setReason("");
     setPasted("");
+    setLink("");
   }
 
   function close(open: boolean) {
@@ -304,19 +306,21 @@ export function ImportDialog(props: {
     props.onOpenChange(open);
   }
 
-  async function upload(file: File) {
+  /** Sends a file, or the link to one, and shows what the server read. */
+  async function read(
+    path: "/api/import/preview" | "/api/import/link",
+    init: RequestInit,
+  ) {
     refusal.clear();
     setBusy(true);
     try {
-      const body = new FormData();
-      body.append("file", file, file.name);
       const query =
         target.kind === "new"
           ? `baseId=${encodeURIComponent(target.baseId)}`
           : `tableId=${encodeURIComponent(target.tableId)}`;
-      const response = await fetch(`/api/import/preview?${query}`, {
+      const response = await fetch(`${path}?${query}`, {
         method: "POST",
-        body,
+        ...init,
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -338,6 +342,19 @@ export function ImportDialog(props: {
     } finally {
       setBusy(false);
     }
+  }
+
+  function upload(file: File) {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    return read("/api/import/preview", { body });
+  }
+
+  function readLink() {
+    return read("/api/import/link", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: link.trim() }),
+    });
   }
 
   function onDrop(event: DragEvent) {
@@ -584,6 +601,44 @@ export function ImportDialog(props: {
         ) : null}
         {!running && !result && !preview ? (
           <Refusal text={refusal.text} />
+        ) : null}
+        {!running && !result && !preview ? (
+          <form
+            noValidate
+            className="mt-3 flex flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (link.trim()) void readLink();
+            }}
+          >
+            <Label htmlFor="import-link">{t`Or import from a link`}</Label>
+            <div className="flex gap-2">
+              <Input
+                id="import-link"
+                type="url"
+                inputMode="url"
+                className="min-w-0 flex-1"
+                placeholder="https://"
+                aria-describedby="import-link-hint"
+                maxLength={2000}
+                value={link}
+                onChange={(event) => setLink(event.target.value)}
+              />
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={busy || !link.trim()}
+              >
+                {t`Read the link`}
+              </Button>
+            </div>
+            <span
+              id="import-link-hint"
+              className="text-xs text-muted-foreground"
+            >
+              {t`A public HTTPS address that downloads the file. It is read once: the table does not follow it.`}
+            </span>
+          </form>
         ) : null}
         {!running && !result && !preview ? (
           <div className="mt-3 flex flex-col gap-2">

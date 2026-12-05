@@ -314,6 +314,14 @@ export const ERRORS = {
   /** Nothing the reader may see in this table or view: no file to write. */
   export_no_columns: [BAD, "No column to export"],
   import_too_large: [BAD, "Too many rows to import"],
+  /** No file came from the address a person gave (ADR 0188). */
+  download_unreadable: [BAD, "No file could be read at this address"],
+  /** The file at the address a person gave is past what may be read. */
+  download_too_large: [413, "The file at this address is too large"],
+  /** A link to import from that is not public HTTPS (ADR 0188, 0140). */
+  download_address_refused: [BAD, "Only a public HTTPS address can be read"],
+  /** The address answered with a web page, often a sign-in, not a file. */
+  download_is_a_page: [BAD, "This address gives a web page, not a file"],
   too_many_jobs: [BAD, "Too many jobs"],
   unknown_job: [BAD, "Unknown job"],
   invalid_job: [BAD, "Invalid job"],

@@ -466,6 +466,7 @@ export const LIMITS = {
   "timeout.syslog_ms": fixed("milliseconds", 5000, "request"),
   "timeout.release_check_ms": fixed("milliseconds", 10_000, "request"),
   "timeout.import_call_ms": fixed("milliseconds", 30_000, "request"),
+  "timeout.download_ms": fixed("milliseconds", 120_000, "request"),
   "timeout.client_status_fence_ms": fixed("milliseconds", 300_000, "request"),
   "timeout.first_bytes_ms": fixed("milliseconds", 10_000, "request"),
   // More of what is kept, and for how long.
@@ -490,6 +491,7 @@ export const LIMITS = {
   "automation.script_answer_bytes": fixed("bytes", 1_048_576, "automation"),
   // The last ceilings found outside the catalogue.
   "import.call_answer_bytes": fixed("bytes", 16_777_216, "request"),
+  "import.link_redirects": fixed("items", 3, "request"),
   "release.answer_bytes": fixed("bytes", 1_048_576, "request"),
   "feed.past_days": fixed("days", 183, "view"),
   "feed.future_days": fixed("days", 731, "view"),
