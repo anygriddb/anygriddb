@@ -772,7 +772,7 @@ function namedFields(config: ViewConfig): Set<string> {
 /**
  * A view's settings as a reader with field rules reads them: nothing of a
  * field hidden from them, neither its name nor a value a condition holds.
- * The stored settings keep all of it, and `keepHiddenParts` puts it back
+ * The stored settings keep all of it, and `keepUnseenParts` puts it back
  * when that reader saves the view.
  */
 export function viewConfigForReader(
@@ -792,23 +792,23 @@ export function viewConfigForReader(
 }
 
 /**
- * The filter to store when a reader changed one that also held conditions
- * on fields hidden from them: theirs, with each of those conditions where
- * it applied. A group that mixes both comes back whole while the reader
- * left what they saw of it, and with its hidden conditions alone if not.
+ * The filter to store when someone changed one that also held conditions
+ * on fields they did not see: theirs, with each of those conditions where
+ * it applied. A group that mixes both comes back whole while they left
+ * what they saw of it, and with its unseen conditions alone if not.
  */
-function keptHiddenFilter(
+function keptUnseenFilter(
   stored: FilterGroup | undefined,
   next: FilterGroup | undefined,
-  hidden: ReadonlySet<string>,
+  unseen: ReadonlySet<string>,
 ): FilterGroup | undefined {
   if (!stored) return next;
   const mentions = (node: FilterGroup["conditions"][number]) =>
     "conjunction" in node
-      ? filterColumnNames(node).some((name) => hidden.has(name))
-      : hidden.has(node.column);
+      ? filterColumnNames(node).some((name) => unseen.has(name))
+      : unseen.has(node.column);
   if (!stored.conditions.some(mentions)) return next;
-  const visible = (name: string) => !hidden.has(name);
+  const visible = (name: string) => !unseen.has(name);
   const own = next?.conditions.length ? next : undefined;
   const conditions: FilterGroup["conditions"] =
     own === undefined
@@ -824,7 +824,7 @@ function keptHiddenFilter(
     const seen = JSON.stringify(filterKeeping(node, visible));
     const at = conditions.findIndex((item) => JSON.stringify(item) === seen);
     if (at >= 0) conditions[at] = node;
-    else conditions.push(filterKeeping(node, (name) => hidden.has(name)));
+    else conditions.push(filterKeeping(node, (name) => unseen.has(name)));
   }
   const merged = filterGroupSchema.safeParse({
     conjunction: stored.conjunction,
@@ -835,17 +835,22 @@ function keptHiddenFilter(
 }
 
 /**
- * The colours to store when a reader changed them: a rule wholly on a
- * hidden field stays in its place, a rule that also reads one comes back
- * whole while the reader left what they saw of it, and a colour by a
- * hidden field stays until they choose another.
+ * The colours to store when someone changed them: a rule wholly on an
+ * unseen field stays in its place, a rule that also reads one comes back
+ * whole while they left what they saw of it, and a colour by an unseen
+ * field stays until they choose another.
  */
-function keptHiddenColor(
+function keptUnseenColor(
   stored: NonNullable<ViewConfig["color"]>,
   next: ViewConfig["color"],
-  hidden: ReadonlySet<string>,
+  unseen: ReadonlySet<string>,
 ): ViewConfig["color"] {
-  const visible = (name: string) => !hidden.has(name);
+  const visible = (name: string) => !unseen.has(name);
+  const byUnseen = stored.column !== undefined && unseen.has(stored.column);
+  const named = (stored.rules ?? []).some(
+    (rule) => !filterColumnNames(rule.filter).every(visible),
+  );
+  if (!byUnseen && !named) return next;
   const rules = [...(next?.rules ?? [])];
   (stored.rules ?? []).forEach((rule, index) => {
     if (filterColumnNames(rule.filter).every(visible)) return;
@@ -858,36 +863,48 @@ function keptHiddenColor(
     const at = rules.findIndex((item) => JSON.stringify(item) === text);
     if (at >= 0) rules[at] = rule;
   });
-  const byHidden = stored.column !== undefined && hidden.has(stored.column);
   const untouched = !next || (next.mode === "none" && !next.column);
   const color = {
     ...(next ?? { mode: stored.mode }),
-    ...(byHidden && untouched
+    ...(byUnseen && untouched
       ? { mode: stored.mode, column: stored.column }
       : {}),
     ...(rules.length > 0 ? { rules } : {}),
   };
-  if (!byHidden && untouched && rules.length > 0) color.mode = stored.mode;
+  if (!byUnseen && untouched && rules.length > 0) color.mode = stored.mode;
   const parsed = viewColorSchema.safeParse(color);
   if (!parsed.success) throw new AppError("invalid_view");
   return parsed.data;
 }
 
 /**
- * What to store when a reader under field rules saves `sent`, having seen
- * the view without the fields in `hidden`. A setting they left as they
- * saw it stays as stored; one they changed takes their change and keeps
- * its part on those fields. A hidden field they name themselves counts
- * for nothing: they can neither read nor change what a view says of it.
+ * What to store when someone saves `sent`, having seen the view without
+ * the fields in `unseen`. A setting they left as they saw it stays as
+ * stored; one they changed takes their change and keeps its part on those
+ * fields: a field restored from the trash comes back where it was, sorted,
+ * coloured, and asked as before, and a field hidden from them is neither
+ * read nor lost. A hidden field they name themselves counts for nothing:
+ * they can neither read nor change what a view says of it.
+ *
+ * A filter keeps its conditions on hidden fields, not on fields in the
+ * trash: while its field is there, a view whose filter names it shows no
+ * row and says why, so a filter saved meanwhile is the one its editor
+ * chose, without that field.
  */
-export function keepHiddenParts(
+export function keepUnseenParts(
   stored: ViewConfig,
   sent: ViewConfig,
-  hidden: ReadonlySet<string>,
+  unseen: {
+    /** The fields the saver's field rules hide from them. */
+    hidden: ReadonlySet<string>;
+    /** The fields in the trash, which a view leaves out meanwhile. */
+    trashed: ReadonlySet<string>;
+  },
   /** The settings saved; "all" when the whole configuration was. */
   keys: Iterable<string> | "all",
 ): ViewConfig {
-  if (hidden.size === 0) return sent;
+  const { hidden, trashed } = unseen;
+  if (hidden.size === 0 && trashed.size === 0) return sent;
   const clean = viewConfigForReader(sent, hidden);
   const saw = viewConfigForReader(stored, hidden);
   const saved = new Set(keys === "all" ? Object.keys(shape) : keys);
@@ -905,65 +922,46 @@ export function keepHiddenParts(
       kept[key] = stored[key];
     }
   }
-  const out = keepTrashedParts(
+  const out = keepPartsOn(
     stored,
     kept,
-    hidden,
+    new Set([...hidden, ...trashed]),
     changed.filter((key) => key !== "filter"),
   );
   if (changed.includes("filter")) {
-    const filter = keptHiddenFilter(stored.filter, clean.filter, hidden);
+    const filter = keptUnseenFilter(
+      stored.filter &&
+        filterKeeping(stored.filter, (name) => !trashed.has(name)),
+      clean.filter,
+      hidden,
+    );
     if (filter) out.filter = filter;
     else delete out.filter;
-  }
-  if (changed.includes("color") && stored.color) {
-    out.color = keptHiddenColor(stored.color, clean.color, hidden);
-  }
-  if (changed.includes("form") && out.form?.fields) {
-    const before = new Map(
-      (stored.form?.fields ?? []).map((field) => [field.column, field]),
-    );
-    out.form = {
-      ...out.form,
-      fields: out.form.fields.map((field) => {
-        const showIf = before.get(field.column)?.showIf;
-        if (hidden.has(field.column) || !showIf) return field;
-        const merged = keptHiddenFilter(showIf, field.showIf, hidden);
-        return merged ? { ...field, showIf: merged } : field;
-      }),
-    };
   }
   return out;
 }
 
 /**
- * Puts back, in `next`, what `stored` said of fields in the trash, for
- * the settings in `keys`. A person sees a view without those fields and
- * saves what they see: without this, a field restored later would come
- * back at the end of the view, shown, unsorted, and out of its form.
- *
- * Lists keep the place each field had, after the item it followed. A
- * color rule or a form field's condition is not put back, and a setting
- * that names one field (the stack, the cover…) is what the person chose.
- * Nor is a filter: while its field is in the trash, a view whose filter
- * names it shows no row and says why, so a filter saved meanwhile is the
- * one its editor chose, without that field.
+ * Puts back, in `next`, what `stored` said of the fields in `unseen`, for
+ * the settings in `keys`: lists keep the place each field had, after the
+ * item it followed; widths and footer aggregates keep their entries; a
+ * colour rule and a form field's condition keep their conditions on those
+ * fields. A setting that names one field (the stack, the cover…) is what
+ * the person chose.
  */
-export function keepTrashedParts(
+function keepPartsOn(
   stored: ViewConfig,
   next: ViewConfig,
-  trashed: ReadonlySet<string>,
-  /** The settings saved; "all" when the whole configuration was. */
-  keys: Iterable<string> | "all",
+  unseen: ReadonlySet<string>,
+  keys: readonly string[],
 ): ViewConfig {
-  if (trashed.size === 0) return next;
   const kept: ViewConfig = { ...next };
   const lists = {
     fieldOrder: columnList,
     hiddenFields: columnList,
     cardFields: columnList,
   } as const;
-  for (const key of new Set(keys === "all" ? Object.keys(shape) : keys)) {
+  for (const key of keys) {
     if (
       key === "fieldOrder" ||
       key === "hiddenFields" ||
@@ -972,7 +970,7 @@ export function keepTrashedParts(
       const list = reinsert(
         stored[key] ?? [],
         kept[key] ?? [],
-        (name) => trashed.has(name),
+        (name) => unseen.has(name),
         (left, right) => left === right,
       );
       setChecked(kept, key, list, lists[key]);
@@ -980,13 +978,13 @@ export function keepTrashedParts(
       const list = reinsert<{ column: string }>(
         stored[key] ?? [],
         kept[key] ?? [],
-        (item) => trashed.has(item.column),
+        (item) => unseen.has(item.column),
         (left, right) => left.column === right.column,
       );
       setChecked(kept, key, list, shape[key]);
     } else if (key === "columnWidths" || key === "aggregations") {
       const entries = Object.entries(stored[key] ?? {}).filter(
-        ([name]) => trashed.has(name) && !(name in (kept[key] ?? {})),
+        ([name]) => unseen.has(name) && !(name in (kept[key] ?? {})),
       );
       if (entries.length > 0) {
         setChecked(
@@ -996,13 +994,25 @@ export function keepTrashedParts(
           shape[key],
         );
       }
+    } else if (key === "color" && stored.color) {
+      const color = keptUnseenColor(stored.color, kept.color, unseen);
+      if (color) kept.color = color;
+      else delete kept.color;
     } else if (key === "form" && kept.form) {
+      const before = new Map(
+        (stored.form?.fields ?? []).map((field) => [field.column, field]),
+      );
       const fields = reinsert(
         stored.form?.fields ?? [],
         kept.form.fields ?? [],
-        (field) => trashed.has(field.column),
+        (field) => unseen.has(field.column),
         (left, right) => left.column === right.column,
-      );
+      ).map((field) => {
+        const showIf = before.get(field.column)?.showIf;
+        if (unseen.has(field.column) || !showIf) return field;
+        const merged = keptUnseenFilter(showIf, field.showIf, unseen);
+        return merged ? { ...field, showIf: merged } : field;
+      });
       setChecked(kept, "form", { ...kept.form, fields }, formConfigSchema);
     }
   }

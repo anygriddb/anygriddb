@@ -13,8 +13,7 @@ import {
   viewFilter,
   formWindow,
   formWindowNeverOpens,
-  keepHiddenParts,
-  keepTrashedParts,
+  keepUnseenParts,
   normalizeViewConfig,
   pageSettingsSchema,
   type ViewConfig,
@@ -381,8 +380,9 @@ describe("pruneViewConfig", () => {
   });
 });
 
-describe("keepTrashedParts", () => {
+describe("a view saved while a field is in the trash", () => {
   const trashed = new Set(["notes"]);
+  const unseen = { hidden: new Set<string>(), trashed };
   const stored = normalizeViewConfig({
     fieldOrder: ["name", "notes", "status", "due"],
     hiddenFields: ["notes"],
@@ -419,7 +419,7 @@ describe("keepTrashedParts", () => {
       },
       form: { title: "Ask again", fields: [{ column: "status" }] },
     });
-    const kept = keepTrashedParts(stored, saved, trashed, [
+    const kept = keepUnseenParts(stored, saved, unseen, [
       "fieldOrder",
       "hiddenFields",
       "columnWidths",
@@ -458,25 +458,22 @@ describe("keepTrashedParts", () => {
     const saved = applyViewConfigPatch(stored, {
       fieldOrder: ["status", "name", "due"],
     });
-    expect(keepTrashedParts(stored, saved, new Set(), ["fieldOrder"])).toBe(
-      saved,
-    );
-    const kept = keepTrashedParts(stored, saved, trashed, ["rowHeight"]);
-    expect(kept.fieldOrder).toEqual(["status", "name", "due"]);
+    const none = { hidden: new Set<string>(), trashed: new Set<string>() };
+    expect(keepUnseenParts(stored, saved, none, ["fieldOrder"])).toBe(saved);
+    const taller = applyViewConfigPatch(stored, { rowHeight: "tall" });
+    expect(keepUnseenParts(stored, taller, unseen, ["rowHeight"])).toEqual({
+      ...stored,
+      rowHeight: "tall",
+    });
     // A whole configuration saved keeps them in every setting.
-    const whole = keepTrashedParts(
-      stored,
-      { rowHeight: "tall" },
-      trashed,
-      "all",
-    );
+    const whole = keepUnseenParts(stored, { rowHeight: "tall" }, unseen, "all");
     expect(whole.hiddenFields).toEqual(["notes"]);
     expect(whole.columnWidths).toEqual({ notes: 320 });
     // Saved twice, nothing is put back twice.
-    const twice = keepTrashedParts(
+    const twice = keepUnseenParts(
       stored,
-      keepTrashedParts(stored, saved, trashed, ["fieldOrder", "filter"]),
-      trashed,
+      keepUnseenParts(stored, saved, unseen, ["fieldOrder", "filter"]),
+      unseen,
       ["fieldOrder", "filter"],
     );
     expect(twice.fieldOrder).toEqual(["status", "name", "notes", "due"]);
@@ -489,9 +486,210 @@ describe("keepTrashedParts", () => {
       direction: "asc" as const,
     }));
     const saved = applyViewConfigPatch(stored, { sort: full });
-    expect(keepTrashedParts(stored, saved, trashed, ["sort"]).sort).toEqual(
-      full,
+    expect(keepUnseenParts(stored, saved, unseen, ["sort"]).sort).toEqual(full);
+  });
+  const onNotes = { column: "notes", op: "is_not_empty" } as const;
+  const onStatus = { column: "status", op: "is", value: "Done" } as const;
+  const painted = normalizeViewConfig({
+    color: {
+      mode: "rules",
+      rules: [
+        { color: "red", filter: { conjunction: "and", conditions: [onNotes] } },
+        {
+          color: "blue",
+          filter: { conjunction: "and", conditions: [onStatus, onNotes] },
+        },
+        {
+          color: "green",
+          filter: { conjunction: "and", conditions: [onStatus] },
+        },
+      ],
+    },
+    form: {
+      fields: [
+        { column: "name" },
+        {
+          column: "status",
+          showIf: { conjunction: "and", conditions: [onNotes] },
+        },
+        {
+          column: "due",
+          showIf: { conjunction: "or", conditions: [onStatus, onNotes] },
+        },
+      ],
+    },
+  });
+
+  it("keeps a field's colour rules and form conditions for its return", () => {
+    const seen = pruneViewConfig(painted, new Set(["name", "status", "due"]));
+    expect(JSON.stringify(seen)).not.toContain("notes");
+    // A colour added, a label changed: saved as the person sees them.
+    const sent = applyViewConfigPatch(seen, {
+      color: {
+        mode: "rules",
+        rules: [
+          ...(seen.color?.rules ?? []),
+          {
+            color: "gray",
+            filter: { conjunction: "and", conditions: [onStatus] },
+          },
+        ],
+      },
+      form: {
+        fields: (seen.form?.fields ?? []).map((field) =>
+          field.column === "name" ? { ...field, label: "Who" } : field,
+        ),
+      },
+    });
+    const kept = keepUnseenParts(painted, sent, unseen, ["color", "form"]);
+    expect(kept.color).toEqual({
+      mode: "rules",
+      rules: [...(painted.color?.rules ?? []), sent.color?.rules?.[2]],
+    });
+    expect(kept.form?.fields).toEqual([
+      { column: "name", label: "Who" },
+      ...(painted.form?.fields ?? []).slice(1),
+    ]);
+    // Without the field in the trash, the person sees what they saved.
+    const again = pruneViewConfig(kept, new Set(["name", "status", "due"]));
+    expect(again.color).toEqual(sent.color);
+    expect(again.form).toEqual(sent.form);
+  });
+
+  it("lets go of a rule or a condition the person removed", () => {
+    const seen = pruneViewConfig(painted, new Set(["name", "status", "due"]));
+    // The rule that also read "notes" was removed, and so was what "due"
+    // showed of its condition.
+    const sent = applyViewConfigPatch(seen, {
+      color: {
+        mode: "rules",
+        rules: (seen.color?.rules ?? []).filter(
+          (rule) => rule.color !== "blue",
+        ),
+      },
+      form: {
+        fields: (seen.form?.fields ?? []).map((field) =>
+          field.column === "due" ? { column: "due" } : field,
+        ),
+      },
+    });
+    const kept = keepUnseenParts(painted, sent, unseen, ["color", "form"]);
+    expect(kept.color?.rules?.map((rule) => rule.color)).toEqual([
+      "red",
+      "green",
+    ]);
+    // What the person could not see of the condition stays with its field.
+    expect(kept.form?.fields?.find((f) => f.column === "due")?.showIf).toEqual({
+      conjunction: "or",
+      conditions: [onNotes],
+    });
+    // Colours removed altogether, with nothing in the trash left to keep.
+    const plain = normalizeViewConfig({
+      color: { mode: "rules", rules: [painted.color?.rules?.[2]] },
+    });
+    expect(
+      keepUnseenParts(plain, { color: undefined }, unseen, ["color"]).color,
+    ).toBeUndefined();
+  });
+
+  it("keeps a colour by a field in the trash until another is chosen", () => {
+    const bySelect = normalizeViewConfig({
+      color: { mode: "select", column: "notes" },
+    });
+    const seen = pruneViewConfig(bySelect, new Set(["name", "status"]));
+    expect(seen.color).toEqual({ mode: "none" });
+    expect(keepUnseenParts(bySelect, seen, unseen, ["color"]).color).toEqual({
+      mode: "select",
+      column: "notes",
+    });
+    expect(
+      keepUnseenParts(
+        bySelect,
+        { color: { mode: "select", column: "status" } },
+        unseen,
+        ["color"],
+      ).color,
+    ).toEqual({ mode: "select", column: "status" });
+  });
+
+  it("keeps what a field hidden from the saver and one in the trash share", () => {
+    const both = normalizeViewConfig({
+      color: {
+        mode: "rules",
+        rules: [
+          {
+            color: "red",
+            filter: {
+              conjunction: "and",
+              conditions: [
+                onStatus,
+                onNotes,
+                { column: "pay", op: "gt", value: 9 },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const hidden = new Set(["pay"]);
+    const seen = viewConfigForReader(
+      pruneViewConfig(both, new Set(["status", "pay"])),
+      hidden,
     );
+    expect(seen.color?.rules?.[0]?.filter.conditions).toEqual([onStatus]);
+    const sent = applyViewConfigPatch(seen, { rowHeight: "tall" });
+    const kept = keepUnseenParts(
+      both,
+      { ...sent, color: seen.color },
+      { hidden, trashed },
+      ["color", "rowHeight"],
+    );
+    expect(kept.color).toEqual(both.color);
+  });
+
+  it("keeps a hidden field's condition in its group, not the trashed one's", () => {
+    const onPay = { column: "pay", op: "gt", value: 9 } as const;
+    const onName = { column: "name", op: "is", value: "Ada" } as const;
+    const either = normalizeViewConfig({
+      filter: {
+        conjunction: "or",
+        conditions: [
+          { conjunction: "and", conditions: [onStatus, onPay, onNotes] },
+          onName,
+        ],
+      },
+    });
+    const hidden = new Set(["pay"]);
+    const seen = viewConfigForReader(
+      pruneViewConfig(either, new Set(["name", "status", "pay"])),
+      hidden,
+    );
+    expect(seen.filter).toEqual({
+      conjunction: "or",
+      conditions: [{ conjunction: "and", conditions: [onStatus] }, onName],
+    });
+    // The person changes the other alternative, and leaves the group.
+    const other = { column: "name", op: "is", value: "Grace" } as const;
+    const kept = keepUnseenParts(
+      either,
+      {
+        filter: {
+          conjunction: "or",
+          conditions: [seen.filter?.conditions[0] ?? onStatus, other],
+        },
+      },
+      { hidden, trashed },
+      ["filter"],
+    );
+    // The hidden condition stays where it narrowed; the trashed one goes,
+    // as it does from every filter saved while its field is in the trash.
+    expect(kept.filter).toEqual({
+      conjunction: "or",
+      conditions: [
+        { conjunction: "and", conditions: [onStatus, onPay] },
+        other,
+      ],
+    });
   });
 });
 
@@ -627,6 +825,8 @@ describe("withRequiredFormFields", () => {
 
 describe("a view's settings under a reader's field rules", () => {
   const hidden = new Set(["salary"]);
+  const unseen = { hidden, trashed: new Set<string>() };
+  const nothing = { hidden: new Set<string>(), trashed: new Set<string>() };
   const onSalary = { column: "salary", op: "gt", value: 91234 } as const;
   const onName = { column: "name", op: "is", value: "Ada" } as const;
   const stored = normalizeViewConfig({
@@ -688,7 +888,7 @@ describe("a view's settings under a reader's field rules", () => {
 
   it("gives everything back when nothing is hidden", () => {
     expect(viewConfigForReader(stored, new Set())).toEqual(stored);
-    expect(keepHiddenParts(stored, { sort: [] }, new Set(), ["sort"])).toEqual({
+    expect(keepUnseenParts(stored, { sort: [] }, nothing, ["sort"])).toEqual({
       sort: [],
     });
   });
@@ -705,13 +905,13 @@ describe("a view's settings under a reader's field rules", () => {
 
   it("loses nothing when a reader saves back what they saw", () => {
     const seen = viewConfigForReader(stored, hidden);
-    expect(keepHiddenParts(stored, seen, hidden, "all")).toEqual(stored);
+    expect(keepUnseenParts(stored, seen, unseen, "all")).toEqual(stored);
   });
 
   it("keeps every other setting when one is patched", () => {
     const seen = viewConfigForReader(stored, hidden);
     const sent = applyViewConfigPatch(stored, { rowHeight: "tall" });
-    const kept = keepHiddenParts(stored, sent, hidden, ["rowHeight"]);
+    const kept = keepUnseenParts(stored, sent, unseen, ["rowHeight"]);
     expect(kept).toEqual({ ...stored, rowHeight: "tall" });
     expect(seen.rowHeight).toBeUndefined();
   });
@@ -740,7 +940,7 @@ describe("a view's settings under a reader's field rules", () => {
         ],
       },
     };
-    const kept = keepHiddenParts(stored, sent, hidden, "all");
+    const kept = keepUnseenParts(stored, sent, unseen, "all");
     const conditions = kept.filter?.conditions ?? [];
     expect(conditions).toContainEqual({
       column: "team",
@@ -777,7 +977,7 @@ describe("a view's settings under a reader's field rules", () => {
         conditions: [{ column: "team", op: "is", value: "North" }],
       },
     };
-    const kept = keepHiddenParts(either, sent, hidden, ["filter"]);
+    const kept = keepUnseenParts(either, sent, unseen, ["filter"]);
     expect(kept.filter?.conjunction).toBe("or");
     expect(kept.filter?.conditions).toContainEqual(onSalary);
     expect(kept.filter?.conditions).toContainEqual({
@@ -789,10 +989,10 @@ describe("a view's settings under a reader's field rules", () => {
 
   it("takes a setting the reader chose on a field they see", () => {
     const seen = viewConfigForReader(stored, hidden);
-    const kept = keepHiddenParts(
+    const kept = keepUnseenParts(
       stored,
       { ...seen, stackColumn: "team" },
-      hidden,
+      unseen,
       ["stackColumn"],
     );
     expect(kept.stackColumn).toBe("team");
@@ -800,7 +1000,7 @@ describe("a view's settings under a reader's field rules", () => {
 
   it("drops what a reader names of a field hidden from them", () => {
     const plain = normalizeViewConfig({ sort: [] });
-    const kept = keepHiddenParts(
+    const kept = keepUnseenParts(
       plain,
       {
         filter: { conjunction: "and", conditions: [onSalary] },
@@ -808,7 +1008,7 @@ describe("a view's settings under a reader's field rules", () => {
         stackColumn: "salary",
         cardFields: ["salary", "name"],
       },
-      hidden,
+      unseen,
       "all",
     );
     expect(JSON.stringify(kept)).not.toContain("salary");
