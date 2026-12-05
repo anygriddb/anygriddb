@@ -2947,14 +2947,6 @@ msgstr "Toutes vraies"
 msgid "Allow"
 msgstr "Autoriser"
 
-#: components/admin/integrations-tab.tsx
-msgid "Allow a private identity provider"
-msgstr "Autoriser un fournisseur d’identité privé"
-
-#: components/admin/integrations-tab.tsx
-msgid "Allow a private identity provider?"
-msgstr "Autoriser un fournisseur d’identité privé ?"
-
 #: components/oauth/consent-page.tsx
 msgid "Allow access"
 msgstr "Autoriser l’accès"
@@ -5583,10 +5575,6 @@ msgstr "Désactivé le {date}"
 msgid "Disabled on {date}, unused"
 msgstr "Désactivé le {date}, inutilisé"
 
-#: components/admin/integrations-tab.tsx
-msgid "Discovery, token exchange and the provider's keys may then call an HTTPS address of the networks around this instance. Loopback and cloud metadata stay refused."
-msgstr "La découverte, l’échange de jetons et les clés du fournisseur pourront alors appeler une adresse HTTPS des réseaux autour de cette instance. La boucle locale et les métadonnées de nuage restent refusées."
-
 #: components/admin/health-tab.tsx
 msgid "Disk"
 msgstr "Disque"
@@ -7483,11 +7471,6 @@ msgstr "Fournisseur d’identité"
 #: components/admin/accounts-tab.tsx
 msgid "Identity provider (SCIM)"
 msgstr "Fournisseur d’identité (SCIM)"
-
-#: components/admin/relaxations-tab.tsx
-#: components/admin/sign-in-trail.tsx
-msgid "Identity provider on a private network"
-msgstr "Fournisseur d’identité sur un réseau privé"
 
 #: components/admin/integrations-tab.tsx
 msgid "IdP certificate (PEM)"
@@ -10202,10 +10185,6 @@ msgstr "Désactivés"
 msgid "Off, a channel can only call a public HTTPS address. On, it may also call a private address, still over HTTPS. Loopback and cloud metadata stay blocked."
 msgstr "Désactivé, un canal ne peut appeler qu’une adresse HTTPS publique. Activé, il peut aussi appeler une adresse privée, toujours en HTTPS. La boucle locale et les métadonnées de nuage restent bloquées."
 
-#: components/admin/integrations-tab.tsx
-msgid "Off, discovery and sign-in reach only a public HTTPS address. On, the provider may sit on a private network. Loopback and cloud metadata stay blocked."
-msgstr "Désactivé, la découverte et la connexion n’atteignent qu’une adresse HTTPS publique. Activé, le fournisseur peut se trouver sur un réseau privé. La boucle locale et les métadonnées de nuage restent bloquées."
-
 #: components/views/form-view.tsx
 msgid "Offer to submit another response"
 msgstr "Proposer d’envoyer une autre réponse"
@@ -10505,10 +10484,6 @@ msgstr "Ouverte le {opened}, se termine le {ends}"
 #: components/admin/sign-in-trail.tsx
 msgid "OpenID Connect"
 msgstr "OpenID Connect"
-
-#: components/admin/relaxations-tab.tsx
-msgid "OpenID discovery and sign-in reach only a public HTTPS address again. A provider on a private network stops answering until this is relaxed."
-msgstr "La découverte OpenID et la connexion n’atteignent de nouveau qu’une adresse HTTPS publique. Un fournisseur sur un réseau privé cesse de répondre jusqu’à ce que cela soit assoupli."
 
 #: components/admin/integrations-tab.tsx
 msgid "OpenID discovery answered"
@@ -11512,7 +11487,6 @@ msgstr "Exigence assouplie"
 msgid "Relaxed requirements"
 msgstr "Exigences assouplies"
 
-#: components/admin/integrations-tab.tsx
 #: components/admin/notifications-tab.tsx
 msgid "Relaxed: listed with the instance's other relaxed requirements, under"
 msgstr "Assoupli : listé avec les autres exigences assouplies de l’instance, sous"
@@ -12818,7 +12792,6 @@ msgstr "Secrets d’une automatisation"
 msgid "Security"
 msgstr "Sécurité"
 
-#: components/admin/integrations-tab.tsx
 #: components/admin/notifications-tab.tsx
 msgid "Security › Relaxed requirements"
 msgstr "Sécurité › Exigences assouplies"

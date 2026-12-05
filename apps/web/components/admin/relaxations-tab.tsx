@@ -18,12 +18,10 @@ function useRelaxationWords() {
   const what: Record<RelaxationKey, string> = {
     "source.plaintext": t`Connects without TLS`,
     "notify.private_networks": t`Channels may call a private network`,
-    "oidc.private_networks": t`Identity provider on a private network`,
   };
   const strict: Record<RelaxationKey, string> = {
     "source.plaintext": t`The source connects over verified TLS again. If its database offers none, its tables stop answering until it does.`,
     "notify.private_networks": t`Channels, heartbeats and collectors on a private address are no longer called. Loopback and cloud metadata stay refused either way.`,
-    "oidc.private_networks": t`OpenID discovery and sign-in reach only a public HTTPS address again. A provider on a private network stops answering until this is relaxed.`,
   };
   return { what, strict };
 }

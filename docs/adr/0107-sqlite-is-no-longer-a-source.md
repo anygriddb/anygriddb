@@ -1,6 +1,6 @@
 # 0107 — A SQLite file is no longer a source
 
-- Status: Accepted; amended by 0191
+- Status: Accepted
 - Date: 2026-11-17
 - Amends: 0102 (what it noted on 0006 and 0026); closes ROADMAP row 109
 - Relates to: 0005 (one read engine, a conformance suite), 0023 (exact

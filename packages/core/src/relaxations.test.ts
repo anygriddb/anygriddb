@@ -12,16 +12,12 @@ describe("relaxationSchema", () => {
     expect(
       relaxationSchema.safeParse({ key: "notify.private_networks" }).success,
     ).toBe(true);
-    expect(
-      relaxationSchema.safeParse({ key: "oidc.private_networks" }).success,
-    ).toBe(true);
   });
 
   it("refuses a key outside the catalogue, or a scope that does not fit", () => {
     for (const value of [
       { key: "source.plaintext" },
       { key: "notify.private_networks", sourceId: SOURCE },
-      { key: "oidc.private_networks", sourceId: SOURCE },
       { key: "app.http" },
       { key: "source.plaintext", sourceId: SOURCE, extra: true },
     ]) {

@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-const KEYS = [
-  "source.plaintext",
-  "notify.private_networks",
-  "oidc.private_networks",
-] as const;
+const KEYS = ["source.plaintext", "notify.private_networks"] as const;
 
 /** A requirement an administrator may relax (ADR 0140). */
 export type RelaxationKey = (typeof KEYS)[number];
@@ -30,12 +26,6 @@ export const RELAXATIONS: Readonly<
    * stay refused (ADR 0092, 0125).
    */
   "notify.private_networks": { scope: "instance", consequence: 1 },
-  /**
-   * The OpenID provider's discovery, token and key set may call a private
-   * HTTPS address; loopback, link-local and cloud metadata stay refused
-   * (ADR 0135, 0190).
-   */
-  "oidc.private_networks": { scope: "instance", consequence: 1 },
 };
 
 export const relaxationKeySchema = z.enum(KEYS);

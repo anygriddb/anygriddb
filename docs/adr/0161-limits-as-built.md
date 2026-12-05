@@ -1,6 +1,6 @@
 # 0161 — Limits as built, and a count PostgreSQL cannot take
 
-- Status: Accepted; amended by 0190
+- Status: Accepted
 - Date: 2026-11-30
 - Amends: 0132 (its tables, and what a failed count does), 0110 (its
   budget is not in the catalogue), 0140 (an identity provider), 0017 (its
