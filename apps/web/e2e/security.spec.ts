@@ -190,7 +190,20 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
     await signIn(member, memberEmail, "a-new-long-passphrase");
     await member.waitForURL((url) => !url.pathname.startsWith("/login"));
     await member.goto("/settings");
+    // One of the passwords people choose most is refused, and the page
+    // says so before and after.
+    await expect(
+      member.getByText("At least 12 characters, and not a common password."),
+    ).toBeVisible();
     await member.getByLabel("Current password").fill("a-new-long-passphrase");
+    await member
+      .getByLabel("New password", { exact: true })
+      .fill("qwertyuiopasdfgh");
+    await member.getByLabel("New password, again").fill("qwertyuiopasdfgh");
+    await member.getByRole("button", { name: "Change the password" }).click();
+    await expect(
+      member.getByText("This password is too easy to guess").first(),
+    ).toBeVisible();
     await member
       .getByLabel("New password", { exact: true })
       .fill("another-long-passphrase");

@@ -152,6 +152,7 @@ describe("an operator's way back in", () => {
     expect(await hasPassword(db, userId)).toBe(false);
     await resetPassword(db, done.link.token, "correct horse battery staple", {
       passwordMinLength: 12,
+      instanceName: null,
     });
     expect(await hasPassword(db, userId)).toBe(true);
     expect(await findResetLink(db, done.link.token)).toBeNull();

@@ -37,7 +37,8 @@ const SHARE_PAGE = /^\/s\/([A-Za-z0-9_-]{32,64})\/?$/;
 /**
  * Scripts come from this origin only, with no inline code. Styles allow
  * inline attributes: the grid positions rows with `style`, and toasts
- * insert their stylesheet.
+ * insert their stylesheet. The page has no base element, and none that
+ * comes in by a hole may say where its addresses lead.
  */
 const DOCUMENT_DIRECTIVES = [
   "default-src 'self'",
@@ -49,7 +50,7 @@ const DOCUMENT_DIRECTIVES = [
   "font-src 'self'",
   "connect-src 'self'",
   "object-src 'none'",
-  "base-uri 'self'",
+  "base-uri 'none'",
   "form-action 'self'",
 ] as const;
 
