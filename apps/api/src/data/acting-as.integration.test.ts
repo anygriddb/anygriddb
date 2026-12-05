@@ -13,7 +13,8 @@ import { SESSION_COOKIE, sessionIdentities } from "../auth/session.js";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "./audit-context.js";
 import { bindRole, setMemberRole } from "./members.js";
-import { insertBase } from "./schema-ops.js";
+import { insertBase, insertTable } from "./schema-ops.js";
+import { giveOnTableOnly } from "./sharing.test-helpers.js";
 import { registerActingRequests } from "../acting-requests.js";
 import type { Env } from "../env.js";
 import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
@@ -379,6 +380,7 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
   let memberId = "";
   let ownerId = "";
   let sharedOwnerId = "";
+  let tableOwnerId = "";
   let aloneBase = "";
   let sharedBase = "";
   const env = {
@@ -396,6 +398,7 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
   const member = browser();
   const owner = browser();
   const shared = browser();
+  const tableOwner = browser();
   const at = (name: string) => `${name}-owners-${suffix}@example.org`;
   const notices = (userId: string) =>
     db
@@ -434,6 +437,22 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
       displayName: "Cole Owner",
       password: PASSWORD,
     });
+    tableOwnerId = await signUpProved(tableOwner, db, {
+      email: at("table"),
+      displayName: "Tia Owner",
+      password: PASSWORD,
+    });
+    // A role on one table reaches its base; the owner's other base is not.
+    const ward = (
+      await insertBase(db, tableOwnerId, { name: `Ward ${suffix}` })
+    ).id;
+    await insertBase(db, tableOwnerId, { name: `Elsewhere ${suffix}` });
+    const patients = await insertTable(db, tableOwnerId, {
+      baseId: ward,
+      name: "Patients",
+      columns: [{ name: "name", label: "Name", fieldType: "text" }],
+    });
+    await giveOnTableOnly(db, tableOwnerId, patients.id, memberId, "editor");
     aloneBase = (await insertBase(db, ownerId, { name: `Alone ${suffix}` })).id;
     await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
       bindRole(tx, memberId, "editor", aloneBase),
@@ -475,6 +494,9 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
       expect(forOwner[0]?.data?.count).toBe("2");
       expect(forShared[0]?.data?.bases).toBe(`Shared ${suffix}`);
       expect(forShared[0]?.data?.count).toBe("1");
+      const forTable = await notices(tableOwnerId);
+      expect(forTable).toHaveLength(1);
+      expect(forTable[0]?.data?.bases).toBe(`Ward ${suffix}`);
       expect(await notices(memberId)).toEqual([]);
 
       const ownerMail = mailText(

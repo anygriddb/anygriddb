@@ -340,7 +340,7 @@ async function baseIdsReached(
 
 /** Base ids named by base-scoped bindings, or by the tables of others. */
 export async function baseIdsOf(
-  db: Pick<Database, "selectFrom">,
+  db: Database,
   bindings: readonly Binding[],
 ): Promise<string[]> {
   const baseIds = new Set<string>();
@@ -351,7 +351,7 @@ export async function baseIdsOf(
   }
   if (tableIds.length > 0) {
     const tables = await db
-      .selectFrom("tables")
+      .selectFrom("dataTables")
       .select("baseId")
       .where("id", "in", tableIds)
       .execute();
