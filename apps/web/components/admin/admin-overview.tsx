@@ -1,11 +1,14 @@
-import { Spinner } from "@anygriddb/ui";
+import { Button, Spinner } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useTRPC } from "../../lib/trpc";
+import { toast } from "sonner";
+import { useErrorText } from "../../lib/errors";
+import { useSession } from "../../lib/session";
+import { trpc, useTRPC } from "../../lib/trpc";
 import type { AccountsSearch } from "./accounts-search";
 import { useReadsAll } from "./admin-access";
 import { useAlertText } from "./alerts-section";
@@ -17,12 +20,16 @@ const COUNT = { offset: 0, limit: 1 } as const;
 /**
  * Administration's first page (ROADMAP #26): what needs action, from what
  * the instance already counts. A card shows only while its count is not
- * zero, and opens the list that holds what it counts. The release notice
- * is the banner above every page of Administration.
+ * zero, and opens the list that holds what it counts. A newer release
+ * (ADR 0048) and the channels paused after failing (ADR 0092) are lines
+ * of it too, not banners over every page (ADR 0190).
  */
 export function AdminOverview() {
   const { t } = useLingui();
   const readsAll = useReadsAll();
+  const isAdmin = useSession().data?.isAdmin === true;
+  const errorText = useErrorText();
+  const queryClient = useQueryClient();
   const api = useTRPC();
   const alertText = useAlertText();
   const locked = useQuery(
@@ -58,6 +65,17 @@ export function AdminOverview() {
   const alerts = useQuery({
     ...api.admin.alerts.queryOptions(),
     enabled: readsAll,
+    refetchInterval: 60_000,
+  });
+  // Neither holds the page back: a notice that cannot be read is not
+  // shown, as the banners were not.
+  const failing = useQuery({
+    ...api.admin.notify.failing.queryOptions(),
+    enabled: readsAll,
+  });
+  const release = useQuery({
+    ...api.admin.releaseStatus.queryOptions(),
+    enabled: isAdmin,
     refetchInterval: 60_000,
   });
   const queries = readsAll
@@ -157,6 +175,18 @@ export function AdminOverview() {
         {t`See the alerts`}
       </Link>,
     );
+    const failingCount = failing.data?.count ?? 0;
+    card(
+      failingCount,
+      plural(failingCount, {
+        one: "integration has stopped receiving events",
+        other: "integrations have stopped receiving events",
+      }),
+      t`A channel that failed often enough is paused, so that nothing piles up behind it.`,
+      <Link to="/admin/connections/notifications" className={open}>
+        {t`Review integrations`}
+      </Link>,
+    );
     const ownerlessCount = ownerless.data?.count ?? 0;
     card(
       ownerlessCount,
@@ -168,6 +198,46 @@ export function AdminOverview() {
       <Link to="/admin/bases" className={open}>
         {t`See the bases`}
       </Link>,
+    );
+  }
+
+  const newer = release.data?.notify ? release.data.status : null;
+  if (newer) {
+    const dismiss = async () => {
+      try {
+        await trpc.admin.dismissRelease.mutate();
+        await queryClient.invalidateQueries({
+          queryKey: api.admin.releaseStatus.queryKey(),
+        });
+      } catch (error) {
+        toast.error(errorText(error));
+      }
+    };
+    cards.push(
+      <li
+        key="release"
+        className="flex flex-col gap-1 rounded-sm border border-warning/40 bg-warning-surface px-4 py-3"
+      >
+        <span className="text-sm font-medium">
+          {t`AnyGridDB ${{ latest: newer.latest }} is available`}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {t`Read the release notes before you upgrade.`}
+        </span>
+        <span className="mt-1 flex items-center gap-3">
+          <a
+            href={newer.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            {t`Read the release notes`}
+          </a>
+          <Button size="xs" variant="ghost" onClick={() => void dismiss()}>
+            {t`Dismiss`}
+          </Button>
+        </span>
+      </li>,
     );
   }
 

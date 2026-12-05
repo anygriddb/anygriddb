@@ -156,8 +156,10 @@ const BaseAdminPage = page(() =>
     (module) => module.BaseAdminPage,
   ),
 );
-const AccessTab = page(() =>
-  import("../components/admin/access-tab").then((module) => module.AccessTab),
+const WebhooksTab = page(() =>
+  import("../components/admin/webhooks-tab").then(
+    (module) => module.WebhooksTab,
+  ),
 );
 const AccessesTab = page(() =>
   import("../components/admin/accesses-tab").then(
@@ -417,6 +419,15 @@ const adminPeopleRoute = createRoute({
   },
 });
 
+/** Webhooks and automations' address until 0.22, kept answering. */
+const adminSharingAccessRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "sharing/access",
+  component: function SharingAccess() {
+    return <Navigate to="/admin/sharing/webhooks" replace />;
+  },
+});
+
 const adminAccountsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "people/accounts",
@@ -590,7 +601,8 @@ const adminRoutes = [
   adminPage("bases", BasesTab),
   adminBaseRoute,
   adminPage("sharing", AccessesTab),
-  adminPage("sharing/access", AccessTab),
+  adminPage("sharing/webhooks", WebhooksTab),
+  adminSharingAccessRoute,
   adminChangesRoute,
   adminSignInsRoute,
   adminPage("instance", SettingsTab),

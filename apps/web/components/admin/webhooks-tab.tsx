@@ -20,7 +20,7 @@ type Hook = RouterOutputs["admin"]["access"]["hooks"]["webhooks"][number];
  * #23), which act as their authors: who owns each, whether it is on, how
  * it was last used, and a way to stop it without being in its base.
  */
-export function AccessTab() {
+export function WebhooksTab() {
   const { t } = useLingui();
   const date = useWhen().instant;
   const errorText = useErrorText();

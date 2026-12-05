@@ -108,7 +108,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await member.waitForURL(/\/login/);
 
     // Everything that reaches the instance without a session, in one list.
-    await openAdmin(page, "Sharing", "Access");
+    await openAdmin(page, "Sharing", "Access without sign-in");
     await expect(
       page.getByText(/Everything that reaches the instance without someone/),
     ).toBeVisible();
@@ -658,20 +658,30 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await page.goto("/admin/people/accounts?status=disabled&admin=no");
     await expect(page.getByLabel("Status")).toHaveValue("disabled");
     await expect(page.getByLabel("Administrator")).toHaveValue("no");
+    // One rail (ADR 0190): every page one click from any other, and
+    // "Find a setting" finds a page by a word it does not show.
+    const rail = page.getByRole("navigation", { name: "Administration" });
+    const people = rail.getByRole("group", { name: "People" });
     await expect(
-      page
-        .getByRole("navigation", { name: "People" })
-        .getByRole("link", { name: "Accounts" }),
+      people.getByRole("link", { name: "Accounts" }),
     ).toHaveAttribute("aria-current", "page");
-    await page
-      .getByRole("navigation", { name: "People" })
-      .getByRole("link", { name: "Sessions" })
-      .click();
+    await people.getByRole("link", { name: "Sessions" }).click();
     await expect(
-      page
-        .getByRole("navigation", { name: "Administration" })
-        .getByRole("link", { name: "People" }),
-    ).toHaveAttribute("aria-current", "true");
+      people.getByRole("link", { name: "Sessions" }),
+    ).toHaveAttribute("aria-current", "page");
+    await rail.getByLabel("Find a setting").fill("TLS");
+    await expect(
+      rail
+        .getByRole("group", { name: "Security" })
+        .getByRole("link", { name: "Relaxed requirements" }),
+    ).toBeVisible();
+    await expect(people).toBeHidden();
+    await rail.getByLabel("Find a setting").fill("");
+    await expect(people).toBeVisible();
+    // The webhooks' address until 0.22 still answers.
+    await page.goto("/admin/sharing/access");
+    await page.waitForURL(/\/admin\/sharing\/webhooks$/);
+    await page.goBack();
     await page.goBack();
     await expect(page.getByLabel("Status")).toHaveValue("disabled");
     await page.getByLabel("Status").selectOption("active");
@@ -1206,20 +1216,24 @@ test("an auditor reads every page of Administration and changes nothing", async 
     await expect(auditor.getByRole("note")).toContainText(
       "You read Administration as an auditor",
     );
+    const auditorRail = auditor.getByRole("navigation", {
+      name: "Administration",
+    });
     for (const section of [
       "People",
       "Security",
       "Connections",
-      "Sources",
-      "Bases",
       "Sharing",
       "Trails",
       "Instance",
     ]) {
       await expect(
-        auditor
-          .getByRole("navigation", { name: "Administration" })
-          .getByRole("link", { name: section, exact: true }),
+        auditorRail.getByRole("group", { name: section, exact: true }),
+      ).toBeVisible();
+    }
+    for (const section of ["Sources", "Bases"]) {
+      await expect(
+        auditorRail.getByRole("link", { name: section, exact: true }),
       ).toBeVisible();
     }
     expect(await accessibilityViolations(auditor)).toEqual([]);

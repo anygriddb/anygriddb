@@ -198,7 +198,7 @@ export function CommandPalette() {
                   section.pages.map((page) => (
                     <CommandItem
                       key={page.to}
-                      value={`administration admin ${section.label} ${page.label}`}
+                      value={`administration admin ${section.label} ${page.label} ${page.keywords ?? ""}`}
                       onSelect={() => go(() => navigate({ to: page.to }))}
                     >
                       <section.icon
