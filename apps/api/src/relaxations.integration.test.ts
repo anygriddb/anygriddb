@@ -226,6 +226,20 @@ describe("relaxing a requirement from Administration", () => {
     ]);
   });
 
+  it("relaxes OpenID on a private network the same way (ADR 0190)", async () => {
+    const key = "oidc.private_networks";
+    expect(await relaxationAllows(db, key)).toBe(false);
+    await admin.call().admin.relaxations.relax({ key });
+    expect(await relaxationAllows(db, key)).toBe(true);
+    expect(
+      (await admin.call().admin.relaxations.list()).some(
+        (row) => row.key === key,
+      ),
+    ).toBe(true);
+    await admin.call().admin.relaxations.end({ key });
+    expect(await relaxationAllows(db, key)).toBe(false);
+  });
+
   it("relaxes a source only from its dialog, and names it whole", async () => {
     expect(
       await errorCode(

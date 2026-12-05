@@ -709,6 +709,11 @@ msgstr "{actor}, an administrator, gave themselves a role on {base} ({role}). Th
 
 #. placeholder {0}: item.data?.reason ?? "—"
 #: components/shell/notification-items.ts
+msgid "{actor}, an administrator, is acting as {person} until {until} on {bases}. Their reason: {0}"
+msgstr "{actor}, an administrator, is acting as {person} until {until} on {bases}. Their reason: {0}"
+
+#. placeholder {0}: item.data?.reason ?? "—"
+#: components/shell/notification-items.ts
 msgid "{actor}, an administrator, is acting as you until {until}. Their reason: {0}"
 msgstr "{actor}, an administrator, is acting as you until {until}. Their reason: {0}"
 
@@ -2826,6 +2831,10 @@ msgid "Administrator"
 msgstr "Administrator"
 
 #: components/settings/person-event-labels.ts
+msgid "Administrator acting as someone on your bases"
+msgstr "Administrator acting as someone on your bases"
+
+#: components/settings/person-event-labels.ts
 msgid "Administrator acting as you"
 msgstr "Administrator acting as you"
 
@@ -2937,6 +2946,14 @@ msgstr "All true"
 #: components/oauth/consent-page.tsx
 msgid "Allow"
 msgstr "Allow"
+
+#: components/admin/integrations-tab.tsx
+msgid "Allow a private identity provider"
+msgstr "Allow a private identity provider"
+
+#: components/admin/integrations-tab.tsx
+msgid "Allow a private identity provider?"
+msgstr "Allow a private identity provider?"
 
 #: components/oauth/consent-page.tsx
 msgid "Allow access"
@@ -5566,6 +5583,10 @@ msgstr "Disabled on {date}"
 msgid "Disabled on {date}, unused"
 msgstr "Disabled on {date}, unused"
 
+#: components/admin/integrations-tab.tsx
+msgid "Discovery, token exchange and the provider's keys may then call an HTTPS address of the networks around this instance. Loopback and cloud metadata stay refused."
+msgstr "Discovery, token exchange and the provider's keys may then call an HTTPS address of the networks around this instance. Loopback and cloud metadata stay refused."
+
 #: components/admin/health-tab.tsx
 msgid "Disk"
 msgstr "Disk"
@@ -7462,6 +7483,11 @@ msgstr "Identity provider"
 #: components/admin/accounts-tab.tsx
 msgid "Identity provider (SCIM)"
 msgstr "Identity provider (SCIM)"
+
+#: components/admin/relaxations-tab.tsx
+#: components/admin/sign-in-trail.tsx
+msgid "Identity provider on a private network"
+msgstr "Identity provider on a private network"
 
 #: components/admin/integrations-tab.tsx
 msgid "IdP certificate (PEM)"
@@ -10176,6 +10202,10 @@ msgstr "Off"
 msgid "Off, a channel can only call a public HTTPS address. On, it may also call a private address, still over HTTPS. Loopback and cloud metadata stay blocked."
 msgstr "Off, a channel can only call a public HTTPS address. On, it may also call a private address, still over HTTPS. Loopback and cloud metadata stay blocked."
 
+#: components/admin/integrations-tab.tsx
+msgid "Off, discovery and sign-in reach only a public HTTPS address. On, the provider may sit on a private network. Loopback and cloud metadata stay blocked."
+msgstr "Off, discovery and sign-in reach only a public HTTPS address. On, the provider may sit on a private network. Loopback and cloud metadata stay blocked."
+
 #: components/views/form-view.tsx
 msgid "Offer to submit another response"
 msgstr "Offer to submit another response"
@@ -10475,6 +10505,10 @@ msgstr "Opened {opened}, ends {ends}"
 #: components/admin/sign-in-trail.tsx
 msgid "OpenID Connect"
 msgstr "OpenID Connect"
+
+#: components/admin/relaxations-tab.tsx
+msgid "OpenID discovery and sign-in reach only a public HTTPS address again. A provider on a private network stops answering until this is relaxed."
+msgstr "OpenID discovery and sign-in reach only a public HTTPS address again. A provider on a private network stops answering until this is relaxed."
 
 #: components/admin/integrations-tab.tsx
 msgid "OpenID discovery answered"
@@ -11478,6 +11512,7 @@ msgstr "Relaxed requirement"
 msgid "Relaxed requirements"
 msgstr "Relaxed requirements"
 
+#: components/admin/integrations-tab.tsx
 #: components/admin/notifications-tab.tsx
 msgid "Relaxed: listed with the instance's other relaxed requirements, under"
 msgstr "Relaxed: listed with the instance's other relaxed requirements, under"
@@ -12783,6 +12818,7 @@ msgstr "Secrets of an automation"
 msgid "Security"
 msgstr "Security"
 
+#: components/admin/integrations-tab.tsx
 #: components/admin/notifications-tab.tsx
 msgid "Security › Relaxed requirements"
 msgstr "Security › Relaxed requirements"

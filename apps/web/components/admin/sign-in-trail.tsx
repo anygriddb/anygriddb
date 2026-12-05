@@ -136,6 +136,7 @@ export function SignInTrail({
             // Requirements relaxed or back to strict (ADR 0140).
             "source.plaintext": t`A source without TLS`,
             "notify.private_networks": t`Channels on a private network`,
+            "oidc.private_networks": t`Identity provider on a private network`,
             // Settings that changed (settings_changed).
             signup: t`Sign-ups`,
             defaultLocale: t`Default language`,

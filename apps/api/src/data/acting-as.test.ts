@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actingRefusal, cleanActingReason } from "./acting-as.js";
+import { actingRefusal, baseIdsOf, cleanActingReason } from "./acting-as.js";
 
 const person = {
   id: "00000000-0000-4000-8000-000000000002",
@@ -50,5 +50,22 @@ describe("who an administrator may act as", () => {
     expect(cleanActingReason("  a reason \n given ")).toBe("a reason given");
     expect(() => cleanActingReason("   ")).toThrow();
     expect(() => cleanActingReason("x".repeat(201))).toThrow();
+  });
+});
+
+describe("bases reached while acting", () => {
+  it("dedupes base-scoped bindings without reading tables", async () => {
+    const db = {
+      selectFrom: () => {
+        throw new Error("tables must not be read for base-only bindings");
+      },
+    };
+    await expect(
+      baseIdsOf(db as never, [
+        { role: "owner", scope: "base", scopeId: "base-a" },
+        { role: "viewer", scope: "base", scopeId: "base-a" },
+        { role: "editor", scope: "base", scopeId: "base-b" },
+      ]),
+    ).resolves.toEqual(["base-a", "base-b"]);
   });
 });

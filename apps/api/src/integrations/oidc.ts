@@ -13,6 +13,7 @@ import {
   assertProviderRemains,
   type ProviderEnvironment,
 } from "../auth/sso-only.js";
+import { relaxationAllows } from "../relaxations.js";
 
 const CACHE_TTL_MS = 5_000;
 
@@ -208,22 +209,30 @@ const DISCOVERY_TIMEOUT_MS = ceilingOf("timeout.provider_ms");
 
 /**
  * How the identity provider is reached: through the outbound service, its
- * answers capped and its addresses checked again at the socket. The
- * administrator named it, so a private address is allowed; a reserved one
- * (the cloud's metadata) never is.
+ * answers capped and its addresses checked again at the socket. A private
+ * address needs the instance's `oidc.private_networks` relaxation
+ * (ADR 0190); a reserved one (the cloud's metadata) never is.
  */
-export const oidcFetch = outboundFetch({
-  allowPrivate: true,
-  maxBytes: 1024 * 1024,
-  timeoutMs: DISCOVERY_TIMEOUT_MS,
-});
+export function oidcOutboundFetch(allowPrivate: boolean): typeof fetch {
+  return outboundFetch({
+    allowPrivate,
+    maxBytes: 1024 * 1024,
+    timeoutMs: DISCOVERY_TIMEOUT_MS,
+  });
+}
+
+/** The fetch for this instance's OpenID calls, reading its relaxation. */
+export async function oidcFetchFor(db: Database): Promise<typeof fetch> {
+  return oidcOutboundFetch(await relaxationAllows(db, "oidc.private_networks"));
+}
 
 /**
  * Fetches the issuer's OpenID discovery document over HTTPS and checks it
  * names authorization and token endpoints, and itself by the address
  * asked (ADR 0053): a sign-in refuses a document that names another
  * issuer, as a provider's shared address does, and the save says so
- * first. Inject `fetch` in tests; production uses the runtime's.
+ * first. Inject `fetch` in tests; production uses the instance's
+ * relaxation when `db` is given, otherwise public addresses only.
  */
 export async function proveOidcIssuer(
   issuer: string,
@@ -233,6 +242,7 @@ export async function proveOidcIssuer(
       init?: { signal?: AbortSignal },
     ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
     signal?: AbortSignal;
+    db?: Database;
   } = {},
 ): Promise<void> {
   if (!issuer.startsWith("https://")) {
@@ -251,7 +261,9 @@ export async function proveOidcIssuer(
     ".well-known/openid-configuration",
     base.href.endsWith("/") ? base.href : `${base.href}/`,
   ).href;
-  const fetchFn = options.fetch ?? oidcFetch;
+  const fetchFn =
+    options.fetch ??
+    (options.db ? await oidcFetchFor(options.db) : oidcOutboundFetch(false));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
   if (options.signal) {
@@ -320,7 +332,7 @@ export async function saveOidc(
   if (!input.issuer.startsWith("https://")) {
     throw new AppError("invalid_oidc");
   }
-  await proveOidcIssuer(input.issuer, { fetch: options.fetch });
+  await proveOidcIssuer(input.issuer, { fetch: options.fetch, db });
 
   let ciphertext = existing?.clientSecretCiphertext;
   let nonce = existing?.clientSecretNonce;

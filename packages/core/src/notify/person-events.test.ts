@@ -34,6 +34,7 @@ describe("person event catalogue", () => {
       "inactive_disabled",
       "admin_access",
       "acting_as",
+      "acting_as_bases",
     ] as const) {
       expect(personEvent(id).required).toContain("email_immediate");
     }

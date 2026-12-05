@@ -8,6 +8,20 @@ first.
 
 ## Unreleased
 
+### Breaking
+
+- An OpenID provider on a private network needs the new relaxation
+  `oidc.private_networks` (Administration › Integrations, or Security ›
+  Relaxed requirements). Without it, discovery and sign-in reach only a
+  public HTTPS address. Loopback and cloud metadata stay refused either
+  way. Public providers need nothing.
+
+### Added
+
+- When an administrator acts as someone, the owners of every base that
+  person can reach are told at once (one notice per owner listing those
+  bases), as they already were for emergency access.
+
 ## 0.21.10 - 2026-12-05
 
 **Nothing to do before upgrading.** An import from a link needs the

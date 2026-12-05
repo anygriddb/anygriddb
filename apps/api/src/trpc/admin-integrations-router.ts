@@ -229,7 +229,7 @@ export const oidcRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         await requireInstance(ctx);
-        await proveOidcIssuer(input.issuer);
+        await proveOidcIssuer(input.issuer, { db: ctx.db });
         return { ok: true as const };
       }),
     ),

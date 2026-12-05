@@ -1,5 +1,6 @@
 import { holdsAnyInstanceRole, isAdminOf } from "./instance-roles.js";
-import { oidcFetch } from "../integrations/oidc.js";
+import { oidcFetchFor, oidcOutboundFetch } from "../integrations/oidc.js";
+import { relaxationAllows } from "../relaxations.js";
 import { declaredRoute } from "../access/routes.js";
 import type { KeyRing } from "./key-ring.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -235,21 +236,25 @@ export function samlAssertionId(parsed: unknown): string | null {
 }
 
 /** The OpenID client's calls, through the outbound service (ADR 0135). */
-const providerFetch: oidc.CustomFetch = (url, options) =>
-  oidcFetch(url, {
-    ...options,
-    // A copy that owns its buffer, as every fetch's typing accepts.
-    body:
-      options.body instanceof Uint8Array
-        ? new Uint8Array(options.body)
-        : options.body,
-  });
+function providerFetchFor(allowPrivate: boolean): oidc.CustomFetch {
+  const fetchFn = oidcOutboundFetch(allowPrivate);
+  return (url, options) =>
+    fetchFn(url, {
+      ...options,
+      // A copy that owns its buffer, as every fetch's typing accepts.
+      body:
+        options.body instanceof Uint8Array
+          ? new Uint8Array(options.body)
+          : options.body,
+    });
+}
 
 const DISCOVERY_TTL_MS = ceilingOf("protocol.provider_discovery_ms");
 let discovered:
   | {
       at: number;
       for: OidcConfig;
+      allowPrivate: boolean;
       config: oidc.Configuration;
       keys: JWTVerifyGetKey;
     }
@@ -257,27 +262,31 @@ let discovered:
 
 /**
  * The provider's configuration, discovered once an hour, and again as
- * soon as the issuer, the client, or its secret changes: each process
- * compares what it holds with what is configured now. openid-client
- * checks that the metadata names the configured issuer, then validates
- * every response: state, nonce, PKCE, audience, and expiry. The signature
- * of an ID token is checked too, against the keys the provider publishes:
- * keys it cannot fetch are a refused sign-in.
+ * soon as the issuer, the client, its secret, or the private-network
+ * relaxation changes: each process compares what it holds with what is
+ * configured now. openid-client checks that the metadata names the
+ * configured issuer, then validates every response: state, nonce, PKCE,
+ * audience, and expiry. The signature of an ID token is checked too,
+ * against the keys the provider publishes: keys it cannot fetch are a
+ * refused sign-in.
  */
 async function oidcDiscovered(
   deps: Deps,
   env: OidcConfig,
 ): Promise<{ config: oidc.Configuration; keys: JWTVerifyGetKey }> {
+  const allowPrivate = await relaxationAllows(deps.db, "oidc.private_networks");
   if (
     discovered &&
     discovered.for.OIDC_ISSUER === env.OIDC_ISSUER &&
     discovered.for.OIDC_CLIENT_ID === env.OIDC_CLIENT_ID &&
     discovered.for.OIDC_CLIENT_SECRET === env.OIDC_CLIENT_SECRET &&
+    discovered.allowPrivate === allowPrivate &&
     Date.now() - discovered.at < DISCOVERY_TTL_MS
   ) {
     return discovered;
   }
   const testing = deps.oidcTesting;
+  const providerFetch = providerFetchFor(allowPrivate);
   const config = await oidc.discovery(
     new URL(env.OIDC_ISSUER),
     env.OIDC_CLIENT_ID,
@@ -307,9 +316,9 @@ async function oidcDiscovered(
     timeoutDuration: 5_000,
     [customFetch]: testing
       ? (testing.fetch as unknown as typeof fetch)
-      : oidcFetch,
+      : await oidcFetchFor(deps.db),
   });
-  discovered = { at: Date.now(), for: env, config, keys };
+  discovered = { at: Date.now(), for: env, allowPrivate, config, keys };
   return discovered;
 }
 

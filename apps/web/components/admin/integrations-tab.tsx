@@ -13,6 +13,7 @@ import {
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Cable, Mail, Shield } from "lucide-react";
 import { Fragment, useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";
@@ -555,7 +556,73 @@ function OidcSection() {
           })()
         }
       />
+      <OidcPrivateNetworks />
     </RuledSection>
+  );
+}
+
+/** OpenID on a private network is a relaxation of the instance (ADR 0190). */
+function OidcPrivateNetworks() {
+  const { t } = useLingui();
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  const errorText = useErrorText();
+  const relaxations = useQuery(api.admin.relaxations.list.queryOptions());
+  const [asking, setAsking] = useState(false);
+  const allowed = (relaxations.data ?? []).some(
+    (relaxation) => relaxation.key === "oidc.private_networks",
+  );
+
+  async function allow(next: boolean) {
+    const key = "oidc.private_networks";
+    await (next
+      ? trpc.admin.relaxations.relax.mutate({ key })
+      : trpc.admin.relaxations.end.mutate({ key }));
+    await queryClient.invalidateQueries({
+      queryKey: api.admin.relaxations.pathKey(),
+    });
+  }
+
+  return (
+    <div className="mt-4 flex max-w-lg flex-col gap-2 border-t border-border pt-4">
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox
+          checked={allowed}
+          disabled={!relaxations.data}
+          onChange={(event) => {
+            if (event.target.checked) {
+              setAsking(true);
+              return;
+            }
+            void allow(false).catch((error: unknown) =>
+              toast.error(errorText(error)),
+            );
+          }}
+        />
+        {t`Allow a private identity provider`}
+      </label>
+      <p className="text-xs text-muted-foreground">
+        {t`Off, discovery and sign-in reach only a public HTTPS address. On, the provider may sit on a private network. Loopback and cloud metadata stay blocked.`}
+      </p>
+      {allowed ? (
+        <p className="text-xs text-warning">
+          {t`Relaxed: listed with the instance's other relaxed requirements, under`}{" "}
+          <Link to="/admin/security/relaxed" className="underline">
+            {t`Security › Relaxed requirements`}
+          </Link>
+          .
+        </p>
+      ) : null}
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t`Allow a private identity provider?`}
+        description={t`Discovery, token exchange and the provider's keys may then call an HTTPS address of the networks around this instance. Loopback and cloud metadata stay refused.`}
+        confirmLabel={t`Allow a private identity provider`}
+        danger
+        onConfirm={() => allow(true)}
+      />
+    </div>
   );
 }
 

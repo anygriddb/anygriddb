@@ -1,6 +1,6 @@
 # 0140 — One place for every requirement an administrator relaxes
 
-- Status: Accepted; amended by 0161
+- Status: Accepted; amended by 0161, 0190
 - Date: 2026-11-27
 - Amends: [0139](0139-plaintext-source-opt-in.md), [0125](0125-one-outbound-service.md)
 - Leaves as they are: [0029](0029-https-only.md), [0030](0030-every-connection-encrypted.md)

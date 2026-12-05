@@ -33,7 +33,8 @@ export type BellKind =
   | "access_review"
   | "account_locked"
   | "admin_access"
-  | "acting_as";
+  | "acting_as"
+  | "acting_as_bases";
 
 export type PersonNotice = {
   userId: string;

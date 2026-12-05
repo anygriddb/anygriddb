@@ -4,6 +4,8 @@ import { EN, FR } from "./mail.test-helpers.js";
 import {
   roleEndingMail,
   accessReviewMail,
+  actingAsBasesMailBody,
+  actingAsBasesMailSubject,
   adminAccessMailBody,
   adminAccessMailSubject,
   emailOtpMailBody,
@@ -274,6 +276,27 @@ describe("an administrator's way into a base (ADR 0074)", () => {
     const body = adminAccessMailBody(EN, notice, link);
     expect(body).toContain("gave themselves the role of owner");
     expect(body).toContain("Its only owner left.");
+  });
+
+  it("tells an owner when an administrator acts as someone on their bases", () => {
+    const notice = {
+      adminName: "Ada",
+      personName: "Sam",
+      reason: "See their home",
+      until,
+      baseNames: ["Ventes", "Stock"],
+    };
+    expect(actingAsBasesMailSubject(FR)).toBe(
+      "AnyGridDB\u00a0: un administrateur agit sur vos bases",
+    );
+    const body = actingAsBasesMailBody(FR, notice);
+    expect(body).toContain("agit en tant que Sam");
+    expect(body).toContain("• Ventes");
+    expect(body).toContain("• Stock");
+    expect(body).toContain("See their home");
+    expect(actingAsBasesMailSubject(EN)).toBe(
+      "AnyGridDB: an administrator is acting on your bases",
+    );
   });
 });
 
