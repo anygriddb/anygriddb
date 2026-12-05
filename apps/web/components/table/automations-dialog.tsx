@@ -4,6 +4,7 @@ import {
   MAX_LOOP_ROWS,
   MAX_NESTED_ACTIONS,
   MAX_SCRIPT_LENGTH,
+  REMOVED_FIELD,
   TEMPLATE_KEYS,
   WRITABLE_TYPES,
   filterGap,
@@ -344,7 +345,7 @@ function ValuesEditor(props: {
         <div key={name} className="flex items-center gap-1">
           <span className="w-36 shrink-0 truncate text-xs">
             {props.columns.find((column) => column.name === name)?.label ??
-              name}
+              (name === REMOVED_FIELD ? t`Deleted field` : name)}
           </span>
           <Input
             aria-label={t`Value`}
@@ -1104,6 +1105,24 @@ function TriggerEditor(props: {
               {column.label}
             </label>
           ))}
+          {(trigger.columns ?? [])
+            .filter((name) => !table.columns.some((c) => c.name === name))
+            .map((name) => (
+              <label key={name} className="flex items-center gap-1 text-danger">
+                <Checkbox
+                  checked
+                  onChange={() =>
+                    props.onChange({
+                      ...trigger,
+                      columns: (trigger.columns ?? []).filter(
+                        (kept) => kept !== name,
+                      ),
+                    })
+                  }
+                />
+                {name === REMOVED_FIELD ? t`Deleted field` : name}
+              </label>
+            ))}
         </fieldset>
       );
     case "enters_filter":
@@ -1234,6 +1253,15 @@ function TriggerEditor(props: {
             props.onChange({ ...trigger, column: event.target.value })
           }
         >
+          {table.columns.some(
+            (column) => column.name === trigger.column,
+          ) ? null : (
+            <option value={trigger.column}>
+              {trigger.column === REMOVED_FIELD
+                ? t`Deleted field`
+                : trigger.column}
+            </option>
+          )}
           {table.columns
             .filter((column) => column.fieldType === "button")
             .map((column) => (
@@ -1244,6 +1272,25 @@ function TriggerEditor(props: {
         </Select>
       );
   }
+}
+
+/** Why an automation does not run while a field it names is gone. */
+function FieldsGoneNotice(props: { automation: Automation }) {
+  const { t } = useLingui();
+  const { fieldsGone, scriptFields } = props.automation;
+  if (fieldsGone) {
+    return (
+      <p className="text-xs text-danger">
+        {t`A field it names was deleted or is in the trash: it does not run until it is set again.`}
+      </p>
+    );
+  }
+  if (scriptFields.length === 0) return null;
+  return (
+    <p className="text-xs text-danger">
+      {t`Its script may read a field that was deleted (${{ fields: scriptFields.join(", ") }}): it does not run until it is read and saved again.`}
+    </p>
+  );
 }
 
 function AutomationEditor(props: {
@@ -1384,6 +1431,7 @@ function AutomationEditor(props: {
     <Problems value={problems}>
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1 text-sm">
         <NameField name={name} onChange={setName} />
+        {props.initial ? <FieldsGoneNotice automation={props.initial} /> : null}
         {props.initial ? (
           <Earlier
             kind="automation"
@@ -1744,6 +1792,7 @@ export function AutomationsDialog({ onClose }: { onClose: () => void }) {
                         ? ` · ${t`last run ${{ date: when.instant(automation.lastRunAt) }}`}`
                         : ""}
                     </p>
+                    <FieldsGoneNotice automation={automation} />
                   </div>
                   {RUN_BY_HAND.has(automation.trigger.type) ? (
                     <Tooltip content={t`Run now`}>

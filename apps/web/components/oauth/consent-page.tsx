@@ -5,8 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
-import { useCatalog, useSession } from "../../lib/session";
-import { grants } from "../../lib/types";
+import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { NotebookPage } from "../shell/notebook-page";
@@ -40,7 +39,6 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
   const errorText = useErrorText();
   const navigate = useNavigate();
   const session = useSession();
-  const catalog = useCatalog();
   const api = useTRPC();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [readOnly, setReadOnly] = useState(true);
@@ -56,13 +54,16 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
     enabled: Boolean(session.data && clientId),
   });
 
-  // An application holds a token: only a base whose role lets a token in.
-  const bases = (catalog.data ?? []).filter((base) =>
-    grants(base.role, "api.access"),
-  );
+  // An application holds a token: the bases a token reaches something of,
+  // as the server will check them.
+  const reach = useQuery({
+    ...api.auth.oauthReach.queryOptions(),
+    enabled: Boolean(session.data),
+  });
+  const bases = reach.data?.bases ?? [];
   const clientName = client.data?.name ?? clientId;
 
-  if (!session.data || client.isLoading) {
+  if (!session.data || client.isLoading || reach.isLoading) {
     return (
       <NotebookPage title={t`Allow access`}>
         <Spinner />
@@ -80,13 +81,10 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
     );
   }
 
-  if (catalog.isError) {
+  if (reach.isError) {
     return (
       <NotebookPage title={t`Allow access`}>
-        <LoadFailed
-          error={catalog.error}
-          onRetry={() => void catalog.refetch()}
-        />
+        <LoadFailed error={reach.error} onRetry={() => void reach.refetch()} />
       </NotebookPage>
     );
   }
@@ -140,8 +138,19 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
                     });
                   }}
                   aria-label={base.name}
+                  aria-describedby={`reach-${base.id}`}
                 />
-                <span>{base.name}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span>{base.name}</span>
+                  <span
+                    id={`reach-${base.id}`}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {base.tables === null
+                      ? t`The whole base`
+                      : t`Only these tables: ${{ tables: base.tables.map((table) => table.name).join(", ") }}`}
+                  </span>
+                </span>
               </li>
             ))}
           </ul>

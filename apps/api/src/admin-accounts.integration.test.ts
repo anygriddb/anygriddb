@@ -13,7 +13,7 @@ import { keyRing } from "./auth/key-ring.js";
 import { withAudit } from "./data/audit-context.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
 import { grantMember } from "./data/members.js";
-import { insertBase } from "./data/schema-ops.js";
+import { insertBase, insertTable } from "./data/schema-ops.js";
 import { createInvitation } from "./data/sharing.js";
 import type { Env } from "./env.js";
 import { clearSmtpCache } from "./integrations/smtp.js";
@@ -504,6 +504,97 @@ describe("accounts in Administration", () => {
       expect(
         await code(admin.call().admin.account({ userId: ERASED_USER_ID })),
       ).toBe("invalid_account");
+    });
+  });
+
+  describe("the bases an account and a group reach", () => {
+    it("counts and sorts by the bases reached now: ended roles and the trash out, a table's role in", async () => {
+      const owner = await member("Builder");
+      const base = (name: string) =>
+        insertBase(db, owner.id, { name: `${name} ${suffix}` });
+      const table = async (baseId: string) =>
+        (
+          await insertTable(db, owner.id, {
+            baseId,
+            name: "Cases",
+            columns: [{ name: "title", label: "Title", fieldType: "text" }],
+          })
+        ).id;
+      const role = (
+        holder: { userId: string } | { groupId: string },
+        scope: "base" | "table",
+        scopeId: string,
+        endsAt: Date | null = null,
+      ) =>
+        withAudit(db, { userId: adminId }, (tx) =>
+          tx
+            .insertInto("attributions")
+            .values({ ...holder, scope, scopeId, role: "viewer", endsAt })
+            .execute(),
+        );
+      const trash = (kind: "bases" | "dataTables", id: string) =>
+        withAudit(db, { userId: adminId }, (tx) =>
+          tx
+            .updateTable(kind)
+            .set({ deletedAt: new Date() })
+            .where("id", "=", id)
+            .execute(),
+        );
+      const ended = new Date(Date.now() - 60_000);
+      const later = new Date(Date.now() + DAY_MS);
+
+      // By a role on one table of each base only.
+      const tables = { userId: (await member("Reachtables")).id };
+      await role(tables, "table", await table((await base("North")).id));
+      await role(tables, "table", await table((await base("South")).id), later);
+      // Two roles on bases, one ended, the other's base in the trash.
+      const gone = { userId: (await member("Reachgone")).id };
+      await role(gone, "base", (await base("Ended")).id, ended);
+      const trashed = await base("Trashed");
+      await role(gone, "base", trashed.id);
+      await trash("bases", trashed.id);
+      // By a group: a base, a table, and three it no longer reaches.
+      const grouped = await member("Reachgroup");
+      const group = await withAudit(db, { userId: adminId }, async (tx) => {
+        const made = await tx
+          .insertInto("groups")
+          .values({ displayName: `Reach ${suffix}` })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await tx
+          .insertInto("groupMembers")
+          .values({ groupId: made.id, userId: grouped.id })
+          .execute();
+        return { groupId: made.id };
+      });
+      await role(group, "base", (await base("Shared")).id);
+      await role(group, "table", await table((await base("Desk")).id));
+      await role(group, "base", (await base("Past")).id, ended);
+      await role(group, "base", trashed.id);
+      const thrown = await base("Thrown");
+      const binned = await table(thrown.id);
+      await role(group, "table", binned);
+      await trash("dataTables", binned);
+
+      const listed = async (direction: "asc" | "desc") =>
+        (
+          await admin
+            .call()
+            .admin.users({ search: "reach", sort: "bases", direction })
+        ).users.map((user) => [user.displayName, user.bases]);
+      const ascending = await listed("asc");
+      expect(Object.fromEntries(ascending)).toEqual({
+        Reachgone: 0,
+        Reachgroup: 2,
+        Reachtables: 2,
+      });
+      expect(ascending[0]).toEqual(["Reachgone", 0]);
+      expect((await listed("desc")).at(-1)).toEqual(["Reachgone", 0]);
+      expect(
+        (await admin.call().admin.groups.list()).groups.find(
+          (item) => item.id === group.groupId,
+        )?.bases,
+      ).toBe(2);
     });
   });
 

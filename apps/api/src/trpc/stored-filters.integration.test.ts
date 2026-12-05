@@ -625,6 +625,74 @@ describe("a stored filter whose field changed or went", () => {
     ).toBe("invalid_filter");
   });
 
+  it("a form field shown only on a field's answer stays hidden once that field is deleted for good", async () => {
+    serial += 1;
+    const { id } = await owner.call().catalog.createTable({
+      baseId,
+      name: `Requests ${String(serial)}`,
+      columns: [
+        { name: "title", label: "Title", fieldType: "text" },
+        { name: "reason", label: "Reason", fieldType: "text" },
+        { name: "detail", label: "Detail", fieldType: "text" },
+      ],
+    });
+    const form = await owner
+      .call()
+      .catalog.createView({ tableId: id, name: "Ask", viewType: "form" });
+    await owner.call().catalog.updateView({
+      viewId: form.id,
+      config: {
+        form: {
+          fields: [
+            { column: "title" },
+            { column: "reason" },
+            {
+              column: "detail",
+              showIf: where({ column: "reason", op: "is", value: "other" }),
+            },
+          ],
+        },
+      },
+    });
+    const { token } = await owner
+      .call()
+      .catalog.createShare({ viewId: form.id });
+    await keeper.call().catalog.deleteColumn({ tableId: id, name: "reason" });
+    await purgeTrash(id, "reason");
+    // A field made since under the deleted one's name answers nothing for it.
+    await keeper.call().catalog.addColumn({
+      tableId: id,
+      name: "reason",
+      label: "Reason",
+      fieldType: "text",
+    });
+    await visitor.call().share.submit({
+      token,
+      values: { title: "Laptop", reason: "other", detail: "Sent anyway" },
+    });
+    const rows = (await owner.call().rows.read({ tableId: id, limit: 10 }))
+      .rows;
+    expect(rows.map((row) => [row.title, row.reason, row.detail])).toEqual([
+      ["Laptop", null, null],
+    ]);
+    // The link and the form's editor both read the condition as held.
+    const opened = await visitor.call().share.open({ token });
+    const marked = {
+      column: "detail",
+      showIf: {
+        conjunction: "and",
+        conditions: [{ column: "ag_removed", op: "is_not_empty" }],
+      },
+    };
+    expect(opened.view?.config.form?.fields?.at(-1)).toEqual(marked);
+    const edited = (
+      await owner.call().catalog.views({ tableId: id })
+    ).views.find((view) => view.id === form.id);
+    expect(edited?.config.form?.fields?.at(-1)?.showIf).toEqual(
+      where({ column: "ag_removed", op: "is", value: "other" }),
+    );
+  });
+
   describe("a stored setting that no longer reads", () => {
     async function stored(config: Record<string, unknown>) {
       const made = await shared({

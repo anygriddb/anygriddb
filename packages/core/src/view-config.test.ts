@@ -134,6 +134,33 @@ describe("forgetColumnInConfig", () => {
     });
     expect(filterNamesGone(next.filter, new Set(["kept"]))).toBe(true);
   });
+
+  it("marks a form field's condition on a deleted field, and keeps the mark as a read prunes", () => {
+    const onKind = (column: string) => ({
+      conjunction: "and" as const,
+      conditions: [{ column, op: "is" as const, value: "other" }],
+    });
+    const next = forgetColumnInConfig(
+      {
+        form: {
+          fields: [
+            { column: "kind" },
+            { column: "detail", showIf: onKind("kind") },
+            { column: "note", showIf: onKind("title") },
+          ],
+        },
+      },
+      "kind",
+    );
+    // Dropped, the condition would show the field to every answer.
+    expect(next.form?.fields).toEqual([
+      { column: "detail", showIf: onKind(REMOVED_FIELD) },
+      { column: "note", showIf: onKind("title") },
+    ]);
+    expect(
+      pruneViewConfig(next, new Set(["detail", "note", "title"])).form?.fields,
+    ).toEqual(next.form?.fields);
+  });
 });
 
 describe("a narrowing setting that no longer reads", () => {
@@ -571,6 +598,24 @@ describe("withRequiredFormFields", () => {
       { column: "title", label: "What is it?", required: true },
       { column: "due", required: true },
     ]);
+  });
+
+  it("keeps a field the table requires shown, its condition on a deleted field gone", () => {
+    expect(
+      withRequiredFormFields(
+        [
+          {
+            column: "title",
+            showIf: {
+              conjunction: "and",
+              conditions: [{ column: REMOVED_FIELD, op: "is_not_empty" }],
+            },
+          },
+        ],
+        ["title"],
+        ["title"],
+      ),
+    ).toEqual([{ column: "title", required: true }]);
   });
 
   it("lists every field of a form that lists none", () => {

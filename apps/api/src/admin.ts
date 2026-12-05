@@ -22,7 +22,7 @@ import { assertKeepsPasswordAdmin } from "./auth/sso-only.js";
 import { listApiTokens } from "./auth/tokens.js";
 import { type AuditTx, withAudit } from "./data/audit-context.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
-import { liveBase } from "./data/live.js";
+import { basesReached, liveBase } from "./data/live.js";
 import { bindRole } from "./data/members.js";
 import { givenOf, MADE_COLUMNS, resolveGiven } from "./data/made-roles.js";
 import { assertMemberDomain } from "./data/sharing.js";
@@ -187,6 +187,11 @@ export async function listUsers(
       : sqlTag`u.locked_at > ${minutesAgo(minutes)}`;
   };
   const lockedNow = sqlTag<boolean>`(case when ${isAdminOf("u.id")} then ${stillLocked(true)} else ${stillLocked(false)} end)`;
+  // Shown and sorted by alike: the bases its own roles and its groups'
+  // reach now.
+  const basesOfAccount = basesReached(
+    sqlTag<boolean>`coalesce(r.user_id, gm.user_id) = u.id`,
+  );
   const matching = () =>
     db
       .selectFrom("users as u")
@@ -232,7 +237,7 @@ export async function listUsers(
     created: sqlTag`u.created_at`,
     lastSeen,
     mfa: hasFactor,
-    bases: sqlTag`(select count(distinct b.scope_id) from attributions b left join group_members gm on gm.group_id = b.group_id where coalesce(b.user_id, gm.user_id) = u.id and b.scope = 'base')`,
+    bases: basesOfAccount,
     status: sqlTag`(case when u.disabled_at is not null then 2 when ${lockedNow} then 1 else 0 end)`,
   }[query.sort];
   const direction = query.direction === "desc" ? sqlTag`desc` : sqlTag`asc`;
@@ -258,9 +263,7 @@ export async function listUsers(
       signOn.as("signOn"),
       hasFactor.as("mfa"),
       lastSeen.as("lastSeen"),
-      sqlTag<number>`(select count(distinct b.scope_id)::int from attributions b left join group_members gm on gm.group_id = b.group_id where coalesce(b.user_id, gm.user_id) = u.id and b.scope = 'base')`.as(
-        "bases",
-      ),
+      basesOfAccount.as("bases"),
     ])
     // Never signed in comes first, whichever way the dates go: the
     // accounts an administrator looks for when sorting by it.

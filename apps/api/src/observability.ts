@@ -183,6 +183,17 @@ export function webhookFilterRefusedCounted(): void {
   webhookFiltersRefused.inc();
 }
 
+const automationFieldsGone = new Counter({
+  name: "anygriddb_automation_fields_gone_total",
+  help: "Times an automation did not run: a field it names is in the trash or was deleted, or its script may name one deleted.",
+  registers: [registry],
+});
+
+/** One time an automation was held by a field it names that went. */
+export function automationFieldsGoneCounted(): void {
+  automationFieldsGone.inc();
+}
+
 const automationRunsPaced = new Counter({
   name: "anygriddb_automation_runs_paced_total",
   help: "Runs past their automation's limit: delayed to a later minute, or dropped after a day of waiting.",

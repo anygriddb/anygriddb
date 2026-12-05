@@ -281,6 +281,14 @@ export {
   type AutomationStep,
   type AutomationTrigger,
 } from "./automation";
+export {
+  automationFieldsGone,
+  automationTables,
+  forgetFieldInAutomation,
+  withoutScriptMarks,
+  type FieldsGone,
+  type TableFields,
+} from "./automation-fields";
 
 export { mentionMarkup, mentionSegments, parseMentions } from "./mentions";
 
@@ -577,7 +585,11 @@ export {
 
 export { evaluateFilter, type FilterEvalContext } from "./filter-eval";
 
-export { misplacedConditionFields, visibleFormFields } from "./form-visibility";
+export {
+  heldConditionFields,
+  misplacedConditionFields,
+  visibleFormFields,
+} from "./form-visibility";
 
 export {
   buildICalendar,

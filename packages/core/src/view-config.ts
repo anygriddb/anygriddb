@@ -652,7 +652,12 @@ export function stripColumnFromConfig(
         .filter((field) => field.column !== name)
         .map((field) => ({
           ...field,
-          showIf: stripFilter(field.showIf, name),
+          // A condition on a field deleted for good stays: it hides its
+          // field until it is set again (`visibleFormFields`).
+          showIf:
+            name === REMOVED_FIELD
+              ? field.showIf
+              : stripFilter(field.showIf, name),
         })),
     };
   }
@@ -661,16 +666,35 @@ export function stripColumnFromConfig(
 
 /**
  * A view's settings once a field is deleted for good: every reference to
- * it goes, but a condition of its filter names `REMOVED_FIELD` in its
- * place. Dropped, it would keep fewer rows out: an "and" without it lets
- * through what it held back.
+ * it goes, but a condition of its filter, or of a form field's showing,
+ * names `REMOVED_FIELD` in its place. Dropped, it would keep fewer rows
+ * out (an "and" without it lets through what it held back), or show a
+ * form field its author meant only for some answers.
  */
 export function forgetColumnInConfig(
   config: ViewConfig,
   name: string,
 ): ViewConfig {
   const { filter, ...rest } = config;
-  const next = stripColumnFromConfig(rest, name);
+  const fields = rest.form?.fields;
+  const marked: ViewConfig =
+    rest.form && fields
+      ? {
+          ...rest,
+          form: {
+            ...rest.form,
+            fields: fields.map((field) =>
+              field.showIf
+                ? {
+                    ...field,
+                    showIf: filterRenaming(field.showIf, name, REMOVED_FIELD),
+                  }
+                : field,
+            ),
+          },
+        }
+      : rest;
+  const next = stripColumnFromConfig(marked, name);
   return filter
     ? { ...next, filter: filterRenaming(filter, name, REMOVED_FIELD) }
     : next;

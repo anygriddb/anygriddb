@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { FilterKind } from "./filter";
 import { evaluateFilter } from "./filter-eval";
 import {
+  heldConditionFields,
   misplacedConditionFields,
   visibleFormFields,
   type FormFieldRule,
 } from "./form-visibility";
+import { REMOVED_FIELD } from "./view-config";
 
 const kinds = new Map<string, FilterKind>([
   ["kind", "text"],
@@ -139,5 +141,30 @@ describe("visibleFormFields", () => {
     expect(misplacedConditionFields(fields)).toEqual(
       new Map([["urgent", ["due"]]]),
     );
+  });
+
+  it("hides a field whose condition names a field deleted for good, whatever the answers", () => {
+    const held: FormFieldRule[] = [
+      { column: "kind" },
+      {
+        column: "reason",
+        showIf: {
+          conjunction: "or",
+          conditions: [
+            { column: "kind", op: "is", value: "Panne" },
+            { column: REMOVED_FIELD, op: "is", value: "x" },
+          ],
+        },
+      },
+      { column: "detail" },
+    ];
+    expect(visibleFormFields(held, { kind: "Panne" }, context)).toEqual([
+      "kind",
+      "detail",
+    ]);
+    expect(heldConditionFields(held)).toEqual(new Set(["reason"]));
+    // Said as held, not as placed after.
+    expect(misplacedConditionFields(held)).toEqual(new Map());
+    expect(heldConditionFields(fields)).toEqual(new Set());
   });
 });

@@ -4,11 +4,9 @@
  * whose secret each renewal replaces: REST and MCP read it as any token.
  */
 import { randomBytes } from "node:crypto";
-import { AppError, roleFor, ceilingOf } from "@anygriddb/core";
-import { granted } from "../access/declaration.js";
+import { AppError, ceilingOf } from "@anygriddb/core";
 import type { Database, Tx } from "@anygriddb/db";
 import { sql } from "kysely";
-import { loadBindings } from "../auth/access.js";
 import { verifyPassword } from "../auth/argon2.js";
 import { hashSecret, liveAccess } from "../auth/delegated.js";
 import { insertApiToken, revokeAccesses, tokenDays } from "../auth/tokens.js";
@@ -17,6 +15,7 @@ import { readGateSettings } from "../settings.js";
 import { findLiveOauthClient } from "./clients.js";
 import { sha256Hex } from "./hash.js";
 import { isCodeChallenge, verifyPkce } from "./pkce.js";
+import { tokenReach } from "./reach.js";
 
 const CODE_TTL_MS = ceilingOf("protocol.oauth_code_ms");
 const REFRESH_DAYS = ceilingOf("protocol.oauth_refresh_days");
@@ -46,14 +45,14 @@ export async function issueAuthorizationCode(
   }
   const baseIds = [...new Set(input.baseIds)];
   if (baseIds.length === 0) throw new AppError("invalid_input");
-  const bindings = await loadBindings(db, userId);
-  // An application holds a token: it is given only bases whose role lets
-  // a token in.
-  for (const baseId of baseIds) {
-    const role = roleFor(bindings, "base", baseId);
-    if (!granted(role, "rows.read") || !granted(role, "api.access")) {
-      throw new AppError("access_denied");
-    }
+  // An application holds a token: it is given only bases a token reaches
+  // something of, the whole base or some of its tables, as its page said.
+  // Each use reads the roles again: it never reaches more than they give.
+  const reached = new Set(
+    (await tokenReach(db, userId)).map((base) => base.id),
+  );
+  if (baseIds.some((baseId) => !reached.has(baseId))) {
+    throw new AppError("access_denied");
   }
 
   const code = `ago_${randomBytes(32).toString("base64url")}`;

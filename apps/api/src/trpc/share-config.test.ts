@@ -1,4 +1,5 @@
 import {
+  REMOVED_FIELD,
   visibleFormFields,
   type FilterKind,
   type ViewConfig,
@@ -92,5 +93,35 @@ describe("a view's settings on a public link", () => {
     expect(
       visibleFormFields(given.form?.fields ?? [], answers, context),
     ).toEqual(visibleFormFields(fields, answers, context));
+  });
+
+  it("keeps the mark of a condition on a field deleted for good, so the browser hides as the server does", () => {
+    const fields = [
+      { column: "name" },
+      {
+        column: "note",
+        showIf: {
+          conjunction: "and" as const,
+          conditions: [
+            { column: REMOVED_FIELD, op: "is" as const, value: "Panne" },
+          ],
+        },
+      },
+    ];
+    const given = publicConfig({ form: { fields } }, ["name", "note"]);
+    expect(given.form?.fields?.[1]).toEqual({
+      column: "note",
+      showIf: {
+        conjunction: "and",
+        conditions: [{ column: REMOVED_FIELD, op: "is_not_empty" }],
+      },
+    });
+    const context = {
+      timeZone: "UTC",
+      kinds: new Map<string, FilterKind>([["name", "text"]]),
+    };
+    expect(
+      visibleFormFields(given.form?.fields ?? [], { name: "Ada" }, context),
+    ).toEqual(["name"]);
   });
 });
