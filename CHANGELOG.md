@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+## 0.21.10 - 2026-12-05
+
+**Nothing to do before upgrading.** An import from a link needs the
+instance to reach the Internet over HTTPS.
+
 ### Added
 
 - An import reads its file from a link: paste the public HTTPS address
