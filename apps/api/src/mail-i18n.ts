@@ -94,6 +94,8 @@ const NOTIFICATION_SUBJECTS: Record<
     admin_access: (table) =>
       `An administrator opened ${tableQuoted("en", table)}`,
     acting_as: () => `An administrator is acting as you`,
+    acting_as_bases: () =>
+      `An administrator is acting as someone on your bases`,
   },
   fr: {
     mention: (table) =>
@@ -113,6 +115,8 @@ const NOTIFICATION_SUBJECTS: Record<
     admin_access: (table) =>
       `Un administrateur a ouvert ${tableQuoted("fr", table)}`,
     acting_as: () => `Un administrateur agit à votre place`,
+    acting_as_bases: () =>
+      `Un administrateur agit à la place de quelqu’un sur vos bases`,
   },
 };
 
@@ -274,6 +278,37 @@ export function actingAsMailBody(
     return `${notice.adminName}, qui administre ${voice.name}, agit en tant que vous jusqu’au ${when}. Les modifications porteront son nom.\n\nLa raison donnée\u00a0:\n${notice.reason}`;
   }
   return `${notice.adminName}, an administrator of ${voice.name}, is acting as you until ${when}. Changes will carry their name.\n\nThe reason they gave:\n${notice.reason}`;
+}
+
+/**
+ * What owners of the bases a person can reach are told when an
+ * administrator acts as that person (ADR 0189): one mail listing every
+ * such base, so an owner of several is not flooded.
+ */
+export type ActingAsBasesNotice = {
+  adminName: string;
+  personName: string;
+  reason: string;
+  until: Date;
+  baseNames: readonly string[];
+};
+
+export function actingAsBasesMailSubject(voice: MailVoice): string {
+  return voice.locale === "fr"
+    ? `${voice.name}\u00a0: un administrateur agit sur vos bases`
+    : `${voice.name}: an administrator is acting on your bases`;
+}
+
+export function actingAsBasesMailBody(
+  voice: MailVoice,
+  notice: ActingAsBasesNotice,
+): string {
+  const when = moment(voice.locale, notice.until);
+  const listed = notice.baseNames.map((name) => `• ${name}`).join("\n");
+  if (voice.locale === "fr") {
+    return `${notice.adminName}, qui administre ${voice.name}, agit en tant que ${notice.personName} jusqu’au ${when}. Cette personne peut atteindre vos bases suivantes\u00a0:\n${listed}\n\nLa raison donnée\u00a0:\n${notice.reason}\n\nC’est inscrit au journal de connexion de l’instance.`;
+  }
+  return `${notice.adminName}, an administrator of ${voice.name}, is acting as ${notice.personName} until ${when}. That person can reach the following bases of yours:\n${listed}\n\nThe reason they gave:\n${notice.reason}\n\nIt is written to the instance's sign-in trail.`;
 }
 
 export function testMailSubject(voice: MailVoice): string {

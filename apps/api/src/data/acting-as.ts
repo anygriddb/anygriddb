@@ -1,12 +1,19 @@
 /**
  * An administrator acts with another person's rights for thirty minutes
- * (ADR 0091). The session stays theirs. The change trail names both.
+ * (ADR 0091). The session stays theirs. The change trail names both. The
+ * person is told, and so are the owners of every base that person can
+ * reach (ADR 0189).
  */
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf, type Binding } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
-import { actingAsMailBody, actingAsMailSubject } from "../mail-i18n.js";
+import {
+  actingAsBasesMailBody,
+  actingAsBasesMailSubject,
+  actingAsMailBody,
+  actingAsMailSubject,
+} from "../mail-i18n.js";
 import { smtpReady, type SmtpConfig } from "../mail.js";
 import { deliverPersonNotices } from "../notify/deliver-person.js";
 import { actingAsCounted } from "../observability.js";
@@ -18,6 +25,7 @@ import {
   isAuditorOf,
   isSupportOf,
 } from "../auth/instance-roles.js";
+import { attributionsOfOne, holdersOf } from "./attributions.js";
 import { ERASED_USER_ID } from "./erasure.js";
 
 const ACTING_MS = ceilingOf("protocol.acting_as_ms");
@@ -147,6 +155,13 @@ export async function startActing(
     reason,
     until,
   });
+  await tellOwnersOfActing(db, deps, {
+    person,
+    actorId: input.actorId,
+    actorName: input.actorName,
+    reason,
+    until,
+  });
   return { until: until.toISOString() };
 }
 
@@ -225,4 +240,122 @@ async function tellPerson(
       },
     ],
   );
+}
+
+/**
+ * Tells each owner of a base the person can reach: one notice per owner,
+ * listing every such base they run (ADR 0189). The person and the
+ * administrator are left out. A failure to tell is logged, never thrown.
+ */
+async function tellOwnersOfActing(
+  db: Database,
+  deps: NoticeDeps,
+  input: {
+    person: Target;
+    actorId: string;
+    actorName: string;
+    reason: string;
+    until: Date;
+  },
+): Promise<void> {
+  try {
+    const baseIds = await baseIdsReached(db, input.person.id);
+    if (baseIds.length === 0) return;
+    const bases = await db
+      .selectFrom("bases")
+      .select(["id", "name"])
+      .where("id", "in", baseIds)
+      .orderBy("name", "asc")
+      .execute();
+    if (bases.length === 0) return;
+    const byOwner = new Map<string, { id: string; names: string[] }>();
+    for (const base of bases) {
+      const runners = await holdersOf(db, { baseId: base.id }, "base.manage");
+      for (const userId of runners) {
+        if (userId === input.actorId || userId === input.person.id) continue;
+        const held = byOwner.get(userId) ?? { id: userId, names: [] };
+        held.names.push(base.name);
+        byOwner.set(userId, held);
+      }
+    }
+    if (byOwner.size === 0) return;
+    const owners = await db
+      .selectFrom("users")
+      .select(["id", "email"])
+      .where("disabledAt", "is", null)
+      .where("id", "in", [...byOwner.keys()])
+      .execute();
+    if (owners.length === 0) return;
+    const voice = await readMailVoice(db);
+    const smtp = deps.smtp && smtpReady(deps.smtp) ? deps.smtp : {};
+    await deliverPersonNotices(
+      {
+        db,
+        bus: deps.bus,
+        smtp,
+        webOrigin: deps.publicUrl,
+        log: deps.log,
+        keys: deps.keys,
+      },
+      owners.map((owner) => {
+        const names = byOwner.get(owner.id)?.names ?? [];
+        return {
+          userId: owner.id,
+          event: "acting_as_bases" as const,
+          bellKind: "acting_as_bases" as const,
+          actorId: input.actorId,
+          data: {
+            person: input.person.displayName,
+            bases: names.join(", "),
+            count: String(names.length),
+            reason: input.reason,
+            until: input.until.toISOString(),
+          },
+          mail: {
+            subject: actingAsBasesMailSubject(voice),
+            text: actingAsBasesMailBody(voice, {
+              adminName: input.actorName,
+              personName: input.person.displayName,
+              reason: input.reason,
+              until: input.until,
+              baseNames: names,
+            }),
+          },
+        };
+      }),
+    );
+  } catch (error) {
+    deps.log(error, "failed to tell base owners of acting as someone");
+  }
+}
+
+/** Distinct bases the person can reach through a live attribution. */
+async function baseIdsReached(
+  db: Database,
+  personId: string,
+): Promise<string[]> {
+  const bindings = await attributionsOfOne(db, personId);
+  return baseIdsOf(db, bindings);
+}
+
+/** Base ids named by base-scoped bindings, or by the tables of others. */
+export async function baseIdsOf(
+  db: Database,
+  bindings: readonly Binding[],
+): Promise<string[]> {
+  const baseIds = new Set<string>();
+  const tableIds: string[] = [];
+  for (const binding of bindings) {
+    if (binding.scope === "base") baseIds.add(binding.scopeId);
+    else if (binding.scope === "table") tableIds.push(binding.scopeId);
+  }
+  if (tableIds.length > 0) {
+    const tables = await db
+      .selectFrom("dataTables")
+      .select("baseId")
+      .where("id", "in", tableIds)
+      .execute();
+    for (const table of tables) baseIds.add(table.baseId);
+  }
+  return [...baseIds];
 }

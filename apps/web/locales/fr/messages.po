@@ -714,6 +714,11 @@ msgstr "{actor}, qui administre l’instance, s’est donné un rôle sur {base}
 
 #. placeholder {0}: item.data?.reason ?? "—"
 #: components/shell/notification-items.ts
+msgid "{actor}, an administrator, is acting as {person} until {until} on {bases}. Their reason: {0}"
+msgstr "{actor}, qui administre l’instance, agit en tant que {person} jusqu’à {until} sur {bases}. Sa raison : {0}"
+
+#. placeholder {0}: item.data?.reason ?? "—"
+#: components/shell/notification-items.ts
 msgid "{actor}, an administrator, is acting as you until {until}. Their reason: {0}"
 msgstr "{actor}, un administrateur, agit en votre nom jusqu’à {until}. Motif : {0}"
 
@@ -2829,6 +2834,10 @@ msgstr "Jeton d’administration"
 #: components/admin/sessions-tab.tsx
 msgid "Administrator"
 msgstr "Administrateur"
+
+#: components/settings/person-event-labels.ts
+msgid "Administrator acting as someone on your bases"
+msgstr "Un administrateur agit à la place de quelqu’un sur vos bases"
 
 #: components/settings/person-event-labels.ts
 msgid "Administrator acting as you"

@@ -25,6 +25,7 @@ export function usePersonEventLabels(): {
       account_locked: t`Another account locked (administrators)`,
       admin_access: t`Administrator opened a base you own`,
       acting_as: t`Administrator acting as you`,
+      acting_as_bases: t`Administrator acting as someone on your bases`,
       password_changed: t`Your password changed`,
       factors_removed: t`Your second factors removed`,
       factor_added: t`A second factor added to your account`,

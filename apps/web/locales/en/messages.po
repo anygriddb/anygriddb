@@ -714,6 +714,11 @@ msgstr "{actor}, an administrator, gave themselves a role on {base} ({role}). Th
 
 #. placeholder {0}: item.data?.reason ?? "—"
 #: components/shell/notification-items.ts
+msgid "{actor}, an administrator, is acting as {person} until {until} on {bases}. Their reason: {0}"
+msgstr "{actor}, an administrator, is acting as {person} until {until} on {bases}. Their reason: {0}"
+
+#. placeholder {0}: item.data?.reason ?? "—"
+#: components/shell/notification-items.ts
 msgid "{actor}, an administrator, is acting as you until {until}. Their reason: {0}"
 msgstr "{actor}, an administrator, is acting as you until {until}. Their reason: {0}"
 
@@ -2829,6 +2834,10 @@ msgstr "Administration token"
 #: components/admin/sessions-tab.tsx
 msgid "Administrator"
 msgstr "Administrator"
+
+#: components/settings/person-event-labels.ts
+msgid "Administrator acting as someone on your bases"
+msgstr "Administrator acting as someone on your bases"
 
 #: components/settings/person-event-labels.ts
 msgid "Administrator acting as you"
