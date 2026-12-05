@@ -134,21 +134,7 @@ jobs:
       - name: Every journey three times
         env:
           E2E_REPEAT_EACH: "3"
-          DEBUG: ${{ matrix.browser == 'firefox' && 'pw:browser' || '' }}
-        run: |
-          memory() {
-            while sleep 5; do
-              printf 'memory %s ' "$(date -u +%T)"
-              ps -eo rss=,args= | awk '/ms-playwright\// { n++; s += $1; if ($1 > m) m = $1 }
-                END { printf "browser_processes=%d rss_total_mb=%d largest_mb=%d ", n, s / 1024, m / 1024 }'
-              free -m | awk '/^Mem:/ { printf "available_mb=%d ", $7 }'
-              df -m /dev/shm | awk 'NR == 2 { printf "shm_used_mb=%d\n", $3 }'
-            done
-          }
-          memory &
-          sampler=$!
-          trap 'kill "$sampler"' EXIT
-          bash scripts/e2e.sh
+        run: bash scripts/e2e.sh
 
       - name: Keep what a failed journey left
         if: failure()
