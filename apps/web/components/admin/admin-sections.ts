@@ -33,7 +33,7 @@ type AdminPath =
   | "/admin/sources"
   | "/admin/bases"
   | "/admin/sharing"
-  | "/admin/sharing/access"
+  | "/admin/sharing/webhooks"
   | "/admin/trails"
   | "/admin/trails/sign-ins"
   | "/admin/instance"
@@ -43,7 +43,15 @@ type AdminPath =
   | "/admin/instance/logs"
   | "/admin/instance/support";
 
-export type AdminPage = { to: AdminPath; label: string };
+export type AdminPage = {
+  to: AdminPath;
+  label: string;
+  /**
+   * Other words for what the page holds, comma-separated, in the reader's
+   * language: "Find a setting" and the command palette match them.
+   */
+  keywords?: string;
+};
 
 export type AdminSection = {
   id: string;
@@ -78,30 +86,63 @@ export function useAdminSections(): AdminSection[] {
     id: "overview",
     label: t`Overview`,
     icon: LayoutDashboard,
-    pages: [{ to: "/admin", label: t`Overview` }],
+    pages: [
+      {
+        to: "/admin",
+        label: t`Overview`,
+        keywords: t`attention, alerts, usage, new version, update`,
+      },
+    ],
   };
   const people: AdminSection = {
     id: "people",
     label: t`People`,
     icon: Users,
     pages: [
-      { to: "/admin/people/accounts", label: t`Accounts` },
+      {
+        to: "/admin/people/accounts",
+        label: t`Accounts`,
+        keywords: t`people, users, invite, invitations, disable, unlock, administrators, email`,
+      },
       ...(seesAll || managesAccounts
-        ? ([{ to: "/admin/people/groups", label: t`Groups` }] as const)
+        ? ([
+            {
+              to: "/admin/people/groups",
+              label: t`Groups`,
+              keywords: t`teams, members`,
+            },
+          ] as const)
         : []),
       ...(seesAll
         ? ([
-            { to: "/admin/people/roles", label: t`Roles` },
-            { to: "/admin/people/attributes", label: t`Attributes` },
-            { to: "/admin/people/reviews", label: t`Access reviews` },
+            {
+              to: "/admin/people/roles",
+              label: t`Roles`,
+              keywords: t`permissions, rights, owner, editor, viewer`,
+            },
+            {
+              to: "/admin/people/attributes",
+              label: t`Attributes`,
+              keywords: t`department, claims, row rules`,
+            },
+            {
+              to: "/admin/people/reviews",
+              label: t`Access reviews`,
+              keywords: t`who has access, recertification, evidence`,
+            },
           ] as const)
         : []),
-      { to: "/admin/people/sessions", label: t`Sessions` },
+      {
+        to: "/admin/people/sessions",
+        label: t`Sessions`,
+        keywords: t`signed in, devices, sign out`,
+      },
       ...(seesAll
         ? [
             {
               to: "/admin/people/provisioning",
               label: t`Provisioning (SCIM)`,
+              keywords: t`identity provider, synchronisation, tokens, groups`,
             } as const,
           ]
         : []),
@@ -112,15 +153,29 @@ export function useAdminSections(): AdminSection[] {
     label: t`Trails`,
     icon: ScrollText,
     pages: [
-      { to: "/admin/trails", label: t`Changes` },
-      { to: "/admin/trails/sign-ins", label: t`Sign-ins` },
+      {
+        to: "/admin/trails",
+        label: t`Changes`,
+        keywords: t`change trail, audit, history, export, CSV`,
+      },
+      {
+        to: "/admin/trails/sign-ins",
+        label: t`Sign-ins`,
+        keywords: t`sign-in trail, failed sign-ins, audit, export`,
+      },
     ],
   };
   const sources: AdminSection = {
     id: "sources",
     label: t`Sources`,
     icon: Database,
-    pages: [{ to: "/admin/sources", label: t`Sources` }],
+    pages: [
+      {
+        to: "/admin/sources",
+        label: t`Sources`,
+        keywords: t`client databases, PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, TLS, allowed hosts`,
+      },
+    ],
   };
   if (!seesAll) {
     return [
@@ -137,8 +192,16 @@ export function useAdminSections(): AdminSection[] {
       label: t`Security`,
       icon: LockKeyhole,
       pages: [
-        { to: "/admin/security", label: t`Security` },
-        { to: "/admin/security/relaxed", label: t`Relaxed requirements` },
+        {
+          to: "/admin/security",
+          label: t`Policy`,
+          keywords: t`second factor, passwords, failed sign-ins, lock, sessions, sign-in addresses, API tokens, public links, scripts, retention, trash, restore points, emergency`,
+        },
+        {
+          to: "/admin/security/relaxed",
+          label: t`Relaxed requirements`,
+          keywords: t`TLS, HTTPS, plaintext, private networks, exceptions, strict`,
+        },
       ],
     },
     {
@@ -146,10 +209,26 @@ export function useAdminSections(): AdminSection[] {
       label: t`Connections`,
       icon: Plug,
       pages: [
-        { to: "/admin/connections", label: t`Connections` },
-        { to: "/admin/connections/notifications", label: t`Notifications` },
-        { to: "/admin/connections/api", label: t`Administration API` },
-        { to: "/admin/connections/applications", label: t`Applications` },
+        {
+          to: "/admin/connections",
+          label: t`Mail and sign-on`,
+          keywords: t`email, SMTP, single sign-on, OpenID Connect, SAML, syslog, SIEM, collector, TLS`,
+        },
+        {
+          to: "/admin/connections/notifications",
+          label: t`Notifications`,
+          keywords: t`channels, heartbeats, integrations, private networks`,
+        },
+        {
+          to: "/admin/connections/api",
+          label: t`Administration API`,
+          keywords: t`tokens, REST`,
+        },
+        {
+          to: "/admin/connections/applications",
+          label: t`Applications`,
+          keywords: t`OAuth, MCP, clients, consent`,
+        },
       ],
     },
     sources,
@@ -157,15 +236,29 @@ export function useAdminSections(): AdminSection[] {
       id: "bases",
       label: t`Bases`,
       icon: Boxes,
-      pages: [{ to: "/admin/bases", label: t`Bases` }],
+      pages: [
+        {
+          to: "/admin/bases",
+          label: t`Bases`,
+          keywords: t`owners, emergency access, without an owner`,
+        },
+      ],
     },
     {
       id: "sharing",
       label: t`Sharing`,
       icon: Share2,
       pages: [
-        { to: "/admin/sharing", label: t`Access` },
-        { to: "/admin/sharing/access", label: t`Webhooks and automations` },
+        {
+          to: "/admin/sharing",
+          label: t`Access without sign-in`,
+          keywords: t`public links, API tokens, calendar feeds, forms, revoke`,
+        },
+        {
+          to: "/admin/sharing/webhooks",
+          label: t`Webhooks and automations`,
+          keywords: t`deliveries, switch off`,
+        },
       ],
     },
     trails,
@@ -174,12 +267,36 @@ export function useAdminSections(): AdminSection[] {
       label: t`Instance`,
       icon: Server,
       pages: [
-        { to: "/admin/instance", label: t`Settings` },
-        { to: "/admin/instance/identity", label: t`Name and logo` },
-        { to: "/admin/instance/health", label: t`Health` },
-        { to: "/admin/instance/limits", label: t`Limits and usage` },
-        { to: "/admin/instance/logs", label: t`Logs` },
-        { to: "/admin/instance/support", label: t`Support` },
+        {
+          to: "/admin/instance",
+          label: t`Settings`,
+          keywords: t`maintenance, sign-up, announcement, language, files, extensions, maps`,
+        },
+        {
+          to: "/admin/instance/identity",
+          label: t`Name and logo`,
+          keywords: t`brand, mail signature, sign-in pages`,
+        },
+        {
+          to: "/admin/instance/health",
+          label: t`Health`,
+          keywords: t`usage, load, HTTPS, certificate, alerts, backups, storage`,
+        },
+        {
+          to: "/admin/instance/limits",
+          label: t`Limits and usage`,
+          keywords: t`rate limits, ceilings, import, export, jobs, file size`,
+        },
+        {
+          to: "/admin/instance/logs",
+          label: t`Logs`,
+          keywords: t`process, errors, lines`,
+        },
+        {
+          to: "/admin/instance/support",
+          label: t`Support`,
+          keywords: t`jobs, failed deliveries, message accounts, help`,
+        },
       ],
     },
   ];

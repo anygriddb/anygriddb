@@ -1205,6 +1205,18 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       full: true,
       open: go(path),
     })),
+    // "Find a setting" narrows the rail to what a word reaches.
+    {
+      id: "admin-find-a-setting",
+      who: "admin",
+      minWidth: 1280,
+      open: openFrom("/admin", async (page, locale) => {
+        await page
+          .getByRole("navigation", { name: named(locale, "Administration") })
+          .getByLabel(say(locale, "Find a setting"))
+          .fill("TLS");
+      }),
+    },
     ...(seeded.memberId
       ? [
           {
@@ -1370,7 +1382,7 @@ const ADMIN_PAGES = [
   "/admin/sources",
   "/admin/bases",
   "/admin/sharing",
-  "/admin/sharing/access",
+  "/admin/sharing/webhooks",
   "/admin/trails",
   "/admin/trails/sign-ins",
   "/admin/instance",

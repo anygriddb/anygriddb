@@ -401,15 +401,17 @@ export async function openAdmin(
   section: string,
   subpage?: string,
 ): Promise<void> {
-  await page
-    .getByRole("navigation", { name: "Administration" })
-    .getByRole("link", { name: section, exact: true })
-    .click();
+  // One rail (ADR 0190): a section of several pages is a group named
+  // after it, one of a single page a link of its own.
+  const rail = page.getByRole("navigation", { name: "Administration" });
+  const group = rail.getByRole("group", { name: section, exact: true });
+  await expect(rail.getByRole("link").first()).toBeVisible();
   if (subpage) {
-    await page
-      .getByRole("navigation", { name: section })
-      .getByRole("link", { name: subpage, exact: true })
-      .click();
+    await group.getByRole("link", { name: subpage, exact: true }).click();
+  } else if ((await group.count()) > 0) {
+    await group.getByRole("link").first().click();
+  } else {
+    await rail.getByRole("link", { name: section, exact: true }).click();
   }
 }
 

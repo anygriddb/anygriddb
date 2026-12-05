@@ -324,13 +324,13 @@ msgid "{0, plural, one {# declared source sits on a host outside the allow list:
 msgstr "{0, plural, one {# source déclarée est sur un hôte hors de la liste autorisée : ses connexions sont refusées tant que l’opérateur n’ajoute pas cet hôte.} other {# sources déclarées sont sur des hôtes hors de la liste autorisée : leurs connexions sont refusées tant que l’opérateur n’ajoute pas ces hôtes.}}"
 
 #. placeholder {0}: hook.failures
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "{0, plural, one {# failed run in 24 hours} other {# failed runs in 24 hours}}"
 msgstr "{0, plural, one {# exécution en échec en 24 heures} other {# exécutions en échec en 24 heures}}"
 
 #. placeholder {0}: hook.failureCount
 #. placeholder {0}: hook.failures
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "{0, plural, one {# failure} other {# failures in a row}}"
 msgstr "{0, plural, one {# échec} other {# échecs consécutifs}}"
@@ -783,10 +783,6 @@ msgstr "{count, plural, one {# table ajoutée à {base}} other {# tables ajouté
 msgid "{count, plural, one {# value no longer fits its field, converted since: it came back empty, and stays in the row's history.} other {# values no longer fit their fields, converted since: they came back empty, and stay in the rows' history.}}"
 msgstr "{count, plural, one {# valeur ne convient plus à son champ, converti depuis : elle revient vide et reste dans l’historique de la ligne.} other {# valeurs ne conviennent plus à leurs champs, convertis depuis : elles reviennent vides et restent dans l’historique des lignes.}}"
 
-#: components/admin/notifications-banner.tsx
-msgid "{count, plural, one {An integration is failing and has stopped receiving events.} other {# integrations are failing and have stopped receiving events.}}"
-msgstr "{count, plural, one {Une intégration échoue et ne reçoit plus d’événements.} other {# intégrations échouent et ne reçoivent plus d’événements.}}"
-
 #: components/admin/sources-tab.tsx
 msgid "{count, plural, one {Expose # table} other {Expose # tables}}"
 msgstr "{count, plural, one {Exposer # table} other {Exposer # tables}}"
@@ -846,6 +842,10 @@ msgstr "{events, plural, one {# événement d’avant le {before} supprimé : l
 #: components/shell/new-base-dialog.tsx
 msgid "{failed, plural, one {# row did not fit its field and was left out} other {# rows did not fit their fields and were left out}}"
 msgstr "{failed, plural, one {# ligne ne correspondait pas à son champ et a été laissée de côté} other {# lignes ne correspondaient pas à leurs champs et ont été laissées de côté}}"
+
+#: components/admin/admin-overview.tsx
+msgid "{failingCount, plural, one {integration has stopped receiving events} other {integrations have stopped receiving events}}"
+msgstr "{failingCount, plural, one {intégration ne reçoit plus d’événements} other {intégrations ne reçoivent plus d’événements}}"
 
 #: components/admin/admin-overview.tsx
 msgid "{failures, plural, one {failure in the last 24 hours} other {failures in the last 24 hours}}"
@@ -1533,6 +1533,10 @@ msgstr "Une modification faite dans l’Administration redemande votre mot de pa
 #: components/admin/limits-tab.tsx
 msgid "A channel"
 msgstr "Un canal"
+
+#: components/admin/admin-overview.tsx
+msgid "A channel that failed often enough is paused, so that nothing piles up behind it."
+msgstr "Un canal qui a échoué trop souvent est mis en pause, pour que rien ne s’accumule derrière lui."
 
 #: components/admin/limits-tab.tsx
 msgid "A channel's window"
@@ -2274,10 +2278,6 @@ msgstr "Accepter"
 msgid "Accept the invitation"
 msgstr "Accepter l’invitation"
 
-#: components/admin/admin-sections.ts
-msgid "Access"
-msgstr "Accès"
-
 #: lib/errors.ts
 msgid "Access denied"
 msgstr "Accès refusé"
@@ -2296,6 +2296,10 @@ msgstr "Revues des accès"
 #: components/admin/notify-common.tsx
 msgid "Access token"
 msgstr "Jeton d’accès"
+
+#: components/admin/admin-sections.ts
+msgid "Access without sign-in"
+msgstr "Accès sans connexion"
 
 #: components/admin/accounts-tab.tsx
 #: components/admin/base-admin-members.tsx
@@ -2471,7 +2475,6 @@ msgstr "Action"
 msgid "actions"
 msgstr "actions"
 
-#: components/admin/access-tab.tsx
 #: components/admin/accesses-tab.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/api-tokens-tab.tsx
@@ -2481,6 +2484,7 @@ msgstr "actions"
 #: components/admin/sessions-tab.tsx
 #: components/admin/sources-tab.tsx
 #: components/admin/support-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/grid/grid-view.tsx
 #: components/history/earlier.tsx
 #: components/shell/command-palette.tsx
@@ -2800,6 +2804,7 @@ msgid "Adds up the numbers and lists of numbers."
 msgstr "Additionne les nombres et les listes de nombres."
 
 #: components/admin/accesses-tab.tsx
+#: components/admin/admin-nav.tsx
 #: components/admin/admin-shell.tsx
 #: components/reviews/review-lines.tsx
 #: components/shell/command-palette.tsx
@@ -3286,8 +3291,8 @@ msgstr "Au moins une vraie"
 msgid "AnyGridDB"
 msgstr "AnyGridDB"
 
+#: components/admin/admin-overview.tsx
 #: components/admin/health-tab.tsx
-#: components/admin/release-banner.tsx
 msgid "AnyGridDB {latest} is available"
 msgstr "AnyGridDB {latest} est disponible"
 
@@ -3516,6 +3521,10 @@ msgstr "Essais"
 msgid "Attendees"
 msgstr "Participants"
 
+#: components/admin/admin-sections.ts
+msgid "attention, alerts, usage, new version, update"
+msgstr "attention, alertes, utilisation, nouvelle version, mise à jour"
+
 #: components/admin/attributes-tab.tsx
 msgid "Attribute added"
 msgstr "Attribut ajouté"
@@ -3592,10 +3601,10 @@ msgstr "Automatisation dans {table}"
 msgid "Automation you authored failed"
 msgstr "Une automatisation dont vous êtes l’auteur a échoué"
 
-#: components/admin/access-tab.tsx
 #: components/admin/account-handoff.tsx
 #: components/admin/permission-labels.ts
 #: components/admin/security-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/table/view-actions.tsx
 msgid "Automations"
 msgstr "Automatisations"
@@ -3884,6 +3893,10 @@ msgstr "Bornes comprises. Vérifié à chaque modification, d’où qu’elle vi
 msgid "Bound to single sign-on"
 msgstr "Lié à l’authentification unique"
 
+#: components/admin/admin-sections.ts
+msgid "brand, mail signature, sign-in pages"
+msgstr "marque, signature des emails, pages de connexion"
+
 #: components/table/table-header.tsx
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
@@ -4120,6 +4133,10 @@ msgstr "Purge du journal des modifications"
 msgid "Change trail sent to the collectors"
 msgstr "Journal des modifications envoyé aux collecteurs"
 
+#: components/admin/admin-sections.ts
+msgid "change trail, audit, history, export, CSV"
+msgstr "journal des modifications, audit, historique, export, CSV"
+
 #: components/admin/account-attributes.tsx
 msgid "Change your own attributes?"
 msgstr "Changer vos propres attributs ?"
@@ -4191,6 +4208,10 @@ msgstr "Les canaux, battements et collecteurs pourront alors appeler une adresse
 #: components/admin/relaxations-tab.tsx
 msgid "Channels, heartbeats and collectors on a private address are no longer called. Loopback and cloud metadata stay refused either way."
 msgstr "Les canaux, battements et collecteurs sur une adresse privée ne sont plus appelés. La boucle locale et les métadonnées du cloud restent refusées dans tous les cas."
+
+#: components/admin/admin-sections.ts
+msgid "channels, heartbeats, integrations, private networks"
+msgstr "canaux, battements, intégrations, réseaux privés"
 
 #: components/admin/limits-tab.tsx
 msgid "characters"
@@ -4389,6 +4410,10 @@ msgstr "Vider les cellules sélectionnées"
 #: components/views/form-view.tsx
 msgid "Clear: {name}"
 msgstr "Effacer : {name}"
+
+#: components/admin/admin-sections.ts
+msgid "client databases, PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, TLS, allowed hosts"
+msgstr "bases de données clientes, PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, TLS, hôtes autorisés"
 
 #: components/admin/oauth-clients-tab.tsx
 msgid "Client id"
@@ -5492,6 +5517,10 @@ msgstr "Les envois sont conservés 30 jours. Un envoi en échec est retenté tro
 msgid "Deliveries that failed"
 msgstr "Envois en échec"
 
+#: components/admin/admin-sections.ts
+msgid "deliveries, switch off"
+msgstr "livraisons, désactiver"
+
 #: components/settings/webhooks-panel.tsx
 msgid "Delivery log"
 msgstr "Journal des envois"
@@ -5508,6 +5537,10 @@ msgstr "Refuser"
 #: components/admin/attributes.ts
 msgid "Department"
 msgstr "Département"
+
+#: components/admin/admin-sections.ts
+msgid "department, claims, row rules"
+msgstr "service, revendications, règles de lignes"
 
 #: components/table/view-print.tsx
 msgid "descending"
@@ -5589,7 +5622,7 @@ msgstr "Disque"
 msgid "Disk space is low"
 msgstr "L’espace disque est bas"
 
-#: components/admin/release-banner.tsx
+#: components/admin/admin-overview.tsx
 msgid "Dismiss"
 msgstr "Ignorer"
 
@@ -5627,12 +5660,12 @@ msgstr "ne contient pas"
 msgid "Domains: {domains}. Invitations already sent to other addresses stop working, and so does adding such an account to a base."
 msgstr "Domaines : {domains}. Les invitations déjà envoyées à d’autres adresses ne fonctionnent plus, pas plus que l’ajout d’un tel compte à une base."
 
-#: components/admin/access-tab.tsx
 #: components/admin/account-actions.tsx
 #: components/admin/account-handoff.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/oauth-clients-tab.tsx
 #: components/admin/support-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/fields/button-cell.tsx
 #: components/shell/new-table-dialog.tsx
 #: components/table/automations-dialog.tsx
@@ -5921,6 +5954,10 @@ msgstr "E-mail immédiat"
 #: components/admin/integrations-tab.tsx
 msgid "Email settings saved"
 msgstr "Réglages email enregistrés"
+
+#: components/admin/admin-sections.ts
+msgid "email, SMTP, single sign-on, OpenID Connect, SAML, syslog, SIEM, collector, TLS"
+msgstr "email, SMTP, authentification unique, OpenID Connect, SAML, syslog, SIEM, collecteur, TLS"
 
 #: components/table/share-dialog.tsx
 msgid "Embed code copied"
@@ -6729,6 +6766,10 @@ msgstr "Chercher une base"
 msgid "Find a base, a table, or an action"
 msgstr "Rechercher une base, une table ou une action"
 
+#: components/admin/admin-nav.tsx
+msgid "Find a setting"
+msgstr "Trouver un réglage"
+
 #: components/admin/sources-tab.tsx
 msgid "Find a table by its schema or name"
 msgstr "Trouver une table par son schéma ou son nom"
@@ -7486,6 +7527,10 @@ msgstr "Fournisseur d’identité"
 msgid "Identity provider (SCIM)"
 msgstr "Fournisseur d’identité (SCIM)"
 
+#: components/admin/admin-sections.ts
+msgid "identity provider, synchronisation, tokens, groups"
+msgstr "fournisseur d’identité, synchronisation, jetons, groupes"
+
 #: components/admin/integrations-tab.tsx
 msgid "IdP certificate (PEM)"
 msgstr "Certificat IdP (PEM)"
@@ -8080,7 +8125,7 @@ msgstr "Il cesse de s’ouvrir aussitôt, pour tous ceux qui l’ont. Un lien ne
 msgid "It stops receiving events. Past deliveries are kept until they expire."
 msgstr "Elle ne reçoit plus d’événements. Les envois passés sont conservés jusqu’à leur expiration."
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "It stops running now and keeps its settings: someone who manages its base can switch it on again."
 msgstr "Il s’arrête tout de suite et garde ses réglages : une personne qui gère sa base peut le réactiver."
 
@@ -8200,6 +8245,10 @@ msgstr "Tâches en attente ou en cours"
 #: components/admin/health-tab.tsx
 msgid "Jobs queued, running"
 msgstr "Tâches en attente, en cours"
+
+#: components/admin/admin-sections.ts
+msgid "jobs, failed deliveries, message accounts, help"
+msgstr "tâches, livraisons échouées, message aux comptes, aide"
 
 #: components/admin/alerts-section.tsx
 msgid "Jobs, webhooks, and automations failed in 24 hours"
@@ -8365,7 +8414,7 @@ msgstr "le mois dernier"
 msgid "Last read on {date}."
 msgstr "Lue pour la dernière fois le {date}."
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "Last run"
 msgstr "Dernière exécution"
 
@@ -8798,6 +8847,10 @@ msgstr "Créé par"
 msgid "Made here"
 msgstr "Créé ici"
 
+#: components/admin/admin-sections.ts
+msgid "Mail and sign-on"
+msgstr "Email et authentification"
+
 #: lib/known-text.ts
 msgid "Mail is not configured"
 msgstr "L’e-mail n’est pas configuré"
@@ -8810,6 +8863,10 @@ msgstr "Maintenance"
 #: components/shell/app-shell.tsx
 msgid "Maintenance is on: only administrators can sign in."
 msgstr "La maintenance est active : seuls les administrateurs peuvent se connecter."
+
+#: components/admin/admin-sections.ts
+msgid "maintenance, sign-up, announcement, language, files, extensions, maps"
+msgstr "maintenance, inscription, annonce, langue, fichiers, extensions, cartes"
 
 #: components/admin/account-actions.tsx
 msgid "Make {name} an administrator?"
@@ -9237,7 +9294,6 @@ msgstr "Lieux coupés"
 msgid "N days ago"
 msgstr "il y a N jours"
 
-#: components/admin/access-tab.tsx
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
@@ -9250,6 +9306,7 @@ msgstr "il y a N jours"
 #: components/admin/roles-tab.tsx
 #: components/admin/scim-tab.tsx
 #: components/admin/sources-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/history/earlier.tsx
 #: components/settings/webhooks-panel.tsx
@@ -9312,10 +9369,10 @@ msgstr "Erreur réseau"
 msgid "Network failure"
 msgstr "Échec réseau"
 
-#: components/admin/access-tab.tsx
 #: components/admin/alerts-section.tsx
 #: components/admin/notify-channels.tsx
 #: components/admin/security-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/settings/base-links.tsx
 msgid "Never"
 msgstr "Jamais"
@@ -9554,7 +9611,7 @@ msgstr "Aucune application pour l’instant. Enregistrez-en une ci-dessous."
 msgid "No attribute yet."
 msgstr "Aucun attribut pour l’instant."
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "No automation."
 msgstr "Aucune automatisation."
 
@@ -9873,6 +9930,10 @@ msgstr "Aucun second facteur"
 msgid "No session open right now."
 msgstr "Aucune session ouverte en ce moment."
 
+#: components/admin/admin-nav.tsx
+msgid "No setting matches."
+msgstr "Aucun réglage ne correspond."
+
 #: components/admin/account-page.tsx
 msgid "No sign-in event yet."
 msgstr "Aucun événement de connexion pour l’instant."
@@ -9931,7 +9992,7 @@ msgstr "Aucun type ne correspond"
 msgid "No value"
 msgstr "Sans valeur"
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "No webhook."
 msgstr "Aucun webhook."
 
@@ -10194,6 +10255,10 @@ msgstr "Nombre de lignes au plus"
 #: components/fields/formula-docs.ts
 msgid "Numbers"
 msgstr "Nombres"
+
+#: components/admin/admin-sections.ts
+msgid "OAuth, MCP, clients, consent"
+msgstr "OAuth, MCP, clients, consentement"
 
 #: components/admin/settings-tab.tsx
 msgid "Object storage (S3)"
@@ -10632,7 +10697,7 @@ msgstr "rôle propre"
 msgid "Owned by {owners}"
 msgstr "Appartient à {owners}"
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/settings/role-label.ts
 msgid "Owner"
 msgstr "Propriétaire"
@@ -10642,9 +10707,17 @@ msgstr "Propriétaire"
 msgid "Owners"
 msgstr "Propriétaires"
 
+#: components/admin/admin-sections.ts
+msgid "owners, emergency access, without an owner"
+msgstr "propriétaires, accès d’urgence, sans propriétaire"
+
 #: components/shell/not-found.tsx
 msgid "Page not found"
 msgstr "Page introuvable"
+
+#: components/admin/admin-nav.tsx
+msgid "Page of Administration"
+msgstr "Page de l’administration"
 
 #: components/admin/limits-tab.tsx
 msgid "pages"
@@ -10844,6 +10917,10 @@ msgstr "Personnes à notifier"
 msgid "People, security, connections, sources, trails, and the instance itself."
 msgstr "Personnes, sécurité, connexions externes, sources, journaux et l’instance elle-même."
 
+#: components/admin/admin-sections.ts
+msgid "people, users, invite, invitations, disable, unlock, administrators, email"
+msgstr "personnes, utilisateurs, inviter, invitations, désactiver, débloquer, administrateurs, email"
+
 #: components/settings/base-settings.tsx
 msgid "Per-table access"
 msgstr "Droits par table"
@@ -10884,6 +10961,10 @@ msgstr "Permissions sur cette table, et ce qui donne chacune"
 #: components/settings/table-rules-panel.tsx
 msgid "Permissions saved"
 msgstr "Droits enregistrés"
+
+#: components/admin/admin-sections.ts
+msgid "permissions, rights, owner, editor, viewer"
+msgstr "permissions, droits, propriétaire, éditeur, lecteur"
 
 #: components/admin/people-file-dialog.tsx
 #: components/admin/support-tab.tsx
@@ -10954,6 +11035,10 @@ msgstr "Lieux qu’une carte montre"
 #: components/fields/field-settings.tsx
 msgid "Plain text"
 msgstr "Texte simple"
+
+#: components/admin/admin-sections.ts
+msgid "Policy"
+msgstr "Politique"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/sources-tab.tsx
@@ -11055,6 +11140,10 @@ msgstr "Réseaux privés"
 msgid "Problem"
 msgstr "Problème"
 
+#: components/admin/admin-sections.ts
+msgid "process, errors, lines"
+msgstr "processus, erreurs, lignes"
+
 #: components/shell/product-tour.tsx
 msgid "Product tour"
 msgstr "Visite guidée"
@@ -11148,6 +11237,10 @@ msgstr "Les liens publics vers une vue, un formulaire ou une base entière."
 msgid "Public links to views and forms"
 msgstr "Liens publics vers les vues et les formulaires"
 
+#: components/admin/admin-sections.ts
+msgid "public links, API tokens, calendar feeds, forms, revoke"
+msgstr "liens publics, jetons d’API, flux de calendrier, formulaires, révoquer"
+
 #: components/admin/limits-tab.tsx
 msgid "Public links, forms and feeds"
 msgstr "Liens publics, formulaires et flux"
@@ -11239,6 +11332,10 @@ msgstr "Boutons radio"
 msgid "Range (days)"
 msgstr "Étendue (jours)"
 
+#: components/admin/admin-sections.ts
+msgid "rate limits, ceilings, import, export, jobs, file size"
+msgstr "limites de débit, plafonds, import, export, tâches, taille des fichiers"
+
 #: components/fields/field-meta.tsx
 msgid "Rating"
 msgstr "Note"
@@ -11295,7 +11392,11 @@ msgstr "Lire des lignes"
 msgid "Read the link"
 msgstr "Lire le lien"
 
-#: components/admin/release-banner.tsx
+#: components/admin/admin-overview.tsx
+msgid "Read the release notes"
+msgstr "Lire les notes de version"
+
+#: components/admin/admin-overview.tsx
 msgid "Read the release notes before you upgrade."
 msgstr "Lisez les notes de version avant de mettre à jour."
 
@@ -12011,7 +12112,7 @@ msgstr "Revenir au strict ?"
 msgid "Review"
 msgstr "Revoir"
 
-#: components/admin/notifications-banner.tsx
+#: components/admin/admin-overview.tsx
 msgid "Review integrations"
 msgstr "Voir les intégrations"
 
@@ -12806,6 +12907,10 @@ msgstr "Second facteur après le SSO"
 msgid "Second factor enabled"
 msgstr "Second facteur actif"
 
+#: components/admin/admin-sections.ts
+msgid "second factor, passwords, failed sign-ins, lock, sessions, sign-in addresses, API tokens, public links, scripts, retention, trash, restore points, emergency"
+msgstr "second facteur, mots de passe, connexions manquées, verrouillage, sessions, adresses de connexion, jetons d’API, liens publics, scripts, conservation, corbeille, points de restauration, urgence"
+
 #: components/admin/auth-labels.ts
 msgid "Second factors removed"
 msgstr "Seconds facteurs retirés"
@@ -13015,7 +13120,7 @@ msgstr "Envoie un message texte dans un salon avec un jeton d’accès."
 msgid "Sends internal errors to a Sentry-compatible DSN. No restart is required."
 msgstr "Envoie les erreurs internes à un DSN compatible Sentry. Aucun redémarrage n’est nécessaire."
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "Sends to"
 msgstr "Envoie à"
 
@@ -13394,6 +13499,10 @@ msgid "Sign-in trail retention"
 msgstr "Conservation du journal des connexions"
 
 #: components/admin/admin-sections.ts
+msgid "sign-in trail, failed sign-ins, audit, export"
+msgstr "journal des connexions, connexions manquées, audit, export"
+
+#: components/admin/admin-sections.ts
 msgid "Sign-ins"
 msgstr "Connexions"
 
@@ -13489,6 +13598,10 @@ msgstr "POST HTTPS signé (HMAC-SHA256) ou email, à chaque écriture."
 #: components/admin/sessions-tab.tsx
 msgid "Signed in"
 msgstr "Connexion"
+
+#: components/admin/admin-sections.ts
+msgid "signed in, devices, sign out"
+msgstr "connecté, appareils, déconnexion"
 
 #: components/admin/auth-labels.ts
 msgid "Signed out"
@@ -13839,9 +13952,9 @@ msgstr "Point de départ"
 msgid "starts with"
 msgstr "commence par"
 
-#: components/admin/access-tab.tsx
 #: components/admin/accesses-tab.tsx
 #: components/admin/notify-channels.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "State"
 msgstr "État"
 
@@ -14071,19 +14184,19 @@ msgstr "Interrupteur"
 msgid "Switch how you look at the rows: grid, form, kanban, and more."
 msgstr "Changez la façon de voir les lignes : grille, formulaire, kanban, et plus."
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "Switch off"
 msgstr "Désactiver"
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "Switch off {name}?"
 msgstr "Désactiver {name} ?"
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "Switched off"
 msgstr "Désactivé"
 
-#: components/admin/access-tab.tsx
+#: components/admin/webhooks-tab.tsx
 msgid "Switched on"
 msgstr "Activé"
 
@@ -14119,11 +14232,11 @@ msgstr "Thème système"
 msgid "table"
 msgstr "table"
 
-#: components/admin/access-tab.tsx
 #: components/admin/base-admin-page.tsx
 #: components/admin/rights-at.tsx
 #: components/admin/support-tab.tsx
 #: components/admin/trails.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/dashboards/widget-form.tsx
 #: components/settings/api-docs.tsx
 #: components/shell/trash-dialog.tsx
@@ -14254,6 +14367,10 @@ msgstr "Tâches"
 #: components/fields/option-color.tsx
 msgid "Teal"
 msgstr "Turquoise"
+
+#: components/admin/admin-sections.ts
+msgid "teams, members"
+msgstr "équipes, membres"
 
 #: components/admin/security-tab.tsx
 #: components/admin/sign-in-trail.tsx
@@ -16234,6 +16351,10 @@ msgstr "Titre (facultatif)"
 msgid "TLS error"
 msgstr "Erreur TLS"
 
+#: components/admin/admin-sections.ts
+msgid "TLS, HTTPS, plaintext, private networks, exceptions, strict"
+msgstr "TLS, HTTPS, en clair, réseaux privés, exceptions, strict"
+
 #: components/admin/instant-range.tsx
 #: components/table/circuit-editor.tsx
 #: components/table/filter-builder.tsx
@@ -16308,6 +16429,10 @@ msgstr "Nom du jeton"
 #: components/admin/scim-tab.tsx
 msgid "Tokens"
 msgstr "Jetons"
+
+#: components/admin/admin-sections.ts
+msgid "tokens, REST"
+msgstr "jetons, REST"
 
 #: components/admin/settings-tab.tsx
 msgid "Told by the file's first bytes, so renaming it does not help. Nothing ticked: every kind is taken."
@@ -16820,6 +16945,10 @@ msgstr "Américain (12/31/2026)"
 msgid "Usage"
 msgstr "Usage"
 
+#: components/admin/admin-sections.ts
+msgid "usage, load, HTTPS, certificate, alerts, backups, storage"
+msgstr "utilisation, charge, HTTPS, certificat, alertes, sauvegardes, stockage"
+
 #: components/auth/auth-page.tsx
 msgid "Use a passkey"
 msgstr "Utiliser une clé d’accès"
@@ -17051,10 +17180,10 @@ msgstr "Un webhook que vous avez créé a été désactivé"
 msgid "Webhook, table {table}"
 msgstr "Webhook, table {table}"
 
-#: components/admin/access-tab.tsx
 #: components/admin/account-handoff.tsx
 #: components/admin/permission-labels.ts
 #: components/admin/support-tab.tsx
+#: components/admin/webhooks-tab.tsx
 #: components/settings/base-settings.tsx
 msgid "Webhooks"
 msgstr "Webhooks"
@@ -17333,6 +17462,10 @@ msgstr "Qui a accès"
 #: components/admin/trails.tsx
 msgid "Who has access, as {format}"
 msgstr "Qui a accès, en {format}"
+
+#: components/admin/admin-sections.ts
+msgid "who has access, recertification, evidence"
+msgstr "qui a accès, revue des droits, preuves"
 
 #: components/fields/field-meta.tsx
 msgid "Who last changed the row"

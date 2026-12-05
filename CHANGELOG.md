@@ -34,6 +34,17 @@ first.
   in both; a toast that says something went through takes the theme's
   own green. With reduced motion asked for in the system, nothing in the
   app moves.
+- Administration lists its pages in one rail beside the page, each under
+  its section, so that every page is one click from any other; under
+  1280 px they are one list above the page. "Find a setting" narrows the
+  rail to the pages whose name or keywords hold what is typed (TLS finds
+  Relaxed requirements and Mail and sign-on), and the command palette
+  finds them by the same words. The notice of a newer release and the
+  one of channels paused after failing are lines of the Overview, no
+  longer above every page. Security's first page is now "Policy",
+  Connections' "Mail and sign-on", Sharing's "Access without sign-in"
+  and "Webhooks and automations", at `/admin/sharing/webhooks`: its old
+  address, `/admin/sharing/access`, opens the new one.
 
 ## 0.21.10 - 2026-12-05
 
