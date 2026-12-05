@@ -1611,6 +1611,10 @@ msgstr "Un envoi d’un webhook ou d’un canal"
 msgid "A field already has this name"
 msgstr "Un champ porte déjà ce nom"
 
+#: components/table/automations-dialog.tsx
+msgid "A field it names was deleted or is in the trash: it does not run until it is set again."
+msgstr "Un champ qu’elle nomme a été supprimé ou est dans la corbeille : elle ne s’exécute plus tant qu’elle n’est pas reconfigurée."
+
 #: components/views/kanban-view.tsx
 msgid "A field kept in AnyGridDB cannot arrange the rows of a live client table in columns."
 msgstr "Un champ conservé dans AnyGridDB ne peut pas organiser en colonnes les lignes d’une table client lue en direct."
@@ -5406,6 +5410,11 @@ msgstr "Bases supprimées"
 msgid "Deleted bases, tables, fields, and views wait there with their data, and so do rows deleted from a source's tables, until they are purged for good."
 msgstr "Les bases, tables, champs et vues supprimés y attendent avec leurs données, comme les lignes supprimées des tables d’une source, jusqu’à leur purge définitive."
 
+#: components/table/automations-dialog.tsx
+#: components/table/filter-builder.tsx
+msgid "Deleted field"
+msgstr "Champ supprimé"
+
 #: components/shell/trash-dialog.tsx
 msgid "Deleted items stay here for {days} days with their data, then are deleted permanently."
 msgstr "Les éléments supprimés restent ici {days} jours avec leurs données, puis sont supprimés définitivement."
@@ -8087,6 +8096,10 @@ msgstr "Ses requêtes sont décrites, au format OpenAPI 3.1, à l’adresse :"
 msgid "Its rows are counted in equal bins, from the least value to the greatest."
 msgstr "Ses lignes sont comptées dans des classes égales, de la plus petite valeur à la plus grande."
 
+#: components/table/automations-dialog.tsx
+msgid "Its script may read a field that was deleted ({fields}): it does not run until it is read and saved again."
+msgstr "Son script peut lire un champ qui a été supprimé ({fields}) : elle ne s’exécute plus tant qu’il n’a pas été relu et enregistré à nouveau."
+
 #: components/shell/sidebar.tsx
 msgid "Its tables stay in the base, back at the root. The folder itself is removed."
 msgstr "Ses tables restent dans la base, à la racine. Le dossier lui-même est retiré."
@@ -9929,6 +9942,14 @@ msgstr "Non mesuré pour ce stockage de fichiers"
 #: components/reviews/review-lines.tsx
 msgid "Not reviewed"
 msgstr "Non revu"
+
+#: lib/known-text.ts
+msgid "Not run: a field it names was deleted or is in the trash"
+msgstr "Non exécutée : un champ qu’elle nomme a été supprimé ou est dans la corbeille"
+
+#: lib/known-text.ts
+msgid "Not run: its script may read a field that was deleted, until it is saved again"
+msgstr "Non exécutée : son script peut lire un champ supprimé, tant qu’il n’est pas enregistré à nouveau"
 
 #: components/table/import-dialog.tsx
 msgid "Not said: refuse 1,234, and read 1.234 with a decimal point"

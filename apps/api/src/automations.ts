@@ -7,8 +7,13 @@ import {
   type AutomationSecretInput,
   type AutomationStep,
   type AutomationTrigger,
+  automationFieldsGone,
+  automationTables,
   automationTriggerSchema,
   checkFilter,
+  type FieldsGone,
+  type TableFields,
+  withoutScriptMarks,
   cellText,
   type CellValue,
   readCellValue,
@@ -71,6 +76,7 @@ import {
   startRun,
 } from "./automation-pace.js";
 import {
+  automationFieldsGoneCounted,
   automationRunPaced,
   automationScriptCounted,
 } from "./observability.js";
@@ -122,8 +128,76 @@ function parseStored(row: AutomationRow): {
 }
 
 /**
+ * The fields of these tables by name, outside the trash and in it: what an
+ * automation's names are read against (`automationFieldsGone`).
+ */
+async function tableFields(
+  db: Database,
+  tableIds: readonly string[],
+): Promise<(tableId: string) => TableFields | undefined> {
+  const rows =
+    tableIds.length === 0
+      ? []
+      : await db
+          .selectFrom("dataColumns")
+          .select(["tableId", "name", "deletedAt"])
+          .where("tableId", "in", [...new Set(tableIds)])
+          .execute();
+  const known = new Map<string, { live: Set<string>; trashed: Set<string> }>();
+  for (const row of rows) {
+    const table = known.get(row.tableId) ?? {
+      live: new Set<string>(),
+      trashed: new Set<string>(),
+    };
+    (row.deletedAt === null ? table.live : table.trashed).add(row.name);
+    known.set(row.tableId, table);
+  }
+  return (tableId) => known.get(tableId);
+}
+
+/** Whether a stored automation names a field that went, and which. */
+async function fieldsGoneOf(
+  db: Database,
+  automation: Pick<AutomationRow, "tableId">,
+  parsed: { trigger: AutomationTrigger; actions: AutomationAction[] },
+): Promise<FieldsGone> {
+  const parts = { tableId: automation.tableId, ...parsed };
+  return automationFieldsGone(
+    parts,
+    await tableFields(db, automationTables(parts)),
+  );
+}
+
+const held = (gone: FieldsGone) => gone.fields || gone.script.length > 0;
+
+/** What a held automation's run says: the history shows it translated. */
+const heldError = (gone: FieldsGone) =>
+  gone.fields ? "Field gone" : "Script field gone";
+
+/** What each automation was last logged as held for: one entry each. */
+const LOGGED_HELD = new Map<string, string>();
+
+/**
+ * An automation that names a field that went does not run: counted each
+ * time, and logged once for what it names. Its settings say it to whoever
+ * may change it (`listAutomations`).
+ */
+function heldBack(
+  deps: Pick<AutomationDeps, "log">,
+  automation: Pick<AutomationRow, "id" | "trigger" | "actions">,
+): void {
+  automationFieldsGoneCounted();
+  const named = JSON.stringify([automation.trigger, automation.actions]);
+  if (LOGGED_HELD.get(automation.id) === named) return;
+  LOGGED_HELD.set(automation.id, named);
+  deps.log(null, "automation held: a field it names went");
+}
+
+/**
  * Checks names against the table: watched columns and filters, written
- * columns, the target table of a new record, and the button column.
+ * columns, the target table of a new record, and the button column. A
+ * text that puts in a field deleted, or in the trash, is refused too: the
+ * automation would not run.
  */
 export async function assertAutomation(
   db: Database,
@@ -222,6 +296,11 @@ export async function assertAutomation(
       await assertSteps([action], engine);
     }
   }
+  // Whoever saves a script has read it: what it may name is theirs.
+  const saved = { trigger, actions: withoutScriptMarks(input.actions) };
+  if (held(await fieldsGoneOf(db, { tableId: table.id }, saved))) {
+    throw new AppError("invalid_automation");
+  }
 }
 
 /** What a stored automation says of its secrets: never a value. */
@@ -297,6 +376,12 @@ function mergeSecrets(
   return { values, info: said };
 }
 
+/**
+ * A table's automations, each saying whether a field it names went
+ * (`fieldsGone`: in the trash, deleted) and which fields deleted for good
+ * its scripts may name (`scriptFields`): either holds it until it is put
+ * right.
+ */
 export async function listAutomations(db: Database, tableId: string) {
   const rows = await db
     .selectFrom("automations as a")
@@ -306,18 +391,33 @@ export async function listAutomations(db: Database, tableId: string) {
     .where("a.tableId", "=", tableId)
     .orderBy("a.createdAt", "asc")
     .execute();
-  return rows.map(({ createdByName: createdBy, ...automation }) => ({
-    id: automation.id,
-    name: automation.name,
-    enabled: automation.enabled,
-    trigger: automation.trigger as AutomationTrigger,
-    actions: automation.actions as AutomationAction[],
-    // Their names and hosts, for whoever edits it: no value leaves.
-    secrets: secretInfo(automation.secrets),
-    createdBy,
-    nextRunAt: automation.nextRunAt?.toISOString() ?? null,
-    lastRunAt: automation.lastRunAt?.toISOString() ?? null,
-  }));
+  const parsed = rows.map((row) => parseStored(row));
+  const fields = await tableFields(
+    db,
+    parsed.flatMap((parts) =>
+      parts ? automationTables({ tableId, ...parts }) : [],
+    ),
+  );
+  return rows.map(({ createdByName: createdBy, ...automation }, index) => {
+    const parts = parsed[index];
+    const gone = parts
+      ? automationFieldsGone({ tableId, ...parts }, fields)
+      : { fields: false, script: [] };
+    return {
+      id: automation.id,
+      name: automation.name,
+      enabled: automation.enabled,
+      trigger: automation.trigger as AutomationTrigger,
+      actions: automation.actions as AutomationAction[],
+      // Their names and hosts, for whoever edits it: no value leaves.
+      secrets: secretInfo(automation.secrets),
+      createdBy,
+      nextRunAt: automation.nextRunAt?.toISOString() ?? null,
+      lastRunAt: automation.lastRunAt?.toISOString() ?? null,
+      fieldsGone: gone.fields,
+      scriptFields: gone.script,
+    };
+  });
 }
 
 export async function automationTableId(
@@ -574,7 +674,8 @@ export async function saveAutomation(
     name: input.name,
     enabled: input.enabled,
     trigger: input.trigger,
-    actions: input.actions,
+    // Saved, a script has been read: what it may name is its author's.
+    actions: withoutScriptMarks(input.actions),
     nextRunAt: scheduleFor(input.trigger, input.enabled),
     updatedAt: new Date(),
   };
@@ -1096,6 +1197,13 @@ async function openRun(
 > {
   const parsed = parseStored(automation);
   if (!parsed) return { refused: "failed", error: "Invalid automation" };
+  // A field it names went: read as anything else, it would act on what its
+  // author never named, or on a field made since under the same name.
+  const gone = await fieldsGoneOf(deps.db, automation, parsed);
+  if (held(gone)) {
+    heldBack(deps, automation);
+    return { refused: "failed", error: heldError(gone) };
+  }
   if (request.depth >= MAX_EVENT_DEPTH) {
     return { refused: "skipped", error: "Loop limit" };
   }
@@ -1923,11 +2031,35 @@ async function matchAutomations(
     .where("tableId", "=", event.tableId)
     .where("enabled", "=", true)
     .execute();
-  for (const automation of list) {
+  const parsedList = list.map((automation) => parseStored(automation));
+  const fields = await tableFields(
+    deps.db,
+    list.flatMap((automation, index) => {
+      const parts = parsedList[index];
+      return parts
+        ? automationTables({ tableId: automation.tableId, ...parts })
+        : [];
+    }),
+  );
+  for (const [index, automation] of list.entries()) {
     // An automation never reacts to its own writes.
     if (event.source === `automation:${automation.id}`) continue;
-    const parsed = parseStored(automation);
+    const parsed = parsedList[index];
     if (!parsed) continue;
+    // Held by a field it names that went: nothing it reads now says what
+    // it would have read, so its rows inside a filter stay as they were,
+    // and the read that would refuse the field never stops the others.
+    if (
+      held(
+        automationFieldsGone(
+          { tableId: automation.tableId, ...parsed },
+          fields,
+        ),
+      )
+    ) {
+      heldBack(deps, automation);
+      continue;
+    }
     const trigger = parsed.trigger;
     let fire = false;
     switch (trigger.type) {

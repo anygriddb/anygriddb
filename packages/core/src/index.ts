@@ -281,6 +281,14 @@ export {
   type AutomationStep,
   type AutomationTrigger,
 } from "./automation";
+export {
+  automationFieldsGone,
+  automationTables,
+  forgetFieldInAutomation,
+  withoutScriptMarks,
+  type FieldsGone,
+  type TableFields,
+} from "./automation-fields";
 
 export { mentionMarkup, mentionSegments, parseMentions } from "./mentions";
 
