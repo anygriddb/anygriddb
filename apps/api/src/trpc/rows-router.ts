@@ -10,7 +10,6 @@ import {
   importCommitInputSchema,
   insertRowInputSchema,
   insertRowsInputSchema,
-  legacyFiltersToGroup,
   linkCandidatesInputSchema,
   listCommentsInputSchema,
   moveRowsInputSchema,
@@ -220,7 +219,6 @@ async function readSpec(
   input: {
     viewId?: string;
     filter?: ReadSpec["filter"];
-    filters?: Parameters<typeof legacyFiltersToGroup>[0];
     search?: string;
     sort?: ReadSpec["sort"];
     groupBy?: string | ReadSpec["groupBy"];
@@ -262,9 +260,6 @@ async function readSpec(
     filter: andFilters(
       input.ignoreViewFilter ? undefined : viewFilter(config),
       input.filter,
-      input.filters && input.filters.length > 0
-        ? legacyFiltersToGroup(input.filters)
-        : undefined,
     ),
     search: input.search ?? (input.viewId ? config.search : undefined),
     sort:

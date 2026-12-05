@@ -152,6 +152,28 @@ describe("moveRowsInputSchema", () => {
   });
 });
 
+describe("the filter of a read", () => {
+  const condition = { column: "amount", op: "gt", value: 10 };
+
+  it("takes a group of conditions", () => {
+    expect(
+      rowsReadInputSchema.safeParse({
+        tableId: TABLE,
+        filter: { conjunction: "and", conditions: [condition] },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("refuses the flat list an older page sent, rather than read every row", () => {
+    const read = rowsReadInputSchema.safeParse({
+      tableId: TABLE,
+      filters: [condition],
+    });
+    expect(read.success).toBe(false);
+    expect(read.error?.issues[0]?.path).toEqual(["filters"]);
+  });
+});
+
 describe("the time zone of a read", () => {
   it("takes what a browser reports, even a zone the server does not know", () => {
     for (const timeZone of ["Europe/Paris", "Etc/Unknown", "EST5EDT"]) {
