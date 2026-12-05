@@ -10290,6 +10290,10 @@ msgstr "Seulement les lignes liées qui correspondent"
 msgid "Only the rows that match"
 msgstr "Seulement les lignes qui correspondent"
 
+#: components/oauth/consent-page.tsx
+msgid "Only these tables: {tables}"
+msgstr "Seulement ces tables : {tables}"
+
 #: components/admin/sources-tab.tsx
 msgid "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
 msgstr "Uniquement si la base n’offre pas de TLS. Le mot de passe et chaque ligne transitent alors en clair sur le réseau. Préférez coller un certificat ci-dessous."
@@ -15182,6 +15186,7 @@ msgid "The volume the files are on is full at"
 msgstr "Le volume où sont les fichiers est plein à"
 
 #: components/admin/base-admin-page.tsx
+#: components/oauth/consent-page.tsx
 msgid "The whole base"
 msgstr "Toute la base"
 

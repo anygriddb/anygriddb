@@ -13,7 +13,7 @@ import { endOfChanged } from "../data/attributions.js";
 import { type AuditTx, withAudit } from "../data/audit-context.js";
 import { ERASED_USER_ID } from "../data/erasure.js";
 import { liveAttribution } from "../data/attributions.js";
-import { liveBase, liveTable } from "../data/live.js";
+import { basesReached, liveBase, liveTable } from "../data/live.js";
 import { givenColumns, givenOf, MADE_COLUMNS } from "../data/made-roles.js";
 import { postgresCode } from "../data/pg-error.js";
 
@@ -150,10 +150,8 @@ export async function listGroups(db: Database) {
       sql<number>`(select count(*)::int from group_members m where m.group_id = g.id)`.as(
         "members",
       ),
-      // The bases it reaches, by a role on each or on some of its tables.
-      sql<number>`(select count(distinct coalesce(t.base_id, r.scope_id))::int from attributions r left join data_tables t on r.scope = 'table' and t.id = r.scope_id where r.group_id = g.id and r.scope in ('base', 'table'))`.as(
-        "bases",
-      ),
+      // The bases it reaches now, by a role on each or on some of its tables.
+      basesReached(sql<boolean>`r.group_id = g.id`).as("bases"),
     ])
     .orderBy(sql`lower(g.display_name)`)
     .limit(1_000)

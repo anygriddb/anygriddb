@@ -8,6 +8,25 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **An application can be given a base reached through some of its
+  tables.** Its consent page listed only the bases a person holds a role
+  on as a whole, and refused the others; it now lists every base an API
+  token of theirs reaches something of, and says beside each what: the
+  whole base, or only the tables named. The consent and the page read the
+  same answer, and the application's token reaches no more than a
+  personal token of the same bases: what each use reads is the person's
+  roles at that moment.
+
+### Fixed
+
+- In Administration, an account's number of bases counted roles that had
+  ended and bases in the trash, and left out the bases reached through a
+  role on some of their tables, and sorting accounts by it did the same; a
+  group's counted ended roles and the trash too. Both count the bases
+  reached now, by the account's own roles and its groups'.
+
 ## 0.21.5 - 2026-12-05
 
 **Nothing to do before upgrading. After it, look at the public links,
