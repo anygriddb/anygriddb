@@ -5804,10 +5804,6 @@ msgstr "Modifier les règles de couleur"
 msgid "Edit field"
 msgstr "Modifier le champ"
 
-#: components/table/view-tools.tsx
-msgid "Edit filter"
-msgstr "Modifier le filtre"
-
 #: components/admin/account-actions.tsx
 msgid "Edit name and email"
 msgstr "Modifier le nom et l’email"

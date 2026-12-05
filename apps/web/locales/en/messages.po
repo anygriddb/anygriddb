@@ -5804,10 +5804,6 @@ msgstr "Edit colour rules"
 msgid "Edit field"
 msgstr "Edit field"
 
-#: components/table/view-tools.tsx
-msgid "Edit filter"
-msgstr "Edit filter"
-
 #: components/admin/account-actions.tsx
 msgid "Edit name and email"
 msgstr "Edit name and email"

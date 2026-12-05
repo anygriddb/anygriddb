@@ -1265,7 +1265,9 @@ test.describe("putting a value back", () => {
     await expect(again.getByText("Name: Lab 2 → Lab")).toBeVisible();
     await again.getByRole("button", { name: "Close" }).click();
     await expect(
-      page.getByRole("link", { name: "Lab", exact: true }),
+      page
+        .getByRole("navigation", { name: "Bases" })
+        .getByRole("link", { name: "Lab", exact: true }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Dashboards" }).click();
@@ -1303,7 +1305,10 @@ test.describe("putting a value back", () => {
     await expectWheelScrolls(page, "Orders");
     await page.getByRole("link", { name: "Back" }).click();
     await expectWheelScrolls(page, "Dashboards of Lab");
-    await page.getByRole("link", { name: "Lab", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Lab", exact: true })
+      .click();
     await expectWheelScrolls(page, "Lab");
     expect(blocked).toEqual([]);
   });

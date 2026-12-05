@@ -40,12 +40,14 @@ export function TableHeader({
   return (
     <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-card pr-2 pl-4">
       <div className="flex min-w-0 shrink-0 items-center gap-2">
-        <nav
-          aria-label={t`Breadcrumb`}
-          className="flex min-w-0 max-w-80 items-center gap-1 text-base"
-        >
+        <div className="flex min-w-0 max-w-80 items-center gap-1 text-base">
           {baseName ? (
-            <>
+            // The way back to the table's base; the table's name is the
+            // page's heading, not a step of the way.
+            <nav
+              aria-label={t`Breadcrumb`}
+              className="flex min-w-0 items-center gap-1"
+            >
               <Link
                 to="/b/$baseId"
                 params={{ baseId }}
@@ -57,10 +59,10 @@ export function TableHeader({
                 className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                 aria-hidden
               />
-            </>
+            </nav>
           ) : null}
           <h1 className="max-w-48 truncate font-semibold">{table.name}</h1>
-        </nav>
+        </div>
         {table.external ? (
           // A client's table (ADR 0006): its name in the database, always in view.
           <Tooltip content={ENGINE_NAMES[table.external.engine]}>
