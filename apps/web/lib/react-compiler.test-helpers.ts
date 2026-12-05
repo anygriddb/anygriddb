@@ -92,7 +92,7 @@ export async function compilerChanges(
   const all = ["app", "components", "lib"]
     .flatMap((folder) => sources(join(WEB, folder)))
     .map((file) => relative(WEB, file))
-    .sort();
+    .sort((one, other) => one.localeCompare(other));
   const mine = all.filter((_, index) => index % PARTS === part - 1);
   const found = new Map<string, string>();
   for (const file of mine) {
