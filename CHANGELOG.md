@@ -10,6 +10,9 @@ first.
 
 ### Fixed
 
+- A view's filter left without Apply (Escape, a click beside it) lets go
+  of what was written in it. Its next opening showed the conditions
+  dropped instead of those the view applies, and Apply then saved them.
 - The colour rules dialog opens on the rules as they are. A rule added
   then cancelled came back at the next opening, and rules changed since
   the last one (an undo, a field put in the trash, someone else's save)

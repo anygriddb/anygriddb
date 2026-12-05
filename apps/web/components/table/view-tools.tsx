@@ -144,7 +144,8 @@ const NO_FILTER: FilterGroup = { conjunction: "and", conditions: [] };
 
 /**
  * The filter being written, before it is applied. It follows the saved
- * one when that changes (another tab, an undo).
+ * one when that changes (another tab, an undo), and goes back to it when
+ * the filter closes without Apply (`FilterControl`).
  */
 export function useFilterDraft(
   saved: FilterGroup | undefined,
@@ -175,7 +176,16 @@ export function FilterControl(props: {
   const { draft } = props;
   const filterCount = countConditions(props.filter);
   return (
-    <Popover open={props.open} onOpenChange={props.onOpenChange}>
+    <Popover
+      open={props.open}
+      onOpenChange={(open) => {
+        // Closed without Apply (Escape, a click beside it): what was
+        // written goes. The next opening shows the filter the view
+        // applies, which Apply would otherwise have saved with it.
+        if (!open) props.onDraft(props.filter ?? NO_FILTER);
+        props.onOpenChange(open);
+      }}
+    >
       <PopoverTrigger asChild>
         <ToolButton active={filterCount > 0 && !props.disabled}>
           <Filter className="h-3.5 w-3.5" aria-hidden />
