@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+## 0.21.9 - 2026-12-05
+
+**Nothing to do before upgrading.** Administration is now reached from
+the account's menu.
+
 ### Changed
 
 - A table's header names its base, a link back to it. A view that a
