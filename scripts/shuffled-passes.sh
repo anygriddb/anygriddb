@@ -34,16 +34,18 @@ case "$4" in
     exit 2
     ;;
 esac
-# Read as numbers below: digits only, so that nothing in them is run.
+# Read as numbers below: digits only, so that nothing in them is run, and
+# no leading zero, which bash reads as octal: 010 would play 8 passes, and
+# 08, no number to it, none at all.
 whole_number() {
-  [[ "$1" =~ ^[0-9]{1,15}$ ]]
+  [[ "$1" =~ ^(0|[1-9][0-9]{0,14})$ ]]
 }
 if ! whole_number "$passes" || [[ "$passes" -lt 1 ]]; then
-  echo "passes is a whole number from 1, got: $passes" >&2
+  echo "passes is a whole number from 1, with no leading zero, got: $passes" >&2
   exit 2
 fi
 if ! whole_number "$first"; then
-  echo "the first seed is a whole number of at most 15 digits, got: $first" >&2
+  echo "the first seed is a whole number of at most 15 digits, with no leading zero, got: $first" >&2
   exit 2
 fi
 if ! [[ "$task" =~ ^[a-z][a-z:]*$ ]]; then
