@@ -80,6 +80,7 @@ stack in Docker:
 | `pnpm test:e2e`                               | Playwright journeys in Chromium, with axe accessibility checks                                                          |
 | `E2E_BROWSER=firefox pnpm test:e2e`           | the same journeys in Firefox (or `webkit`); `E2E_REPEAT_EACH=3`, each three times                                       |
 | `pnpm test:e2e:coverage`                      | the same journeys, measured: what they ran, and what their pages reported                                               |
+| `pnpm ui:shots`                               | each screen, light and dark, English and French, at 1440, 1024 and 390 px, in `ui-shots/` (`--only <id,prefix*>`)       |
 | `pnpm test:coverage`                          | the unit tests, measured: `coverage/unit/` in each package (lcov and totals)                                            |
 | `pnpm test:integration:coverage`              | the integration tests, measured: `apps/api/coverage/integration/`, and `coverage/engines/` for the client engines'      |
 | `pnpm --filter @anygriddb/core test:mutation` | the core's sources changed one mutant at a time, to find what its tests let pass (`reports/mutation/`); long, not in CI |
