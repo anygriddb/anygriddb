@@ -1,4 +1,4 @@
-import { expect, test } from "./journey";
+import { expect, test, type Page } from "./journey";
 import pg from "pg";
 import {
   accessibilityViolations,
@@ -19,6 +19,29 @@ const from = (address: string) => ({
   ignoreHTTPSErrors: true,
   extraHTTPHeaders: { "x-forwarded-for": address },
 });
+/**
+ * What a site's page says of a frame it was refused, and what its frames
+ * ask the server from now on. A shared form is drawn from what it asks
+ * (share.open): a frame that asks nothing runs no form. Read so in every
+ * browser: Firefox puts a page of its own in a refused frame, which
+ * nothing can look into.
+ */
+function frameTraffic(site: Page): { refused: string[]; asked: string[] } {
+  const refused: string[] = [];
+  const asked: string[] = [];
+  site.on("console", (message) => {
+    if (message.text().includes("frame-ancestors")) {
+      refused.push(message.text());
+    }
+  });
+  site.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/trpc/")) {
+      asked.push(request.url());
+    }
+  });
+  return { refused, asked };
+}
+
 test.use({
   extraHTTPHeaders: { "x-forwarded-for": "198.51.100.60" },
   // The last journey answers for two sites that frame a link. Chromium
@@ -699,25 +722,11 @@ test("a public form is embedded in the site its link names, and in no other", as
   ).toBeVisible();
 
   const other = await anonymous.newPage();
-  const refused: string[] = [];
-  other.on("console", (message) => {
-    if (message.text().includes("frame-ancestors"))
-      refused.push(message.text());
-  });
-  // The form is drawn from what it asks the server (share.open): asked
-  // nothing once the site and its frame are done, it ran nothing there.
-  // Read so in every browser: Firefox puts a page of its own in a refused
-  // frame, which nothing can look into.
-  const asked: string[] = [];
-  other.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/trpc/")) {
-      asked.push(request.url());
-    }
-  });
+  const elsewhere = frameTraffic(other);
   await other.goto("https://elsewhere.example.org/");
-  await expect.poll(() => refused.length).toBeGreaterThan(0);
+  await expect.poll(() => elsewhere.refused.length).toBeGreaterThan(0);
   await other.waitForLoadState("networkidle");
-  expect(asked).toEqual([]);
+  expect(elsewhere.asked).toEqual([]);
 
   // The link is revoked from the view's own dialog, once that is
   // confirmed: the site that framed it shows a form no longer.
@@ -728,10 +737,11 @@ test("a public form is embedded in the site its link names, and in no other", as
   expect(await accessibilityViolations(page)).toEqual([]);
   await asking.getByRole("button", { name: "Revoke", exact: true }).click();
   await expect(sharing.getByText("revoked", { exact: true })).toBeVisible();
+  const revoked = frameTraffic(named);
   await named.reload();
-  await expect(
-    named.frameLocator("iframe").getByRole("button", { name: "Submit" }),
-  ).toHaveCount(0);
+  await expect.poll(() => revoked.refused.length).toBeGreaterThan(0);
+  await named.waitForLoadState("networkidle");
+  expect(revoked.asked).toEqual([]);
   await anonymous.close();
 });
 
