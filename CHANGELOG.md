@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.21.8 - 2026-12-05
+
+**Nothing to do before upgrading.**
+
 ### Security
 
 - **An automation's runs and a webhook's deliveries name only the rows
