@@ -1,7 +1,7 @@
 # The components and hooks the React Compiler leaves out, each by its file
-# and its name. It leaves them as written, without a word:
-# react-compiler.test.ts keeps this list true. It only gets shorter: once
-# what a line names compiles, the line goes.
+# and its name. It leaves them as written, without a word: the tests
+# react-compiler-part-*.test.ts keep this list true. It only gets shorter:
+# once what a line names compiles, the line goes.
 components/admin/account-bases.tsx AccountBases
 components/admin/account-export.tsx AccountExport
 components/admin/account-handoff.tsx HandoffForm

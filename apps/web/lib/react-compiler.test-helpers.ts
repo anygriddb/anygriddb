@@ -3,7 +3,6 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { transformAsync } from "@babel/core";
 import type { LoggerEvent } from "babel-plugin-react-compiler";
-import { expect, it } from "vitest";
 
 // The React Compiler keeps what a component computes from one render to
 // the next. A component or a hook it cannot follow is left as written, and
@@ -11,11 +10,19 @@ import { expect, it } from "vitest";
 // enough. Where a component holds no `useMemo` of its own, counting on
 // the compiler, that silence would cost every render.
 //
-// This compiles the app's sources as the build does and compares what the
-// compiler leaves out with the list kept beside this file. A name that is
-// not listed: the change made the compiler give a component up (the
-// message says why); rewrite it, or list it if it must stay. A name
-// listed that now compiles: take it off the list, which only gets shorter.
+// The tests `react-compiler-part-*.test.ts` compile the app's sources as
+// the build does and compare what the compiler leaves out with the list
+// kept beside them. A name that is not listed: the change made the
+// compiler give a component up (the message says why); rewrite it, or
+// list it if it must stay. A name listed that now compiles: take it off
+// the list, which only gets shorter.
+//
+// The sources are compiled in parts, one file of tests each, which the
+// runner spreads over its workers: compiled one after the other, they
+// made the suite's last test, and went past its limit on a busy machine.
+
+/** How many parts the sources are compiled in: one test file each. */
+export const PARTS = 4;
 
 const WEB = fileURLToPath(new URL("..", import.meta.url));
 const LIST = fileURLToPath(
@@ -72,24 +79,40 @@ async function leftOut(file: string): Promise<Map<string, string>> {
   return names;
 }
 
-it("compiles every component and hook but those listed", async () => {
+/**
+ * Compiles one part (1 to `PARTS`) of the app's sources, every `PARTS`th
+ * file in their order, and says how it differs from the list: what the
+ * compiler gives up since, each with its reason, and what is listed but
+ * compiles since. A line naming a file that is no longer there is the
+ * first part's.
+ */
+export async function compilerChanges(
+  part: number,
+): Promise<{ givenUp: string[]; compiledSince: string[] }> {
+  const all = ["app", "components", "lib"]
+    .flatMap((folder) => sources(join(WEB, folder)))
+    .map((file) => relative(WEB, file))
+    .sort();
+  const mine = all.filter((_, index) => index % PARTS === part - 1);
   const found = new Map<string, string>();
-  for (const folder of ["app", "components", "lib"]) {
-    for (const file of sources(join(WEB, folder))) {
-      for (const [name, reason] of await leftOut(file)) {
-        found.set(`${relative(WEB, file)} ${name}`, reason);
-      }
+  for (const file of mine) {
+    for (const [name, reason] of await leftOut(join(WEB, file))) {
+      found.set(`${file} ${name}`, reason);
     }
   }
   const listed = readFileSync(LIST, "utf8")
     .split("\n")
     .filter((line) => line !== "" && !line.startsWith("#"));
-  // Given up since: each with the compiler's reason.
-  expect(
-    [...found]
+  const fileOf = (entry: string) => entry.split(" ")[0] ?? entry;
+  const ours = listed.filter(
+    (entry) =>
+      mine.includes(fileOf(entry)) ||
+      (part === 1 && !all.includes(fileOf(entry))),
+  );
+  return {
+    givenUp: [...found]
       .filter(([entry]) => !listed.includes(entry))
       .map(([entry, reason]) => `${entry}: ${reason}`),
-  ).toEqual([]);
-  // Compiled since: the list is out of date.
-  expect(listed.filter((entry) => !found.has(entry))).toEqual([]);
-}, 120_000);
+    compiledSince: ours.filter((entry) => !found.has(entry)),
+  };
+}

@@ -167,8 +167,8 @@ so they are not checked.
   shell (`exec`, `execSync`, `shell: true`);
   `scripts/eslint-security.test.mjs` holds it to that.
 - **React Compiler**: it leaves a component or a hook it cannot compile as
-  written, and the build does not say so. `apps/web/lib/react-compiler.test.ts`
-  compiles the app as the build does and fails, with the compiler's reason,
+  written, and the build does not say so. `apps/web/lib/react-compiler-part-*.test.ts`
+  compile the app as the build does and fail, with the compiler's reason,
   when a change adds one to `react-compiler-left-out.txt`. What most often
   stops it: `try … finally`, a loop or a `?.` inside a `try`, and a function
   that calls itself by its name. The list only gets shorter.
