@@ -6,6 +6,7 @@ import {
   listText,
   parseDelimited,
   toCsv,
+  unguarded,
 } from "./csv";
 import { PROPERTY_TIMEOUT, propertyRuns } from "./property.test-helpers";
 
@@ -22,6 +23,14 @@ function wouldRun(cell: string): boolean {
     RUNS_AT_START.some((start) => cell.startsWith(start)) &&
     !PLAIN_DECIMAL.test(cell)
   );
+}
+
+/**
+ * What an export guards: what would run, and what would once its
+ * apostrophes are taken off, so that taking one off gives it back.
+ */
+function guards(cell: string): boolean {
+  return wouldRun(cell.replace(/^'+/, "")) && !PLAIN_DECIMAL.test(cell);
 }
 
 /**
@@ -172,7 +181,7 @@ function exported(headers: readonly string[], rows: unknown[][]): string {
 
 /** A cell as written: its text, or its text behind the guard's apostrophe. */
 function keptAs(read: string, shown: string): boolean {
-  return read === shown || (read === `'${shown}` && wouldRun(shown));
+  return guards(shown) ? read === `'${shown}` : read === shown;
 }
 
 describe("a CSV export, whatever its cells hold", () => {
@@ -226,6 +235,8 @@ describe("a CSV export, whatever its cells hold", () => {
           expect(record).toHaveLength(shown.length);
           for (const [column, cell] of record.entries()) {
             expect(keptAs(cell, shown[column] ?? "")).toBe(true);
+            // The import takes the guard off, and has the text again.
+            expect(unguarded(cell)).toBe(shown[column] ?? "");
           }
         }
       }),

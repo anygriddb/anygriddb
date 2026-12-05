@@ -1,8 +1,13 @@
 import { isDecimalString } from "./decimal";
 import { AppError } from "./errors";
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
-/** A cell an export guarded: an apostrophe before what would run. */
-const FORMULA_GUARDED = /^'[=+\-@\t\r]/;
+/**
+ * What a spreadsheet runs when a cell starts with it, after the
+ * apostrophes a text may already start with: the export guards both, so
+ * that taking one apostrophe off always gives the text back.
+ */
+const FORMULA_START = /^'*[=+\-@\t\r]/;
+/** A cell an export guarded: an apostrophe before what it guards. */
+const FORMULA_GUARDED = /^'+[=+\-@\t\r]/;
 
 type DelimitedOptions = {
   delimiter?: "," | ";" | "\t";
@@ -272,9 +277,23 @@ export function isFormulaGuarded(text: string): boolean {
   return FORMULA_GUARDED.test(text);
 }
 
+/**
+ * Whether a file of this format may carry the guard a CSV export writes: a
+ * delimited text may; a workbook and a JSON file hold their texts as they
+ * are.
+ */
+export function carriesGuard(format: string): boolean {
+  return format === "csv" || format === "tsv";
+}
+
+/** A cell without the apostrophe an export put before it, if it holds one. */
+export function unguarded(text: string): string {
+  return FORMULA_GUARDED.test(text) ? text.slice(1) : text;
+}
+
 /** A plain decimal runs nothing: `-5` stays a number in a spreadsheet. */
-function wouldRun(text: string): boolean {
-  return FORMULA_PREFIX.test(text) && !isDecimalString(text);
+function needsGuard(text: string): boolean {
+  return FORMULA_START.test(text) && !isDecimalString(text);
 }
 
 /** Separates the items of a list written as one text. */
@@ -356,7 +375,7 @@ function isListSpace(char: string): boolean {
 
 function escapeCell(value: unknown): string {
   const raw = cellText(value);
-  const guarded = wouldRun(raw) ? `'${raw}` : raw;
+  const guarded = needsGuard(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(guarded)) {
     return `"${guarded.replace(/"/g, '""')}"`;
   }

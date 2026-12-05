@@ -9,6 +9,7 @@ import {
   parseDelimited,
   toCsv,
   toCsvRows,
+  unguarded,
 } from "./csv";
 
 describe("csv", () => {
@@ -129,8 +130,26 @@ describe("the guard against formulas", () => {
   it("knows a cell it guarded", () => {
     expect(isFormulaGuarded("'-1+1")).toBe(true);
     expect(isFormulaGuarded("'=x")).toBe(true);
+    expect(isFormulaGuarded("''=x")).toBe(true);
     expect(isFormulaGuarded("'quoted")).toBe(false);
     expect(isFormulaGuarded("-5")).toBe(false);
+  });
+
+  it("guards a text that already starts with apostrophes before a formula, so the import gives it back", () => {
+    for (const [value, written] of [
+      ["=x", "'=x"],
+      ["'=x", "''=x"],
+      ["''-1+1", "'''-1+1"],
+      ["'-5", "''-5"],
+    ] as const) {
+      expect(toCsvRows(["n"], [{ n: value }])).toBe(written);
+      expect(unguarded(written)).toBe(value);
+    }
+    // What runs nothing is written as it is, and read back so.
+    for (const value of ["'quoted", "'5", "-5", "'", "''"]) {
+      expect(toCsvRows(["n"], [{ n: value }])).toBe(value);
+      expect(unguarded(value)).toBe(value);
+    }
   });
 });
 

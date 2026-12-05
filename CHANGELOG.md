@@ -27,6 +27,15 @@ first.
   now written in double quotes, a quote in it doubled (`"a,b", plain`);
   an import, a paste and the API's `typecast` read it back whole. A list
   without quotes means what it meant: `a, b` is still two items.
+- **A text that starts with an apostrophe before `=`, `+`, `-` or `@`
+  comes back as it was through a CSV export and its import.** The export
+  put its apostrophe before a formula, and an import that took it off
+  could not tell `=x` from a text written `'=x`: `'=x` came back as
+  `=x`. Such a text now gets one apostrophe more (`''=x`), and an import
+  told to take the export's apostrophe off takes one, whatever the
+  field. A spreadsheet still runs no cell of the file. A select whose
+  options are both `=x` and `'=x` reads a CSV as the export wrote it,
+  and an Excel or JSON file, which nothing guards, as it is.
 
 ## 0.21.4 - 2026-12-05
 

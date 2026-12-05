@@ -93,6 +93,7 @@ export { jsonCellText, prettyJson } from "./json-text";
 export { sameAsSeen, sameFieldValue } from "./seen-cell";
 
 export {
+  carriesGuard,
   cellText,
   DelimitedReader,
   detectDelimiter,
@@ -102,6 +103,7 @@ export {
   parseDelimited,
   toCsv,
   toCsvRows,
+  unguarded,
 } from "./csv";
 
 export {

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ImportFormat } from "@anygriddb/core";
+import { carriesGuard, type ImportFormat } from "@anygriddb/core";
 import ExcelJS from "exceljs";
 import { exportWriter } from "../data-transfer.js";
 import { readImportFile, scanImportFile } from "../import-file.js";
@@ -74,6 +74,7 @@ describe("an import read as it is written", () => {
         headers: shape.headers,
         total: shape.total,
         batches: () => readImportFile(shape, path, batch, 1_000_000),
+        guarded: true,
       };
     };
   }
@@ -177,6 +178,7 @@ describe("an import read as it is written", () => {
           total: shape.total,
           batches: () =>
             readImportFile(shape, path, options.batch ?? 500, 1_000_000),
+          guarded: carriesGuard(format),
         },
         mapping: options.mapping,
         ...(options.upsertSource === undefined
@@ -491,13 +493,16 @@ describe("an import read as it is written", () => {
     ).toEqual(["one", "a,b", "semi;colon", "fresh, two"]);
   });
 
-  it("gives back what its own CSV and workbook wrote: an option holding a separator or a quote", async () => {
-    const options = ["one", "a,b", "semi;colon", '"quoted"', 'say "hi"'];
+  it("gives back what its own CSV and workbook wrote: an option holding a separator or a quote, a text behind the guard", async () => {
+    const options = ["one", "a,b", "semi;colon", '"quoted"', "=x", "'=x"];
     const rows = [
-      { t: "first", m: ["a,b", "one"], s: "a,b" },
-      { t: "second", m: ["semi;colon"], s: '"quoted"' },
-      { t: "third", m: ['"quoted"', "a,b", "semi;colon"], s: "semi;colon" },
-      { t: "fourth", m: ['say "hi"', "one"], s: "one" },
+      { t: "=x", m: ["a,b", "one"], s: "=x" },
+      { t: "'=x", m: ["semi;colon"], s: "'=x" },
+      { t: "''-1+1", m: ['"quoted"', "=x"], s: "a,b" },
+      { t: "'-5", m: ["'=x"], s: '"quoted"' },
+      { t: "-5", m: ["=x", "'=x"], s: "one" },
+      { t: "'plain", m: ["a,b", "semi;colon", '"quoted"'], s: "semi;colon" },
+      { t: " padded ", m: ["'=x", "one"], s: "'=x" },
     ];
     const columns = (
       [
@@ -547,8 +552,11 @@ describe("an import read as it is written", () => {
             { source: 1, column: "m" },
             { source: 2, column: "s" },
           ],
+          // Asked for a CSV, whose texts the export guarded; a
+          // workbook's are as they were.
+          stripTextGuard: format === "csv",
         });
-        expect(result, format).toMatchObject({ inserted: 4, failed: 0 });
+        expect(result, format).toMatchObject({ inserted: 7, failed: 0 });
         // Written in one statement: their order is the ids'.
         const byText = (
           a: Record<string, unknown>,
