@@ -825,6 +825,16 @@ export async function deleteAutomation(
   if (deleted.length === 0) throw new AppError("no_row");
 }
 
+/**
+ * A run's steps as told to someone who may not read its row: each one's
+ * kind and whether it held, not what it said or its scripts wrote.
+ */
+export function stepsOutline(
+  steps: readonly { type: string; ok: boolean }[] | null,
+): { type: string; ok: boolean }[] | null {
+  return steps?.map(({ type, ok }) => ({ type, ok })) ?? null;
+}
+
 export async function listRuns(
   db: Database,
   automationId: string,
