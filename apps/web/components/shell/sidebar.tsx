@@ -30,7 +30,6 @@ import {
   PinOff,
   Plus,
   Search,
-  ShieldCheck,
   Settings,
   Table2,
   Trash,
@@ -161,7 +160,7 @@ function SidebarTableRow(props: {
         {manage ? (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100"
+              className="-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
               aria-label={t`Table actions`}
             >
               <MoreHorizontal className="h-3.5 w-3.5" />
@@ -242,8 +241,10 @@ function PinButton(props: {
     <button
       type="button"
       className={cn(
-        "-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus:opacity-100",
-        props.pinned ? "opacity-60" : "opacity-0 group-hover:opacity-100",
+        "-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:opacity-100",
+        props.pinned
+          ? "opacity-60"
+          : "opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100",
       )}
       aria-label={
         props.pinned
@@ -468,7 +469,7 @@ export function Sidebar({
         mode !== "docked" &&
           "fixed inset-y-0 left-0 z-40 max-w-[85vw] transition-transform motion-reduce:transition-none",
         // Folded away, it casts nothing on the page's edge.
-        mode === "open" && "shadow-xl",
+        mode === "open" && "shadow-lg",
         mode === "closed" && "-translate-x-full",
       )}
       style={{ width }}
@@ -642,24 +643,6 @@ export function Sidebar({
       </nav>
       <div className="mt-auto flex items-center gap-1 border-t border-border px-2 py-1.5">
         <UserMenu user={user} />
-        {reads &&
-        (user.isAdmin ||
-          user.isSupport ||
-          user.isAuditor ||
-          (user.instanceRoles?.length ?? 0) > 0) ? (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="shrink-0"
-            aria-label={t`Administration`}
-            title={t`Administration`}
-            asChild
-          >
-            <Link to="/admin">
-              <ShieldCheck className="h-4 w-4" aria-hidden />
-            </Link>
-          </Button>
-        ) : null}
         {reads ? <JobsMenu /> : null}
         {reads ? <NotificationBell /> : null}
       </div>
@@ -1026,7 +1009,7 @@ function SidebarBase({
         />
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100"
+            className="-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
             aria-label={t`Base actions`}
           >
             <MoreHorizontal className="h-4 w-4" />
@@ -1161,7 +1144,7 @@ function SidebarBase({
                   {shape ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger
-                        className="-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100"
+                        className="-my-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
                         aria-label={t`Folder actions`}
                       >
                         <MoreHorizontal className="h-3.5 w-3.5" />

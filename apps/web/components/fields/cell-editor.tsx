@@ -571,7 +571,7 @@ function ListPanel({
       ref={ref}
       {...{ [LIST_PANEL_ATTRIBUTE]: "" }}
       className={cn(
-        "absolute z-50 flex max-h-80 w-72 flex-col rounded-sm border border-border bg-card shadow-xl",
+        "absolute z-50 flex max-h-80 w-72 flex-col rounded-sm border border-border bg-card shadow-lg",
         placement.x === "end" ? "right-0" : "left-0",
         placement.y === "above" ? "bottom-0" : "top-0",
       )}

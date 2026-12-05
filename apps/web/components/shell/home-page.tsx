@@ -198,6 +198,11 @@ export function HomePage() {
   const bases = catalog.data ?? [];
   const shortcuts = useShortcuts();
   const { recent } = resolveShortcuts(bases, shortcuts.data);
+  const needsMfaForBases = Boolean(
+    session.data?.canCreateBases &&
+    !session.data.mfaEnrolled &&
+    session.data.mfaForBases,
+  );
   if (!catalog.data) {
     if (catalog.isError) {
       return (
@@ -220,12 +225,13 @@ export function HomePage() {
         description={
           bases.length > 0
             ? t`What is waiting for you, and what changed in your tables.`
-            : undefined
+            : t`A base holds tables on a ruled sheet: start with one, or wait for an invitation.`
         }
         action={
           // An empty desk has its own invitation below: one button, not two.
           session.data?.canCreateBases === false ||
-          bases.length === 0 ? null : (
+          bases.length === 0 ||
+          needsMfaForBases ? null : (
             <Button onClick={() => setCreating(true)}>
               <Plus className="h-4 w-4" aria-hidden />
               {t`New base`}
@@ -233,15 +239,9 @@ export function HomePage() {
           )
         }
       >
-        {session.data?.canCreateBases === false ? (
-          <p className="mt-4 max-w-prose text-sm text-muted-foreground">
-            {t`On this instance, administrators create the bases: ask one for a base, or to be invited to one.`}
-          </p>
-        ) : null}
-        {session.data &&
-        session.data.canCreateBases &&
-        !session.data.mfaEnrolled &&
-        session.data.mfaForBases ? (
+        <PendingInvitations />
+        <ReviewsToAnswer />
+        {bases.length > 0 && needsMfaForBases ? (
           <Link
             to="/settings"
             className="mt-4 flex items-center gap-3 rounded-sm border border-warning/40 bg-warning-surface p-4 text-sm"
@@ -250,18 +250,31 @@ export function HomePage() {
             {t`Enable a second factor to create and manage bases.`}
           </Link>
         ) : null}
-        <PendingInvitations />
-        <ReviewsToAnswer />
         {bases.length > 0 ? <ForYou /> : null}
         {recent.length > 0 ? <PickUp recent={recent} /> : null}
         {bases.length === 0 ? (
-          // An empty desk invites: a base, or a database to connect.
+          // One empty invitation: MFA first when required, else create,
+          // else ask an administrator. Never stack a banner above this.
           <EmptyState
             className="mt-10 border-t border-strong-border border-b-0"
             title={t`Nothing here yet.`}
-            description={t`A base holds tables. A table is a real SQL table: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected.`}
+            description={
+              session.data?.canCreateBases === false
+                ? t`On this instance, administrators create the bases: ask one for a base, or to be invited to one.`
+                : needsMfaForBases
+                  ? t`Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected.`
+                  : t`A base holds tables. A table is a real SQL table: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected.`
+            }
             action={
-              session.data?.canCreateBases === false ? undefined : (
+              session.data?.canCreateBases ===
+              false ? undefined : needsMfaForBases ? (
+                <Button asChild>
+                  <Link to="/settings">
+                    <ShieldAlert className="h-4 w-4" aria-hidden />
+                    {t`Enable a second factor`}
+                  </Link>
+                </Button>
+              ) : (
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => setCreating(true)}>
                     <Plus className="h-4 w-4" aria-hidden />

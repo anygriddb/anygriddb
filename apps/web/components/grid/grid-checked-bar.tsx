@@ -24,7 +24,7 @@ export function CheckedRowsBar(props: {
       </span>
       <button
         type="button"
-        className="rounded px-2 py-0.5 hover:bg-muted"
+        className="rounded-md px-2 py-0.5 hover:bg-muted"
         onClick={props.onDeselect}
       >
         {t`Deselect`}
@@ -32,7 +32,7 @@ export function CheckedRowsBar(props: {
       {props.onDuplicate ? (
         <button
           type="button"
-          className="rounded px-2 py-0.5 hover:bg-muted"
+          className="rounded-md px-2 py-0.5 hover:bg-muted"
           onClick={props.onDuplicate}
         >
           {t`Duplicate`}
@@ -41,7 +41,7 @@ export function CheckedRowsBar(props: {
       {props.onDelete ? (
         <button
           type="button"
-          className="rounded px-2 py-0.5 text-danger hover:bg-muted"
+          className="rounded-md px-2 py-0.5 text-danger hover:bg-muted"
           onClick={props.onDelete}
         >
           {t`Delete`}

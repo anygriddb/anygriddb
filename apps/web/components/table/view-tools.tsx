@@ -265,6 +265,7 @@ export function ActiveFilters(props: {
             <button
               type="button"
               className="truncate px-1.5 py-0.5 hover:bg-muted"
+              aria-label={t`Edit filter`}
               onClick={props.onOpen}
             >
               {chip.kind === "group"
