@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Breaking
+
+- The app's `rows.read` no longer takes the flat list `filters` an older
+  page sent: a client sends `filter`, a group of conditions, as the app
+  has for many versions. A view saved with flat filters is still read,
+  and becomes a group when it is opened. Nothing to do on an instance.
+
 ### Added
 
 - A short product tour on the first grid that has rows: five steps for
