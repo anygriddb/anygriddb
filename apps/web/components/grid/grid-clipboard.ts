@@ -2,6 +2,7 @@ import {
   decimalSeries,
   isDecimalString,
   isIsoDateTime,
+  listText,
   parseDelimited,
   readCellValue,
 } from "@anygriddb/core";
@@ -74,13 +75,18 @@ export function toTsv(
       columns
         .map((column) => {
           const value = row[column.name as keyof RowItem];
+          // A list as an export writes it, which a paste reads back item
+          // by item: an option or a name holding a comma stays whole.
           if (column.fieldType === "user" && Array.isArray(value)) {
             return tsvCell(
-              value
-                .map((id) => people.get(String(id))?.displayName ?? "")
-                .join(", "),
+              listText(
+                value.map((id) => people.get(String(id))?.displayName ?? ""),
+              ),
               alone,
             );
+          }
+          if (column.fieldType === "multi_select" && Array.isArray(value)) {
+            return tsvCell(listText(value.map(String)), alone);
           }
           if (
             (column.fieldType === "date" || column.fieldType === "datetime") &&

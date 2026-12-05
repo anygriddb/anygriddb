@@ -4,11 +4,15 @@
  * the first row, and a key that finds a row this import wrote earlier.
  */
 import { randomBytes } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ImportFormat } from "@anygriddb/core";
 import ExcelJS from "exceljs";
+import { exportWriter } from "../data-transfer.js";
 import { readImportFile, scanImportFile } from "../import-file.js";
 import { onDisk } from "../import-file.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
@@ -485,6 +489,96 @@ describe("an import read as it is written", () => {
         (option) => option.name,
       ),
     ).toEqual(["one", "a,b", "semi;colon", "fresh, two"]);
+  });
+
+  it("gives back what its own CSV and workbook wrote: an option holding a separator or a quote", async () => {
+    const options = ["one", "a,b", "semi;colon", '"quoted"', 'say "hi"'];
+    const rows = [
+      { t: "first", m: ["a,b", "one"], s: "a,b" },
+      { t: "second", m: ["semi;colon"], s: '"quoted"' },
+      { t: "third", m: ['"quoted"', "a,b", "semi;colon"], s: "semi;colon" },
+      { t: "fourth", m: ['say "hi"', "one"], s: "one" },
+    ];
+    const columns = (
+      [
+        ["t", "T", "text"],
+        ["m", "M", "multi_select"],
+        ["s", "S", "single_select"],
+      ] as const
+    ).map(([name, label, fieldType]) => ({
+      id: name,
+      name,
+      label,
+      fieldType,
+      config: {},
+    }));
+    const folder = await mkdtemp(join(tmpdir(), "anygriddb-export-back-"));
+    try {
+      for (const format of ["csv", "xlsx"] as const) {
+        const path = join(folder, `export.${format}`);
+        const writer = exportWriter(format, path, "Back", columns, new Map());
+        await writer.add(rows.map((row, at) => ({ id: String(at), ...row })));
+        await writer.finish();
+        const { id } = await insertTable(db, owner, {
+          baseId,
+          name: `Back ${format}`,
+          columns: [
+            { label: "T", fieldType: "text" },
+            ...(["M", "S"] as const).map((label) => ({
+              label,
+              fieldType:
+                label === "M"
+                  ? ("multi_select" as const)
+                  : ("single_select" as const),
+              config: {
+                options: options.map((name) => ({ name, color: "gray" })),
+              },
+            })),
+          ],
+        });
+        const target = await db
+          .selectFrom("dataTables")
+          .selectAll()
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow();
+        const result = await importFile(target, format, await readFile(path), {
+          mapping: [
+            { source: 0, column: "t" },
+            { source: 1, column: "m" },
+            { source: 2, column: "s" },
+          ],
+        });
+        expect(result, format).toMatchObject({ inserted: 4, failed: 0 });
+        // Written in one statement: their order is the ids'.
+        const byText = (
+          a: Record<string, unknown>,
+          b: Record<string, unknown>,
+        ) => (String(a.t) < String(b.t) ? -1 : 1);
+        expect(
+          (await stored(target, ["t", "m", "s"])).sort(byText),
+          format,
+        ).toEqual([...rows].sort(byText));
+        // No option made of the pieces of another.
+        const added = await db
+          .selectFrom("dataColumns")
+          .select("config")
+          .where("tableId", "=", id)
+          .where("name", "in", ["m", "s"])
+          .execute();
+        for (const { config } of added) {
+          const names = (config as { options?: Array<{ name: string }> })
+            .options;
+          if (names) {
+            expect(
+              names.map((option) => option.name),
+              format,
+            ).toEqual(options);
+          }
+        }
+      }
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 
   it("says what was committed before a failure", async () => {

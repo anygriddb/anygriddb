@@ -258,6 +258,31 @@ describe("what a copy keeps of its cells", () => {
     expect(paste(seven, instant, copied)).toBeUndefined();
   });
 
+  it("pastes back a list whose options hold a comma, a semicolon or a quote", () => {
+    const marks = {
+      name: "marks",
+      label: "Marks",
+      fieldType: "multi_select",
+      config: {
+        options: ["a,b", "c;d", '"x"', "plain"].map((name) => ({
+          name,
+          color: "gray",
+        })),
+      },
+      kind: "text",
+      error: null,
+    };
+    const value = ["a,b", "c;d", '"x"', "plain"];
+    const { text, cells } = copiedCells(
+      [{ id: "r1", marks: value }] as never[],
+      [marks] as never[],
+      "en",
+      new Map(),
+    );
+    expect(text).toBe('"a,b", "c;d", """x""", plain');
+    expect(paste(text, marks, cells)).toEqual({ marks: value });
+  });
+
   it("never takes a list or an object as an exact value", () => {
     const files = {
       name: "files",

@@ -11,6 +11,7 @@ import {
   type ImportCommitInput,
   isBlankCell,
   isFormulaGuarded,
+  listItems,
   MAX_READ_LIMIT,
   OPTION_COLORS,
   readCellValue,
@@ -198,12 +199,7 @@ export function rowsSource(
 function splitValues(text: string, multiple: boolean): string[] {
   const trimmed = text.trim();
   if (trimmed === "") return [];
-  return multiple
-    ? trimmed
-        .split(/[,;\n]/)
-        .map((item) => item.trim())
-        .filter((item) => item !== "")
-    : [trimmed];
+  return multiple ? listItems(trimmed) : [trimmed];
 }
 
 /**

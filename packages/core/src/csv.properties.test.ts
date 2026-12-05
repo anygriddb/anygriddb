@@ -1,6 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
-import { DelimitedReader, parseDelimited, toCsv } from "./csv";
+import {
+  DelimitedReader,
+  listItems,
+  listText,
+  parseDelimited,
+  toCsv,
+} from "./csv";
 import { PROPERTY_TIMEOUT, propertyRuns } from "./property.test-helpers";
 
 vi.setConfig({ testTimeout: PROPERTY_TIMEOUT });
@@ -224,6 +230,42 @@ describe("a CSV export, whatever its cells hold", () => {
         }
       }),
       propertyRuns(400),
+    );
+  });
+});
+
+describe("a list written as one text", () => {
+  const item = fc.oneof(
+    fc.string({ unit: TRICKY, maxLength: 6 }),
+    fc.string({ unit: "grapheme", maxLength: 6 }),
+  );
+
+  it("reads back as its items, whatever they hold", () => {
+    fc.assert(
+      fc.property(fc.array(item, { maxLength: 5 }), (items) => {
+        expect(listItems(listText(items))).toEqual(
+          items.filter((text) => text !== ""),
+        );
+      }),
+      propertyRuns(1000),
+    );
+  });
+
+  it("reads a list with no quote as it always did", () => {
+    const plain = fc.string({
+      unit: fc.constantFrom(",", ";", "\n", " ", "a", "é", "'"),
+      maxLength: 20,
+    });
+    fc.assert(
+      fc.property(plain, (text) => {
+        expect(listItems(text)).toEqual(
+          text
+            .split(/[,;\n]/)
+            .map((part) => part.trim())
+            .filter((part) => part !== ""),
+        );
+      }),
+      propertyRuns(1000),
     );
   });
 });

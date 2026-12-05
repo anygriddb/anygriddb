@@ -97,6 +97,8 @@ export {
   DelimitedReader,
   detectDelimiter,
   isFormulaGuarded,
+  listItems,
+  listText,
   parseDelimited,
   toCsv,
   toCsvRows,

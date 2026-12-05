@@ -19,6 +19,12 @@ describe("missingOptions", () => {
     expect(
       missingOptions([], ["a, b", "b;c"], true).map((o) => o.name),
     ).toEqual(["a", "b", "c"]);
+    // An item in quotes, as an export writes one holding a separator.
+    expect(
+      missingOptions([], ['"a,b", c', '"x;y"', '"""q"""'], true).map(
+        (o) => o.name,
+      ),
+    ).toEqual(["a,b", "c", "x;y", '"q"']);
     const many = Array.from({ length: 250 }, (_, i) => `v${i}`);
     expect(missingOptions([], many, false)).toHaveLength(200);
   });

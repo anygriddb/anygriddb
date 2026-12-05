@@ -17,6 +17,16 @@ first.
   5: `1 / 20002` read `0.00004999500049995001` instead of
   `0.00004999500049995`. MySQL, MariaDB and Oracle already rounded once,
   and SQL Server wherever its field does not say it may round.
+- **A list keeps an item that holds a comma, a semicolon or a quote**
+  through a CSV or Excel export and its import, and through a copy and
+  its paste: a multiple select's option `a,b` came back as two options,
+  `a` and `b`, or was refused, and so did a person whose name holds a
+  comma. A list's item in such an export (an option, a person, a linked
+  record, a file, a lookup's value) that holds a comma, a semicolon or a
+  line, starts with a double quote, or starts or ends with a space is
+  now written in double quotes, a quote in it doubled (`"a,b", plain`);
+  an import, a paste and the API's `typecast` read it back whole. A list
+  without quotes means what it meant: `a, b` is still two items.
 
 ## 0.21.4 - 2026-12-05
 

@@ -277,6 +277,83 @@ function wouldRun(text: string): boolean {
   return FORMULA_PREFIX.test(text) && !isDecimalString(text);
 }
 
+/** Separates the items of a list written as one text. */
+const LIST_SEPARATOR = /[,;\n]/;
+/** An item `listItems` would not read back as it is. */
+const LIST_QUOTED = /[,;\n]|^["\s]|\s$/;
+
+/**
+ * A list as one text, its items after commas, as an export writes it. An
+ * item holding a comma, a semicolon or a line, starting with a double
+ * quote, or starting or ending with a space is written in double quotes,
+ * two quotes in it standing for one: `listItems` reads each back whole.
+ */
+export function listText(items: readonly string[]): string {
+  return items
+    .map((item) =>
+      LIST_QUOTED.test(item) ? `"${item.replaceAll('"', '""')}"` : item,
+    )
+    .join(", ");
+}
+
+/**
+ * The items a list written as one text holds: split at its commas,
+ * semicolons and lines, each trimmed, an empty one left out. An item in
+ * double quotes is read whole, two quotes in it standing for one; a quote
+ * that does not close before the next separator is the item's own text.
+ */
+export function listItems(text: string): string[] {
+  const items: string[] = [];
+  let at = 0;
+  while (at <= text.length) {
+    const quoted = quotedItem(text, at);
+    if (quoted) {
+      if (quoted.item !== "") items.push(quoted.item);
+      at = quoted.next;
+      continue;
+    }
+    const rest = text.slice(at);
+    const end = rest.search(LIST_SEPARATOR);
+    const item = (end < 0 ? rest : rest.slice(0, end)).trim();
+    if (item !== "") items.push(item);
+    at = end < 0 ? text.length + 1 : at + end + 1;
+  }
+  return items;
+}
+
+/** The quoted item at `at`, and where the next one starts; null if none is. */
+function quotedItem(
+  text: string,
+  at: number,
+): { item: string; next: number } | null {
+  let index = at;
+  while (index < text.length && isListSpace(text.charAt(index))) index += 1;
+  if (text.charAt(index) !== '"') return null;
+  let item = "";
+  index += 1;
+  for (;;) {
+    const quote = text.indexOf('"', index);
+    if (quote < 0) return null;
+    item += text.slice(index, quote);
+    if (text.charAt(quote + 1) !== '"') {
+      index = quote + 1;
+      break;
+    }
+    item += '"';
+    index = quote + 2;
+  }
+  while (index < text.length && isListSpace(text.charAt(index))) index += 1;
+  if (index < text.length && !LIST_SEPARATOR.test(text.charAt(index))) {
+    return null;
+  }
+  return { item, next: index + 1 };
+}
+
+/** A space around an item, which `trim` takes off: never a line, which separates. */
+function isListSpace(char: string): boolean {
+  return char !== "\n" && char.trim() === "";
+}
+
 function escapeCell(value: unknown): string {
   const raw = cellText(value);
   const guarded = wouldRun(raw) ? `'${raw}` : raw;
