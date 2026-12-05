@@ -7,7 +7,7 @@
 // apps/web:
 //
 //   PUBLIC_URL=https://localhost:4010 DATABASE_URL=postgres://… \
-//     node e2e/shots.mts [--out dir] [--only regex] [--widths 1440,1024,390]
+//     node e2e/shots.mts [--out dir] [--only id,prefix*] [--widths 1440,1024,390]
 //                        [--themes light,dark] [--locales en,fr] [--jobs 4]
 //
 // The instance is filled once with made-up data (bases from the built-in
@@ -69,11 +69,26 @@ function readOptions(args: string[]) {
   return {
     jobs,
     out: resolve(value("out") ?? resolve(repoRoot, "ui-shots")),
-    only: only ? new RegExp(only) : null,
+    only: only ? screenFilter(only) : null,
     widths,
     themes: themes as Theme[],
     locales: locales as Locale[],
   };
+}
+
+/**
+ * `--only grid,admin-*`: the screens named, and those a name ending in `*`
+ * begins. A name, never a pattern: what is typed is not run as one.
+ */
+function screenFilter(list: string): (id: string) => boolean {
+  const names = list
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return (id) =>
+    names.some((name) =>
+      name.endsWith("*") ? id.startsWith(name.slice(0, -1)) : id === name,
+    );
 }
 
 // ---------------------------------------------------------------------
@@ -1346,7 +1361,7 @@ async function main(): Promise<void> {
         ...screen,
         name: `${String(index + 1).padStart(3, "0")}-${screen.id}`,
       }))
-      .filter((screen) => !options.only || options.only.test(screen.id));
+      .filter((screen) => !options.only || options.only(screen.id));
     const failures: string[] = [];
     let count = 0;
     const variants = options.locales.flatMap((locale) =>

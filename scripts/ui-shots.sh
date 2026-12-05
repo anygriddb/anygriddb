@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every screen of the app, captured in light and dark, English and French,
-# at 1440, 1024 and 390 pixels: `pnpm ui:shots [--out dir] [--only regex]
+# at 1440, 1024 and 390 pixels: `pnpm ui:shots [--out dir] [--only id,prefix*]
 # [--widths …] [--themes …] [--locales …] [--jobs n]` (apps/web/e2e/shots.mts).
 #
 # It starts an instance of its own, as the journeys do: an empty
