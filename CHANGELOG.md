@@ -10,6 +10,11 @@ first.
 
 ### Fixed
 
+- **A notification channel refused changes nothing.** A heartbeat made or
+  changed with a schedule that is not one was refused, yet saved: made, or
+  renamed with its address and settings changed, and its failures cleared.
+  The schedules are checked first now, and a channel, its schedules and
+  the line on the sign-in trail are written together or not at all.
 - A page left while a part of the app was still loading no longer reloads
   itself in place of the page asked for: in Firefox and Safari, a link
   followed or an address typed just as a page opened could bring the person

@@ -461,32 +461,33 @@ export async function createIntegration(
   if (Number(count?.count ?? 0) >= MAX_INTEGRATIONS) {
     throw new AppError("integration_limit");
   }
+  const schedules = provider.subscribes ? [] : [...(input.schedules ?? [])];
+  assertSchedules(schedules);
   const sealed = sealSecrets(asRecord(parsed.secrets), ring);
   const events = provider.subscribes ? [...new Set(input.events)] : [];
-  const row = await db
-    .insertInto("instanceIntegrations")
-    .values({
-      provider: input.provider,
-      name: input.name,
-      config: parsed.config as Json,
-      events: events as unknown as Json,
-      ...sealed,
-      updatedBy: actorId,
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow();
-  await recordAuthEvent(db, {
-    action: "settings_changed",
-    actorId,
-    method: "admin",
-    detail: "notify",
-    ip,
+  const row = await db.transaction().execute(async (tx) => {
+    const made = await tx
+      .insertInto("instanceIntegrations")
+      .values({
+        provider: input.provider,
+        name: input.name,
+        config: parsed.config as Json,
+        events: events as unknown as Json,
+        ...sealed,
+        updatedBy: actorId,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await recordAuthEvent(tx, {
+      action: "settings_changed",
+      actorId,
+      method: "admin",
+      detail: "notify",
+      ip,
+    });
+    if (!provider.subscribes) await replaceSchedules(tx, made.id, schedules);
+    return made;
   });
-  const schedules = provider.subscribes ? [] : [...(input.schedules ?? [])];
-  if (!provider.subscribes) {
-    assertSchedules(schedules);
-    await replaceSchedules(db, row.id, schedules);
-  }
   return present(row, parsed.secrets, schedules);
 }
 
@@ -531,37 +532,39 @@ export async function updateIntegration(
     parsed.secrets,
     allowPrivate,
   );
+  const schedules = provider.subscribes ? undefined : input.schedules;
+  if (schedules) assertSchedules(schedules);
   const sealed = sealSecrets(asRecord(parsed.secrets), ring);
   const events = provider.subscribes
     ? [...new Set(input.events ?? asEvents(current.events))]
     : [];
-  const row = await db
-    .updateTable("instanceIntegrations")
-    .set({
-      name: input.name ?? current.name,
-      config: parsed.config as Json,
-      events: events as unknown as Json,
-      ...sealed,
-      consecutiveFailures: 0,
-      status: current.enabled ? "active" : "disabled",
-      lastError: null,
-      updatedAt: new Date(),
-      updatedBy: actorId,
-    })
-    .where("id", "=", input.id)
-    .returningAll()
-    .executeTakeFirstOrThrow();
-  await recordAuthEvent(db, {
-    action: "settings_changed",
-    actorId,
-    method: "admin",
-    detail: "notify",
-    ip,
+  const row = await db.transaction().execute(async (tx) => {
+    const changed = await tx
+      .updateTable("instanceIntegrations")
+      .set({
+        name: input.name ?? current.name,
+        config: parsed.config as Json,
+        events: events as unknown as Json,
+        ...sealed,
+        consecutiveFailures: 0,
+        status: current.enabled ? "active" : "disabled",
+        lastError: null,
+        updatedAt: new Date(),
+        updatedBy: actorId,
+      })
+      .where("id", "=", input.id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await recordAuthEvent(tx, {
+      action: "settings_changed",
+      actorId,
+      method: "admin",
+      detail: "notify",
+      ip,
+    });
+    if (schedules) await replaceSchedules(tx, changed.id, schedules);
+    return changed;
   });
-  if (!provider.subscribes && input.schedules) {
-    assertSchedules(input.schedules);
-    await replaceSchedules(db, row.id, input.schedules);
-  }
   return present(row, parsed.secrets, [...(input.schedules ?? [])]);
 }
 
