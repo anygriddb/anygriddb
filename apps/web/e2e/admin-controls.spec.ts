@@ -636,7 +636,14 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByLabel("Show")).toHaveValue("info");
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.getByLabel("Show").selectOption("error");
+    await page.waitForURL(/level=error/);
+    // Health drawn first: a page left before the next one shows stays
+    // mounted, and reads the bare address it is sent back to as the
+    // reader clearing the filter.
     await openAdmin(page, "Instance", "Health");
+    await expect(
+      page.locator("dt", { hasText: /^Version$/ }).first(),
+    ).toBeVisible();
     await openAdmin(page, "Instance", "Logs");
     await expect(page.getByLabel("Show")).toHaveValue("error");
     await page.getByLabel("Show").selectOption("info");
@@ -1368,12 +1375,10 @@ test("an account manager adds a person, and reaches nothing else", async ({
       name: "Administration",
     });
     await expect(
-      sections.getByRole("link", { name: "People", exact: true }),
+      sections.getByRole("group", { name: "People", exact: true }),
     ).toBeVisible();
     for (const other of ["Security", "Sources", "Bases", "Instance"]) {
-      await expect(
-        sections.getByRole("link", { name: other, exact: true }),
-      ).toBeHidden();
+      await expect(sections.getByText(other, { exact: true })).toHaveCount(0);
     }
     expect(await accessibilityViolations(manager)).toEqual([]);
 
