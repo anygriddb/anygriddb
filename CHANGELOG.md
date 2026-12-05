@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.21.7 - 2026-12-05
+
+**Nothing to do before upgrading.**
+
 ### Security
 
 - **Comments on a row a member's rule keeps from them are no longer
