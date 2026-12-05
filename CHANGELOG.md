@@ -32,6 +32,9 @@ first.
   MCP answers now carry the headers every other answer has,
   `X-Content-Type-Options: nosniff` and the policy that nothing frames
   them included.
+- The application's page allows no base element (`base-uri 'none'`, OWASP
+  ASVS V3.4.3): it uses none, and one slipped into it could not change
+  where its relative addresses lead. It allowed one of its own origin.
 
 ### Fixed
 

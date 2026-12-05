@@ -72,6 +72,18 @@ describe("the web app", () => {
     }
   });
 
+  it("lets no base element say where the page's addresses lead", async () => {
+    const app = await server(await build());
+    const policy = (await app.inject({ url: "/" })).headers[
+      "content-security-policy"
+    ];
+    expect(policy).toContain("base-uri 'none';");
+    expect(policy).not.toContain("base-uri 'self'");
+    expect(
+      documentPolicy({ embedOrigins: ["https://intranet.example.org"] }),
+    ).toContain("base-uri 'none';");
+  });
+
   it("asks search engines to skip the pages of a secret link", async () => {
     const app = await server(await build());
     for (const url of [
