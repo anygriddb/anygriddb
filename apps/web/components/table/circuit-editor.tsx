@@ -7,24 +7,23 @@ import {
 import {
   Button,
   Checkbox,
-  Dialog,
-  DialogContent,
-  DialogFooter,
   Input,
   Label,
   Loading,
   Select,
-  SkeletonText,
+  SkeletonSections,
   Spinner,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
-import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { circuitWord } from "../record/circuit-labels";
 import { Refusal, useRefusal } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
+import { SaveState } from "../shell/save-state";
 import {
   addState,
   addStep,
@@ -34,7 +33,7 @@ import {
   setStateRules,
   statesToMove,
 } from "./circuit-draft";
-import { useTable } from "./table-context";
+import { useTableFrame } from "./table-page";
 
 /**
  * The table's status circuit, edited by whoever manages its structure
@@ -43,53 +42,36 @@ import { useTable } from "./table-context";
  * or from a shipped one; nothing changes until it is saved, and rows of a
  * state that goes are moved where the editor says.
  */
-export function CircuitEditor(props: { tableId: string; onClose: () => void }) {
+export function CircuitPage() {
   const { t } = useLingui();
   const api = useTRPC();
+  const frame = useTableFrame();
+  const tableId = frame.table.id;
   // A client's rows are named by a key: a table without one has no states
-  // (ADR 0137), and the editor says why rather than offer a circuit.
-  const external = useTable().table.external;
+  // (ADR 0137), and the page says why rather than offer a circuit.
+  const external = frame.table.external;
   const keyless = external != null && !external.keyed;
   const circuit = useQuery({
-    ...api.catalog.getCircuit.queryOptions({ tableId: props.tableId }),
+    ...api.catalog.getCircuit.queryOptions({ tableId }),
     enabled: !keyless,
   });
   const counts = useQuery({
-    ...api.catalog.circuitCounts.queryOptions({ tableId: props.tableId }),
+    ...api.catalog.circuitCounts.queryOptions({ tableId }),
     enabled: !keyless,
   });
-  return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent
-        title={t`Status circuit`}
-        description={t`The states a row goes through and the steps between them: what each step asks, and who takes it.`}
-        wide
-      >
-        {keyless ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {t`This table has no primary key: AnyGridDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit.`}
-            </p>
-            <DialogFooter>
-              <Button type="button" onClick={props.onClose}>
-                {t`Close`}
-              </Button>
-            </DialogFooter>
-          </>
-        ) : circuit.data && counts.data ? (
-          <CircuitForm
-            tableId={props.tableId}
-            saved={circuit.data}
-            counts={counts.data}
-            onClose={props.onClose}
-          />
-        ) : (
-          <Loading>
-            <SkeletonText lines={6} />
-          </Loading>
-        )}
-      </DialogContent>
-    </Dialog>
+  if (keyless) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t`This table has no primary key: AnyGridDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit.`}
+      </p>
+    );
+  }
+  return circuit.data && counts.data ? (
+    <CircuitForm tableId={tableId} saved={circuit.data} counts={counts.data} />
+  ) : (
+    <Loading>
+      <SkeletonSections sections={3} />
+    </Loading>
   );
 }
 
@@ -99,12 +81,11 @@ function CircuitForm(props: {
   tableId: string;
   saved: Saved;
   counts: Record<string, number>;
-  onClose: () => void;
 }) {
   const { t, i18n } = useLingui();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const table = useTable();
+  const table = useTableFrame();
   const refusal = useRefusal();
   const templates = useQuery(api.catalog.listCircuitTemplates.queryOptions({}));
   const made = useQuery(api.catalog.madeRoles.queryOptions());
@@ -113,6 +94,12 @@ function CircuitForm(props: {
   );
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  // What the page holds that was not saved: leaving it asks first.
+  const shown = JSON.stringify({ draft, moves });
+  const [kept, setKept] = useState(shown);
+  const leave = useLeaveGuard(shown !== kept);
+  const navigate = useNavigate();
   const toMove = statesToMove(props.saved.states, draft, props.counts);
   const fields = table.table.columns.filter((column) =>
     isWritableType(column.fieldType),
@@ -166,11 +153,20 @@ function CircuitForm(props: {
         circuit: draft,
         remap,
       });
-      await queryClient.invalidateQueries({
-        queryKey: api.catalog.getCircuit.queryKey({ tableId: props.tableId }),
-      });
-      toast.success(t`Circuit saved`);
-      props.onClose();
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: api.catalog.getCircuit.queryKey({ tableId: props.tableId }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: api.catalog.circuitCounts.queryKey({
+            tableId: props.tableId,
+          }),
+        }),
+      ]);
+      // The rows of a state that went are moved: nothing is left to move.
+      setMoves({});
+      setKept(JSON.stringify({ draft, moves: {} }));
+      setSavedAt(new Date());
     } catch (error: unknown) {
       refusal.say(error);
     }
@@ -179,6 +175,7 @@ function CircuitForm(props: {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-5">
+      {leave.guard}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <Label htmlFor="circuit-start">{t`Start from`}</Label>
@@ -530,8 +527,23 @@ function CircuitForm(props: {
       ) : null}
 
       <Refusal text={refusal.text} />
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={props.onClose}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <SaveState
+          status={busy ? "saving" : savedAt ? "saved" : "idle"}
+          savedAt={savedAt}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            // Cancel leaves what was changed on purpose: nothing to ask.
+            leave.release();
+            void navigate({
+              to: "/b/$baseId/t/$tableId/{-$viewId}",
+              params: { baseId: table.baseId, tableId: props.tableId },
+            });
+          }}
+        >
           {t`Cancel`}
         </Button>
         <Button
@@ -541,7 +553,7 @@ function CircuitForm(props: {
           {busy ? <Spinner /> : null}
           {t`Save`}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }

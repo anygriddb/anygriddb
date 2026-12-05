@@ -55,6 +55,7 @@ import {
   SkeletonSections,
   SkeletonText,
   Spinner,
+  Steps,
   Textarea,
   Tooltip,
   type DateValue,
@@ -134,6 +135,27 @@ function forced(state: State): string | undefined {
   if (state === "Hover") return "hover";
   if (state === "Focus") return "focus";
   return undefined;
+}
+
+const GALLERY_STEPS = [
+  { id: "file", label: "File" },
+  { id: "fields", label: "Fields" },
+  { id: "preview", label: "Preview" },
+  { id: "result", label: "Result" },
+] as const;
+
+function GallerySteps() {
+  const [step, setStep] =
+    useState<(typeof GALLERY_STEPS)[number]["id"]>("fields");
+  return (
+    <Steps
+      label="Steps of the example"
+      steps={GALLERY_STEPS}
+      current={step}
+      reachable={(id) => id !== "result"}
+      onStep={setStep}
+    />
+  );
 }
 
 function Section(props: { title: string; note?: string; children: ReactNode }) {
@@ -588,6 +610,13 @@ export function UiGallery() {
             <SkeletonRows rows={3} columns={3} />
             <SkeletonSections sections={1} className="md:col-span-2" />
           </div>
+        </Section>
+
+        <Section
+          title="Steps"
+          note="A page of numbered steps, each at its own address: an import, a new base. A step done or reached is a button; one not reached yet is text."
+        >
+          <GallerySteps />
         </Section>
 
         <Section

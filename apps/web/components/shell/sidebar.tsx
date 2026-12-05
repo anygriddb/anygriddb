@@ -70,10 +70,8 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogBase, CatalogTable } from "../../lib/types";
 import { grants, type Permission } from "../../lib/types";
 import { InstanceMark, InstanceName } from "../brand/instance-mark";
-import { ImportDialog } from "../table/import-dialog";
 import { ConfirmDialog, PromptDialog } from "./dialogs";
 import { NewTableDialog } from "./new-table-dialog";
-import { NewBaseDialog } from "./new-base-dialog";
 import { SidebarDashboards } from "./sidebar-dashboards";
 import { SidebarSources } from "./sidebar-sources";
 import { ResizeHandle } from "./resize-handle";
@@ -90,7 +88,6 @@ import { useSnapshotGaps } from "../../lib/snapshot-report";
 type CatalogFolder = CatalogBase["folders"][number];
 
 type Dialog =
-  | { kind: "create-base" }
   | { kind: "rename-base"; base: CatalogBase }
   | { kind: "delete-base"; base: CatalogBase }
   | { kind: "create-table"; base: CatalogBase }
@@ -99,7 +96,6 @@ type Dialog =
   | { kind: "delete-folder"; base: CatalogBase; folder: CatalogFolder }
   | { kind: "rename-table"; table: CatalogTable }
   | { kind: "delete-table"; table: CatalogTable; base: CatalogBase }
-  | { kind: "import"; base: CatalogBase }
   | { kind: "trash"; base: CatalogBase }
   | null;
 
@@ -601,7 +597,7 @@ export function Sidebar({
                 variant="ghost"
                 className="h-6 w-6"
                 aria-label={t`New base`}
-                onClick={() => setDialog({ kind: "create-base" })}
+                onClick={() => void navigate({ to: "/bases/new" })}
               >
                 <Plus className="h-4 w-4" aria-hidden />
               </Button>
@@ -620,7 +616,7 @@ export function Sidebar({
               <button
                 type="button"
                 className="mt-1 text-primary hover:underline"
-                onClick={() => setDialog({ kind: "create-base" })}
+                onClick={() => void navigate({ to: "/bases/new" })}
               >
                 {t`New base`}
               </button>
@@ -673,25 +669,6 @@ export function Sidebar({
         />
       ) : null}
 
-      <NewBaseDialog
-        open={dialog?.kind === "create-base"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        mfaEnrolled={user.mfaEnrolled || user.mfaForBases === false}
-      />
-      {dialog?.kind === "import" ? (
-        <ImportDialog
-          open
-          onOpenChange={(open) => !open && setDialog(null)}
-          target={{ kind: "new", baseId: dialog.base.id }}
-          onStarted={(started) => {
-            void invalidate();
-            void navigate({
-              to: "/b/$baseId/t/$tableId/{-$viewId}",
-              params: { baseId: dialog.base.id, tableId: started.tableId },
-            });
-          }}
-        />
-      ) : null}
       {dialog?.kind === "trash" ? (
         <TrashDialog
           baseId={dialog.base.id}
@@ -1030,7 +1007,12 @@ function SidebarBase({
             ) : null}
             {shape && may("data.import") ? (
               <DropdownMenuItem
-                onSelect={() => setDialog({ kind: "import", base })}
+                onSelect={() =>
+                  void navigate({
+                    to: "/b/$baseId/import",
+                    params: { baseId: base.id },
+                  })
+                }
               >
                 <FileUp className="h-4 w-4" aria-hidden />
                 {t`Import a file`}

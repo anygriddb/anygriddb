@@ -1720,7 +1720,8 @@ test("an administrator allows scripts, and an automation runs one", async ({
     const { email } = await signUpWithTable(page, "Script Admin");
     await control.query(MAKE_ADMINISTRATOR, [email]);
     const table = page.url();
-    const dialog = page.getByRole("dialog");
+    // The automations are a page under the table: a list, and the one open.
+    const dialog = page.getByRole("main");
     const openAutomations = async () => {
       await page.getByRole("button", { name: "More actions" }).click();
       await page.getByRole("menuitem", { name: "Automations" }).click();
@@ -1776,7 +1777,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
       0,
     );
     // What only the server can tell, an address on a private network, is
-    // said in the dialog above its buttons, not in a toast over Save.
+    // said in the editor above its buttons, not in a toast over Save.
     await dialog.getByLabel("URL").fill("https://127.0.0.1/hook");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog.getByRole("alert")).toContainText(
@@ -1808,7 +1809,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
     expect(await accessibilityViolations(page)).toEqual([]);
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
-    // Scripts are off by default: the dialog says so, and a save says
+    // Scripts are off by default: the editor says so, and a save says
     // under the action that another must be chosen.
     await writeScript("Too early");
     await expect(
@@ -1823,6 +1824,14 @@ test("an administrator allows scripts, and an automation runs one", async ({
       "Scripts are turned off on this instance: choose another action.",
     );
     expect(refused).toEqual([]);
+    // Leaving with what was typed unsaved asks first.
+    await dialog.getByRole("link", { name: "Samples" }).click();
+    const leaving = page.getByRole("dialog", { name: "Leave without saving?" });
+    await expect(leaving).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await leaving.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog.getByLabel("Name")).toHaveValue("Too early");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
 
     // The administrator allows them, with the proof.
     await page.goto("/admin");
@@ -1842,11 +1851,12 @@ test("an administrator allows scripts, and an automation runs one", async ({
       dialog.getByText(/Scripts are turned off on this instance/),
     ).toBeHidden();
     await dialog.getByRole("button", { name: "Save" }).click();
-    await dialog.getByRole("button", { name: "Run now" }).click();
+    await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}$/);
+    await dialog.getByRole("button", { name: "Run now: Stamp" }).click();
     await expect(page.getByText("The automation ran")).toBeVisible();
-    await dialog.getByRole("button", { name: "Runs" }).click();
+    await dialog.getByRole("link", { name: "Runs" }).click();
     await expect(dialog.getByText("Succeeded")).toBeVisible();
-    // The run says what started it in the dialog's own words, and when
+    // The run says what started it in the page's own words, and when
     // as every screen writes an instant: the day first, on 24 hours,
     // whatever this browser's own habit.
     await expect(
@@ -1861,11 +1871,12 @@ test("an administrator allows scripts, and an automation runs one", async ({
     await dialog.getByText("What its scripts logged").click();
     await expect(dialog.getByText("made a row in Samples")).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
-    await dialog.getByRole("button", { name: "Back" }).click();
+    // The runs have an address of their own: the browser's back returns
+    // to the settings.
+    await page.goBack();
 
     // A secret for the script's calls is typed once, and never shown
     // again: the editor says it is kept, and for which host.
-    await dialog.getByRole("button", { name: "Edit" }).click();
     await dialog.getByRole("button", { name: "Add a secret" }).click();
     await dialog.getByLabel("Secret name").fill("API_TOKEN");
     await dialog
@@ -1878,7 +1889,8 @@ test("an administrator allows scripts, and an automation runs one", async ({
     );
     await dialog.getByRole("button", { name: "Save" }).click();
     await listed;
-    await dialog.getByRole("button", { name: "Edit" }).click();
+    // Its address opens it again, as saved.
+    await page.reload();
     await expect(dialog.getByLabel("Secret name")).toHaveValue("API_TOKEN");
     await expect(dialog.getByLabel("Host the secret is sent to")).toHaveValue(
       "api.example.org",
@@ -1891,7 +1903,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
 
     // Deleting it asks first: its steps, the secret it keeps and the
     // record of its runs go with it, and nothing brings them back.
-    await dialog.getByRole("button", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Delete: Stamp" }).click();
     const asking = page.getByRole("dialog", {
       name: "Delete the automation “Stamp”?",
     });
@@ -1899,12 +1911,12 @@ test("an administrator allows scripts, and an automation runs one", async ({
     expect(await accessibilityViolations(page)).toEqual([]);
     await asking.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog.getByText("Stamp", { exact: true })).toBeVisible();
-    await dialog.getByRole("button", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Delete: Stamp" }).click();
     await asking.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(
       dialog.getByText("No automations on this table."),
     ).toBeVisible();
-    await dialog.getByRole("button", { name: "Close" }).first().click();
+    await dialog.getByRole("link", { name: "Samples" }).click();
 
     // What it wrote is in the grid, as any row.
     await expect(

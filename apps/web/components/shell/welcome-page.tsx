@@ -11,7 +11,6 @@ import { useState } from "react";
 import { useSession } from "../../lib/session";
 import { SecondFactorSetup } from "../settings/second-factor";
 import { firstRunStep } from "./first-run";
-import { NewBaseDialog } from "./new-base-dialog";
 import { useLingui } from "@lingui/react/macro";
 
 /** One way to start, on its own ruled line. */
@@ -55,7 +54,6 @@ export function WelcomePage() {
   const session = useSession();
   const navigate = useNavigate();
   const [skipped, setSkipped] = useState(false);
-  const [creating, setCreating] = useState(false);
   // Whether the account was protected when the page opened, or since,
   // once its backup codes were acknowledged: enrolling refreshes the
   // session before the codes are read, so the step waits for that.
@@ -165,7 +163,7 @@ export function WelcomePage() {
                   icon={Plus}
                   title={t`New base`}
                   text={t`A base, a first table, three fields. Kept in PostgreSQL from the first row.`}
-                  onClick={() => setCreating(true)}
+                  onClick={() => void navigate({ to: "/bases/new" })}
                 />
               )}
               {user.isAdmin ? (
@@ -185,11 +183,6 @@ export function WelcomePage() {
           </section>
         )}
       </div>
-      <NewBaseDialog
-        open={creating}
-        onOpenChange={setCreating}
-        mfaEnrolled={user.mfaEnrolled || !user.mfaForBases}
-      />
     </div>
   );
 }
