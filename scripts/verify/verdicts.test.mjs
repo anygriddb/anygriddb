@@ -5,6 +5,7 @@ import {
   loadVerdict,
   parseRules,
   tlsVerdict,
+  zapDecision,
   zapVerdict,
 } from "./verdicts.mjs";
 
@@ -159,6 +160,24 @@ describe("zapVerdict", () => {
       new Map([["10055-6", "WARN"]]),
     );
     assert.deepEqual(verdict.counts, { FAIL: 1, WARN: 1, IGNORE: 0 });
+  });
+
+  it("says whether a line of the rules decided", () => {
+    const rules = new Map([["10055-6", "WARN"]]);
+    assert.deepEqual(
+      zapDecision(
+        { pluginid: "10055", alertRef: "10055-6", riskcode: "2" },
+        rules,
+      ),
+      { decision: "WARN", ruled: true },
+    );
+    assert.deepEqual(
+      zapDecision(
+        { pluginid: "10015", alertRef: "10015", riskcode: "1" },
+        rules,
+      ),
+      { decision: "WARN", ruled: false },
+    );
   });
 
   it("decides by the rule first", () => {
