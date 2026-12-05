@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A path with a part that starts with a dot, such as `/.git/config`,
+  answers 404 instead of the app's page, whose 200 told a scanner the
+  hidden file was there.
+
 ## 0.21.9 - 2026-12-05
 
 **Nothing to do before upgrading.** Administration is now reached from

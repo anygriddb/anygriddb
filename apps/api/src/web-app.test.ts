@@ -258,6 +258,29 @@ describe("the web app", () => {
     }
   });
 
+  it("answers 404, not the page, where a scanner looks for a hidden file", async () => {
+    const app = await server(await build());
+    for (const url of [
+      "/._darcs",
+      "/.git/config",
+      "/.svn/entries",
+      "/.DS_Store",
+      "/b/1/.hg/store",
+      "/%2egit/config",
+      "/%2Egit/HEAD",
+    ]) {
+      const response = await app.inject({ url });
+      expect(response.statusCode, url).toBe(404);
+      expect(response.headers["content-type"], url).toContain(
+        "application/json",
+      );
+    }
+    // The query is no part of the path.
+    for (const url of ["/b/1/t/2?search=.git", "/b/1/t/2?next=/.git"]) {
+      expect((await app.inject({ url })).statusCode, url).toBe(200);
+    }
+  });
+
   it("serves the one page of the app that lies under a path of the API", async () => {
     const app = await server(await build());
     for (const url of ["/oauth/consent", "/oauth/consent?client_id=x"]) {

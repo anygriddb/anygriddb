@@ -29,6 +29,12 @@ const API_PATH =
 const APP_PAGE = /^\/oauth\/consent\/?$/;
 /** A missing file, such as a chunk of an older build: a 404, not a page. */
 const FILE_PATH = /\/[^/]*\.[A-Za-z0-9]+$/;
+/**
+ * A part of a path that starts with a dot, written or encoded: no page of
+ * the app has one, and the page answered to `/.git/config` would tell a
+ * scanner the hidden file is there.
+ */
+const HIDDEN_PATH = /\/(?:\.|%2e)/i;
 /** Pages reached by a secret link: search engines must not keep them. */
 const TOKEN_PAGE = /^\/(?:s|invite|reset|signup|notify\/unsubscribe)\//;
 /** A public share page: may soften frame-ancestors when the share opts in. */
@@ -178,7 +184,8 @@ export async function registerWebApp(
       built &&
       (request.method === "GET" || request.method === "HEAD") &&
       (!API_PATH.test(path) || APP_PAGE.test(path)) &&
-      !FILE_PATH.test(path);
+      !FILE_PATH.test(path) &&
+      !HIDDEN_PATH.test(path);
     if (!isPage) return reply.code(404).send(publicErrorBody(404));
     // A share's page may be framed by the sites its link names. When
     // they cannot be read, it is framed by none.
