@@ -312,6 +312,15 @@ describe("sign-up", () => {
       await errorCode(
         holder.call().auth.confirmSignup({
           token: first,
+          newPassword: email.toUpperCase(),
+          displayName: "Grace",
+        }),
+      ),
+    ).toBe("password_too_common");
+    expect(
+      await errorCode(
+        holder.call().auth.confirmSignup({
+          token: first,
           password: own,
         }),
       ),

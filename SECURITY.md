@@ -85,7 +85,7 @@ The security policy is the administrator's, from defaults most organizations kee
 - An address with no account locks the same way, so that a lock tells nothing of whether it has one: its failures are counted in the database, shared by every process and kept across a restart, under a keyed digest of the address (ADR 0158).
 - Requests are limited per client address a minute (sign-ins to 20 by default), counted across every process. An IPv6 client is counted by its `/64` network, so that using another address of it changes nothing (ADR 0159). While the database cannot count, each process counts for itself, under the same limits (ADR 0161).
 - Sessions end after 15 minutes idle and 12 hours in any case.
-- Passwords have 12 characters at least, with no character classes or expiry.
+- Passwords have 12 characters at least, with no character classes or expiry. A new one is none of the 10,000 passwords people choose most among those of that length, nor the account's address, the part before its @, or the instance's name, whatever its case. The list ships with the application, and nothing is asked of a service outside the instance.
 
 A reset link works once, an hour when the person asks by email, a day when an administrator sends it, and keeps the second factors. After single sign-on, an account's own second factor is asked too, unless the instance trusts the identity provider's. No setting turns the lock off, lets someone with a role of Administration work without a second factor of their own, or keeps the sign-in trail less than six months.
 

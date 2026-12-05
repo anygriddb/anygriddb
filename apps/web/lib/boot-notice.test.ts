@@ -44,6 +44,10 @@ describe("the page before the app has drawn", () => {
     expect(style).not.toMatch(/var\(--|@import|url\(/);
   });
 
+  it("names no base element: the policy allows none", () => {
+    expect(page).not.toMatch(/<base\b/i);
+  });
+
   it("carries no script of its own: the policy allows none", () => {
     // Each script the document names is a file: its tag has a `src`, and
     // nothing stands between the tag and the next one.

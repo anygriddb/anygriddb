@@ -33,6 +33,7 @@ import {
   otherAccount,
 } from "./admin-control.js";
 import { requestActor } from "./auth/access.js";
+import { hashPassword } from "./auth/argon2.js";
 import { purgeAuthEvents, recordAuthEvent } from "./auth/auth-events.js";
 import { sweepInactiveAccounts } from "./auth/inactivity.js";
 import { createResetLink, purgeResetLinks } from "./auth/password-reset.js";
@@ -398,6 +399,72 @@ describe("the security policy", () => {
         );
       } finally {
         await policy({ passwordMinLength: 12 });
+      }
+    });
+
+    it("refuses a common password, the account's address or the instance's name, wherever one is set", async () => {
+      await policy({ instanceName: "Registre des essais cliniques" });
+      try {
+        const address = `jane.doe.smith-${suffix}@example.org`;
+        for (const password of [
+          "PasswordPassword",
+          address.slice(0, address.indexOf("@")),
+        ]) {
+          expect(
+            await code(
+              browser()
+                .call()
+                .auth.signup({ email: address, displayName: "Jane", password }),
+            ),
+            password,
+          ).toBe("password_too_common");
+        }
+        const person = await account("Nora");
+        for (const password of [
+          "qwertyuiopasdfgh",
+          "REGISTRE DES ESSAIS CLINIQUES",
+          person.email.toUpperCase(),
+        ]) {
+          expect(
+            await code(
+              person.page
+                .call()
+                .auth.changePassword({ current: PASSWORD, password }),
+            ),
+            password,
+          ).toBe("password_too_common");
+        }
+        // An administrator's link: the first password of an account made
+        // in Administration, or by the command line, is set the same way.
+        const { token } = await createResetLink(db, {
+          userId: person.id,
+          createdBy: adminId,
+          ttlMs: 60_000,
+        });
+        const page = browser();
+        expect(
+          await code(
+            page.call().auth.resetPassword({ token, password: "123456789012" }),
+          ),
+        ).toBe("password_too_common");
+        expect(
+          await code(
+            page
+              .call()
+              .auth.resetPassword({ token, password: "lantern quietly folds" }),
+          ),
+        ).toBe("ok");
+        // A password set before the rule keeps working.
+        await db
+          .updateTable("passwordHashes")
+          .set({ hash: await hashPassword("passwordpassword") })
+          .where("userId", "=", person.id)
+          .execute();
+        expect((await signIn(person.email, "passwordpassword")).result).toBe(
+          "ok",
+        );
+      } finally {
+        await policy({ instanceName: null });
       }
     });
 

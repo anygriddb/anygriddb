@@ -115,10 +115,19 @@ export function stripCrlf(value: string): string {
   return value.replace(/[\r\n\u2028\u2029]/g, "");
 }
 
+/**
+ * The headers every answer starts with, before its route is run. What a
+ * session or a token reads (procedures, both APIs, MCP, a row's file) is
+ * kept by no cache, the browser's included, so that it is not left on a
+ * shared machine once its reader has gone. A route whose answer may be
+ * kept says so itself: the application's files, its page, the instance's
+ * logo, a document anyone may read.
+ */
 export function applyApiSecurityHeaders(
   reply: HeaderReply,
   hsts: boolean,
 ): void {
+  reply.header("Cache-Control", "no-store");
   reply.header(
     "Content-Security-Policy",
     "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",

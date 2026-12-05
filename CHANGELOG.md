@@ -8,6 +8,34 @@ first.
 
 ## Unreleased
 
+### Security
+
+- **A new password is refused when it is one of the 10,000 passwords
+  people choose most among those of 12 characters or more, the account's
+  email address or the part before its @, or the instance's name**,
+  whatever its case (OWASP ASVS V6.2.4, V6.2.11, V6.2.12). It holds
+  wherever a password is set: at sign-up, the first administrator's
+  included, when a sign-up's link is opened, on a change, and through a
+  reset link, which also sets the first password of an account made in
+  Administration or from the command line. The list ships with the
+  application: nothing is sent outside the instance. A password set
+  before keeps working, until its holder changes it. The refusal reads
+  `password_too_common`.
+- **What a session or a token reads is answered with
+  `Cache-Control: no-store`** (OWASP ASVS V14.3.2): the app's
+  procedures, the tables' API, Administration's API, MCP, a row's files
+  and their thumbnails, a calendar feed, and every refusal. Without it, a
+  browser could keep rows on disk once their reader had signed out of a
+  shared machine; a row's file was kept an hour, a calendar feed five
+  minutes. The application's own files keep their year, and its page,
+  the instance's logo and the OAuth server's metadata what they said.
+  MCP answers now carry the headers every other answer has,
+  `X-Content-Type-Options: nosniff` and the policy that nothing frames
+  them included.
+- The application's page allows no base element (`base-uri 'none'`, OWASP
+  ASVS V3.4.3): it uses none, and one slipped into it could not change
+  where its relative addresses lead. It allowed one of its own origin.
+
 ### Fixed
 
 - A division in a formula, and a mean a rollup or a formula computes,
