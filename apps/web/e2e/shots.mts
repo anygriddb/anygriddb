@@ -1339,9 +1339,14 @@ async function main(): Promise<void> {
     await ensureMember(browser, made);
     const seeded = await seed(browser, made, admin);
     const adminPages = ADMIN_PAGES;
-    const all = screens(made, seeded, adminPages).filter(
-      (screen) => !options.only || options.only.test(screen.id),
-    );
+    // A screen keeps its number in the whole list, so that a run of a few
+    // screens files them beside the same screens of a whole run.
+    const all = screens(made, seeded, adminPages)
+      .map((screen, index) => ({
+        ...screen,
+        name: `${String(index + 1).padStart(3, "0")}-${screen.id}`,
+      }))
+      .filter((screen) => !options.only || options.only.test(screen.id));
     const failures: string[] = [];
     let count = 0;
     const variants = options.locales.flatMap((locale) =>
@@ -1378,11 +1383,11 @@ async function main(): Promise<void> {
         }
         return context;
       };
-      for (const [index, screen] of all.entries()) {
+      for (const screen of all) {
         if (screen.minWidth && width < screen.minWidth) continue;
         const context = await contextFor(screen.who);
         const page = await context.newPage();
-        const name = `${String(index + 1).padStart(3, "0")}-${screen.id}`;
+        const name = screen.name;
         try {
           await screen.open(page, locale);
           await settle(page);
@@ -1420,7 +1425,7 @@ async function main(): Promise<void> {
     );
     writeIndex(
       options.out,
-      all.map((screen) => screen.id),
+      all.map((screen) => screen.name),
     );
     writeFileSync(
       resolve(options.out, "failures.txt"),
@@ -1435,7 +1440,7 @@ async function main(): Promise<void> {
 }
 
 /** A page that lays every capture out, a column per variant. */
-function writeIndex(out: string, ids: string[]): void {
+function writeIndex(out: string, names: string[]): void {
   const variants: string[] = [];
   for (const locale of options.locales) {
     for (const theme of options.themes) {
@@ -1445,9 +1450,10 @@ function writeIndex(out: string, ids: string[]): void {
   }
   const escape = (text: string) =>
     text.replace(/[&<>"]/g, (char) => `&#${String(char.charCodeAt(0))};`);
-  const rows = ids
-    .map((id, index) => {
-      const name = `${String(index + 1).padStart(3, "0")}-${id}.png`;
+  const rows = names
+    .map((picture) => {
+      const id = picture.slice(4);
+      const name = `${picture}.png`;
       const cells = variants
         .map(
           (variant) =>
