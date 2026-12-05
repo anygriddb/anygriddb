@@ -78,6 +78,14 @@ export async function openShare(
     resolved.view.config,
     resolved.view.viewType,
   );
+  // What fields a link shows, or a form takes, is never guessed: settings
+  // that say it and no longer read close the link until they are set again.
+  if (
+    normalized.unreadable?.[kind === "form" ? "form" : "hiddenFields"] !==
+    undefined
+  ) {
+    throw new AppError("invalid_view");
+  }
   // A field the table requires is on every form, required, unconditioned.
   const required = loaded.rows.columns
     .filter((column) => column.tableId === engine.table.id && column.required)

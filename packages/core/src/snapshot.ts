@@ -17,7 +17,7 @@ import {
   descriptionSchema,
   importIdSchema,
 } from "./schemas";
-import { viewConfigSchema, viewTypeSchema } from "./view-config";
+import { snapshotViewConfigSchema, viewTypeSchema } from "./view-config";
 import { PERMISSIONS, ROLES } from "./rbac";
 import { trimRuns } from "./plain-text";
 
@@ -156,7 +156,7 @@ const snapshotViewSchema = z
   .object({
     name: labelSchema,
     viewType: viewTypeSchema,
-    config: viewConfigSchema.optional(),
+    config: snapshotViewConfigSchema.optional(),
   })
   .strict();
 

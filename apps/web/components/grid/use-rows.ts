@@ -53,9 +53,17 @@ type Snapshot = {
   error: unknown;
   version: number;
   groups: Groups;
-  /** The view's filter no longer fits a field: it shows no rows until fixed. */
-  viewFilterBroken: boolean;
+  /**
+   * Why the view's filter cannot be applied, if it cannot: it shows no
+   * rows until fixed. `unreadable`: its settings no longer read; `gone`: it
+   * names a field in the trash or deleted; `changed`: a field it names no
+   * longer takes what it compares.
+   */
+  viewFilterBroken: ViewFilterFault | undefined;
 };
+
+/** Why a view's filter cannot be applied (`rows.read`). */
+export type ViewFilterFault = "unreadable" | "gone" | "changed";
 
 export type RowsState = Snapshot & {
   rowAt: (index: number) => RowItem | undefined;
@@ -108,7 +116,7 @@ export class RowPages {
     error: null,
     version: 0,
     groups: [],
-    viewFilterBroken: false,
+    viewFilterBroken: undefined,
   };
   private open = false;
   /**
@@ -244,7 +252,7 @@ export class RowPages {
         ...(page === 0
           ? {
               groups: result.groups,
-              viewFilterBroken: result.viewFilterBroken === true,
+              viewFilterBroken: result.viewFilterBroken,
             }
           : {}),
       });

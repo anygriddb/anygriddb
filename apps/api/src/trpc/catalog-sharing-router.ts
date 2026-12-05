@@ -55,6 +55,7 @@ import {
   renewCalendarFeed,
   revokeCalendarFeed,
 } from "../data/calendar-feeds.js";
+import { assertStoredFilter } from "../data/stored-filter.js";
 
 /** Watched columns must exist and a filter must compile against the table. */
 async function assertWebhookColumns(
@@ -70,6 +71,9 @@ async function assertWebhookColumns(
   }
   if (input.filter) {
     try {
+      // As its deliveries will read it: a value its field does not take
+      // is refused now, not skipped then.
+      assertStoredFilter(engine, input.filter);
       buildReadRows(engine, { filter: input.filter, limit: 1 });
     } catch (error) {
       throw new AppError("invalid_webhook", { cause: error });

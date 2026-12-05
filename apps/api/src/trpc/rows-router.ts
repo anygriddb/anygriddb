@@ -3,7 +3,6 @@ import {
   addCommentInputSchema,
   andFilters,
   AppError,
-  buildReadRows,
   auditReadInputSchema,
   deleteCommentInputSchema,
   deleteRowsInputSchema,
@@ -17,7 +16,6 @@ import {
   moveRowsInputSchema,
   normalizeViewConfig,
   parseMentions,
-  pruneViewConfig,
   type ReadSpec,
   resolveCommentInputSchema,
   restoreRowsInputSchema,
@@ -34,9 +32,15 @@ import {
   trashInputSchema,
   updateCommentInputSchema,
   updateRowsInputSchema,
+  viewConfigToRead,
   viewFilter,
   takingOut,
 } from "@anygriddb/core";
+import {
+  type FilterFault,
+  StoredFilterRefused,
+  viewFilterFault,
+} from "../data/stored-filter.js";
 import { granted } from "../access/declaration.js";
 import {
   addComment,
@@ -206,7 +210,7 @@ async function readSpec(
   },
   engine: EngineCatalog,
 ): Promise<ReadSpec> {
-  let viewConfig = {};
+  let config = normalizeViewConfig({});
   if (input.viewId) {
     const view = await loadView(ctx.db, input.viewId);
     if (
@@ -215,12 +219,18 @@ async function readSpec(
     ) {
       throw new AppError("invalid_view");
     }
-    viewConfig = pruneViewConfig(
+    const live = await liveColumnNames(ctx.db, access.table.id);
+    config = viewConfigToRead(
       normalizeViewConfig(view.config, view.viewType),
-      await liveColumnNames(ctx.db, access.table.id),
+      live,
     );
+    // A view's filter that does not read as written keeps every row out:
+    // its page says why, and its rows are never read without it.
+    const fault = input.ignoreViewFilter
+      ? undefined
+      : viewFilterFault(engine, config, live, rulesOwner(access.user.id));
+    if (fault) throw new StoredFilterRefused(fault);
   }
-  const config = normalizeViewConfig(viewConfig);
   const groupBy =
     typeof input.groupBy === "string"
       ? [{ column: input.groupBy, direction: "asc" as const }]
@@ -284,43 +294,6 @@ async function withSignatures(
   );
 }
 
-/**
- * Whether a read was refused because of its view's stored filter alone: a
- * field it names was converted, and an operator no longer fits. The page
- * then opens with no rows and says so. It never reads the table without
- * that filter, which would show rows the view keeps out.
- */
-async function stoppedByViewFilter(
-  ctx: Context,
-  access: TableAccess,
-  input: Parameters<typeof readSpec>[2],
-  engine: EngineCatalog,
-  error: unknown,
-): Promise<boolean> {
-  if (
-    !input.viewId ||
-    input.ignoreViewFilter ||
-    !(error instanceof AppError) ||
-    (error.code !== "invalid_filter" && error.code !== "not_comparable")
-  ) {
-    return false;
-  }
-  const without = await readSpec(
-    ctx,
-    access,
-    { ...input, ignoreViewFilter: true },
-    engine,
-  );
-  try {
-    buildReadRows(engine, without);
-    return true;
-  } catch (cause) {
-    // The filter asked with this read is at fault: it is refused as such.
-    if (cause instanceof AppError) return false;
-    throw cause;
-  }
-}
-
 export const rowsRouter = t.router({
   read: asking({ asks: ["rows.read"], also: ["data.export"] })
     .input(rowsReadInputSchema)
@@ -328,28 +301,27 @@ export const rowsRouter = t.router({
       handle(ctx, async () => {
         const access = await guardTableRows(ctx, input.tableId);
         const { engine } = await engineFor(ctx, access);
-        const spec = await readSpec(ctx, access, input, engine);
-        let page: Awaited<ReturnType<typeof readPage>>;
+        let spec: ReadSpec;
         try {
-          page = await readPage(ctx.db, engine, spec, {
-            total: input.withTotal,
-            exact: input.exactTotal,
-            groups: input.withGroups,
-            budget: ctx.readBudget,
-          });
+          spec = await readSpec(ctx, access, input, engine);
         } catch (error) {
-          if (!(await stoppedByViewFilter(ctx, access, input, engine, error))) {
-            throw error;
-          }
+          if (!(error instanceof StoredFilterRefused)) throw error;
+          // The page opens with no rows and says why (`FilterFault`).
           return {
             rows: [],
             total: 0,
             totalEstimated: false,
             groups: [],
-            offset: spec.offset ?? 0,
-            viewFilterBroken: true as const,
+            offset: input.offset,
+            viewFilterBroken: error.fault as FilterFault | undefined,
           };
         }
+        const page = await readPage(ctx.db, engine, spec, {
+          total: input.withTotal,
+          exact: input.exactTotal,
+          groups: input.withGroups,
+          budget: ctx.readBudget,
+        });
         return {
           rows: await withSignatures(ctx, engine, page.rows),
           // Null when the page was read without its count.
@@ -357,7 +329,7 @@ export const rowsRouter = t.router({
           totalEstimated: page.totalEstimated,
           groups: page.groups,
           offset: spec.offset ?? 0,
-          viewFilterBroken: undefined as true | undefined,
+          viewFilterBroken: undefined as FilterFault | undefined,
         };
       }),
     ),
@@ -385,16 +357,15 @@ export const rowsRouter = t.router({
         const access = await guardTableRows(ctx, input.tableId);
         const { engine } = await engineFor(ctx, access);
         const asked = { ...input, limit: 1 };
-        const spec = await readSpec(ctx, access, asked, engine);
+        let spec: ReadSpec;
         try {
-          const values = await aggregateRows(ctx.db, engine, spec, input.items);
-          return { values };
+          spec = await readSpec(ctx, access, asked, engine);
         } catch (error) {
-          if (!(await stoppedByViewFilter(ctx, access, asked, engine, error))) {
-            throw error;
-          }
+          if (!(error instanceof StoredFilterRefused)) throw error;
           return { values: input.items.map(() => null) };
         }
+        const values = await aggregateRows(ctx.db, engine, spec, input.items);
+        return { values };
       }),
     ),
   /**

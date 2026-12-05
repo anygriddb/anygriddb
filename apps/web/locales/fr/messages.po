@@ -1628,8 +1628,8 @@ msgid "A field of the linked rows"
 msgstr "Un champ des lignes liées"
 
 #: components/table/table-workspace.tsx
-msgid "A field this view filters on changed type: the view shows no rows until its filter is corrected."
-msgstr "Un champ filtré par cette vue a changé de type : la vue n’affiche aucune ligne tant que son filtre n’est pas corrigé."
+msgid "A field this view filters on no longer takes what the filter compares: the view shows no rows until its filter is corrected."
+msgstr "Un champ filtré par cette vue ne prend plus ce que le filtre compare : la vue n’affiche aucune ligne tant que son filtre n’est pas corrigé."
 
 #: components/admin/limits-tab.tsx
 msgid "A field's name an import makes"
@@ -8041,6 +8041,10 @@ msgstr "éléments"
 msgid "Items of a list in a cell"
 msgstr "Éléments d’une liste dans une cellule"
 
+#: components/settings/webhooks-panel.tsx
+msgid "Its condition names a field that was deleted or changed: it sends nothing until it is set again."
+msgstr "Sa condition porte sur un champ supprimé ou modifié : il n’envoie rien tant qu’elle n’est pas définie à nouveau."
+
 #: components/views/form-view.tsx
 msgid "Its condition reads a field placed after it: it is ignored."
 msgstr "Sa condition porte sur un champ placé après lui : elle est ignorée."
@@ -11514,6 +11518,10 @@ msgstr "Retirer l’attribut {name} ?"
 msgid "Remove the auditor role"
 msgstr "Retirer le rôle d’auditeur"
 
+#: components/table/table-workspace.tsx
+msgid "Remove the filter"
+msgstr "Retirer le filtre"
+
 #: components/settings/base-settings.tsx
 msgid "Remove the group {group} from {table}"
 msgstr "Retirer le groupe {group} de {table}"
@@ -12433,6 +12441,10 @@ msgstr "Enregistrer le collecteur syslog"
 #: components/admin/account-attributes.tsx
 msgid "Save the attributes"
 msgstr "Enregistrer les attributs"
+
+#: components/table/table-workspace.tsx
+msgid "Save the filter without it"
+msgstr "Enregistrer le filtre sans ce champ"
 
 #: components/admin/identity-tab.tsx
 msgid "Save the mail settings"
@@ -15944,6 +15956,10 @@ msgstr "Cette valeur ne convient pas à la colonne de la base du client"
 msgid "This value holds more digits than a field can be given back: it was left as it is"
 msgstr "Cette valeur a plus de chiffres qu’un champ ne peut en reprendre : elle est restée telle quelle"
 
+#: components/table/table-workspace.tsx
+msgid "This view filters on a field that was deleted: it shows no rows until its filter is saved without it."
+msgstr "Cette vue filtre sur un champ supprimé : elle n’affiche aucune ligne tant que son filtre n’est pas enregistré sans lui."
+
 #: lib/errors.ts
 msgid "This view has more rows than one print holds: filter it, or export it"
 msgstr "Cette vue a plus de lignes qu’une impression n’en tient : filtrez-la, ou exportez-la"
@@ -15951,6 +15967,10 @@ msgstr "Cette vue a plus de lignes qu’une impression n’en tient : filtrez-l
 #: lib/errors.ts
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "Cette vue a plus de lignes que l’instance n’en exporte d’un coup : filtrez-la d’abord"
+
+#: components/table/table-workspace.tsx
+msgid "This view's filter can no longer be read: it shows no rows until a filter is saved again."
+msgstr "Le filtre de cette vue ne peut plus être lu : elle n’affiche aucune ligne tant qu’un filtre n’est pas enregistré à nouveau."
 
 #: components/table/filter-builder.tsx
 msgid "this week"
@@ -17111,6 +17131,10 @@ msgstr "La position du texte cherché, majuscules comprises ; 0 s’il n’y es
 #: components/shell/new-base-dialog.tsx
 msgid "Where the tables live"
 msgstr "Où vivent les tables"
+
+#: components/table/table-workspace.tsx
+msgid "Which fields this view shows or its form asks can no longer be read: its public link stays closed until they are saved again."
+msgstr "Les champs que cette vue affiche ou que son formulaire demande ne peuvent plus être lus : son lien public reste fermé tant qu’ils ne sont pas enregistrés à nouveau."
 
 #: components/admin/security-tab.tsx
 msgid "While only administrators may, the tokens others made stop working, and work again if you change your mind."

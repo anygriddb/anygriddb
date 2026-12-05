@@ -4,7 +4,7 @@ import { cellValueSchema } from "./cell-values";
 import { rollupFnSchema } from "./field-config";
 import { formulaExprSchema } from "./formula";
 import { FIELD_TYPES, type FieldType } from "./field-types";
-import { filterGroupSchema, legacyFilterSchema } from "./filter";
+import { filterInputSchema, legacyFilterSchema } from "./filter";
 import {
   columnLabelSchema,
   columnNameSchema,
@@ -221,7 +221,7 @@ export const previewConversionInputSchema = z.object({
 export const rowsReadInputSchema = z.object({
   tableId: z.uuid(),
   viewId: z.uuid().optional(),
-  filter: filterGroupSchema.optional(),
+  filter: filterInputSchema.optional(),
   /** Flat filters from older clients, ANDed with `filter`. */
   filters: z.array(legacyFilterSchema).max(50).optional(),
   search: z.string().trim().min(1).max(200).optional(),
@@ -283,7 +283,7 @@ export const rowsPrintInputSchema = z.object({
 export const rowsAggregateInputSchema = z.object({
   tableId: z.uuid(),
   viewId: z.uuid().optional(),
-  filter: filterGroupSchema.optional(),
+  filter: filterInputSchema.optional(),
   search: z.string().trim().min(1).max(200).optional(),
   items: z.array(aggregateItemSchema).min(1).max(60),
   timeZone: timeZoneInputSchema.optional(),
@@ -746,7 +746,7 @@ export const addLookupInputSchema = z.object({
   relation: columnNameSchema,
   target: columnNameSchema,
   /** Only the linked rows that match, on the linked table's fields. */
-  filter: filterGroupSchema.optional(),
+  filter: filterInputSchema.optional(),
 });
 
 export const addRollupInputSchema = addLookupInputSchema.extend({
@@ -803,7 +803,7 @@ const webhookHeadersSchema = z
 
 const webhookOptions = {
   name: z.string().trim().max(100).optional(),
-  filter: filterGroupSchema.optional(),
+  filter: filterInputSchema.optional(),
   watchColumns: z.array(columnNameSchema).max(50).optional(),
   headers: webhookHeadersSchema.optional(),
   includeValues: z.boolean().optional(),
@@ -852,7 +852,7 @@ export const updateWebhookInputSchema = z.object({
     .optional(),
   name: webhookOptions.name,
   /** `null` removes the filter or the watched columns. */
-  filter: filterGroupSchema.nullable().optional(),
+  filter: filterInputSchema.nullable().optional(),
   watchColumns: z.array(columnNameSchema).max(50).nullable().optional(),
   headers: webhookHeadersSchema.nullable().optional(),
   includeValues: z.boolean().optional(),

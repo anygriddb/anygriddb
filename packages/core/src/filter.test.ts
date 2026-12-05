@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { namedRefusal } from "./errors";
 import {
   filterAttributes,
   filterGap,
   filterGroupSchema,
+  filterInputSchema,
+  filterRenaming,
   resolveAttributes,
   type FilterGroup,
 } from "./filter";
@@ -109,6 +112,68 @@ describe("a rule naming the reader's attribute (ADR 0142)", () => {
           ],
         },
         { column: "status", op: "is", value: "open" },
+      ],
+    });
+  });
+});
+
+describe("a range a request sends", () => {
+  const range = (value: unknown) => ({
+    conjunction: "and",
+    conditions: [
+      {
+        conjunction: "or",
+        conditions: [{ column: "amount", op: "is_between", value }],
+      },
+    ],
+  });
+
+  it("is refused at the door as an invalid filter unless it has two ends", () => {
+    for (const value of ["10", ["10"], ["1", "2", "3"], true]) {
+      const parsed = filterInputSchema.safeParse(range(value));
+      expect(parsed.success).toBe(false);
+      expect(namedRefusal(parsed.error)?.code).toBe("invalid_filter");
+      // What is stored already is read, and refused where it is applied.
+      expect(filterGroupSchema.safeParse(range(value)).success).toBe(true);
+    }
+    for (const value of [["1", "2"], ["", "2"], "", null, undefined]) {
+      expect(filterInputSchema.safeParse(range(value)).success).toBe(true);
+    }
+  });
+
+  it("names nothing when it fails for its shape", () => {
+    const parsed = filterInputSchema.safeParse({ conjunction: "xor" });
+    expect(namedRefusal(parsed.error)).toBeUndefined();
+    expect(namedRefusal(new Error("plain"))).toBeUndefined();
+  });
+});
+
+describe("filterRenaming", () => {
+  it("renames a field in every condition, at any depth, and nothing else", () => {
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [
+        { column: "gone", op: "is", value: "gone" },
+        {
+          conjunction: "or",
+          conditions: [
+            { column: "gone", op: "is_empty" },
+            { column: "kept", op: "is", value: "gone" },
+          ],
+        },
+      ],
+    };
+    expect(filterRenaming(filter, "gone", "ag_removed")).toEqual({
+      conjunction: "and",
+      conditions: [
+        { column: "ag_removed", op: "is", value: "gone" },
+        {
+          conjunction: "or",
+          conditions: [
+            { column: "ag_removed", op: "is_empty" },
+            { column: "kept", op: "is", value: "gone" },
+          ],
+        },
       ],
     });
   });

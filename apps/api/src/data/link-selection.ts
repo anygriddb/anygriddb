@@ -13,27 +13,30 @@ import {
   type FilterGroup,
   MAX_READ_LIMIT,
   normalizeViewConfig,
-  viewFilter,
   type LinkSelection,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { readTransaction } from "./rows.js";
+import { appliedViewFilter, assertStoredFilter } from "./stored-filter.js";
 
-type SelectionFilter = {
-  filter: FilterGroup | undefined;
-  /** The view it names is gone, personal, or of another table. */
-  missing: boolean;
-};
-
-/** The filter a link field's selection applies, if any. */
+/**
+ * The filter a link field's selection applies, if any, read on the linked
+ * table (`target`). A selection that no longer holds keeps every row out,
+ * never none: a view that is gone, personal or of another table refuses
+ * (`invalid_link_selection`), and so does a filter that does not read as
+ * written (`invalid_filter`, `assertStoredFilter`).
+ */
 export async function selectionFilter(
   db: Database,
   column: EngineColumn,
-): Promise<SelectionFilter> {
+  target: EngineCatalog,
+): Promise<FilterGroup | undefined> {
   const selection = column.config.selectFrom;
-  if (!selection) return { filter: undefined, missing: false };
-  if ("filter" in selection)
-    return { filter: selection.filter, missing: false };
+  if (!selection) return undefined;
+  if ("filter" in selection) {
+    assertStoredFilter(target, selection.filter);
+    return selection.filter;
+  }
   const view = await db
     .selectFrom("views")
     .select(["tableId", "ownerId", "config", "viewType", "deletedAt"])
@@ -45,12 +48,12 @@ export async function selectionFilter(
     view.ownerId !== null ||
     view.tableId !== column.relation?.targetTableId
   ) {
-    return { filter: undefined, missing: true };
+    throw new AppError("invalid_link_selection");
   }
-  return {
-    filter: viewFilter(normalizeViewConfig(view.config, view.viewType)),
-    missing: false,
-  };
+  return appliedViewFilter(
+    target,
+    normalizeViewConfig(view.config, view.viewType),
+  );
 }
 
 /**
@@ -96,9 +99,9 @@ export async function assertLinksInSelection(
     ? engine.tables.get(column.relation.targetTableId)
     : undefined;
   if (!target) return;
-  const { filter } = await selectionFilter(db, column);
-  if (!filter) return;
   const targetEngine: EngineCatalog = { ...engine, table: target };
+  const filter = await selectionFilter(db, column, targetEngine);
+  if (!filter) return;
   const unique = [...new Set(added)];
   const found = new Set<string>();
   for (let from = 0; from < unique.length; from += MAX_READ_LIMIT) {
