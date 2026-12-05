@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A notification channel refused changes nothing.** A heartbeat made or
+  changed with a schedule that is not one was refused, yet saved: made, or
+  renamed with its address and settings changed, and its failures cleared.
+  The schedules are checked first now, and a channel, its schedules and
+  the line on the sign-in trail are written together or not at all.
+
 ## 0.21.6 - 2026-12-05
 
 **Nothing to do before upgrading. After it, look at the automations of a
