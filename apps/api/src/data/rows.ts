@@ -878,6 +878,22 @@ export async function assertRowsInScope(
   });
 }
 
+/**
+ * Of these rows, those the person's rule lets them `act` on: all of them,
+ * without a read, when no rule narrows the table.
+ */
+export async function rowsInScope(
+  db: Database,
+  engine: EngineCatalog,
+  rowIds: readonly string[],
+  act: Permission,
+): Promise<readonly string[]> {
+  const scoped = actingOn(engine, act);
+  if (!scoped.access?.rowFilter(scoped.table.id)) return rowIds;
+  const rows = await readByIds(db, scoped, [...new Set(rowIds)], "UTC", []);
+  return rows.map((row) => row.id);
+}
+
 /** Refuses what is said of a row the table does not hold. */
 export async function assertRowExists(
   db: Database,

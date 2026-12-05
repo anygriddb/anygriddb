@@ -68,21 +68,6 @@ export async function countComments(
   return Object.fromEntries(rows.map((row) => [row.rowId, row.count]));
 }
 
-export async function commentTableId(
-  db: Database,
-  commentId: string,
-): Promise<string> {
-  const row = await db
-    .selectFrom("comments")
-    .select("tableId")
-    .where("id", "=", commentId)
-    .executeTakeFirst();
-  if (!row) {
-    throw new AppError("no_row");
-  }
-  return row.tableId;
-}
-
 /** The table and the row a comment is on. */
 export async function commentPlace(
   db: Database,
