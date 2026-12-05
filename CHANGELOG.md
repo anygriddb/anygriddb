@@ -8,6 +8,18 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A table's header names its base, a link back to it. A view that a
+  filter or a search left empty offers to clear them. A row's button to
+  open it, its comments and its marks stay in view; on a touch screen,
+  the small buttons that a pointer reveals (a base's or a table's menu,
+  pin, edit a field) show at once. Administration is reached from the
+  account's menu. An empty home offers one thing to do: enable a second
+  factor first where the instance asks for one, create a base, or ask an
+  administrator. The row panel's Comments and History tabs move with the
+  arrow keys.
+
 ## 0.21.8 - 2026-12-05
 
 **Nothing to do before upgrading.**

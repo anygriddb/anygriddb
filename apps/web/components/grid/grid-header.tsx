@@ -173,7 +173,7 @@ export function GridHeader(props: {
         >
           <DropdownMenuTrigger
             aria-label={t`${{ name: column.label }} field menu`}
-            className="rounded p-0.5 opacity-0 group-hover/header:opacity-100 focus:opacity-100 hover:bg-card"
+            className="rounded-md p-0.5 opacity-100 hover:bg-card [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/header:opacity-100 focus-visible:opacity-100"
           >
             <ChevronDown className="h-3.5 w-3.5" />
           </DropdownMenuTrigger>

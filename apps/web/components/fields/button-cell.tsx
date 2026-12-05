@@ -98,8 +98,13 @@ export function ButtonCell({
       }}
       className={cn(
         `opt-${config.color ?? "blue"}`,
-        "max-w-full truncate rounded px-2 py-0.5 text-xs font-medium hover:brightness-95 disabled:opacity-50",
+        "max-w-full truncate rounded-md border border-border/60 px-2.5 py-1 text-xs font-semibold ring-1 ring-foreground/10 hover:brightness-95 disabled:opacity-50",
       )}
+      aria-label={
+        runs
+          ? t`Run ${{ label: config.label }}`
+          : t`Open link: ${{ label: config.label }}`
+      }
     >
       {config.label}
     </button>

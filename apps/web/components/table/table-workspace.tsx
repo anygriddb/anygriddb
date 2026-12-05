@@ -16,6 +16,7 @@ import { GridTips } from "../grid/grid-tips";
 import { GridView } from "../grid/grid-view";
 import { RecordPanel } from "../record/record-panel";
 import { LoadFailed } from "../shell/load-failed";
+import { EmptyState } from "../shell/notebook-page";
 import { RowCards } from "../views/row-cards";
 import type { ViewProps } from "../views/view-common";
 import { DEFAULT_FROZEN, orderColumns, visibleColumns } from "./column-layout";
@@ -67,9 +68,12 @@ export function TableWorkspace(props: TableWorkspaceProps) {
     ?.tables.some((table) => table.id === props.tableId);
   if (catalog.data && !theirs) {
     return (
-      <p className="p-6 text-sm text-muted-foreground">
-        {t`This table does not exist or is not shared with you.`}
-      </p>
+      <div className="flex-1 overflow-y-auto p-6">
+        <EmptyState
+          title={t`This table is not available.`}
+          description={t`This table does not exist or is not shared with you.`}
+        />
+      </div>
     );
   }
   return <OpenTable {...props} />;
@@ -534,6 +538,13 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                       hint={hint}
                       canImport={rights.import}
                       onImport={() => openDialog("import")}
+                      hasSearch={search.trim() !== ""}
+                      hasFilters={
+                        !config.filtersDisabled &&
+                        (config.filter?.conditions.length ?? 0) > 0
+                      }
+                      onClearSearch={() => setSearch("")}
+                      onClearFilters={() => void patchView({ filter: null })}
                     />
                   ) : null
                 }
