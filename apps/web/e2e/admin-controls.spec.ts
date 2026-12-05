@@ -99,7 +99,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByText(/could not be loaded/)).toHaveCount(0);
     await page.unroute(isSessions);
     await page.reload();
-    await expect(page.getByRole("cell", { name: "You" })).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: "You", exact: true }),
+    ).toBeVisible();
     await expect(row).toBeHidden();
     await member.reload();
     await member.waitForURL(/\/login/);

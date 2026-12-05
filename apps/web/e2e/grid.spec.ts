@@ -4,6 +4,7 @@ import {
   test,
   type Locator,
   type Page,
+  type Request,
   type WebSocketRoute,
 } from "./journey";
 import {
@@ -367,10 +368,13 @@ test.describe("a number field that refuses negatives, then empties", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Field name").fill("Stock");
     // A list with no option is not sent: the dialog says what it needs,
-    // where it is given, and nothing reaches the server.
+    // where it is given, and nothing is sent to be written. The page's
+    // own timers may read meanwhile: a write is what counts.
     await pickFieldType(page, dialog, "Single select");
     let asked = 0;
-    const count = () => (asked += 1);
+    const count = (request: Request) => {
+      if (request.method() !== "GET") asked += 1;
+    };
     page.on("request", count);
     await dialog.getByRole("button", { name: "Create field" }).click();
     await expect(dialog.getByText("Add at least one option.")).toBeVisible();
