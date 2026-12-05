@@ -9,6 +9,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import {
   AppError,
   callersHold,
+  type Given,
   type Grant,
   instanceCallers,
   type InstanceRole,
@@ -173,9 +174,12 @@ export function noteDemand(permission: Asked, granted: boolean): void {
   call.warn(message);
 }
 
-/** Whether the role gives the permission, the check noted. */
+/**
+ * Whether the role gives the permission, the check noted: what applies on
+ * a base or a table, or one role given there.
+ */
 export function granted(
-  role: Grant | null | undefined,
+  role: Grant | Given | null | undefined,
   permission: Permission,
 ) {
   const answer = roleGrants(role, permission);

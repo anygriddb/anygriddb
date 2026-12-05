@@ -10,6 +10,7 @@ import {
 import { previewOauthClient } from "../oauth/clients.js";
 import { issueAuthorizationCode } from "../oauth/flow.js";
 import { isCodeChallenge } from "../oauth/pkce.js";
+import { tokenReach } from "../oauth/reach.js";
 import { TRPCError } from "@trpc/server";
 import {
   factorMethods,
@@ -1296,6 +1297,22 @@ export const authRouter = t.router({
       await requireUser(ctx);
       return previewOauthClient(ctx.db, input.clientId);
     }),
+  /**
+   * The bases an application may be given, and what its token reaches in
+   * each (the whole base, or some of its tables): what the consent checks.
+   */
+  oauthReach: asking({
+    exception: "ownAccount",
+    filters: ["rows.read", "api.access"],
+  }).query(async ({ ctx }) => {
+    const user = await requireUser(ctx);
+    try {
+      refuseApiToken(ctx);
+      return { bases: await tokenReach(ctx.db, user.id) };
+    } catch (error) {
+      mapProcedureError(error, ctx.req.log);
+    }
+  }),
   /**
    * Consent for an OAuth client (ADR 0094): issues a one-time code the
    * application exchanges at /oauth/token. Session only; never a bearer.

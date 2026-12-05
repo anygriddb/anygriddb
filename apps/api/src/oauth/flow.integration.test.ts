@@ -5,9 +5,14 @@ import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { findApiToken } from "../auth/tokens.js";
+import { loadBindings, scopeBindings } from "../auth/access.js";
+import { createApiToken, findApiToken } from "../auth/tokens.js";
+import { withAudit } from "../data/audit-context.js";
 import { eraseAccount } from "../data/erasure.js";
-import { insertBase } from "../data/schema-ops.js";
+import { insertBase, insertTable } from "../data/schema-ops.js";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
+import { listBases, listTables } from "../public-api/operations.js";
+import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { revokeAllTokens, revokeUserTokens } from "../admin-control.js";
 import { createTestDatabase } from "../test-database.js";
 import { errorCode as refusal } from "../trpc/caller.test-helpers.js";
@@ -24,6 +29,7 @@ import {
   revokeGrantToken,
 } from "./flow.js";
 import { codeChallengeS256 } from "./pkce.js";
+import { tokenReach } from "./reach.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -220,6 +226,88 @@ describe("oauth authorization code", () => {
     ).toBe("invalid_input");
     const hidden = await insertBase(db, admin, { name: "Not theirs" });
     expect(await refusal(consent([hidden.id]))).toBe("access_denied");
+  });
+
+  it("gives a base reached through some of its tables, and never more than a personal token of that base reaches", async () => {
+    const mixed = await insertBase(db, admin, { name: "Mixed" });
+    const table = async (baseId: string, name: string) =>
+      (await insertTable(db, admin, { baseId, name, columns: [] })).id;
+    const open = await table(mixed.id, "Open");
+    await table(mixed.id, "Closed");
+    await giveOnTableOnly(db, admin, open, person, "viewer");
+    // What the page shows and what the consent asks are one answer.
+    const reach = await tokenReach(db, person);
+    expect(reach.find((base) => base.id === mixed.id)).toEqual({
+      id: mixed.id,
+      name: "Mixed",
+      tables: [{ id: open, name: "Open" }],
+    });
+    expect(reach.find((base) => base.id === baseId)?.tables).toBeNull();
+
+    const grant = await exchange((await consent([mixed.id])).code);
+    const personal = await createApiToken(db, person, "Script", {
+      baseIds: [mixed.id],
+    });
+    const deps = {
+      db,
+      bus: recordingBus().bus,
+      publicUrl: "https://grid.example.org",
+      log: () => undefined,
+    };
+    const reached = async (token: string) => {
+      const found = await findApiToken(db, `Bearer ${token}`);
+      if (!found) throw new Error("no token");
+      const actor = {
+        user: found.user,
+        scope: found.scope,
+        bindings: await scopeBindings(
+          db,
+          await loadBindings(db, person),
+          found.scope,
+        ),
+      };
+      return {
+        bases: (await listBases(deps, actor)).bases.map((base) => base.id),
+        tables: (await listTables(deps, actor, mixed.id)).tables.map(
+          (item) => item.name,
+        ),
+        elsewhere: await refusal(listTables(deps, actor, baseId)),
+      };
+    };
+    const granted = await reached(grant.access_token);
+    expect(granted).toEqual({
+      bases: [mixed.id],
+      tables: ["Open"],
+      elsewhere: "not_found",
+    });
+    expect(granted).toEqual(await reached(personal.token));
+
+    // A role on a table that lets no token in gives nothing to consent to,
+    // nor does a table in the trash.
+    const shut = await insertBase(db, admin, { name: "Shut" });
+    await giveOnTableOnly(
+      db,
+      admin,
+      await table(shut.id, "Kept"),
+      person,
+      "reader",
+    );
+    const binned = await insertBase(db, admin, { name: "Binned" });
+    const thrown = await table(binned.id, "Thrown");
+    await giveOnTableOnly(db, admin, thrown, person, "viewer");
+    await withAudit(db, { userId: admin }, (tx) =>
+      tx
+        .updateTable("dataTables")
+        .set({ deletedAt: new Date() })
+        .where("id", "=", thrown)
+        .execute(),
+    );
+    const offered = (await tokenReach(db, person)).map((base) => base.id);
+    expect(offered).not.toContain(shut.id);
+    expect(offered).not.toContain(binned.id);
+    expect(await refusal(consent([shut.id]))).toBe("access_denied");
+    expect(await refusal(consent([binned.id]))).toBe("access_denied");
+    expect(await refusal(consent([mixed.id, shut.id]))).toBe("access_denied");
   });
 
   it("refuses an exchange with a wrong secret, verifier, address or client, and leaves the code to its owner", async () => {
