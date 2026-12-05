@@ -353,6 +353,30 @@ async function setReferences(page: Page, present: boolean): Promise<void> {
 }
 
 /**
+ * A settings page's save, said beside what was saved (`SavedHere`):
+ * "Saved at" and the time, where a toast once said "Saved".
+ */
+export function savedHere(scope: Page | Locator): Locator {
+  return scope.getByRole("status").filter({ hasText: /^Saved at / });
+}
+
+/**
+ * The server's answer to one procedure, awaited after the gesture that
+ * calls it and set up before: what a change the page shows in place,
+ * with no word of its own, is waited on.
+ */
+export function answered(page: Page, procedure: string): Promise<unknown> {
+  return page.waitForResponse(
+    (response) =>
+      response.ok() &&
+      new URL(response.url()).pathname
+        .replace(/^\/trpc\//, "")
+        .split(",")
+        .includes(procedure),
+  );
+}
+
+/**
  * Checks the page against WCAG 2.2 A and AA with axe: a journey asserts
  * the list of violations is empty, each named with the nodes it found.
  */

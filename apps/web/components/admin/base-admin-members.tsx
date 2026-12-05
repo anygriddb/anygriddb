@@ -148,9 +148,7 @@ export function BaseAdminMembers({
                       disabled={busy}
                       onChange={(event) => {
                         const next = event.target.value;
-                        void setOn(member.userId, next).then((done) => {
-                          if (done) toast.success(t`Role changed`);
-                        });
+                        void setOn(member.userId, next);
                       }}
                     >
                       {member.tablesOnly ? (
@@ -274,9 +272,6 @@ export function BaseAdminMembers({
                 onClick={() =>
                   void setOn(chosen.id, role).then((done) => {
                     if (!done) return;
-                    toast.success(
-                      t`Role given to ${{ name: chosen.displayName }}`,
-                    );
                     closePicker();
                   })
                 }
@@ -302,9 +297,6 @@ export function BaseAdminMembers({
               baseId,
             });
             await refresh();
-            toast.success(
-              t`Removed ${{ name: removing.displayName }} from the base`,
-            );
           }}
         />
       ) : null}

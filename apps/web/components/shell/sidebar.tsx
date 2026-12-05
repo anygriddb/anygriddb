@@ -331,14 +331,10 @@ export function Sidebar({
    * here, and the answer is whether it was done: a dialog that asked
    * stays open on `false`, and nothing is thrown for a menu to drop.
    */
-  async function act(
-    action: () => Promise<unknown>,
-    success?: string,
-  ): Promise<boolean> {
+  async function act(action: () => Promise<unknown>): Promise<boolean> {
     try {
       await action();
       await invalidate();
-      if (success) toast.success(success);
       return true;
     } catch (cause) {
       toast.error(errorText(cause));

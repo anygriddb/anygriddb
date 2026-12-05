@@ -116,7 +116,6 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
                   void run(async () => {
                     await trpc.catalog.revokeCalendarFeed.mutate({ viewId });
                     setUrl(null);
-                    toast.success(t`Address revoked`);
                   })
                 }
               >

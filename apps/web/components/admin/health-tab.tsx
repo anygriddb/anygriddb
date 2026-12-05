@@ -68,9 +68,6 @@ export function HealthTab() {
       await queryClient.invalidateQueries({
         queryKey: api.admin.releaseStatus.queryKey(),
       });
-      toast.success(
-        releaseCheck ? t`Release check is on` : t`Release check is off`,
-      );
     } catch (error) {
       toast.error(errorText(error));
     }

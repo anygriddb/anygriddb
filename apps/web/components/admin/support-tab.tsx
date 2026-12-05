@@ -395,9 +395,8 @@ export function SupportTab() {
                       size="sm"
                       variant="ghost"
                       onClick={() =>
-                        void run(
-                          () => trpc.admin.cancelJob.mutate({ jobId: job.id }),
-                          t`Job cancelled`,
+                        void run(() =>
+                          trpc.admin.cancelJob.mutate({ jobId: job.id }),
                         )
                       }
                     >

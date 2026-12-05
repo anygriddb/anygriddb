@@ -19,7 +19,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useNeeds } from "../../lib/form-needs";
 import { intlLocale } from "../../lib/format";
 import { useWhen } from "../../lib/i18n";
@@ -187,13 +186,6 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
       await queryClient.invalidateQueries({
         queryKey: api.admin.reviews.list.queryKey(),
       });
-      const lines = started.lines;
-      toast.success(
-        plural(lines, {
-          one: "Review started: # role to review",
-          other: "Review started: # roles to review",
-        }),
-      );
       onClose();
       void navigate({
         to: "/admin/people/reviews/$reviewId",

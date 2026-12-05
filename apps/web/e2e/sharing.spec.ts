@@ -5,6 +5,7 @@ import {
   clusterUrl,
   enableTotp,
   mailedMessage,
+  savedHere,
   signUp,
   signUpWithTable,
   uniqueStamp,
@@ -248,7 +249,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   ).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
   await asked.getByRole("button", { name: "Give it table by table" }).click();
-  await expect(page.getByText("Role given table by table")).toBeVisible();
+  await expect(asked).toBeHidden();
   await rules.getByRole("button", { name: "View as" }).click();
   const preview = rules.getByRole("region", {
     name: `Preview: Guest ${stamp}`,
@@ -280,7 +281,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   ).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
   await rules.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Permissions saved")).toBeVisible();
+  await expect(savedHere(rules)).toBeVisible();
   // The table as they read it: two rows, the fields by their labels, none
   // to write, since a commenter writes no row.
   await expect(preview.getByText("Commenter · 2 visible rows")).toBeVisible();
@@ -321,7 +322,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   ).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
   await rules.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Permissions saved")).toBeVisible();
+  await expect(savedHere(rules)).toBeVisible();
   await guest.reload();
   await expect(guest.getByRole("gridcell", { name: "Lamp" })).toBeVisible();
   await expect(guest.getByRole("gridcell", { name: "ada" })).toHaveCount(1);
@@ -341,7 +342,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   );
   // Cleared, they read every row and field again.
   await rules.getByRole("button", { name: "Clear restrictions" }).click();
-  await expect(page.getByText("Restrictions cleared")).toBeVisible();
+  await expect(savedHere(rules)).toBeVisible();
   await guest.reload();
   await expect(guest.getByRole("gridcell", { name: "Desk" })).toBeVisible();
   await expect(

@@ -211,7 +211,6 @@ export function Earlier(props: {
         }),
       });
       await props.onReverted?.();
-      toast.success(t`Put back`);
     } catch (cause) {
       toast.error(errorText(cause));
       await earlier.refetch();

@@ -98,7 +98,6 @@ export function BasesTab() {
       await queryClient.invalidateQueries({
         queryKey: api.admin.baseOverview.pathKey(),
       });
-      toast.success(t`Restored from the trash`);
     } catch (cause) {
       toast.error(errorText(cause));
     }

@@ -5,6 +5,7 @@ import { expect, test } from "./journey";
 import pg from "pg";
 import {
   accessibilityViolations,
+  answered,
   enableTotp,
   findAccount,
   mailedLink,
@@ -13,6 +14,7 @@ import {
   nextTotp,
   openAdmin,
   proveItIsYou,
+  savedHere,
   signIn,
   signUp,
   signUpWithTable,
@@ -81,7 +83,7 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
     await page.getByLabel("Lock an account after").selectOption("3");
     // A change made in Administration asks for the proof (ADR 0073).
     await proveItIsYou(page);
-    await expect(page.getByText("Settings saved")).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
 
     // The change trail's copy is turned on before any collector is named,
     // and says what it waits for (ADR 0120).
@@ -153,7 +155,7 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
       .getByRole("dialog")
       .getByRole("button", { name: "Unlock" })
       .click();
-    await expect(page.getByText("Unlocked")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
     // No longer locked, so no longer in the list of the locked.
     await expect(row).toBeHidden();
     await page.getByLabel("Status").selectOption("");
@@ -218,7 +220,7 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
     // Only administrators create bases: the member is told, not offered.
     await openAdmin(page, "Security");
     await page.getByLabel("Who can create bases").selectOption("admins");
-    await expect(page.getByText("Settings saved").first()).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     await member.goto("/");
     await expect(
       member.getByText("On this instance, administrators create the bases"),
@@ -239,7 +241,7 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
     // nothing offers an account that cannot be made.
     await openAdmin(page, "Instance");
     await page.getByLabel("Sign-ups").selectOption("closed");
-    await expect(page.getByText("Settings saved").first()).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     const visitor = await (
       await browser.newContext(from("198.51.100.30"))
     ).newPage();
@@ -526,7 +528,7 @@ test("an administrator names a tile server, and maps draw their background from 
     await tiles.fill("https://tiles.example.org/{z}/{x}/{y}.png");
     await page.getByLabel("Credit shown on maps").fill("© Example Maps");
     await page.getByRole("button", { name: "Save the map tiles" }).click();
-    await expect(page.getByText("Settings saved")).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The page's policy is the document's: read again, the map has its
@@ -552,7 +554,7 @@ test("an administrator names a tile server, and maps draw their background from 
     await page.getByLabel("Map tiles", { exact: true }).fill("");
     await page.getByLabel("Credit shown on maps").fill("");
     await page.getByRole("button", { name: "Save the map tiles" }).click();
-    await expect(page.getByText("Settings saved").first()).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     await page.goto(mapUrl);
     await expect(page.getByText("1 point")).toBeVisible();
     await expect(
@@ -600,7 +602,7 @@ test("an administrator names the instance, and the sign-in page and its mail car
     // The page said nothing of the proof: the server asked, and the change
     // went through once it was given (ADR 0073).
     await proveItIsYou(page);
-    await expect(page.getByText("Settings saved")).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     // The browser's tab carries the name at once.
     await expect(page).toHaveTitle("Trial Register");
 
@@ -618,7 +620,6 @@ test("an administrator names the instance, and the sign-in page and its mail car
       mimeType: "image/png",
       buffer: PIXEL,
     });
-    await expect(page.getByText("Logo saved")).toBeVisible();
     await expect(
       page.getByRole("img", { name: "The logo in use" }),
     ).toBeVisible();
@@ -627,7 +628,7 @@ test("an administrator names the instance, and the sign-in page and its mail car
     // Its mail: under its name, closed by its signature.
     await page.getByLabel("Signature, in English").fill("The data team");
     await page.getByRole("button", { name: "Save the mail settings" }).click();
-    await expect(page.getByText("Settings saved").first()).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     await page.getByRole("button", { name: "Send me a test email" }).click();
     const mail = await mailedMessage(email, "Trial Register: test message");
     expect(mail.fromName).toBe("Trial Register");
@@ -667,8 +668,9 @@ test("an administrator names the instance, and the sign-in page and its mail car
     await page.setViewportSize({ width: 1280, height: 720 });
 
     // Taken away: the product's mark and name are back.
+    const removed = answered(page, "admin.removeLogo");
     await page.getByRole("button", { name: "Remove the logo" }).click();
-    await expect(page.getByText("Logo removed")).toBeVisible();
+    await removed;
     await page.getByLabel("Name", { exact: true }).fill("");
     await page.getByLabel("Note on the sign-in pages").fill("");
     await page

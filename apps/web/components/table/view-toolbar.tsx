@@ -17,7 +17,8 @@ import { useNarrowScreen } from "../../lib/narrow-screen";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
 import { canGroupBy, canSortBy } from "./field-roles";
-import { LocalSettings, MoreActions, SaveState } from "./view-actions";
+import { SaveState } from "../shell/save-state";
+import { LocalSettings, MoreActions } from "./view-actions";
 import {
   ActiveFilters,
   ColorControl,
@@ -251,7 +252,11 @@ export function ViewToolbar(props: {
           {props.localSettings ? (
             <LocalSettings locked={props.localSettings.locked} />
           ) : null}
-          <SaveState status={props.saveStatus} savedAt={props.savedAt} />
+          <SaveState
+            status={props.saveStatus}
+            savedAt={props.savedAt}
+            compact
+          />
           <ToolButton
             aria-label={t`Undo`}
             disabled={!props.canUndo}

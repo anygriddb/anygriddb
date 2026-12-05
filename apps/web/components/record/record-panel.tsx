@@ -590,7 +590,6 @@ function History({ row }: { row: RowItem }) {
           recordId: row.id,
         }),
       });
-      toast.success(t`Put back`);
     } catch (cause) {
       toast.error(errorText(cause));
       await audit.refetch();

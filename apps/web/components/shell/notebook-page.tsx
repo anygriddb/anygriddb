@@ -91,11 +91,14 @@ export function PageTabs<T extends string>({
 export function RuledSection({
   title,
   description,
+  status,
   children,
   className,
 }: {
   title: string;
   description?: string;
+  /** How the section's last change went (`SavedHere`), under its title. */
+  status?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -111,6 +114,7 @@ export function RuledSection({
         {description ? (
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         ) : null}
+        {status ? <div className="mt-2">{status}</div> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>

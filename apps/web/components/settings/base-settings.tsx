@@ -23,6 +23,7 @@ import {
   type Permission,
 } from "../../lib/types";
 import { ConfirmDialog } from "../shell/dialogs";
+import { SavedHere, useSaving } from "../shell/save-state";
 import { NotebookPage, RuledSection } from "../shell/notebook-page";
 import { useInvalidateCatalog } from "../shell/sidebar";
 import { GroupRoles } from "./group-roles";
@@ -44,6 +45,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
   const when = useWhen();
   const copy = useCopy();
   const errorText = useErrorText();
+  const saving = useSaving();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const catalog = useCatalog();
@@ -142,26 +144,25 @@ export function BaseSettings({ baseId }: { baseId: string }) {
           onChange={(event) => setDescription(event.target.value)}
         />
         {manage ? (
-          <Button
-            size="sm"
-            className="self-start"
-            disabled={description === null}
-            onClick={async () => {
-              try {
-                await trpc.catalog.updateBase.mutate({
-                  baseId,
-                  description: description || null,
-                });
-                setDescription(null);
-                await invalidate();
-                toast.success(t`Saved`);
-              } catch (cause) {
-                toast.error(errorText(cause));
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              size="sm"
+              disabled={description === null}
+              onClick={() =>
+                void saving.save("description", async () => {
+                  await trpc.catalog.updateBase.mutate({
+                    baseId,
+                    description: description || null,
+                  });
+                  setDescription(null);
+                  await invalidate();
+                })
               }
-            }}
-          >
-            {t`Save`}
-          </Button>
+            >
+              {t`Save`}
+            </Button>
+            <SavedHere saving={saving} at="description" />
+          </div>
         ) : null}
         {manage ? (
           <Earlier
@@ -291,19 +292,15 @@ export function BaseSettings({ baseId }: { baseId: string }) {
                     role,
                   });
                   setEmail("");
-                  if (result.status === "granted") {
-                    toast.success(t`Access granted`);
-                  } else {
+                  // Granted or invited, the list below says so; only a
+                  // mail, which leaves the page, is told here.
+                  if (result.status !== "granted") {
                     setInviteLink(
                       result.token
                         ? `${window.location.origin}/invite/${result.token}`
                         : "",
                     );
-                    toast.success(
-                      result.mailed
-                        ? t`Invitation emailed`
-                        : t`Invitation created`,
-                    );
+                    if (result.mailed) toast.success(t`Invitation emailed`);
                   }
                   await queryClient.invalidateQueries({
                     queryKey: api.catalog.invitations.queryKey({ baseId }),

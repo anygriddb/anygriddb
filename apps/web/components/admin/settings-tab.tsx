@@ -10,17 +10,15 @@ import {
 import type { InstanceSettingsPatch } from "@anygriddb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { SavedHere, useSaving } from "../shell/save-state";
 import { useLingui } from "@lingui/react/macro";
-import { useErrorText } from "../../lib/errors";
 
 export function SettingsTab() {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const settings = useQuery(api.admin.settings.queryOptions());
@@ -28,18 +26,17 @@ export function SettingsTab() {
   const [banner, setBanner] = useState<string | null>(null);
   const [domains, setDomains] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState<boolean | null>(null);
-  async function save(patch: InstanceSettingsPatch) {
-    try {
+  const saving = useSaving();
+  /** Saves a change, said under the title of the section `at` names. */
+  function save(at: string, patch: InstanceSettingsPatch) {
+    return saving.save(at, async () => {
       await trpc.admin.updateSettings.mutate(patch);
       await Promise.all(
         [api.admin.settings, api.auth.instance].map((procedure) =>
           queryClient.invalidateQueries({ queryKey: procedure.queryKey() }),
         ),
       );
-      toast.success(t`Settings saved`);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
+    });
   }
   if (settings.isError) {
     return (
@@ -74,7 +71,10 @@ export function SettingsTab() {
     // Ruled sections, as Security and Connections are: a field's hint
     // right under it, its button after.
     <div className="flex max-w-3xl flex-col">
-      <RuledSection title={t`Maintenance`}>
+      <RuledSection
+        status={<SavedHere saving={saving} at="maintenance" />}
+        title={t`Maintenance`}
+      >
         <div className="flex flex-col gap-1">
           <Label htmlFor="setting-maintenance" className="sr-only">
             {t`Maintenance`}
@@ -106,9 +106,9 @@ export function SettingsTab() {
               size="sm"
               disabled={bannerText.trim() === (settings.data.banner ?? "")}
               onClick={() =>
-                void save({ banner: bannerText.trim() || null }).then(() =>
-                  setBanner(null),
-                )
+                void save("maintenance", {
+                  banner: bannerText.trim() || null,
+                }).then((saved) => saved && setBanner(null))
               }
             >
               {t`Publish`}
@@ -118,7 +118,9 @@ export function SettingsTab() {
               variant="ghost"
               disabled={!settings.data.banner}
               onClick={() =>
-                void save({ banner: null }).then(() => setBanner(null))
+                void save("maintenance", { banner: null }).then(
+                  (saved) => saved && setBanner(null),
+                )
               }
             >
               {t`Remove`}
@@ -126,14 +128,17 @@ export function SettingsTab() {
           </div>
         </div>
       </RuledSection>
-      <RuledSection title={t`Accounts`}>
+      <RuledSection
+        status={<SavedHere saving={saving} at="accounts" />}
+        title={t`Accounts`}
+      >
         <div className="flex flex-col gap-1">
           <Label htmlFor="setting-signup">{t`Sign-ups`}</Label>
           <Select
             id="setting-signup"
             value={settings.data.signup}
             onChange={(event) =>
-              void save({
+              void save("accounts", {
                 signup: event.target.value as "open" | "invite" | "closed",
               })
             }
@@ -162,7 +167,7 @@ export function SettingsTab() {
               size="sm"
               disabled={domains === null || domainsText === savedDomains}
               onClick={() =>
-                void save({
+                void save("accounts", {
                   signupDomains: domainsText
                     .split(/[\s,;]+/)
                     .map((domain) => domain.trim())
@@ -175,14 +180,19 @@ export function SettingsTab() {
           </div>
         </div>
       </RuledSection>
-      <RuledSection title={t`Language`}>
+      <RuledSection
+        status={<SavedHere saving={saving} at="language" />}
+        title={t`Language`}
+      >
         <div className="flex flex-col gap-1">
           <Label htmlFor="setting-locale">{t`Default language`}</Label>
           <Select
             id="setting-locale"
             value={settings.data.defaultLocale}
             onChange={(event) =>
-              void save({ defaultLocale: event.target.value as "fr" | "en" })
+              void save("language", {
+                defaultLocale: event.target.value as "fr" | "en",
+              })
             }
           >
             <option value="fr">Français</option>
@@ -193,7 +203,10 @@ export function SettingsTab() {
           </p>
         </div>
       </RuledSection>
-      <RuledSection title={t`Files`}>
+      <RuledSection
+        status={<SavedHere saving={saving} at="files" />}
+        title={t`Files`}
+      >
         <div className="flex flex-col gap-1">
           <Label htmlFor="setting-attachment-mb">{t`Largest attachment`}</Label>
           <div className="flex items-center gap-2">
@@ -217,7 +230,7 @@ export function SettingsTab() {
                 const raw = event.target.value.trim();
                 if (!raw) {
                   if (settings.data.attachmentMaxBytes != null) {
-                    void save({ attachmentMaxBytes: null });
+                    void save("files", { attachmentMaxBytes: null });
                   }
                   return;
                 }
@@ -229,7 +242,7 @@ export function SettingsTab() {
                 }
                 const bytes = Math.round(mb * 1024 * 1024);
                 if (bytes !== settings.data.attachmentMaxBytes) {
-                  void save({ attachmentMaxBytes: bytes });
+                  void save("files", { attachmentMaxBytes: bytes });
                 }
               }}
             />
@@ -267,7 +280,7 @@ export function SettingsTab() {
               ) {
                 return;
               }
-              void save({ attachmentRefusedExtensions: next });
+              void save("files", { attachmentRefusedExtensions: next });
             }}
           />
           <p
@@ -296,7 +309,7 @@ export function SettingsTab() {
                 checked={settings.data.attachmentRefusedKinds.includes(kind)}
                 onChange={(event) => {
                   const current = settings.data.attachmentRefusedKinds;
-                  void save({
+                  void save("files", {
                     attachmentRefusedKinds: event.target.checked
                       ? [...current, kind]
                       : current.filter((item) => item !== kind),
@@ -314,12 +327,15 @@ export function SettingsTab() {
           </p>
         </fieldset>
       </RuledSection>
-      <RuledSection title={t`Maps`}>
+      <RuledSection
+        status={<SavedHere saving={saving} at="maps" />}
+        title={t`Maps`}
+      >
         <MapTilesSetting
           key={`${settings.data.mapTileUrl ?? ""}\n${settings.data.mapTileCredit ?? ""}`}
           url={settings.data.mapTileUrl}
           credit={settings.data.mapTileCredit}
-          onSave={save}
+          onSave={(patch) => save("maps", patch)}
         />
       </RuledSection>
       <RuledSection
@@ -365,7 +381,7 @@ export function SettingsTab() {
               : t`Everyone can sign in again.`
           }
           confirmLabel={maintenance ? t`Turn on` : t`Turn off`}
-          onConfirm={() => save({ maintenance })}
+          onConfirm={() => save("maintenance", { maintenance })}
         />
       ) : null}
     </div>
@@ -380,7 +396,7 @@ export function SettingsTab() {
 function MapTilesSetting(props: {
   url: string | null;
   credit: string | null;
-  onSave: (patch: InstanceSettingsPatch) => Promise<void>;
+  onSave: (patch: InstanceSettingsPatch) => Promise<boolean>;
 }) {
   const { t } = useLingui();
   const [url, setUrl] = useState(props.url ?? "");

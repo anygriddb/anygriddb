@@ -60,7 +60,6 @@ export function OpenBase({
     try {
       await trpc.admin.baseOverview.close.mutate({ baseId });
       await refresh();
-      toast.success(t`The base is closed to you again`);
     } catch (cause) {
       toast.error(errorText(cause));
     } finally {
