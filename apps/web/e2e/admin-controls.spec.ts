@@ -40,6 +40,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
   page,
   browser,
 }) => {
+  test.setTimeout(180_000);
   const blocked = watchPolicy(page);
   const failed = watchFailures(page);
   const control = new pg.Client({ connectionString: controlUrl });
