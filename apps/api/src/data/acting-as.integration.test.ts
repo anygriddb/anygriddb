@@ -32,20 +32,28 @@ import {
 const suffix = randomBytes(4).toString("hex");
 const PASSWORD = "correct horse battery staple";
 
+/** A session hub that closes nothing: these callers hold no socket. */
+const quietHub = {
+  closeUser: () => 0,
+  closeAllBut: () => 0,
+  closeSession: () => 0,
+  publish: () => Promise.resolve(),
+};
+
+/** The instance the callers sign in to; it mails from `from` when given. */
+function instanceEnv(from?: string) {
+  return {
+    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
+    PUBLIC_URL: "https://grid.example.org",
+    ...(from === undefined ? {} : { SMTP_FROM: from }),
+  } as unknown as Env & { SMTP_HOST?: string; SMTP_PORT?: number };
+}
+
 describe("acting as another person", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
-  const env = {
-    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
-    PUBLIC_URL: "https://grid.example.org",
-  } as unknown as Env;
-  const hub = {
-    closeUser: () => 0,
-    closeAllBut: () => 0,
-    closeSession: () => 0,
-    publish: () => Promise.resolve(),
-  };
-  const browser = browserFactory({ db: () => db, env, hub });
+  const env = instanceEnv();
+  const browser = browserFactory({ db: () => db, env, hub: quietHub });
   const admin = browser();
   const member = browser();
   const at = (name: string) => `${name}-${suffix}@example.org`;
@@ -383,17 +391,8 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
   let tableOwnerId = "";
   let aloneBase = "";
   let sharedBase = "";
-  const env = {
-    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
-    PUBLIC_URL: "https://grid.example.org",
-    SMTP_FROM: "grid@example.org",
-  } as unknown as Env & { SMTP_HOST?: string; SMTP_PORT?: number };
-  const hub = {
-    closeUser: () => 0,
-    closeAllBut: () => 0,
-    closeSession: () => 0,
-  };
-  const browser = browserFactory({ db: () => db, env, hub });
+  const env = instanceEnv("grid@example.org");
+  const browser = browserFactory({ db: () => db, env, hub: quietHub });
   const admin = browser();
   const member = browser();
   const owner = browser();
