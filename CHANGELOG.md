@@ -10,6 +10,10 @@ first.
 
 ### Fixed
 
+- A view saved while one of its fields is in the trash keeps that
+  field's colour rules and the conditions its form puts on it: once the
+  field is restored, the view colours its rows and asks its questions as
+  before. They were lost.
 - A path with a part that starts with a dot, such as `/.git/config`,
   answers 404 instead of the app's page, whose 200 told a scanner the
   hidden file was there.

@@ -544,7 +544,7 @@ describe("jobs, trash, and authors", () => {
       ).toBe(true);
     });
 
-    it("keeps the field's place and settings in a view saved meanwhile", async () => {
+    it("keeps the field's place, settings, colours and conditions in a view saved meanwhile", async () => {
       const baseId = (await insertBase(db, owner, { name: "Kept" })).id;
       const tableId = (
         await insertTable(db, owner, {
@@ -563,11 +563,32 @@ describe("jobs, trash, and authors", () => {
         .where("tableId", "=", tableId)
         .executeTakeFirstOrThrow();
       const { engine } = await loadEngine(db, tableId, () => true);
+      const onRemark = { column: "remark", op: "is_not_empty" } as const;
+      const onSize = { column: "size", op: "gt", value: 3 } as const;
+      const rules = [
+        {
+          color: "red" as const,
+          filter: { conjunction: "and" as const, conditions: [onRemark] },
+        },
+        {
+          color: "blue" as const,
+          filter: {
+            conjunction: "and" as const,
+            conditions: [onSize, onRemark],
+          },
+        },
+      ];
+      const showIf = {
+        conjunction: "and" as const,
+        conditions: [onRemark],
+      };
       await updateView(db, engine, owner, view, {
         patch: {
           fieldOrder: ["title", "remark", "size"],
           hiddenFields: ["remark"],
           sort: [{ column: "remark", direction: "desc" }],
+          color: { mode: "rules", rules },
+          form: { fields: [{ column: "title" }, { column: "size", showIf }] },
         },
       });
       const table = await db
@@ -580,12 +601,29 @@ describe("jobs, trash, and authors", () => {
       // Saved as the person sees it, without the field.
       const [seen] = await listViews(db, tableId, owner);
       expect(seen?.config.fieldOrder).toEqual(["title", "size"]);
+      expect(seen?.config.color?.rules).toEqual([
+        { color: "blue", filter: { conjunction: "and", conditions: [onSize] } },
+      ]);
+      expect(seen?.config.form?.fields?.[1]?.showIf?.conditions).toEqual([]);
       const live = await loadEngine(db, tableId, () => true);
+      const painted = {
+        color: "green" as const,
+        filter: { conjunction: "and" as const, conditions: [onSize] },
+      };
       await updateView(db, live.engine, owner, await loadView(db, view.id), {
         patch: {
           fieldOrder: ["size", "title"],
           hiddenFields: null,
           sort: null,
+          color: {
+            mode: "rules",
+            rules: [...(seen?.config.color?.rules ?? []), painted],
+          },
+          form: {
+            fields: (seen?.config.form?.fields ?? []).map((field) =>
+              field.column === "title" ? { ...field, label: "Name" } : field,
+            ),
+          },
         },
       });
 
@@ -601,6 +639,11 @@ describe("jobs, trash, and authors", () => {
       expect(back?.config.hiddenFields).toEqual(["remark"]);
       expect(back?.config.sort).toEqual([
         { column: "remark", direction: "desc" },
+      ]);
+      expect(back?.config.color?.rules).toEqual([...rules, painted]);
+      expect(back?.config.form?.fields).toEqual([
+        { column: "title", label: "Name" },
+        { column: "size", showIf },
       ]);
     });
   });

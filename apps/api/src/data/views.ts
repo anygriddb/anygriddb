@@ -3,9 +3,8 @@ import {
   applyViewConfigPatch,
   buildReadRows,
   type EngineCatalog,
-  keepHiddenParts,
-  keepTrashedParts,
   keepUnreadable,
+  keepUnseenParts,
   normalizeViewConfig,
   pruneViewConfig,
   REMOVED_FIELD,
@@ -212,20 +211,15 @@ export async function updateView(
     ? normalizeViewConfig(input.config, view.viewType)
     : current;
   const trashed = new Set(await trashedColumnNames(db, view.tableId));
-  // What was saved was seen without the fields in the trash: their part
-  // of each setting saved stays, for when they come back.
+  // What was saved was seen without the fields in the trash and those the
+  // author's rules hide: their part of each setting saved stays.
   const keys = input.config ? "all" : Object.keys(input.patch ?? {});
   const next = keepUnreadable(
     current,
-    keepTrashedParts(
+    keepUnseenParts(
       current,
-      keepHiddenParts(
-        current,
-        input.patch ? applyViewConfigPatch(base, input.patch) : base,
-        hidden,
-        keys,
-      ),
-      trashed,
+      input.patch ? applyViewConfigPatch(base, input.patch) : base,
+      { hidden, trashed },
       keys,
     ),
     Object.keys(input.config ?? input.patch ?? {}),
