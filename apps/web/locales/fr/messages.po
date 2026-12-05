@@ -1441,6 +1441,10 @@ msgid "A base an administrator opens"
 msgstr "Base ouverte par un administrateur"
 
 #: components/shell/home-page.tsx
+msgid "A base holds tables on a ruled sheet: start with one, or wait for an invitation."
+msgstr "Une base regroupe des tables sur une feuille réglée : commencez par en créer une, ou attendez une invitation."
+
+#: components/shell/home-page.tsx
 msgid "A base holds tables. A table is a real SQL table: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
 msgstr "Une base contient des tables. Une table est une vraie table SQL : une que AnyGridDB garde dans PostgreSQL, ou une table d’une base de données qu’un administrateur a connectée."
 
@@ -2781,7 +2785,6 @@ msgstr "Additionne les nombres et les listes de nombres."
 #: components/admin/admin-shell.tsx
 #: components/reviews/review-lines.tsx
 #: components/shell/command-palette.tsx
-#: components/shell/sidebar.tsx
 #: components/shell/user-menu.tsx
 msgid "Administration"
 msgstr "Administration"
@@ -3858,6 +3861,10 @@ msgstr "Bornes comprises. Vérifié à chaque modification, d’où qu’elle vi
 msgid "Bound to single sign-on"
 msgstr "Lié à l’authentification unique"
 
+#: components/table/table-header.tsx
+msgid "Breadcrumb"
+msgstr "Fil d’Ariane"
+
 #: components/shell/welcome-page.tsx
 msgid "Bring your data"
 msgstr "Apporter vos données"
@@ -4307,6 +4314,7 @@ msgid "Clear"
 msgstr "Effacer"
 
 #: components/admin/logs-tab.tsx
+#: components/table/empty-table-hint.tsx
 #: components/table/view-tools.tsx
 msgid "Clear filters"
 msgstr "Effacer les filtres"
@@ -4338,6 +4346,10 @@ msgstr "Effacer le SAML enregistré"
 #: components/admin/integrations-tab.tsx
 msgid "Clear saved SAML?"
 msgstr "Effacer le SAML enregistré ?"
+
+#: components/table/empty-table-hint.tsx
+msgid "Clear search"
+msgstr "Effacer la recherche"
 
 #: components/admin/integrations-tab.tsx
 msgid "Clear SIEM webhook"
@@ -5940,6 +5952,10 @@ msgstr "Réactiver"
 msgid "Enable {name}'s account again?"
 msgstr "Réactiver le compte de {name} ?"
 
+#: components/shell/home-page.tsx
+msgid "Enable a second factor"
+msgstr "Activer un second facteur"
+
 #: components/shell/new-base-dialog.tsx
 msgid "Enable a second factor in your settings before creating a base."
 msgstr "Activez un second facteur dans vos réglages avant de créer une base."
@@ -5947,6 +5963,10 @@ msgstr "Activez un second facteur dans vos réglages avant de créer une base."
 #: components/shell/home-page.tsx
 msgid "Enable a second factor to create and manage bases."
 msgstr "Activez un second facteur pour pouvoir créer et administrer des bases."
+
+#: components/shell/home-page.tsx
+msgid "Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
+msgstr "Activez un second facteur, puis créez une base. Une base regroupe des tables : celles qu’AnyGridDB garde dans PostgreSQL, ou celles d’une base de données connectée par un administrateur."
 
 #: components/admin/account-actions.tsx
 msgid "Enabled"
@@ -10359,6 +10379,10 @@ msgstr "Ouvrir pour une heure"
 msgid "Open it to read, for an hour"
 msgstr "L’ouvrir en lecture, pour une heure"
 
+#: components/fields/button-cell.tsx
+msgid "Open link: {label}"
+msgstr "Ouvrir le lien : {label}"
+
 #: components/fields/cell-value.tsx
 msgid "Open linked row"
 msgstr "Ouvrir la ligne liée"
@@ -12190,6 +12214,10 @@ msgstr "Ligne verrouillée"
 msgid "Row not found"
 msgstr "Ligne introuvable"
 
+#: components/record/record-panel.tsx
+msgid "Row side notes"
+msgstr "Notes de la ligne"
+
 #: components/fields/field-meta.tsx
 msgid "Row state"
 msgstr "État de la ligne"
@@ -12356,6 +12384,10 @@ msgstr "Lignes, environ"
 #: components/admin/permission-labels.ts
 msgid "Rows, their history and comments, and views of one's own. Every role reads."
 msgstr "Les lignes, leur historique et leurs commentaires, et ses propres vues. Tout rôle lit."
+
+#: components/fields/button-cell.tsx
+msgid "Run {label}"
+msgstr "Exécuter {label}"
 
 #: components/table/automations-dialog.tsx
 msgid "Run a script"
@@ -15933,6 +15965,10 @@ msgstr "Cette table est une copie synchronisée : seules les formules, recherch
 #: components/fields/field-editor.tsx
 msgid "This table is large: it is converted in the background, and stays read-only until that ends."
 msgstr "Cette table est volumineuse : elle est convertie en arrière-plan et reste en lecture seule jusqu’à la fin."
+
+#: components/table/table-workspace.tsx
+msgid "This table is not available."
+msgstr "Cette table n’est pas disponible."
 
 #: lib/errors.ts
 msgid "This table is read-only while one of its fields is converted"

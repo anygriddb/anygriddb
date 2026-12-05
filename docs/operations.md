@@ -7,6 +7,7 @@ collector of your own are known.
 | Task                                     | Section                                                                                   |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Install a release                        | [Install](#install)                                                                       |
+| Choose the machine                       | [What machine](#what-machine)                                                             |
 | Change the encryption key                | [Changing the encryption key](#changing-the-encryption-key)                               |
 | Keep files in an S3 store, or move them  | [Where files are kept](#where-files-are-kept)                                             |
 | Set `PUBLIC_URL` / TLS                   | [Address people open](#address-people-open-public_url)                                    |
@@ -120,6 +121,22 @@ the largest upload/import/export/snapshot.
 
 A modified build that must offer its source: set `SOURCE_URL` before build
 (shown in About).
+
+### What machine
+
+Measured with the release's composition, the application and PostgreSQL
+held to the limits below, on a table of 100,000 generated rows that ten
+people and two integrations read, sort, search and write at once:
+
+| Application + PostgreSQL                           | What it gives                                                                                                                                                                 |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2 CPU, 1.5 GiB (1 CPU, 1 GiB + 1 CPU, 512 MiB)     | 95% of calls under 0.3 s, 99% of sorts and searches under 1.7 s, none failed in 30 minutes. The application peaked at 360 MiB, PostgreSQL at 280 MiB                          |
+| 1 CPU, 1 GiB (0.6 CPU, 640 MiB + 0.4 CPU, 384 MiB) | Holds, slowly: 95% of calls under 3 to 12 s, by the minute. A sort of the 100,000 rows may pass a read's time and answer `read_timeout` (503): 6% of sorts did, in 15 minutes |
+| 512 MiB (320 + 192 MiB)                            | Too small: PostgreSQL's defaults do not fit in 192 MiB                                                                                                                        |
+
+The first is the smallest machine for daily work; the second, for a
+trial. An object store in the stack, a large import or export, and a
+client database on the same machine come on top.
 
 ### Secrets from files
 

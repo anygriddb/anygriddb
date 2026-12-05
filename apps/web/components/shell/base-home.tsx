@@ -71,38 +71,38 @@ export function BaseHome({ baseId }: { baseId: string }) {
       />
       <nav
         aria-label={t`Base`}
-        className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-rule pb-5 text-sm"
+        className="mt-4 grid grid-cols-2 gap-2 border-b border-strong-border pb-5 sm:grid-cols-4"
       >
         <Link
           to="/b/$baseId/dashboards"
           params={{ baseId }}
-          className="inline-flex items-center gap-1.5 text-primary hover:underline"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <LayoutDashboard className="h-3.5 w-3.5" aria-hidden />
+          <LayoutDashboard className="h-3.5 w-3.5 text-primary" aria-hidden />
           {t`Dashboards`}
         </Link>
         <Link
           to="/b/$baseId/activity"
           params={{ baseId }}
-          className="inline-flex items-center gap-1.5 text-primary hover:underline"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <History className="h-3.5 w-3.5" aria-hidden />
+          <History className="h-3.5 w-3.5 text-primary" aria-hidden />
           {t`Activity`}
         </Link>
         <Link
           to="/b/$baseId/api"
           params={{ baseId }}
-          className="inline-flex items-center gap-1.5 text-primary hover:underline"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <Code2 className="h-3.5 w-3.5" aria-hidden />
+          <Code2 className="h-3.5 w-3.5 text-primary" aria-hidden />
           {t`API`}
         </Link>
         <Link
           to="/b/$baseId/settings"
           params={{ baseId }}
-          className="inline-flex items-center gap-1.5 text-primary hover:underline"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <Settings className="h-3.5 w-3.5" aria-hidden />
+          <Settings className="h-3.5 w-3.5 text-primary" aria-hidden />
           {t`Settings and sharing`}
         </Link>
       </nav>

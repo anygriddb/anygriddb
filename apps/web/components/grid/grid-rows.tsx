@@ -95,7 +95,7 @@ export function GridGroupRow(props: {
         {item.depth === 0 ? (
           <button
             type="button"
-            className="sticky right-2 ml-auto rounded px-2 text-xs font-normal text-muted-foreground opacity-0 group-hover/group:opacity-100 hover:bg-card hover:text-foreground focus-visible:opacity-100"
+            className="sticky right-2 ml-auto rounded-md px-2 text-xs font-normal text-muted-foreground opacity-100 hover:bg-card hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/group:opacity-100 focus-visible:opacity-100"
             onClick={props.onFoldAll}
           >
             {props.allFolded ? t`Expand all` : t`Collapse all`}
@@ -263,7 +263,8 @@ export function GridDataRow(props: {
           // Over the number, which it takes the place of when shown.
           className={cn(
             "absolute left-1.5 h-3.5 w-3.5 shrink-0",
-            !checked && "opacity-0 group-hover/row:opacity-100",
+            !checked &&
+              "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100",
           )}
           checked={checked}
           onChange={(event) => {
@@ -273,7 +274,9 @@ export function GridDataRow(props: {
         <span
           className={cn(
             "flex-1 text-right tabular-nums",
-            checked ? "hidden" : "group-hover/row:hidden",
+            checked
+              ? "hidden"
+              : "group-hover/row:hidden group-focus-within/row:hidden",
           )}
         >
           {/* Its rank in the view, as a spreadsheet numbers
@@ -281,20 +284,10 @@ export function GridDataRow(props: {
               changes, is the record panel's. */}
           {index + 1}
         </span>
-        {row ? (
-          <button
-            type="button"
-            aria-label={t`Expand row`}
-            className="ml-auto hidden h-6 w-6 shrink-0 items-center justify-center rounded text-foreground hover:bg-muted group-hover/row:inline-flex"
-            onClick={props.onOpen}
-          >
-            <Expand className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        ) : null}
         {row && comments > 0 && mark === null ? (
           <button
             type="button"
-            className="ml-auto inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded px-0.5 text-[10px] hover:bg-muted group-hover/row:hidden"
+            className="ml-auto inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-0.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label={plural(props.comments, {
               one: `# comment`,
               other: `# comments`,
@@ -310,7 +303,7 @@ export function GridDataRow(props: {
             role="img"
             aria-label={rowStateWord(states, row.ag_status, i18n)}
             title={rowStateWord(states, row.ag_status, i18n)}
-            className="ml-auto inline-flex shrink-0 group-hover/row:hidden"
+            className="ml-auto inline-flex shrink-0"
           >
             <Lock className="h-3 w-3" aria-hidden />
           </span>
@@ -320,10 +313,20 @@ export function GridDataRow(props: {
             role="img"
             aria-label={t`Changed outside AnyGridDB since it was sealed`}
             title={t`Changed outside AnyGridDB since it was sealed`}
-            className="ml-auto inline-flex shrink-0 group-hover/row:hidden"
+            className="ml-auto inline-flex shrink-0"
           >
             <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-hidden />
           </span>
+        ) : null}
+        {row ? (
+          <button
+            type="button"
+            aria-label={t`Expand row`}
+            className="ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={props.onOpen}
+          >
+            <Expand className="h-3.5 w-3.5" aria-hidden />
+          </button>
         ) : null}
       </RowGutter>
       {props.children}

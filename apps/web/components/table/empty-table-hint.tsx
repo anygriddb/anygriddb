@@ -8,17 +8,43 @@ export function EmptyTableHint({
   hint,
   canImport,
   onImport,
+  hasSearch,
+  hasFilters,
+  onClearSearch,
+  onClearFilters,
 }: {
   hint: ReturnType<typeof emptyTableHint>;
   canImport: boolean;
   onImport: () => void;
+  /** A search string emptied the view. */
+  hasSearch?: boolean;
+  /** Active filters emptied the view. */
+  hasFilters?: boolean;
+  onClearSearch?: () => void;
+  onClearFilters?: () => void;
 }) {
   const { t } = useLingui();
   if (hint === "nothing-matches") {
     return (
-      <p className="text-sm text-muted-foreground">
-        {t`No row matches this view's filters or search.`}
-      </p>
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-sm text-muted-foreground">
+          {t`No row matches this view's filters or search.`}
+        </p>
+        {hasFilters || hasSearch ? (
+          <div className="flex flex-wrap gap-2">
+            {hasFilters && onClearFilters ? (
+              <Button size="sm" variant="outline" onClick={onClearFilters}>
+                {t`Clear filters`}
+              </Button>
+            ) : null}
+            {hasSearch && onClearSearch ? (
+              <Button size="sm" variant="outline" onClick={onClearSearch}>
+                {t`Clear search`}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     );
   }
   if (hint === "copy-pending") {

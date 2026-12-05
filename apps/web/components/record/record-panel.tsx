@@ -31,7 +31,13 @@ import {
   X,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
@@ -202,7 +208,7 @@ function FieldRow({
                 ref={editButton}
                 type="button"
                 aria-label={t`Edit ${{ field: column.label }}`}
-                className="absolute top-1 right-1 z-[1] inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                className="absolute top-1 right-1 z-[1] inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-100 hover:bg-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
                 onClick={(event) => {
                   event.stopPropagation();
                   setEditing(true);
@@ -778,6 +784,22 @@ export function RecordPanel({
     return () => window.removeEventListener("afterprint", done);
   }, [printing]);
   const [tab, setTab] = useState<"comments" | "history">("comments");
+  const tabIds = useId();
+  const commentsTabId = `${tabIds}-comments-tab`;
+  const historyTabId = `${tabIds}-history-tab`;
+  const commentsPanelId = `${tabIds}-comments-panel`;
+  const historyPanelId = `${tabIds}-history-panel`;
+  const onSideTabKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = tab === "comments" ? "history" : "comments";
+    setTab(next);
+    const target =
+      next === "comments"
+        ? document.getElementById(commentsTabId)
+        : document.getElementById(historyTabId);
+    target?.focus();
+  };
   const [showHidden, setShowHidden] = useState(false);
   const narrow = useNarrowScreen();
   const panelRef = usePanelFocus(row?.id, !narrow);
@@ -965,49 +987,71 @@ export function RecordPanel({
           </div>
         ) : null}
         <div className="mt-2 pb-6">
-          <div className="mb-3 flex gap-4 border-b border-rule" role="tablist">
+          <div
+            className="mb-3 flex gap-4 border-b border-rule"
+            role="tablist"
+            aria-label={t`Row side notes`}
+          >
             <button
               type="button"
+              id={commentsTabId}
               role="tab"
               aria-selected={tab === "comments"}
+              aria-controls={commentsPanelId}
+              tabIndex={tab === "comments" ? 0 : -1}
               className={cn(
-                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm",
+                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
                 tab === "comments"
                   ? "border-primary font-medium text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setTab("comments")}
+              onKeyDown={onSideTabKey}
             >
               <MessageSquare className="h-3.5 w-3.5" aria-hidden />
               {t`Comments`}
             </button>
             <button
               type="button"
+              id={historyTabId}
               role="tab"
               aria-selected={tab === "history"}
+              aria-controls={historyPanelId}
+              tabIndex={tab === "history" ? 0 : -1}
               className={cn(
-                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm",
+                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
                 tab === "history"
                   ? "border-primary font-medium text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setTab("history")}
+              onKeyDown={onSideTabKey}
             >
               <HistoryIcon className="h-3.5 w-3.5" aria-hidden />
               {t`History`}
             </button>
           </div>
           {tab === "comments" ? (
-            <Comments rowId={row.id} />
+            <div
+              id={commentsPanelId}
+              role="tabpanel"
+              aria-labelledby={commentsTabId}
+            >
+              <Comments rowId={row.id} />
+            </div>
           ) : (
-            <>
+            <div
+              id={historyPanelId}
+              role="tabpanel"
+              aria-labelledby={historyTabId}
+            >
               {external ? (
                 <p className="mb-3 text-xs text-muted-foreground">
                   {t`Only changes made in AnyGridDB show here: those of other applications stay in the client's database.`}
                 </p>
               ) : null}
               <History row={row} />
-            </>
+            </div>
           )}
         </div>
       </div>

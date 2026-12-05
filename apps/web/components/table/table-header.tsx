@@ -1,9 +1,11 @@
 import { Avatar, Tooltip } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { ENGINE_NAMES } from "../../lib/limits";
 import type { Presence } from "../../lib/realtime";
+import { useCatalog } from "../../lib/session";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogTable, Grant, ViewItem } from "../../lib/types";
 import { ENGINE_MARKS, EngineMark } from "../admin/engine-mark";
@@ -30,15 +32,37 @@ export function TableHeader({
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
+  const catalog = useCatalog();
+  const baseName = catalog.data?.find((item) => item.id === baseId)?.name;
   const api = useTRPC();
   const queryClient = useQueryClient();
   const tableId = table.id;
   return (
     <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-card pr-2 pl-4">
       <div className="flex min-w-0 shrink-0 items-center gap-2">
-        <h1 className="max-w-64 truncate text-base font-semibold">
-          {table.name}
-        </h1>
+        <div className="flex min-w-0 max-w-80 items-center gap-1 text-base">
+          {baseName ? (
+            // The way back to the table's base; the table's name is the
+            // page's heading, not a step of the way.
+            <nav
+              aria-label={t`Breadcrumb`}
+              className="flex min-w-0 items-center gap-1"
+            >
+              <Link
+                to="/b/$baseId"
+                params={{ baseId }}
+                className="max-w-36 truncate text-muted-foreground hover:text-foreground hover:underline"
+              >
+                {baseName}
+              </Link>
+              <ChevronRight
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                aria-hidden
+              />
+            </nav>
+          ) : null}
+          <h1 className="max-w-48 truncate font-semibold">{table.name}</h1>
+        </div>
         {table.external ? (
           // A client's table (ADR 0006): its name in the database, always in view.
           <Tooltip content={ENGINE_NAMES[table.external.engine]}>
