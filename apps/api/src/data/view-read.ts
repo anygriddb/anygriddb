@@ -10,15 +10,15 @@ import {
   type EngineColumn,
   normalizeViewConfig,
   type PageSettings,
-  pruneViewConfig,
   type ReadSpec,
   type ViewConfig,
-  viewFilter,
+  viewConfigToRead,
   withPageSettings,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { rulesOwner } from "./acting-context.js";
 import { safeTimeZone } from "./rows.js";
+import { appliedViewFilter } from "./stored-filter.js";
 import { loadView } from "./views.js";
 
 /** Visible columns of a view, in its order; every column without a view. */
@@ -73,21 +73,30 @@ export async function viewReading(
   const config =
     stored === null && !query.settings
       ? null
-      : pruneViewConfig(
+      : viewConfigToRead(
           withPageSettings(stored ?? {}, query.settings),
           new Set(engine.table.columns.map((column) => column.name)),
         );
+  const me = rulesOwner(userId);
   const spec: Omit<ReadSpec, "limit"> = {
     search: query.search ?? config?.search,
     timeZone: safeTimeZone(query.timeZone),
-    me: rulesOwner(userId),
+    me,
     ...(config
-      ? { filter: andFilters(viewFilter(config)), sort: config.sort }
+      ? {
+          filter: andFilters(appliedViewFilter(engine, config, me)),
+          sort: config.sort,
+        }
       : {}),
   };
-  const columns = viewColumns(engine, config).filter(
-    (column) => !engine.access?.hidden(engine.table.id, column.name),
-  );
+  // Fields a view hides in settings it no longer reads: none is known to
+  // be shown, and none leaves.
+  const columns =
+    config?.unreadable?.hiddenFields !== undefined
+      ? []
+      : viewColumns(engine, config).filter(
+          (column) => !engine.access?.hidden(engine.table.id, column.name),
+        );
   if (columns.length === 0) throw new AppError("export_no_columns");
   return { spec, config, columns };
 }

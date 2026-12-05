@@ -4,6 +4,7 @@ import {
   AppError,
   effectiveTableRole,
   type EngineCatalog,
+  type FilterGroup,
   filterGroupSchema,
   type RowEvent,
   stepBetween,
@@ -21,6 +22,8 @@ import { withAudit } from "./data/audit-context.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
 import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import { loadEngine } from "./data/engine.js";
+import { assertStoredFilter } from "./data/stored-filter.js";
+import { webhookFilterRefusedCounted } from "./observability.js";
 import { readPage, type RowRecord } from "./data/rows.js";
 import { readMailVoice } from "./settings.js";
 import {
@@ -217,6 +220,11 @@ export async function updateWebhook(
   );
 }
 
+/**
+ * A table's webhooks, each saying whether its filter reads as written
+ * (`filterBroken`): one that does not sends nothing until it is saved
+ * again.
+ */
 export async function listWebhooks(db: Database, tableId: string) {
   const rows = await db
     .selectFrom("webhooks as w")
@@ -240,9 +248,28 @@ export async function listWebhooks(db: Database, tableId: string) {
     .where("w.tableId", "=", tableId)
     .orderBy("w.createdAt", "asc")
     .execute();
+  const engine = rows.some((row) => row.filter !== null)
+    ? (await loadEngine(db, tableId, () => true)).engine
+    : undefined;
+  const reads = (filter: unknown): boolean => {
+    if (!engine) return true;
+    try {
+      hookFilter(engine, {
+        filter,
+        createdBy: null,
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof AppError && error.code === "invalid_filter") {
+        return false;
+      }
+      throw error;
+    }
+  };
   return rows.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
+    filterBroken: !reads(row.filter),
   }));
 }
 
@@ -398,7 +425,47 @@ async function creatorEngine(
 
 const ROW_EVENTS = new Set(["insert", "update", "status"]);
 
-/** Builds the payload for one webhook, or null when its filter leaves the row out. */
+/**
+ * A webhook's stored filter as its deliveries apply it, read on `engine`:
+ * refused (`invalid_filter`) unless it reads as written. Read as no
+ * filter, it would send every row.
+ */
+function hookFilter(
+  engine: EngineCatalog,
+  hook: Pick<WebhookRow, "filter" | "createdBy">,
+): FilterGroup | undefined {
+  if (hook.filter === null) return undefined;
+  const parsed = filterGroupSchema.safeParse(hook.filter);
+  if (!parsed.success) throw new AppError("invalid_filter");
+  assertStoredFilter(engine, parsed.data, hook.createdBy ?? undefined);
+  return parsed.data;
+}
+
+/** The filter each webhook was last logged for: one entry a webhook. */
+const LOGGED_FILTERS = new Map<string, string>();
+
+/**
+ * A webhook whose filter does not read as written sends nothing, and says
+ * so once in the log for that filter, and each time in a metric. Its
+ * settings say it to whoever may change it (`listWebhooks`).
+ */
+function filterRefused(
+  deps: Pick<HookDeps, "log">,
+  hook: WebhookRow,
+  error: unknown,
+): void {
+  webhookFilterRefusedCounted();
+  const filter = JSON.stringify(hook.filter);
+  if (LOGGED_FILTERS.get(hook.id) === filter) return;
+  LOGGED_FILTERS.set(hook.id, filter);
+  deps.log(error, "webhook filter refused: nothing sent");
+}
+
+/**
+ * Builds the payload for one webhook, or null when its filter leaves the
+ * row out. A filter that does not read as written is refused
+ * (`invalid_filter`): nothing is sent for that webhook.
+ */
 async function payloadFor(
   deps: Pick<HookDeps, "db">,
   hook: WebhookRow,
@@ -407,31 +474,29 @@ async function payloadFor(
   deliveryId: string,
 ): Promise<WebhookPayload | null> {
   let row: WebhookPayload["row"] = null;
-  if (hook.createdBy && event.rowId && ROW_EVENTS.has(event.event)) {
+  if (hook.createdBy) {
+    // Deletes and imports carry no values, but the creator must still
+    // read the table, and the webhook's filter still read as written.
     const engine = await creatorEngine(deps.db, hook.createdBy, event.tableId);
     if (!engine) return null;
-    const filter = hook.filter
-      ? filterGroupSchema.safeParse(hook.filter)
-      : null;
-    const page = await readPage(
-      deps.db,
-      engine,
-      {
-        rowIds: [event.rowId],
-        filter: filter?.success ? filter.data : undefined,
-        limit: 1,
-        timeZone: "UTC",
-        me: hook.createdBy,
-      },
-      { total: false },
-    );
-    const found = page.rows[0];
-    if (!found) return null;
-    if (hook.includeValues) row = payloadRow(found);
-  } else if (hook.createdBy) {
-    // Deletes and imports carry no values, but the creator must still read the table.
-    if (!(await creatorEngine(deps.db, hook.createdBy, event.tableId)))
-      return null;
+    const filter = hookFilter(engine, hook);
+    if (event.rowId && ROW_EVENTS.has(event.event)) {
+      const page = await readPage(
+        deps.db,
+        engine,
+        {
+          rowIds: [event.rowId],
+          filter,
+          limit: 1,
+          timeZone: "UTC",
+          me: hook.createdBy,
+        },
+        { total: false },
+      );
+      const found = page.rows[0];
+      if (!found) return null;
+      if (hook.includeValues) row = payloadRow(found);
+    }
   }
   return {
     id: deliveryId,
@@ -634,7 +699,16 @@ export async function handleWebhookEvent(
   const deliveries: Array<NewRow<"deliveries">> = [];
   for (const hook of wanted) {
     const id = randomUUID();
-    const payload = await payloadFor(deps, hook, event, table.name, id);
+    let payload: WebhookPayload | null;
+    try {
+      payload = await payloadFor(deps, hook, event, table.name, id);
+    } catch (error) {
+      // One webhook's refusal never holds back the table's others.
+      if (!(error instanceof AppError)) throw error;
+      if (error.code === "invalid_filter") filterRefused(deps, hook, error);
+      else deps.log(error, "webhook payload refused: nothing sent");
+      continue;
+    }
     if (!payload) continue;
     deliveries.push({
       id,

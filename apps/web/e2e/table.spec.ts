@@ -210,7 +210,16 @@ test.describe("a field's menu", () => {
       "2",
     );
 
-    // Deleted, a field goes to the trash, and the page says so.
+    // Deleted, a field goes to the trash, and the page says so. A view
+    // that filters on it shows no rows until its filter is saved without
+    // it: without its condition, it would let rows through that it kept
+    // out.
+    await fieldMenu(page, "Amount (copy)", "Filter by this field");
+    await page.getByLabel("Operator").selectOption({ label: ">" });
+    await page.getByLabel("Value").fill("15");
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(names).toHaveText(["Bravo", "Charlie"]);
+    await page.keyboard.press("Escape");
     await fieldMenu(page, "Amount (copy)", "Delete field");
     const deleting = page.getByRole("dialog", {
       name: "Delete the field “Amount (copy)”?",
@@ -220,6 +229,20 @@ test.describe("a field's menu", () => {
     await deleting.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText("Field moved to the trash")).toBeVisible();
     await expect(header("Amount \\(copy\\)")).toHaveCount(0);
+    const notice = page
+      .getByRole("status")
+      .filter({ hasText: "This view filters on a field that was deleted" });
+    await expect(notice).toBeVisible();
+    await expect(names).toHaveCount(0);
+    await expect(
+      page.getByText("No row matches this view's filters or search."),
+    ).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await notice
+      .getByRole("button", { name: "Save the filter without it" })
+      .click();
+    await expect(notice).toBeHidden();
+    await expect(names).toHaveCount(5);
     await page.reload();
     await expect(header("Extra")).toBeVisible();
     await expect(header("Amount \\(copy\\)")).toHaveCount(0);

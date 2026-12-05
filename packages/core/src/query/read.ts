@@ -133,9 +133,7 @@ export type ReadSpec = {
 type ProjectedColumn = ColumnRef & {
   column: EngineColumn;
   sql: string;
-  /** Set when the column could not compile, e.g. a formula that reads a deleted field. */
-  error?: string;
-  /** Why, as AppError tells it: its code and detail. */
+  /** Why the column could not compile (`error`), as AppError tells it. */
   cause?: { code: ErrorCode; detail?: string };
   /** What the engine computes differently for this column (ADR 0005). */
   limits?: SourceLimit[];

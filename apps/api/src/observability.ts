@@ -172,6 +172,17 @@ export function automationScriptCounted(
   automationScripts.inc({ outcome });
 }
 
+const webhookFiltersRefused = new Counter({
+  name: "anygriddb_webhook_filters_refused_total",
+  help: "Events a webhook sent nothing for: its stored filter does not read as written.",
+  registers: [registry],
+});
+
+/** One event a webhook let pass, its filter unreadable or out of date. */
+export function webhookFilterRefusedCounted(): void {
+  webhookFiltersRefused.inc();
+}
+
 const automationRunsPaced = new Counter({
   name: "anygriddb_automation_runs_paced_total",
   help: "Runs past their automation's limit: delayed to a later minute, or dropped after a day of waiting.",

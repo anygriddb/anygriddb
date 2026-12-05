@@ -17,8 +17,8 @@ import {
   type CalendarMoment,
   describeColumns,
   effectiveTableRole,
+  type FilterGroup,
   normalizeViewConfig,
-  viewFilter,
   ceilingOf,
   takingOut,
 } from "@anygriddb/core";
@@ -29,6 +29,7 @@ import type { ReadBudget } from "../read-budget.js";
 import { readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { readPage } from "./rows.js";
+import { appliedViewFilter } from "./stored-filter.js";
 
 const TOKEN = /^agcal_[A-Za-z0-9_-]{43}$/;
 /** Events from six months ago to two years ahead, 3,000 at most. */
@@ -216,7 +217,18 @@ export async function calendarFeedDocument(
   const primary = engine.table.primaryColumn;
   const day = (offset: number) =>
     new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
-  const filter = andFilters(viewFilter(config), {
+  // A filter that does not read as written keeps every event out: the
+  // feed answers as one it may no longer read, its view's page says why.
+  let kept: FilterGroup | undefined;
+  try {
+    kept = appliedViewFilter(engine, config, feed.userId);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "invalid_filter") {
+      return null;
+    }
+    throw error;
+  }
+  const filter = andFilters(kept, {
     conjunction: "and",
     conditions: [
       {

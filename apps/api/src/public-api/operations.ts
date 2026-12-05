@@ -10,18 +10,17 @@ import {
   effectiveTableRole,
   type EngineCatalog,
   type FilterGroup,
-  filterGroupSchema,
+  filterInputSchema,
   isRelationType,
   isWritableType,
   normalizeViewConfig,
-  pruneViewConfig,
   roleGrants,
   grantName,
   roleFor,
   rolePermissions,
   rowIdSchema,
   type RowSort,
-  viewFilter,
+  viewConfigToRead,
   takingOut,
 } from "@anygriddb/core";
 import { type Declaration, demand } from "../access/declaration.js";
@@ -37,6 +36,7 @@ import {
   safeTimeZone,
   type RowRecord,
 } from "../data/rows.js";
+import { appliedViewFilter } from "../data/stored-filter.js";
 import { loadView } from "../data/views.js";
 import { circuitKeysOf } from "../data/status-circuits.js";
 import { liveBase, liveTable } from "../data/live.js";
@@ -279,7 +279,7 @@ function parseFilter(raw: string | undefined): FilterGroup | undefined {
   } catch {
     throw new AppError("invalid_filter");
   }
-  const parsed = filterGroupSchema.safeParse(json);
+  const parsed = filterInputSchema.safeParse(json);
   if (!parsed.success) throw new AppError("invalid_filter");
   return parsed.data;
 }
@@ -563,7 +563,7 @@ export async function listRecords(
       (view.ownerId && view.ownerId !== actor.user.id)
     )
       throw new AppError("invalid_view");
-    viewConfig = pruneViewConfig(
+    viewConfig = viewConfigToRead(
       normalizeViewConfig(view.config, view.viewType),
       new Set(engine.table.columns.map((column) => column.name)),
     );
@@ -585,7 +585,10 @@ export async function listRecords(
     deps.db,
     engine,
     {
-      filter: andFilters(viewFilter(viewConfig), asked),
+      filter: andFilters(
+        appliedViewFilter(engine, viewConfig, rulesOwner(actor.user.id)),
+        asked,
+      ),
       sort: parseSort(query.data.sort, fromKey) ?? viewConfig.sort,
       search: query.data.search,
       fields,

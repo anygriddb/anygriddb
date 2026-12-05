@@ -15,7 +15,7 @@ import {
   buildDropTable,
   buildDropUniqueIndex,
   buildLockOutWriters,
-  buildReadRows,
+  checkFilter,
   buildRenameConversionIndex,
   buildRenameOption,
   buildSetDefault,
@@ -37,6 +37,12 @@ import {
   isTimeZone,
   isWritableType,
   canBeRequired,
+  filterColumnNames,
+  filterGroupSchema,
+  filterNamesGone,
+  filterRenaming,
+  type FilterGroup,
+  forgetColumnInConfig,
   madeNames,
   normalizeViewConfig,
   OPTION_COLORS,
@@ -44,9 +50,9 @@ import {
   PRIMARY_TYPES,
   rollupFitsTarget,
   parseFormula,
-  pruneViewConfig,
-  stripColumnFromConfig,
-  viewFilter,
+  REMOVED_FIELD,
+  storedFilter,
+  viewConfigToRead,
   ceilingOf,
 } from "@anygriddb/core";
 
@@ -798,18 +804,33 @@ export async function loadBaseRows(
   return loadCatalogRows(db, ids);
 }
 
-async function cleanViews(
+/**
+ * Once a field is deleted for good, every reference views make to it
+ * goes, but a condition of a stored filter names `REMOVED_FIELD` in its
+ * place: views', webhooks', row rules' (the rows a rule reaches, and
+ * those it shows each field on), and those of the fields that read this
+ * table through a link (the rows a link offers, those a lookup counts).
+ * Removed, a condition would keep fewer rows out; under its old name, a
+ * field made later would take it up.
+ */
+async function forgetColumn(
   tx: AuditTx,
   tableId: string,
   name: string,
 ): Promise<void> {
-  const rows = await tx
+  const rename = (stored: unknown): FilterGroup | undefined => {
+    const parsed = filterGroupSchema.safeParse(stored);
+    return parsed.success && filterColumnNames(parsed.data).includes(name)
+      ? filterRenaming(parsed.data, name, REMOVED_FIELD)
+      : undefined;
+  };
+  const views = await tx
     .selectFrom("views")
     .selectAll()
     .where("tableId", "=", tableId)
     .execute();
-  for (const view of rows) {
-    const next = stripColumnFromConfig(
+  for (const view of views) {
+    const next = forgetColumnInConfig(
       normalizeViewConfig(view.config, view.viewType),
       name,
     );
@@ -817,6 +838,103 @@ async function cleanViews(
       .updateTable("views")
       .set({ config: next as Record<string, unknown> })
       .where("id", "=", view.id)
+      .execute();
+  }
+  const hooks = await tx
+    .selectFrom("webhooks")
+    .select(["id", "filter"])
+    .where("tableId", "=", tableId)
+    .where("filter", "is not", null)
+    .execute();
+  for (const hook of hooks) {
+    const filter = rename(hook.filter);
+    if (!filter) continue;
+    await tx
+      .updateTable("webhooks")
+      .set({ filter: filter as unknown as Record<string, unknown> })
+      .where("id", "=", hook.id)
+      .execute();
+  }
+  // A link field that offers this table's rows keeps the filter that
+  // chooses them, and a field that reads them through a link the filter
+  // that chooses those it counts.
+  const links = await tx
+    .selectFrom("relations as r")
+    .innerJoin("dataColumns as c", "c.id", "r.fromColumnId")
+    .select(["c.id", "c.tableId", "c.name", "c.config"])
+    .where("r.toTableId", "=", tableId)
+    .execute();
+  const through = links.length
+    ? await tx
+        .selectFrom("dataColumns")
+        .select(["id", "tableId", "config"])
+        .where("tableId", "in", [...new Set(links.map((link) => link.tableId))])
+        .execute()
+    : [];
+  const linkIds = new Set(links.map((link) => link.id));
+  for (const column of through) {
+    const config = column.config ?? {};
+    const selection = config.selectFrom;
+    const offered =
+      linkIds.has(column.id) &&
+      typeof selection === "object" &&
+      selection !== null &&
+      "filter" in selection
+        ? rename(selection.filter)
+        : undefined;
+    const counted =
+      typeof config.relation === "string" &&
+      links.some(
+        (link) =>
+          link.tableId === column.tableId && link.name === config.relation,
+      )
+        ? rename(config.filter)
+        : undefined;
+    if (!offered && !counted) continue;
+    await tx
+      .updateTable("dataColumns")
+      .set({
+        config: {
+          ...config,
+          ...(offered ? { selectFrom: { filter: offered } } : {}),
+          ...(counted ? { filter: counted } : {}),
+        },
+      })
+      .where("id", "=", column.id)
+      .execute();
+  }
+  const rules = await tx
+    .selectFrom("attributions")
+    .select(["id", "rowFilter", "fieldAccess"])
+    .where("scope", "=", "table")
+    .where("scopeId", "=", tableId)
+    .execute();
+  for (const rule of rules) {
+    const rowFilter = rename(rule.rowFilter);
+    let fieldAccess = rule.fieldAccess;
+    for (const [field, entry] of Object.entries(rule.fieldAccess ?? {})) {
+      if (typeof entry !== "object") continue;
+      const rows = rename(entry.rows);
+      if (rows) {
+        fieldAccess = {
+          ...fieldAccess,
+          [field]: {
+            ...entry,
+            rows: rows as unknown as Record<string, unknown>,
+          },
+        };
+      }
+    }
+    if (!rowFilter && fieldAccess === rule.fieldAccess) continue;
+    await tx
+      .updateTable("attributions")
+      .set({
+        ...(rowFilter
+          ? { rowFilter: rowFilter as unknown as Record<string, unknown> }
+          : {}),
+        fieldAccess,
+      })
+      .where("id", "=", rule.id)
       .execute();
   }
 }
@@ -887,7 +1005,7 @@ export async function purgeColumn(
             .deleteFrom("dataColumns")
             .where("id", "=", inverse.id)
             .execute();
-          await cleanViews(tx, inverse.tableId, inverse.name);
+          await forgetColumn(tx, inverse.tableId, inverse.name);
         }
       } else if (relation && config.inverseOf) {
         await tx
@@ -902,7 +1020,7 @@ export async function purgeColumn(
         );
       }
       await tx.deleteFrom("dataColumns").where("id", "=", column.id).execute();
-      await cleanViews(tx, table.id, column.name);
+      await forgetColumn(tx, table.id, column.name);
     },
   );
   return { attachmentKeys };
@@ -1548,15 +1666,18 @@ function brokenByConversion(
   const engine = assembleEngine(table.id, after, () => true);
   const known = new Set(engine.table.columns.map((item) => item.name));
   const broken = views.filter((view) => {
-    const filter = viewFilter(
-      pruneViewConfig(
-        normalizeViewConfig(view.config, view.viewType as never),
-        known,
-      ),
+    const config = viewConfigToRead(
+      normalizeViewConfig(view.config, view.viewType as never),
+      known,
     );
-    if (!filter) return false;
+    // One that no longer reads, or names a field in the trash, stops now
+    // already: the conversion is not what stops it.
+    if (config.unreadable?.filter !== undefined) return false;
+    const filter = storedFilter(config);
+    if (!filter || filterNamesGone(filter, known)) return false;
     try {
-      buildReadRows(engine, { filter, limit: 1 });
+      // As a read checks a stored filter: a value it no longer takes stops it.
+      checkFilter(engine, filter, "values");
       return false;
     } catch (error) {
       if (

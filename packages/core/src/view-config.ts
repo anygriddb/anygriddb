@@ -5,7 +5,9 @@ import {
   andFilters,
   filterColumnNames,
   filterGroupSchema,
+  filterInputSchema,
   filterKeeping,
+  filterRenaming,
   legacyFilterSchema,
   legacyFiltersToGroup,
   type FilterGroup,
@@ -201,14 +203,45 @@ const shape = {
 
 type Shape = typeof shape;
 
-export type ViewConfig = { [K in keyof Shape]?: z.infer<Shape[K]> };
+/**
+ * The settings that narrow what a view lets out: its rows (`filter`), its
+ * fields (`hiddenFields`: a link, a file and a print show only those it
+ * does not hide), and a form's own (`form`: the fields it shows and takes,
+ * and the time it takes answers). A stored value of one of them that no
+ * longer reads is never taken for its absence, which would let more out:
+ * it is kept apart, as stored (`unreadable`), and the view lets nothing of
+ * it out until someone who may change the view sets it again.
+ *
+ * Every other setting arranges what those let out, or is the reader's own
+ * to replace: an order, widths, sorts, groups, colours (they paint rows,
+ * keep none out), a card's fields (a card holds what the view shows), the
+ * dates a calendar reads, a search (a reader's own takes its place, and a
+ * link applies none). One of those that no longer reads is dropped.
+ */
+export const NARROWING_KEYS = ["filter", "hiddenFields", "form"] as const;
+
+export type NarrowingKey = (typeof NARROWING_KEYS)[number];
+
+export type ViewConfig = { [K in keyof Shape]?: z.infer<Shape[K]> } & {
+  /** Narrowing settings stored in a form no longer read, as stored. */
+  unreadable?: Partial<Record<NarrowingKey, unknown>>;
+};
+
+/**
+ * What a request or a save may send: the stored shape, with a filter's
+ * range held to two ends (`filterInputSchema`) wherever a filter narrows.
+ */
+const inputShape: Shape = {
+  ...shape,
+  filter: filterInputSchema,
+};
 
 const partialShape = Object.fromEntries(
-  Object.entries(shape).map(([key, value]) => [key, value.optional()]),
+  Object.entries(inputShape).map(([key, value]) => [key, value.optional()]),
 ) as { [K in keyof Shape]: z.ZodOptional<Shape[K]> };
 
 const nullableShape = Object.fromEntries(
-  Object.entries(shape).map(([key, value]) => [
+  Object.entries(inputShape).map(([key, value]) => [
     key,
     value.nullable().optional(),
   ]),
@@ -216,6 +249,27 @@ const nullableShape = Object.fromEntries(
 
 export const viewConfigSchema: z.ZodType<ViewConfig> = z
   .object(partialShape)
+  .strict();
+
+/**
+ * A view's settings as a base's snapshot carries them: as they were
+ * stored, with what no longer reads kept apart (`unreadable`), so that a
+ * copy lets out no more than the base did.
+ */
+export const snapshotViewConfigSchema: z.ZodType<ViewConfig> = z
+  .object({
+    ...(Object.fromEntries(
+      Object.entries(shape).map(([key, value]) => [key, value.optional()]),
+    ) as { [K in keyof Shape]: z.ZodOptional<Shape[K]> }),
+    unreadable: z
+      .object({
+        filter: z.unknown().optional(),
+        hiddenFields: z.unknown().optional(),
+        form: z.unknown().optional(),
+      })
+      .strict()
+      .optional(),
+  })
   .strict();
 
 /**
@@ -242,7 +296,7 @@ export const pageSettingsSchema = z
     /** What chooses the rows and orders them. */
     rows: z
       .object({
-        filter: shape.filter,
+        filter: inputShape.filter,
         filtersDisabled: shape.filtersDisabled,
         sort: shape.sort,
         groupBy: shape.groupBy,
@@ -270,11 +324,21 @@ export function withPageSettings(
     const held = page?.[part];
     if (!held) continue;
     const replaced = new Set<string>(PAGE_PARTS[part]);
+    // What the page holds is the reader's own: a stored value of it that
+    // no longer reads is not what they asked for.
+    const unreadable = Object.fromEntries(
+      Object.entries(config.unreadable ?? {}).filter(
+        ([key]) => !replaced.has(key),
+      ),
+    );
     config = {
       ...(Object.fromEntries(
-        Object.entries(config).filter(([key]) => !replaced.has(key)),
+        Object.entries(config).filter(
+          ([key]) => !replaced.has(key) && key !== "unreadable",
+        ),
       ) as ViewConfig),
       ...held,
+      ...(Object.keys(unreadable).length > 0 ? { unreadable } : {}),
     };
   }
   return config;
@@ -285,56 +349,77 @@ export const viewConfigPatchSchema = z.object(nullableShape).strict();
 
 export type ViewConfigPatch = z.infer<typeof viewConfigPatchSchema>;
 
-const legacySchema = z
-  .object({
-    filters: z.array(legacyFilterSchema).max(50).optional(),
-    hiddenColumns: columnList.optional(),
-    groupColumn: columnNameSchema.optional(),
-    dateColumn: columnNameSchema.optional(),
-  })
-  .loose();
+const legacyFiltersSchema = z.array(legacyFilterSchema).max(50);
+
+const isNarrowing = (key: string): key is NarrowingKey =>
+  (NARROWING_KEYS as readonly string[]).includes(key);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 /**
  * Reads a stored view configuration. Keys from before the v2 views
  * (`filters`, `hiddenColumns`, `groupColumn`, `dateColumn`) are mapped to
- * their new names; unknown keys and invalid values are dropped.
+ * their new names; unknown keys are dropped, and so are invalid values of
+ * the settings that arrange a view. An invalid value of a setting that
+ * narrows it (`NARROWING_KEYS`) is kept apart in `unreadable`, as stored,
+ * and read again each time: a version that reads it takes it back.
  */
 export function normalizeViewConfig(
   raw: unknown,
   viewType?: ViewType,
 ): ViewConfig {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     return {};
   }
-  const legacy = legacySchema.safeParse(raw);
-  const source: Record<string, unknown> = {
-    ...(raw as Record<string, unknown>),
-  };
-  if (legacy.success) {
-    const { filters, hiddenColumns, groupColumn, dateColumn } = legacy.data;
-    delete source.filters;
-    delete source.hiddenColumns;
-    delete source.groupColumn;
-    delete source.dateColumn;
-    if (filters && filters.length > 0) {
-      const current = filterGroupSchema.safeParse(source.filter);
-      source.filter = andFilters(
-        current.success ? current.data : undefined,
-        legacyFiltersToGroup(filters),
+  // A value null was never a setting: it says there is none.
+  const source: Record<string, unknown> = Object.fromEntries(
+    Object.entries(raw).filter(([, value]) => value !== null),
+  );
+  const unreadable: Partial<Record<NarrowingKey, unknown>> = {};
+  const kept = isRecord(source.unreadable) ? source.unreadable : {};
+  delete source.unreadable;
+  for (const key of NARROWING_KEYS) {
+    if (source[key] === undefined && kept[key] !== undefined) {
+      source[key] = kept[key];
+    }
+  }
+  const { filters, hiddenColumns, groupColumn, dateColumn } = source;
+  delete source.filters;
+  delete source.hiddenColumns;
+  delete source.groupColumn;
+  delete source.dateColumn;
+  if (filters !== undefined) {
+    const legacy = legacyFiltersSchema.safeParse(filters);
+    const current =
+      source.filter === undefined
+        ? undefined
+        : filterGroupSchema.safeParse(source.filter);
+    if (!legacy.success) {
+      unreadable.filter = source.filter ?? filters;
+      delete source.filter;
+    } else if (current === undefined || current.success) {
+      const merged = andFilters(
+        current?.data,
+        legacy.data.length > 0 ? legacyFiltersToGroup(legacy.data) : undefined,
       );
+      if (merged) source.filter = merged;
     }
-    if (hiddenColumns && source.hiddenFields === undefined) {
-      source.hiddenFields = hiddenColumns;
+  }
+  if (hiddenColumns !== undefined && source.hiddenFields === undefined) {
+    source.hiddenFields = hiddenColumns;
+  }
+  const group = columnNameSchema.safeParse(groupColumn);
+  if (group.success && source.stackColumn === undefined) {
+    source.stackColumn = group.data;
+    if (viewType === "grid" && source.groupBy === undefined) {
+      source.groupBy = [{ column: group.data, direction: "asc" }];
     }
-    if (groupColumn && source.stackColumn === undefined) {
-      source.stackColumn = groupColumn;
-      if (viewType === "grid" && source.groupBy === undefined) {
-        source.groupBy = [{ column: groupColumn, direction: "asc" }];
-      }
-    }
-    if (dateColumn && source.startColumn === undefined) {
-      source.startColumn = dateColumn;
-    }
+  }
+  const date = columnNameSchema.safeParse(dateColumn);
+  if (date.success && source.startColumn === undefined) {
+    source.startColumn = date.data;
   }
   const config: Record<string, unknown> = {};
   for (const [key, schema] of Object.entries(shape)) {
@@ -344,9 +429,44 @@ export function normalizeViewConfig(
     const parsed = (schema as z.ZodType).safeParse(source[key]);
     if (parsed.success) {
       config[key] = parsed.data;
+    } else if (isNarrowing(key)) {
+      unreadable[key] = source[key];
     }
   }
+  if (Object.keys(unreadable).length > 0) config.unreadable = unreadable;
   return config;
+}
+
+/**
+ * The narrowing settings a stored configuration no longer reads: a view
+ * lets nothing of them out until they are set again.
+ */
+export function unreadableKeys(config: ViewConfig): NarrowingKey[] {
+  return NARROWING_KEYS.filter((key) => key in (config.unreadable ?? {}));
+}
+
+/**
+ * `next`, still holding what `stored` kept apart of a narrowing setting
+ * that no longer reads, unless the save named that setting (`named`):
+ * leaving a setting out of a whole configuration does not remove one that
+ * the person saving could not see.
+ */
+export function keepUnreadable(
+  stored: ViewConfig,
+  next: ViewConfig,
+  named: Iterable<string>,
+): ViewConfig {
+  const set = new Set(named);
+  const unreadable = { ...next.unreadable };
+  for (const key of unreadableKeys(stored)) {
+    if (!set.has(key) && next[key] === undefined) {
+      unreadable[key] = stored.unreadable?.[key];
+    }
+  }
+  const out: ViewConfig = { ...next };
+  delete out.unreadable;
+  if (Object.keys(unreadable).length > 0) out.unreadable = unreadable;
+  return out;
 }
 
 export function applyViewConfigPatch(
@@ -366,13 +486,52 @@ export function applyViewConfigPatch(
     } else {
       next[key] = value;
     }
+    // A setting set or removed is no longer one that does not read.
+    const kept = next.unreadable as ViewConfig["unreadable"];
+    if (isNarrowing(key) && kept?.[key] !== undefined) {
+      const unreadable = Object.fromEntries(
+        Object.entries(kept).filter(([name]) => name !== key),
+      );
+      if (Object.keys(unreadable).length > 0) next.unreadable = unreadable;
+      else Reflect.deleteProperty(next, "unreadable");
+    }
   }
   return next;
 }
 
+/**
+ * The filter a view's settings store, refused (`invalid_filter`) when it
+ * no longer reads: never read as no filter, which would keep no row out.
+ */
+export function storedFilter(config: ViewConfig): FilterGroup | undefined {
+  if (config.unreadable?.filter !== undefined) {
+    throw new AppError("invalid_filter");
+  }
+  return config.filter;
+}
+
 /** Filter a view applies, honouring `filtersDisabled`. */
 export function viewFilter(config: ViewConfig): FilterGroup | undefined {
-  return config.filtersDisabled ? undefined : config.filter;
+  return config.filtersDisabled ? undefined : storedFilter(config);
+}
+
+/**
+ * What a condition names once its field is deleted for good: a name no
+ * field can take (`ag_`), so that a field made later under the old name
+ * never takes the condition up. The condition keeps its place: the filter
+ * goes on keeping rows out until it is saved without it, and keeps every
+ * row out meanwhile, as a field it cannot read does.
+ */
+export const REMOVED_FIELD = "ag_removed";
+
+/** Whether a filter names a field outside `known`, at any depth. */
+export function filterNamesGone(
+  filter: FilterGroup | undefined,
+  known: ReadonlySet<string>,
+): boolean {
+  return filter !== undefined
+    ? filterColumnNames(filter).some((name) => !known.has(name))
+    : false;
 }
 
 /** Column names a view config references, for validating against the catalog. */
@@ -501,6 +660,23 @@ export function stripColumnFromConfig(
 }
 
 /**
+ * A view's settings once a field is deleted for good: every reference to
+ * it goes, but a condition of its filter names `REMOVED_FIELD` in its
+ * place. Dropped, it would keep fewer rows out: an "and" without it lets
+ * through what it held back.
+ */
+export function forgetColumnInConfig(
+  config: ViewConfig,
+  name: string,
+): ViewConfig {
+  const { filter, ...rest } = config;
+  const next = stripColumnFromConfig(rest, name);
+  return filter
+    ? { ...next, filter: filterRenaming(filter, name, REMOVED_FIELD) }
+    : next;
+}
+
+/**
  * Drops references to columns a view can no longer see, such as fields
  * in the trash. The stored config keeps them, so a restored field comes
  * back in its views.
@@ -514,6 +690,48 @@ export function pruneViewConfig(
     if (!known.has(name)) next = stripColumnFromConfig(next, name);
   }
   return next;
+}
+
+/**
+ * A view's settings as a read applies them: what names a field outside
+ * `known` (in the trash, deleted) is left out, but its filter stays whole.
+ * Without its conditions on such a field it would keep fewer rows out;
+ * whole, a read finds the field missing and refuses the filter.
+ */
+export function viewConfigToRead(
+  config: ViewConfig,
+  known: ReadonlySet<string>,
+): ViewConfig {
+  const { filter, ...rest } = config;
+  const next = pruneViewConfig(rest, known);
+  return filter ? { ...next, filter } : next;
+}
+
+/**
+ * A view's settings as a reader is told of them: without what names a
+ * field outside `known` or one in `hidden`, and with the narrowing settings
+ * it cannot apply as stored (`unreadable`): those that no longer read, and
+ * a filter that names a field gone (in the trash, deleted). A view lets
+ * nothing of those out until they are set again.
+ */
+export function viewConfigShown(
+  config: ViewConfig,
+  known: ReadonlySet<string> | undefined,
+  hidden: ReadonlySet<string>,
+): Omit<ViewConfig, "unreadable"> & { unreadable?: NarrowingKey[] } {
+  const keys = unreadableKeys(config);
+  if (
+    known &&
+    !keys.includes("filter") &&
+    filterNamesGone(config.filter, known)
+  )
+    keys.unshift("filter");
+  const shown = viewConfigForReader(
+    known ? pruneViewConfig(config, known) : config,
+    hidden,
+  );
+  const { unreadable: _kept, ...rest } = shown;
+  return keys.length > 0 ? { ...rest, unreadable: keys } : rest;
 }
 
 /** Every field a view's settings name, those of display included. */
@@ -701,10 +919,11 @@ export function keepHiddenParts(
  * back at the end of the view, shown, unsorted, and out of its form.
  *
  * Lists keep the place each field had, after the item it followed. A
- * filter keeps the conditions on such a field that applied to every row
- * (those of a top-level "and"); a nested condition, a color rule, or a
- * form field's condition is not put back. A setting that names one field
- * (the stack, the cover…) is what the person chose.
+ * color rule or a form field's condition is not put back, and a setting
+ * that names one field (the stack, the cover…) is what the person chose.
+ * Nor is a filter: while its field is in the trash, a view whose filter
+ * names it shows no row and says why, so a filter saved meanwhile is the
+ * one its editor chose, without that field.
  */
 export function keepTrashedParts(
   stored: ViewConfig,
@@ -753,9 +972,6 @@ export function keepTrashedParts(
           shape[key],
         );
       }
-    } else if (key === "filter") {
-      const filter = keptFilter(stored.filter, kept.filter, trashed);
-      if (filter) setChecked(kept, "filter", filter, filterGroupSchema);
     } else if (key === "form" && kept.form) {
       const fields = reinsert(
         stored.form?.fields ?? [],
@@ -811,30 +1027,4 @@ function reinsert<T>(
     result.splice(at, 0, item);
   });
   return result;
-}
-
-/** `next`, still restricted by the trashed fields' top-level conditions. */
-function keptFilter(
-  stored: FilterGroup | undefined,
-  next: FilterGroup | undefined,
-  trashed: ReadonlySet<string>,
-): FilterGroup | undefined {
-  if (stored?.conjunction !== "and") return undefined;
-  const present = new Set(
-    next?.conjunction === "and"
-      ? next.conditions.map((node) => JSON.stringify(node))
-      : [],
-  );
-  const conditions = stored.conditions.filter(
-    (node) =>
-      !("conjunction" in node) &&
-      trashed.has(node.column) &&
-      !present.has(JSON.stringify(node)),
-  );
-  if (conditions.length === 0) return undefined;
-  if (!next) return { conjunction: "and", conditions };
-  if (next.conjunction === "and") {
-    return { ...next, conditions: [...next.conditions, ...conditions] };
-  }
-  return { conjunction: "and", conditions: [next, ...conditions] };
 }

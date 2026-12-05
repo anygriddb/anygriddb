@@ -5,13 +5,16 @@ import {
   type EngineCatalog,
   keepHiddenParts,
   keepTrashedParts,
+  keepUnreadable,
   normalizeViewConfig,
   pruneViewConfig,
+  REMOVED_FIELD,
   type Grant,
   type ViewConfig,
   viewConfigColumns,
   viewConfigForReader,
   type ViewConfigPatch,
+  viewConfigShown,
   type ViewType,
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
@@ -38,21 +41,24 @@ const NO_FIELDS: ReadonlySet<string> = new Set();
  * A view as clients see it. With `known`, references to fields outside
  * that set (fields in the trash) are left out, and so is what it says of
  * the fields in `hidden`, those the reader's rules hide. The stored config
- * keeps them all.
+ * keeps them all. Its narrowing settings it cannot apply as stored are
+ * named (`config.unreadable`): it lets nothing of them out meanwhile.
  */
 function publicView(
   view: ViewRow,
   known?: ReadonlySet<string>,
   hidden: ReadonlySet<string> = NO_FIELDS,
 ) {
-  const config = normalizeViewConfig(view.config, view.viewType);
-  const shown = known ? pruneViewConfig(config, known) : config;
   return {
     id: view.id,
     tableId: view.tableId,
     name: view.name,
     viewType: view.viewType,
-    config: viewConfigForReader(shown, hidden),
+    config: viewConfigShown(
+      normalizeViewConfig(view.config, view.viewType),
+      known,
+      hidden,
+    ),
     position: view.position,
     personal: view.ownerId !== null,
     locked: view.locked,
@@ -158,7 +164,9 @@ export async function createView(
     normalizeViewConfig(input.config ?? {}, input.viewType),
     hidden,
   );
-  assertViewConfig(engine, config);
+  // A copy (a base's snapshot, a template) keeps what its filter says of a
+  // field deleted for good: it shows no row until that is saved again.
+  assertViewConfig(engine, config, new Set([REMOVED_FIELD]));
   const known = new Set(engine.table.columns.map((column) => column.name));
   const position = await nextViewPosition(db, input.tableId);
   const inserted = await withAudit(
@@ -207,18 +215,24 @@ export async function updateView(
   // What was saved was seen without the fields in the trash: their part
   // of each setting saved stays, for when they come back.
   const keys = input.config ? "all" : Object.keys(input.patch ?? {});
-  const next = keepTrashedParts(
+  const next = keepUnreadable(
     current,
-    keepHiddenParts(
+    keepTrashedParts(
       current,
-      input.patch ? applyViewConfigPatch(base, input.patch) : base,
-      hidden,
+      keepHiddenParts(
+        current,
+        input.patch ? applyViewConfigPatch(base, input.patch) : base,
+        hidden,
+        keys,
+      ),
+      trashed,
       keys,
     ),
-    trashed,
-    keys,
+    Object.keys(input.config ?? input.patch ?? {}),
   );
-  assertViewConfig(engine, next, trashed);
+  // A condition on a field deleted for good stays until its filter is
+  // saved without it: what else is saved meanwhile is still taken.
+  assertViewConfig(engine, next, new Set([...trashed, REMOVED_FIELD]));
   const updated = await withAudit(
     db,
     { userId, tableId: view.tableId, source },

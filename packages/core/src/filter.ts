@@ -257,6 +257,42 @@ export const filterGroupSchema: z.ZodType<FilterGroup> = groupNode.superRefine(
   },
 );
 
+/** A range's ends as a request or a save may send them: two texts. */
+function isRange(value: FilterValue | undefined): boolean {
+  if (value === undefined || value === null || value === "") return true;
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((end) => typeof end === "string")
+  );
+}
+
+/**
+ * A filter as a request or a save sends it: the shape of a stored one,
+ * and a range (`is between`) of two ends, each a text, blank for an end
+ * left open. A stored filter is read with `filterGroupSchema` alone, so
+ * that nothing an earlier version kept is dropped as it is read: a range
+ * it holds that is not a pair is refused where the filter applies. The
+ * refusal names `invalid_filter` (`params.code`), the error a client is
+ * told.
+ */
+export const filterInputSchema: z.ZodType<FilterGroup> =
+  filterGroupSchema.superRefine((group, context) => {
+    const visit = (node: FilterGroup): void => {
+      for (const child of node.conditions) {
+        if (isFilterGroup(child)) visit(child);
+        else if (child.op === "is_between" && !isRange(child.value)) {
+          context.addIssue({
+            code: "custom",
+            message: "A range takes two ends",
+            params: { code: "invalid_filter" },
+          });
+        }
+      }
+    };
+    visit(group);
+  });
+
 /** The fields a filter names, at any depth. */
 export function filterColumnNames(group: FilterGroup): string[] {
   return group.conditions.flatMap((node) =>
@@ -324,6 +360,24 @@ export function filterKeeping(
     }
   }
   return { ...group, conditions };
+}
+
+/** A filter whose conditions on the field `from` name `to` instead. */
+export function filterRenaming(
+  group: FilterGroup,
+  from: string,
+  to: string,
+): FilterGroup {
+  return {
+    ...group,
+    conditions: group.conditions.map((node) =>
+      isFilterGroup(node)
+        ? filterRenaming(node, from, to)
+        : node.column === from
+          ? { ...node, column: to }
+          : node,
+    ),
+  };
 }
 
 /** The pre-tree flat filter, still accepted from stored views and old clients. */

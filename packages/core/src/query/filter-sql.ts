@@ -32,6 +32,12 @@ export type ColumnRef = {
   /** Option names in display order, for single and multi selects. */
   options?: readonly string[];
   /**
+   * Set when the field cannot be read: a formula, a lookup or a rollup
+   * whose field went. It reads as empty, so a condition on it is refused
+   * wherever a filter is checked, never read against that emptiness.
+   */
+  error?: string;
+  /**
    * Values kept apart from the rows the query reads (ADR 0046): the
    * query cannot filter on them, the caller resolves them first.
    */
@@ -55,9 +61,13 @@ export type ColumnRef = {
  * it is skipped: a view being edited holds a condition still blank, and a
  * view saved before its field changed type a value the field no longer
  * takes. `values`: a value the field cannot hold is refused, a blank one
- * still skipped (a request's own filter). `rule`: both are refused, and a
- * group without a condition too, since a row rule that lost a condition
- * would show the rows it was set to hide.
+ * still skipped (a request's own filter, and every stored one a read
+ * applies: a view's, a webhook's, a link field's). `rule`: both are
+ * refused, and a group without a condition too, since a row rule that
+ * lost a condition would show the rows it was set to hide. Under either,
+ * a condition on a field that cannot be read is refused, and so is "has
+ * none of" an option the field no longer has: renamed or removed, it
+ * would keep out none of the rows it was written for.
  */
 export type FilterCheck = "values" | "rule";
 
@@ -187,6 +197,35 @@ function dateParam(ctx: FilterContext, date: string): string {
   return ctx.d.name === "postgres"
     ? `${bound}::date`
     : `cast(${bound} as date)`;
+}
+
+/** Operators that keep out the rows holding what they name. */
+const EXCLUDING: ReadonlySet<string> = new Set([
+  "is_not",
+  "is_none_of",
+  "has_none_of",
+]);
+
+/**
+ * Refuses, where filters are checked, a condition that keeps out an option
+ * the field no longer has ("is not", "is none of", "has none of"): renamed,
+ * its rows hold the new name, and the condition keeps none of them out. The
+ * other operators keep fewer rows for a name no row holds, never more.
+ * "Is not" compares without case, as it reads.
+ */
+function assertOptionsHeld(
+  ctx: FilterContext,
+  ref: ColumnRef,
+  condition: FilterCondition,
+  items: readonly string[],
+): void {
+  if (!ctx.check || !EXCLUDING.has(condition.op) || !ref.options) return;
+  const folded = condition.op === "is_not";
+  const fold = (name: string) => (folded ? name.toLowerCase() : name);
+  const held = new Set(ref.options.map(fold));
+  if (items.some((item) => !held.has(fold(item)))) {
+    throw new AppError("invalid_filter", condition.column);
+  }
 }
 
 /** A condition whose value cannot be used: skipped, or refused as `ctx.check` says. */
@@ -420,6 +459,9 @@ export function compileCondition(
   if (ref.apart) {
     throw new AppError("control_plane_filter", condition.column);
   }
+  if (ref.error !== undefined && ctx.check) {
+    throw new AppError("invalid_filter", condition.column);
+  }
   if (!OPERATORS_BY_KIND[ref.kind].includes(condition.op)) {
     throw new AppError("invalid_filter");
   }
@@ -452,6 +494,7 @@ export function compileCondition(
       if (op === "is_any_of" || op === "is_none_of") {
         const items = listValue(value, ctx.me);
         if (!items) return unusable(ctx, condition);
+        assertOptionsHeld(ctx, ref, condition, items);
         const list = d.textList(items, (item) => ctx.params.bind(item));
         return op === "is_any_of"
           ? `(${d.inTexts(x, list)})`
@@ -461,6 +504,7 @@ export function compileCondition(
       if (text === undefined) {
         return unusable(ctx, condition);
       }
+      if (op === "is_not") assertOptionsHeld(ctx, ref, condition, [text]);
       switch (op) {
         case "is":
           return `(lower(${x}) = lower(${d.textParam(ctx.params.bind(text))}))`;
@@ -580,6 +624,7 @@ export function compileCondition(
         }
         const items = listValue(value, ctx.me);
         if (!items) return unusable(ctx, condition);
+        assertOptionsHeld(ctx, ref, condition, items);
         const test = {
           has_any_of: "any",
           has_all_of: "all",
@@ -604,6 +649,7 @@ export function compileCondition(
       }
       const items = listValue(value, ctx.me);
       if (!items) return unusable(ctx, condition);
+      assertOptionsHeld(ctx, ref, condition, items);
       const list = ctx.params.bindTextArray(items);
       switch (op) {
         case "has_any_of":

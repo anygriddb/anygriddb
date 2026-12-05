@@ -19,8 +19,8 @@ import {
   MAX_CHART_CATEGORIES,
   type MetricFn,
   normalizeViewConfig,
-  pruneViewConfig,
   type ReadSpec,
+  viewConfigToRead,
   type UpsertWidgetInput,
   WIDGET_SIZES,
   firstFreeSpot,
@@ -31,6 +31,7 @@ import type { Database, DashboardRow, WidgetRow } from "@anygriddb/db";
 import { readerAccess, readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { liveColumnNames, liveTable, liveView } from "./live.js";
+import { appliedStoredFilter } from "./stored-filter.js";
 import {
   aggregateRows,
   guardingLongJoins,
@@ -429,6 +430,7 @@ async function widgetScope(
 ): Promise<ReadSpec | null> {
   const spec = await viewFilterSpec(
     db,
+    engine,
     input.tableId,
     input.viewId,
     input.userId,
@@ -448,6 +450,7 @@ async function widgetScope(
 
 async function viewFilterSpec(
   db: Database,
+  engine: EngineCatalog,
   tableId: string,
   viewId: string | undefined,
   userId: string,
@@ -461,11 +464,13 @@ async function viewFilterSpec(
     if (view.tableId !== tableId || (view.ownerId && view.ownerId !== userId)) {
       throw new AppError("invalid_view");
     }
-    const config = pruneViewConfig(
+    const config = viewConfigToRead(
       normalizeViewConfig(view.config, view.viewType),
       await liveColumnNames(db, tableId),
     );
-    filter = config.filter;
+    // A widget counts the rows its view keeps: never more, when the
+    // view's filter does not read as written.
+    filter = appliedStoredFilter(engine, config, rulesOwner(userId));
     search = config.search;
   }
   return {
@@ -593,6 +598,7 @@ export async function widgetData(
     const shownColumn = hiddenField(column) ? "" : column;
     const spec = await viewFilterSpec(
       deps.db,
+      engine,
       parsed.config.tableId,
       parsed.config.viewId,
       input.userId,

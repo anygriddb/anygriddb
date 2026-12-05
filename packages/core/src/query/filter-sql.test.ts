@@ -202,6 +202,79 @@ describe("a condition whose value its field cannot use", () => {
   });
 });
 
+describe("a stored condition its field no longer reads as written", () => {
+  const columns = new Map<string, ColumnRef>([
+    ["status", { name: "status", kind: "text", options: ["Open", "Done"] }],
+    ["tags", { name: "tags", kind: "options", options: ["red", "blue"] }],
+    // A client's list of states, on an engine without arrays (ADR 0133).
+    [
+      "stage",
+      { name: "stage", kind: "array", elem: "text", options: ["new", "won"] },
+    ],
+    // A lookup whose field went: it reads as empty.
+    ["owner", { name: "owner", kind: "text", error: "unknown_column" }],
+  ]);
+  const compileAs = (
+    check: FilterCheck | undefined,
+    condition: FilterCondition,
+    d: SqlDialect = POSTGRES,
+  ) => {
+    const params = new SqlParams();
+    return compileCondition(
+      {
+        params,
+        ...(check ? { check } : {}),
+        d,
+        tz: params.bind("UTC"),
+        columns,
+      },
+      condition,
+    );
+  };
+  // Each would keep every row once its option is renamed or removed.
+  const excluding: Array<[FilterCondition, SqlDialect]> = [
+    [{ column: "status", op: "is_not", value: "Secret" }, POSTGRES],
+    [{ column: "status", op: "is_not", value: "Secret" }, MYSQL],
+    [{ column: "status", op: "is_none_of", value: ["Open", "Secret"] }, MYSQL],
+    [{ column: "tags", op: "has_none_of", value: ["secret"] }, POSTGRES],
+    [{ column: "stage", op: "has_none_of", value: ["lost"] }, MYSQL],
+  ];
+
+  it("is refused when it keeps out an option the field no longer has", () => {
+    for (const [condition, d] of excluding) {
+      expect(() => compileAs("values", condition, d)).toThrow(
+        expect.objectContaining({ code: "invalid_filter" }),
+      );
+      expect(() => compileAs("rule", condition, d)).toThrow(AppError);
+      // Unchecked, a request's own filter is read as it always was.
+      expect(compileAs(undefined, condition, d)).toEqual(expect.any(String));
+    }
+  });
+
+  it("is read when the options it keeps out are the field's, or it keeps fewer rows", () => {
+    const kept: FilterCondition[] = [
+      { column: "status", op: "is_not", value: "done" },
+      { column: "status", op: "is_none_of", value: ["Open"] },
+      { column: "tags", op: "has_none_of", value: ["red"] },
+      { column: "status", op: "is", value: "Secret" },
+      { column: "tags", op: "has_any_of", value: ["secret"] },
+    ];
+    for (const condition of kept) {
+      expect(compileAs("values", condition)).toEqual(expect.any(String));
+    }
+  });
+
+  it("is refused on a field that can no longer be read, whatever it asks", () => {
+    for (const op of ["is_not", "is_empty", "not_contains"] as const) {
+      const condition: FilterCondition = { column: "owner", op, value: "ada" };
+      expect(() => compileAs("values", condition)).toThrow(
+        expect.objectContaining({ code: "invalid_filter" }),
+      );
+      expect(compileAs(undefined, condition)).toEqual(expect.any(String));
+    }
+  });
+});
+
 describe("a rule's condition on the reader's attribute (ADR 0142)", () => {
   const columns = new Map<string, ColumnRef>([
     ["ward", { name: "ward", kind: "text" }],
