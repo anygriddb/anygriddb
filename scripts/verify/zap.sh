@@ -12,10 +12,10 @@
 # Each alert is decided by scripts/verify/zap-rules.tsv (its id, then
 # FAIL, WARN or IGNORE), or else by its risk and ZAP's confidence in it
 # (`byRisk`, scripts/verify/verdicts.mjs). It prints counts only. The SARIF
-# reports it leaves, without the tokens, rewrite each finding's https URL
-# to a path under scanned/ so code scanning accepts them (GitHub rejects
-# a location URI whose scheme is not the checkout's), and are for
-# maintainers alone: $VERIFY_DIR/zap/baseline.sarif and api.sarif.
+# reports it leaves, without the tokens, are for code scanning, which
+# maintainers alone read: what fails, and what warns with no rule to say
+# why (scripts/verify/sarif-for-code-scanning.mjs), in
+# $VERIFY_DIR/zap/baseline.sarif and api.sarif.
 #
 #   scripts/verify/zap.sh                      # 30 minutes of attacks
 #   VERIFY_ZAP_MINUTES=120 scripts/verify/zap.sh
@@ -64,11 +64,6 @@ reports() { # name
       template: traditional-json
       reportDir: /zap/wrk
       reportFile: $1-report.json
-  - type: report
-    parameters:
-      template: sarif-json
-      reportDir: /zap/wrk
-      reportFile: $1-sarif.json
 YAML
 }
 
@@ -149,17 +144,16 @@ echo "ZAP 2.17.0, ${minutes} minutes of active scan against $VERIFY_URL"
 status=0
 for name in baseline api; do
   echo "== $name"
-  if [[ ! -f "$out/$name-report.json" || ! -f "$out/$name-sarif.json" ]]; then
+  if [[ ! -f "$out/$name-report.json" ]]; then
     echo "ZAP wrote no report." >&2
     status=1
     continue
   fi
   node "$here/verdicts.mjs" zap "$out/$name-report.json" "$here/zap-rules.tsv" || status=1
-  # Code scanning keeps what was found, not the tokens it was found with,
-  # and needs location URIs that match the checkout (not https://…).
+  # Code scanning keeps what was found, not the tokens it was found with.
   sed -e "s/$VERIFY_API_TOKEN/[token]/g" -e "s/$VERIFY_ADMIN_TOKEN/[token]/g" \
-    "$out/$name-sarif.json" >"$out/$name-redacted.sarif"
-  node "$here/sarif-for-code-scanning.mjs" \
-    "$out/$name-redacted.sarif" "$out/$name.sarif"
+    "$out/$name-report.json" >"$out/$name-redacted.json"
+  node "$here/sarif-for-code-scanning.mjs" "$out/$name-redacted.json" \
+    "$here/zap-rules.tsv" "$out/$name.sarif"
 done
 exit "$status"

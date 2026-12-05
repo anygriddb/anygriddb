@@ -1,26 +1,30 @@
 #!/usr/bin/env node
 /**
- * Rewrites a ZAP SARIF report so GitHub Code Scanning will accept it.
+ * The SARIF report code scanning keeps of a ZAP run, made from ZAP's JSON
+ * report and the rules that decide it (scripts/verify/zap-rules.tsv): what
+ * fails, and what warns with no line of the rules to say why. What a line
+ * accepts, with its reason, and what is ignored stay out: an alert of code
+ * scanning is fixed, never dismissed, and the report itself keeps them.
  *
- * ZAP points each finding at the URL it scanned (`https://…`). Code
- * Scanning expects location URIs that match the checkout (`file://` or a
- * path relative to the repository), and rejects the upload with
- * `SARIF URI scheme "https" did not match the checkout URI scheme "file"`.
+ * ZAP names the address it scanned (`https://…`), and code scanning
+ * refuses a location whose scheme is not the checkout's: each becomes a
+ * path under `scanned/`, the address kept in its description.
  *
- * Each absolute http(s) location URI becomes a repo-relative path under
- * `scanned/`; the original URL is kept in the artifact's description.
- * Rule help URIs and other absolute links are left alone.
- *
- *   node scripts/verify/sarif-for-code-scanning.mjs <in.sarif> <out.sarif>
+ *   node scripts/verify/sarif-for-code-scanning.mjs <ZAP JSON report> <rules.tsv> <out.sarif>
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { parseRules, zapDecision } from "./verdicts.mjs";
+
+/** Of an alert's instances, those kept as its locations: enough to find it. */
+const LOCATIONS = 10;
+
+const LEVELS = { FAIL: "error", WARN: "warning" };
 
 /**
- * An absolute http(s) URL as a path under `scanned/`: host (with port),
- * then the path with no leading slash. The site root becomes `index`.
- * Query and fragment are dropped; they stay on the description note.
- * Anything else returns null and is left unchanged.
+ * An absolute http(s) address as a path under `scanned/`: its host (with
+ * its port), then its path, the site's root as `index`. Its query and
+ * fragment stay in the location's description. Anything else is null.
  */
 export function scannedPath(uri) {
   let parsed;
@@ -36,48 +40,75 @@ export function scannedPath(uri) {
   return `scanned/${parsed.host}/${path === "" ? "index" : path}`;
 }
 
-/** Rewrites http(s) physical locations in place; returns how many it changed. */
-export function normalizeSarifForCodeScanning(sarif) {
-  let rewritten = 0;
-
-  function fix(location) {
-    const artifact = location?.physicalLocation?.artifactLocation;
-    if (!artifact || typeof artifact.uri !== "string") return;
-    const relative = scannedPath(artifact.uri);
-    if (relative === null) return;
-    const note = `Scanned URL: ${artifact.uri}`;
-    const existing =
-      typeof artifact.description?.text === "string"
-        ? artifact.description.text.trim()
-        : "";
-    artifact.description = {
-      text: existing ? `${existing} — ${note}` : note,
-    };
-    artifact.uri = relative;
-    delete artifact.uriBaseId;
-    rewritten += 1;
-  }
-
-  for (const run of sarif.runs ?? []) {
-    for (const result of run.results ?? []) {
-      for (const location of result.locations ?? []) fix(location);
-      for (const location of result.relatedLocations ?? []) fix(location);
-    }
-  }
-  return rewritten;
+function location(uri, method) {
+  const path = scannedPath(uri);
+  if (path === null) return null;
+  return {
+    physicalLocation: {
+      artifactLocation: {
+        uri: path,
+        description: { text: method ? `${method} ${uri}` : uri },
+      },
+    },
+  };
 }
 
-function main([input, output]) {
-  if (!input || !output) {
+/** The SARIF code scanning keeps of a ZAP JSON report, by the rules. */
+export function sarifOf(report, rules) {
+  const kinds = new Map();
+  const results = [];
+  for (const site of report.site ?? []) {
+    for (const alert of site.alerts ?? []) {
+      const { decision, ruled } = zapDecision(alert, rules);
+      if (decision === "IGNORE" || (decision === "WARN" && ruled)) continue;
+      const id = String(alert.alertRef ?? alert.pluginid);
+      const name = String(alert.name ?? alert.alert ?? id);
+      kinds.set(id, { id, shortDescription: { text: name } });
+      const found = (alert.instances ?? [])
+        .map((instance) => location(instance.uri, instance.method))
+        .filter((place) => place !== null)
+        .slice(0, LOCATIONS);
+      // An alert of the site as a whole is placed at its root.
+      const root = location(site["@name"]);
+      results.push({
+        ruleId: id,
+        level: LEVELS[decision],
+        message: { text: name },
+        locations: found.length > 0 ? found : root ? [root] : [],
+      });
+    }
+  }
+  return {
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "ZAP",
+            informationUri: "https://www.zaproxy.org/",
+            rules: [...kinds.values()],
+          },
+        },
+        results,
+      },
+    ],
+  };
+}
+
+function main([report, rules, output]) {
+  if (!report || !rules || !output) {
     throw new Error(
-      "usage: sarif-for-code-scanning.mjs <in.sarif> <out.sarif>",
+      "usage: sarif-for-code-scanning.mjs <ZAP JSON report> <rules.tsv> <out.sarif>",
     );
   }
-  const sarif = JSON.parse(readFileSync(input, "utf8"));
-  const rewritten = normalizeSarifForCodeScanning(sarif);
+  const sarif = sarifOf(
+    JSON.parse(readFileSync(report, "utf8")),
+    parseRules(readFileSync(rules, "utf8")),
+  );
   writeFileSync(output, `${JSON.stringify(sarif, null, 2)}\n`);
   console.log(
-    `Rewrote ${String(rewritten)} location URI(s) for code scanning.`,
+    `Code scanning gets ${String(sarif.runs[0].results.length)} alert(s).`,
   );
 }
 

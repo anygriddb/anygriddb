@@ -141,16 +141,27 @@ export function byRisk(risk, confidence) {
   return risk === 1 ? "WARN" : "IGNORE";
 }
 
+/**
+ * What decides one alert of ZAP's JSON report: a line of the rules, with
+ * its reason (`ruled`), or else its risk.
+ */
+export function zapDecision(alert, rules) {
+  const ruled =
+    rules.get(String(alert.alertRef)) ?? rules.get(String(alert.pluginid));
+  return ruled
+    ? { decision: ruled, ruled: true }
+    : {
+        decision: byRisk(Number(alert.riskcode), Number(alert.confidence ?? 3)),
+        ruled: false,
+      };
+}
+
 /** ZAP's JSON report against the rules: alerts counted by decision. */
 export function zapVerdict(report, rules) {
   const counts = { FAIL: 0, WARN: 0, IGNORE: 0 };
   for (const site of report.site ?? []) {
     for (const alert of site.alerts ?? []) {
-      const decision =
-        rules.get(String(alert.alertRef)) ??
-        rules.get(String(alert.pluginid)) ??
-        byRisk(Number(alert.riskcode), Number(alert.confidence ?? 3));
-      counts[decision] += 1;
+      counts[zapDecision(alert, rules).decision] += 1;
     }
   }
   return { pass: counts.FAIL === 0, counts };
