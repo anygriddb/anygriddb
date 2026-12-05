@@ -206,12 +206,8 @@ export function forgetFieldInAutomation(
   const actions = parts.actions.map((action): AutomationAction => {
     if (action.type === "branch") {
       return {
-        ...action,
+        ...branchSteps(action, (list) => steps(list, parts.tableId, own)),
         when: filter(action.when, own),
-        then: steps(action.then, parts.tableId, own),
-        ...(action.otherwise
-          ? { otherwise: steps(action.otherwise, parts.tableId, own) }
-          : {}),
       };
     }
     if (action.type === "for_each") {
@@ -310,6 +306,20 @@ export function automationFieldsGone(
   return { fields: gone, script: [...script] };
 }
 
+type Branch = Extract<AutomationAction, { type: "branch" }>;
+
+/** A branch whose lists of steps, `then` and `otherwise`, are mapped. */
+function branchSteps(
+  action: Branch,
+  map: (list: readonly AutomationStep[]) => AutomationStep[],
+): Branch {
+  return {
+    ...action,
+    then: map(action.then), // NOSONAR: a stored JSON key holding steps, never a function
+    ...(action.otherwise ? { otherwise: map(action.otherwise) } : {}),
+  };
+}
+
 /** An automation's actions as saved: whoever saves a script has read it. */
 export function withoutScriptMarks(
   actions: readonly AutomationAction[],
@@ -321,11 +331,7 @@ export function withoutScriptMarks(
   };
   return actions.map((action): AutomationAction => {
     if (action.type === "branch") {
-      return {
-        ...action,
-        then: action.then.map(clean),
-        ...(action.otherwise ? { otherwise: action.otherwise.map(clean) } : {}),
-      };
+      return branchSteps(action, (list) => list.map(clean));
     }
     if (action.type === "for_each") {
       return { ...action, actions: action.actions.map(clean) };
