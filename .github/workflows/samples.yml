@@ -38,5 +38,20 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # The four sample databases, kept between runs: their upstreams are
+      # not this project's, and one of them down for a night would fail
+      # Verify, which a release needs. scripts/lab/fetch-seeds.sh checks
+      # each file against its pinned SHA-256 whether it was kept or
+      # fetched, and the key changes with the pins.
+      - name: The sample databases, kept
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            docker/lab/seeds/chinook
+            docker/lab/seeds/northwind
+            docker/lab/seeds/pagila
+            docker/lab/seeds/sakila
+          key: lab-seeds-${{ hashFiles('scripts/lab/fetch-seeds.sh') }}
+
       - name: Sample database suites
         run: pnpm test:samples

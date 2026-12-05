@@ -11,6 +11,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# HTTPS only; a server's passing error (a 502 for a minute) is tried
+# again, five times, half a minute apart.
+CURL=(curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-delay 30)
 SEEDS="$ROOT/docker/lab/seeds"
 WITH_LAB=0
 WITH_AW=0
@@ -61,7 +64,7 @@ fetch() {
   mkdir -p "$(dirname "$file")"
   if [[ ! -f "$file" ]]; then
     echo "==> $(basename "$file")"
-    curl -fsSL --proto '=https' --tlsv1.2 -o "$file.part" "$url"
+    "${CURL[@]}" -o "$file.part" "$url"
     mv "$file.part" "$file"
   fi
   check "$expected" "$file"
@@ -107,7 +110,7 @@ if [[ ! -f "$SEEDS/sakila/sakila-schema.sql" || ! -f "$SEEDS/sakila/sakila-data.
   echo "==> sakila-db.tar.gz"
   mkdir -p "$SEEDS/sakila"
   work=$(mktemp -d)
-  curl -fsSL --proto '=https' --tlsv1.2 -o "$work/sakila.tar.gz" "$SAKILA"
+  "${CURL[@]}" -o "$work/sakila.tar.gz" "$SAKILA"
   tar -xzf "$work/sakila.tar.gz" -C "$work"
   cp "$work/sakila-db/sakila-schema.sql" "$work/sakila-db/sakila-data.sql" "$SEEDS/sakila/"
   rm -rf "$work"
@@ -127,7 +130,7 @@ if [[ "$WITH_LAB" -eq 1 ]]; then
     echo "==> world-db.zip"
     mkdir -p "$SEEDS/world"
     work=$(mktemp -d)
-    curl -fsSL --proto '=https' --tlsv1.2 -o "$work/world-db.zip" "$WORLD"
+    "${CURL[@]}" -o "$work/world-db.zip" "$WORLD"
     check fdb10ffb615ab00e8d8972d8410f20ea58d206c1c6d111baa8aa7d4651bfd231 \
       "$work/world-db.zip"
     unzip -q -o "$work/world-db.zip" -d "$work"
