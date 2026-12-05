@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- The total a large table shows from its statistics is never below the
+  rows a page has already reached: statistics taken before an import or
+  a copy said fewer rows than the last page held until they caught up.
+
 ### Added
 
 - A short product tour on the first grid that has rows: five steps for
