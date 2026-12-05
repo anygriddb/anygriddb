@@ -58,4 +58,23 @@ describe("browser flag", () => {
       (await load()).browserFlag("ag_test_flag", "on").isSet(storage),
     ).toBe(false);
   });
+
+  it("wires the product tour to ag_product_tour", async () => {
+    const storage = memoryStorage();
+    const { productTourDone, finishProductTour } =
+      await import("./product-tour");
+    expect(productTourDone(storage)).toBe(false);
+    finishProductTour(storage);
+    expect(productTourDone(storage)).toBe(true);
+    expect(storage.getItem("ag_product_tour")).toBe("done");
+  });
+
+  it("wires the grid tips to ag_grid_tips", async () => {
+    const storage = memoryStorage();
+    const { gridTipsHidden, hideGridTips } = await import("./grid-tips");
+    expect(gridTipsHidden(storage)).toBe(false);
+    hideGridTips(storage);
+    expect(gridTipsHidden(storage)).toBe(true);
+    expect(storage.getItem("ag_grid_tips")).toBe("hidden");
+  });
 });
