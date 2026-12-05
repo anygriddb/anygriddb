@@ -19,6 +19,9 @@ first.
 
 ### Fixed
 
+- A view's filter left without Apply (Escape, a click beside it) lets go
+  of what was written in it. Its next opening showed the conditions
+  dropped instead of those the view applies, and Apply then saved them.
 - Acting as someone asks why each time. A reason typed then cancelled
   was offered again at the next opening, for the same person or, without
   leaving the page, for the next one, who is told it.
