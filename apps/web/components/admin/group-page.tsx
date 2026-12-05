@@ -130,7 +130,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
       {back}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">
+          <h2 className="truncate text-title font-semibold">
             {group.displayName}
           </h2>
           <p className="text-sm text-muted-foreground">

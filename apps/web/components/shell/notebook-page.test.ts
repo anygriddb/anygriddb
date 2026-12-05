@@ -39,6 +39,6 @@ describe("notebook page", () => {
       }),
     );
     expect(html).toContain("Administration");
-    expect(html).toContain("text-[28px]");
+    expect(html).toContain("text-display");
   });
 });

@@ -81,7 +81,7 @@ function LedgerSpecimen() {
   });
   const cell = "truncate border-r border-rule px-3 leading-8 last:border-r-0";
   return (
-    <div className="mt-16 text-[13px]">
+    <div className="mt-16 text-sm">
       <Line className="box-border border-b border-strong-border bg-head font-medium text-muted-foreground">
         <span className={cell}>{t`Date`}</span>
         <span className={cell}>{t`Reference`}</span>
@@ -159,7 +159,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         <div className="absolute inset-y-0 left-24 w-0.5 bg-margin" />
         <div className="absolute inset-x-0 top-32">
           <div className="pr-16 pl-32">
-            <p className="max-w-[26ch] text-[28px] leading-8 font-medium tracking-tight">
+            <p className="max-w-[26ch] text-display leading-8 font-medium tracking-tight">
               {t`Your SQL tables, read and written like a page of a notebook.`}
             </p>
             <p className="mt-8 max-w-[46ch] text-base leading-8 text-muted-foreground">

@@ -21,8 +21,9 @@ export function defaultColumnWidth(
 }
 
 /**
- * Measures a header's label as the header writes it (13 px, medium), once
- * per label. Without a canvas, an average letter's width stands in.
+ * Measures a header's label as the header writes it (`text-sm`, 14 px,
+ * medium), once per label. Without a canvas, an average letter's width
+ * stands in.
  */
 export function createLabelMeasure(): (label: string) => number {
   const cache = new Map<string, number>();
@@ -36,7 +37,7 @@ export function createLabelMeasure(): (label: string) => number {
           ? null
           : document.createElement("canvas").getContext("2d");
       if (context) {
-        context.font = `500 13px ${getComputedStyle(document.body).fontFamily}`;
+        context.font = `500 14px ${getComputedStyle(document.body).fontFamily}`;
       }
     }
     const width = context

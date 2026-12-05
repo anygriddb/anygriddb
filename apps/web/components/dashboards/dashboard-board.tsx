@@ -374,11 +374,13 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
-        <LayoutDashboard className="h-5 w-5 text-primary" aria-hidden />
+        <LayoutDashboard className="h-4 w-4 text-primary" aria-hidden />
         {/* Wide enough to be read: on a narrow screen what follows goes
             to the next line, where the name was cut to two letters. */}
         <div className="min-w-40 flex-1">
-          <h1 className="truncate text-xl font-semibold">{dashboard.name}</h1>
+          <h1 className="truncate text-title font-semibold">
+            {dashboard.name}
+          </h1>
           {oldestCopy !== null ? (
             <p role="note" className="text-xs text-muted-foreground">
               {t`Figures follow the copy of ${{
@@ -720,7 +722,7 @@ function WidgetCard(props: {
               <Spinner />
             </div>
           ) : shown?.kind === "metric" ? (
-            <p className="flex h-full items-center justify-center text-3xl font-semibold tabular-nums">
+            <p className="flex h-full items-center justify-center text-display font-semibold tabular-nums">
               {shown.fn === "last"
                 ? lastValueText(shown.value, measured, locale)
                 : formatAggregate(shown.value, shown.fn, measured, locale, 2)}

@@ -46,7 +46,7 @@ export function InvitationPage({ token }: { token: string }) {
   // The frame of every page outside the app, as sign-in and reset are.
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold">
+      <h1 className="mb-6 text-display font-semibold">
         {preview.data
           ? t`Invitation to “${{ name: preview.data.baseName }}”`
           : t`Invitation`}

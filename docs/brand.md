@@ -37,14 +37,63 @@ WCAG AA on each surface it is written on.
 | `--ag-primary`       | `#1f3fae` | `#93a7ff` | Actions, focus, and the mark          |
 | `--ag-margin`        | `#d9626a` | `#e38a90` | The margin where frozen columns end   |
 | `--ag-warning`       | `#8f4f08` | `#e2a84b` | Notices, on `--ag-warning-surface`    |
+| `--ag-success`       | `#1a6b34` | `#7ad49a` | Done, on `--ag-success-surface`       |
 
 `theme-color` and the static icons take the light primary, `#1f3fae`.
+
+A colour rule marks a row with a band at its edge, `--ag-tint-<colour>`,
+each at 3:1 on the sheet in both themes; a toast that says something
+went through takes `--ag-success` on `--ag-success-surface`.
 
 Type is IBM Plex Sans, with IBM Plex Mono kept for what comes from the
 database as is: identifiers, table names, SQL. Figures are tabular
 everywhere. Radius says what a thing is: sheets and panels 2 px, controls
 4 px, chips round. Only what floats (menus, dialogs) casts a shadow; what
 lies on the desk is ruled.
+
+## Scales
+
+Every size, stacking and pace comes from a scale, by its name;
+`scripts/check-conventions.mjs` refuses a text size or a stacking written
+as a value in `apps/web` and `packages/ui`. A size the scale lacks is
+added to it, here and in `packages/ui/src/styles.css`, or not used.
+
+| Type      | Size  | For                                               |
+| --------- | ----- | ------------------------------------------------- |
+| `micro`   | 11 px | Capitals, counters, a colleague's name on a cell  |
+| `xs`      | 12 px | What describes: metadata, hints, a field's label  |
+| `sm`      | 14 px | What is read: cells, values, text, controls       |
+| `base`    | 16 px | A dialog's title, a section's title on a page     |
+| `title`   | 20 px | A record's title, a dashboard's, an entity's page |
+| `display` | 28 px | A page's title                                    |
+
+| Stacking    | What                                                      |
+| ----------- | --------------------------------------------------------- |
+| `z-lifted`  | Above its neighbours in the same place                    |
+| `z-sticky`  | A sheet's cells that stay while it scrolls                |
+| `z-gutter`  | The gutter of row numbers                                 |
+| `z-frozen`  | Frozen cells of the header and footer; a place to drop    |
+| `z-header`  | A sheet's header and footer rows                          |
+| `z-corner`  | Where the header or the footer meets the gutter           |
+| `z-mark`    | Drawn over cells: a selection, a copy's outline, a pin    |
+| `z-handle`  | Laid on a cell or a view: a handle, an editor, a control  |
+| `z-panel`   | A panel floating over the page; the veil under the drawer |
+| `z-editing` | The row being edited, above the sheet's header            |
+| `z-dialog`  | A dialog or a drawer, with its veil                       |
+| `z-menu`    | Menus, popovers, tooltips: above everything               |
+
+Controls are 28 px (`xs`), 32 px (`sm`) or 36 px (the default) high,
+and a small control keeps a target of 24 px. An icon is 14 px beside
+small text (a cell, a chip, a hint) and 16 px elsewhere; only a
+pictogram that heads a state (a page that failed, a place to drop a
+file, a form sent) and the marks are drawn larger. A bar
+that heads a page or a panel is 44 px, a line of a list at least 40 px:
+those are layout, not controls.
+
+Motion is short and named: 120 ms for what answers a hover or a press
+(`--ag-motion-hover`, every `transition-*` by default), 180 ms for a
+panel that slides in (`duration-panel`), on one curve
+(`--ease-standard`). With reduced motion asked for, nothing moves.
 
 ## Rules
 

@@ -692,7 +692,7 @@ function TableAccess({
         ))}
         {reach.groups.map((group) => (
           <li key={group.groupId} className="flex items-center gap-3 py-1.5">
-            <UsersRound className="h-5 w-5 text-muted-foreground" aria-hidden />
+            <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="truncate">{group.displayName}</p>
               <p className="text-xs text-muted-foreground">

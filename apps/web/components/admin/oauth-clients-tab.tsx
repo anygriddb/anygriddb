@@ -134,7 +134,7 @@ export function OauthClientsTab() {
               {live.map((client) => (
                 <tr key={client.id} className="border-t border-border">
                   <td className="px-2 py-1.5 font-medium">{client.name}</td>
-                  <td className="px-2 py-1.5 font-mono text-[11px]">
+                  <td className="px-2 py-1.5 font-mono text-micro">
                     {client.clientId}
                   </td>
                   <td className="px-2 py-1.5">

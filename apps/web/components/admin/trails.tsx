@@ -259,7 +259,7 @@ export function ChangesTrail({
                       ? `${event.baseName ?? ""} / ${event.tableName}`
                       : (event.baseName ?? "—")}
                     {event.recordId ? (
-                      <span className="block font-mono text-[10px] text-muted-foreground">
+                      <span className="block font-mono text-micro text-muted-foreground">
                         {event.recordId.slice(0, 8)}
                       </span>
                     ) : null}

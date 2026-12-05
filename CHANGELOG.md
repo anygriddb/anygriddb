@@ -25,6 +25,16 @@ first.
   person can reach are told at once (one notice per owner listing those
   bases), as they already were for emergency access.
 
+### Changed
+
+- The interface reads at one scale: cells, values and the grid's headers
+  are 14 px (they were 13), small labels 11 px, titles 20 and 28 px, and
+  icons 14 or 16 px. A colour rule's band at a row's edge is darker in
+  the light theme and lighter in the dark one, so it shows on the sheet
+  in both; a toast that says something went through takes the theme's
+  own green. With reduced motion asked for in the system, nothing in the
+  app moves.
+
 ## 0.21.10 - 2026-12-05
 
 **Nothing to do before upgrading.** An import from a link needs the

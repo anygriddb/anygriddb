@@ -36,7 +36,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
   const minLength = link.data?.valid ? link.data.passwordMinLength : 12;
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold">{t`Confirm your address`}</h1>
+      <h1 className="mb-6 text-display font-semibold">{t`Confirm your address`}</h1>
       {link.isLoading ? <Spinner /> : null}
       {link.isError ? (
         <LoadFailed error={link.error} onRetry={() => void link.refetch()} />

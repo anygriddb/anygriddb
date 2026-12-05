@@ -265,7 +265,7 @@ export function AuthPage({
     <AuthFrame>
       {awaiting ? (
         <div className="flex flex-col gap-3">
-          <h1 className="text-2xl font-semibold">{t`Check your email`}</h1>
+          <h1 className="text-display font-semibold">{t`Check your email`}</h1>
           <p role="status" className="text-sm">
             {t`A message is on its way to ${awaiting}. Open the link it holds to finish: it works for a day.`}
           </p>
@@ -286,7 +286,7 @@ export function AuthPage({
             });
           }}
         >
-          <h1 className="text-2xl font-semibold">{t`Forgot your password?`}</h1>
+          <h1 className="text-display font-semibold">{t`Forgot your password?`}</h1>
           {sent ? (
             <p role="status" className="text-sm">
               {t`If an account uses this address, a link to choose a new password is on its way. It works once, for an hour.`}
@@ -336,7 +336,7 @@ export function AuthPage({
               });
             }}
           >
-            <h1 className="text-2xl font-semibold">{t`Backup code`}</h1>
+            <h1 className="text-display font-semibold">{t`Backup code`}</h1>
             <p className="text-sm text-muted-foreground">
               {t`Use one of the one-time codes you saved when you set up your second factor.`}
             </p>
@@ -365,7 +365,7 @@ export function AuthPage({
           </form>
         ) : (
           <div className="flex flex-col gap-4">
-            <h1 className="text-2xl font-semibold">{t`Second factor`}</h1>
+            <h1 className="text-display font-semibold">{t`Second factor`}</h1>
             {methods.includes("totp") ? (
               <form
                 className="flex flex-col gap-2"
@@ -476,7 +476,7 @@ export function AuthPage({
         )
       ) : (
         <form className="flex flex-col gap-3" noValidate onSubmit={onSubmit}>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-display font-semibold">
             {mode === "login" ? t`Sign in` : t`Create an account`}
           </h1>
           {instance.data?.maintenance ? (

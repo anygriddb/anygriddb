@@ -426,7 +426,7 @@ export function PublicRows({
                   {drawnFields(row, detailColumns).map(
                     ({ column, value, error }) => (
                       <div key={column.name}>
-                        <dt className="text-[11px] text-muted-foreground">
+                        <dt className="text-micro text-muted-foreground">
                           {column.label}
                         </dt>
                         <dd className="flex min-w-0 text-xs">
@@ -639,7 +639,7 @@ export function PublicView({ token }: { token: string }) {
       {viewType === "form" ? (
         <div className="flex-1 overflow-y-auto bg-muted/40 p-6">
           <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-6">
-            <h2 className="text-xl font-semibold">
+            <h2 className="text-title font-semibold">
               {config.form?.title || data.view.name}
             </h2>
             {config.form?.description ? (

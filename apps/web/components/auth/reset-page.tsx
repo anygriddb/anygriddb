@@ -27,7 +27,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
   const minLength = link.data?.passwordMinLength ?? 12;
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold">
+      <h1 className="mb-6 text-display font-semibold">
         {t`Choose a new password`}
       </h1>
       {link.isLoading ? <Spinner /> : null}

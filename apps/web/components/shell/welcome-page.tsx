@@ -32,7 +32,7 @@ function Option(props: {
         aria-hidden
         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground"
       >
-        <Icon className="h-5 w-5" />
+        <Icon className="h-4 w-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-base font-semibold">{props.title}</span>
@@ -118,7 +118,7 @@ export function WelcomePage() {
           <section className="mt-10" aria-labelledby="welcome-secure">
             <h1
               id="welcome-secure"
-              className="text-[28px] leading-tight font-semibold"
+              className="text-display leading-tight font-semibold"
             >
               {t`Hello ${{ name: user.displayName }}. First, protect your account.`}
             </h1>
@@ -148,7 +148,7 @@ export function WelcomePage() {
           <section className="mt-10" aria-labelledby="welcome-data">
             <h1
               id="welcome-data"
-              className="text-[28px] leading-tight font-semibold"
+              className="text-display leading-tight font-semibold"
             >
               {t`Where do you want to start?`}
             </h1>

@@ -267,11 +267,11 @@ export function ActiveFilters(props: {
       {chips.map((chip, position) => (
         <span key={chip.index} className="inline-flex items-center gap-1.5">
           {position > 0 ? (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-micro text-muted-foreground">
               {joined === "or" ? t`or` : t`and`}
             </span>
           ) : null}
-          <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm border border-rule bg-head text-[11px] text-foreground">
+          <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm border border-rule bg-head text-micro text-foreground">
             <button
               type="button"
               className="truncate px-1.5 py-0.5 hover:bg-muted"
@@ -305,7 +305,7 @@ export function ActiveFilters(props: {
       ))}
       <button
         type="button"
-        className="text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+        className="text-micro text-muted-foreground hover:text-foreground hover:underline"
         onClick={() => props.onFilter(null)}
       >
         {t`Clear filters`}

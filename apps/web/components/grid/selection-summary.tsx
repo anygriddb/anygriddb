@@ -55,7 +55,7 @@ export function SelectionSummaryBar({
   }
   return (
     <div
-      className="pointer-events-none absolute bottom-10 left-1/2 z-20 -translate-x-1/2 rounded-sm border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums shadow-lg"
+      className="pointer-events-none absolute bottom-10 left-1/2 z-handle -translate-x-1/2 rounded-sm border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums shadow-lg"
       role="status"
       aria-label={t`Selection statistics`}
     >

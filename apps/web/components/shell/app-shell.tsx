@@ -181,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               every base and table, to the page. Drawn once it is reached. */}
           <a
             href="#page"
-            className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-card focus-visible:px-3 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-ring"
+            className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-menu focus-visible:rounded-md focus-visible:bg-card focus-visible:px-3 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-ring"
             onClick={(event) => {
               event.preventDefault();
               pageMain.current?.focus();
@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               aria-label={t`Close the navigation`}
-              className="fixed inset-0 z-30 bg-foreground/30"
+              className="fixed inset-0 z-panel bg-foreground/30"
               onClick={() => setOpenedOn(null)}
             />
           ) : null}

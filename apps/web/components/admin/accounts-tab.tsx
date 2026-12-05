@@ -558,7 +558,7 @@ function StatusText({
       )}
       {user.lock ? (
         <span className="flex items-start gap-1 text-warning">
-          <LockKeyhole className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+          <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           {user.lock.until
             ? t`Locked until ${{ date: date(user.lock.until) }}`
             : t`Locked until unlocked`}

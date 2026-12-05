@@ -279,12 +279,12 @@ export function SourcesTab() {
                       <EngineMark engine={source.engine} className="h-4 w-4" />
                       {source.name}
                       {source.allowPlaintext ? (
-                        <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[10px] font-normal text-foreground">
+                        <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
                           {t`Not encrypted`}
                         </span>
                       ) : null}
                       {!source.hostAllowed ? (
-                        <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[10px] font-normal text-foreground">
+                        <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
                           {source.replicaBlocked
                             ? t`Replica host not allowed`
                             : t`Host not allowed`}

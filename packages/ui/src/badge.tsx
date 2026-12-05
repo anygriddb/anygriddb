@@ -37,7 +37,7 @@ export function Kbd({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return (
     <kbd
       className={cn(
-        "rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground",
+        "rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-micro text-muted-foreground",
         className,
       )}
       {...props}
@@ -88,7 +88,7 @@ export function Avatar({
     <span
       title={name}
       className={cn(
-        `opt-${tones[hash % tones.length]} inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold`,
+        `opt-${tones[hash % tones.length]} inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-micro font-semibold`,
         className,
       )}
     >
