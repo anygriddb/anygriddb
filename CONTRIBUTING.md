@@ -179,6 +179,10 @@ so they are not checked.
   when a change adds one to `react-compiler-left-out.txt`. What most often
   stops it: `try … finally`, a loop or a `?.` inside a `try`, and a function
   that calls itself by its name. The list only gets shorter.
+- **Screens**: what the app says goes where the reader looks (`docs/brand.md`):
+  a save beside the setting (`SavedHere`), a toast only for what the page
+  cannot show. `apps/web/lib/quiet-toasts.test.ts` refuses a toast that says
+  only "Saved" or "Done".
 - **TypeScript**: `strict`, `noUncheckedIndexedAccess`; no `any` or `as any`.
 - **Dependencies**: exact versions (`pnpm add` pins them); a release younger
   than seven days is not installed. OSI licenses only, which `pnpm check`

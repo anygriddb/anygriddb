@@ -97,6 +97,13 @@ Motion is short and named: 120 ms for what answers a hover or a press
 panel that slides in (`duration-panel`), on one curve
 (`--ease-standard`). With reduced motion asked for, nothing moves.
 
+What the app says goes where the reader looks. A save is said beside what
+was saved, as a view's bar says it for its rows: "Saving…", then "Saved
+at" and the time, or what was refused (`SavedHere`,
+`apps/web/components/shell/save-state.tsx`). A toast is for what can be
+undone, what ends out of sight (a job, a mail, the clipboard), and what
+changes something elsewhere; a change the page shows needs no word.
+
 ## Rules
 
 - Use `BrandMark` for the product in the app's chrome, not a generic grid
