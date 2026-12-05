@@ -97,11 +97,10 @@ export function registerMcp(app: FastifyInstance, deps: Deps): void {
       enableJsonResponse: true,
     });
     await server.connect(transport);
-    // Written on the raw response from here on: the limit's headers with it.
+    // Written on the raw response from here on: the headers every answer
+    // has (no cache keeps it, nothing frames it) and the limit's go with it.
     for (const [name, value] of Object.entries(reply.getHeaders())) {
-      if (name.startsWith("x-ratelimit-") && value !== undefined) {
-        reply.raw.setHeader(name, value);
-      }
+      if (value !== undefined) reply.raw.setHeader(name, value);
     }
     reply.hijack();
     const timer = setTimeout(() => {

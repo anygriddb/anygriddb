@@ -29,6 +29,15 @@ function recordingLog() {
 }
 
 describe("API security headers", () => {
+  it("keeps every answer out of caches unless its route says how long it keeps", () => {
+    const headers = new Map<string, string>();
+    applyApiSecurityHeaders(
+      { header: (name: string, value: string) => headers.set(name, value) },
+      false,
+    );
+    expect(headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("sends clickjacking and content-type headers, and HSTS only on HTTPS", () => {
     const headers = new Map<string, string>();
     const reply = {

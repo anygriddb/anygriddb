@@ -21,6 +21,18 @@ first.
   application: nothing is sent outside the instance. A password set
   before keeps working, until its holder changes it. The refusal reads
   `password_too_common`.
+- **What a session or a token reads is answered with
+  `Cache-Control: no-store`** (OWASP ASVS V14.3.2): the app's
+  procedures, the tables' API, Administration's API, MCP, a row's files
+  and their thumbnails, a calendar feed, and every refusal. Without it, a
+  browser could keep rows on disk once their reader had signed out of a
+  shared machine; a row's file was kept an hour, a calendar feed five
+  minutes. The application's own files keep their year, and its page,
+  the instance's logo and the OAuth server's metadata what they said.
+  MCP answers now carry the headers every other answer has,
+  `X-Content-Type-Options: nosniff` and the policy that nothing frames
+  them included.
+
 ### Fixed
 
 - A division in a formula, and a mean a rollup or a formula computes,

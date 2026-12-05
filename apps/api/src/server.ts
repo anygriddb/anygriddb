@@ -388,7 +388,6 @@ export async function createApp(deps: {
       }
       return reply
         .header("content-type", "text/calendar; charset=utf-8")
-        .header("cache-control", "private, max-age=300")
         .header("referrer-policy", "no-referrer")
         .send(document);
     },

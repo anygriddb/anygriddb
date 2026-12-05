@@ -697,7 +697,6 @@ export async function registerAttachmentRoutes(
       "Content-Disposition",
       contentDisposition(meta.filename, mode.inline),
     );
-    reply.header("Cache-Control", "private, max-age=3600");
     reply.header("Cross-Origin-Resource-Policy", "same-site");
     if (mode.frame) {
       reply.header("Content-Security-Policy", mode.frame.csp);
