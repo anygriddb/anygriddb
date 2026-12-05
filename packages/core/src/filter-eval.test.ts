@@ -69,3 +69,62 @@ describe("a date condition's calendar periods, read in the application", () => {
     expect(matches("is", "next_month", "2026-03-09")).toBe(false);
   });
 });
+
+describe("a number condition, read in the application as the SQL reads it", () => {
+  const numbers = {
+    kinds: new Map<string, FilterKind>([["n", "number"]]),
+    timeZone: "UTC",
+  };
+  const test = (answer: unknown, op: string, value: unknown) =>
+    evaluateFilter(
+      {
+        conjunction: "and",
+        conditions: [{ column: "n", op: op as never, value: value as never }],
+      },
+      { n: answer },
+      numbers,
+    );
+
+  it("reads a value the SQL reads, exactly", () => {
+    expect(test("1000", "is", " 1e3 ")).toBe(true);
+    expect(test("0.5", "is", "+.5")).toBe(true);
+    expect(test("5", "is", "5.")).toBe(true);
+    expect(test(1000, "gte", "1E3")).toBe(true);
+    expect(test("0", "is", "0e9999")).toBe(true);
+    // Past what a float tells apart.
+    expect(test("12345678901234567890", "is", "12345678901234567891")).toBe(
+      false,
+    );
+    expect(test("12345678901234567891", "gt", "12345678901234567890")).toBe(
+      true,
+    );
+    expect(test("0.3", "is", "0.30000000000000001")).toBe(false);
+    expect(
+      test("12345678901234567890", "is_between", ["", "12345678901234567889"]),
+    ).toBe(false);
+  });
+
+  it("leaves out a value the SQL does not read, a hexadecimal one among them", () => {
+    for (const value of [
+      "0x10",
+      "0b11",
+      "0o7",
+      "1e9999",
+      "Infinity",
+      "1_000",
+    ]) {
+      expect(test("16", "is", value), value).toBeNull();
+      expect(test("16", "is_between", [value, ""]), value).toBeNull();
+    }
+  });
+
+  it("reads an answer as the form's field would keep it", () => {
+    // Kept as 1500 and 5: the row the answers make matches.
+    expect(test("1 500", "gt", "1000")).toBe(true);
+    expect(test("€5", "is", "5")).toBe(true);
+    // Not a number the field would keep: no row would match.
+    expect(test("0x10", "gt", "10")).toBe(false);
+    expect(test("0x10", "is_not", "16")).toBe(true);
+    expect(test("1e9999", "gt", "0")).toBe(false);
+  });
+});

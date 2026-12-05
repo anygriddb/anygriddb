@@ -15,7 +15,9 @@ import {
   type FilterKind,
   type FilterValue,
 } from "./filter";
+import { compareDecimals, numberToDecimal, toDecimalString } from "./decimal";
 import { isIsoDate } from "./iso-date";
+import { readNumberText } from "./typed-text";
 
 export type FilterEvalContext = {
   /** The kind of each field the filter may name. */
@@ -158,43 +160,64 @@ function textCondition(
   }
 }
 
-function numberOf(x: unknown): number | null {
-  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+/*
+ * Numbers: exact decimals (ADR 0023), compared as the SQL compares the
+ * numeric a row keeps, never as floats.
+ */
+
+/**
+ * An answer, or a row's value, as its field keeps it: a typed text is read
+ * as the form's answers are when they are sent.
+ */
+function numberOf(x: unknown): string | null {
+  if (typeof x === "number") return numberToDecimal(x) ?? null;
   if (typeof x === "string" && x.trim() !== "") {
-    const number = Number(x.trim());
-    return Number.isFinite(number) ? number : null;
+    return readNumberText(x) ?? null;
+  }
+  return null;
+}
+
+/** A condition's number as the SQL binds it (`numberValue`, filter-sql). */
+function conditionNumber(value: unknown): string | null {
+  if (typeof value === "number") return numberToDecimal(value) ?? null;
+  if (typeof value === "string" && value.trim() !== "") {
+    return toDecimalString(value) ?? null;
   }
   return null;
 }
 
 function numberCondition(
   op: FilterCondition["op"],
-  x: number | null,
+  x: string | null,
   value: FilterValue | undefined,
 ): boolean | null {
   if (op === "is_between") {
     if (!Array.isArray(value) || value.length !== 2) return null;
-    const [from, to] = [numberOf(value[0]), numberOf(value[1])];
+    // An end that does not read is open, as the SQL leaves it.
+    const [from, to] = [conditionNumber(value[0]), conditionNumber(value[1])];
     if (from === null && to === null) return null;
     return (
-      x !== null && (from === null || x >= from) && (to === null || x <= to)
+      x !== null &&
+      (from === null || compareDecimals(x, from) >= 0) &&
+      (to === null || compareDecimals(x, to) <= 0)
     );
   }
-  const n = numberOf(value);
+  const n = conditionNumber(value);
   if (n === null) return null;
-  if (op === "is_not") return x === null || x !== n;
+  if (op === "is_not") return x === null || compareDecimals(x, n) !== 0;
   if (x === null) return false;
+  const order = compareDecimals(x, n);
   switch (op) {
     case "is":
-      return x === n;
+      return order === 0;
     case "gt":
-      return x > n;
+      return order > 0;
     case "gte":
-      return x >= n;
+      return order >= 0;
     case "lt":
-      return x < n;
+      return order < 0;
     case "lte":
-      return x <= n;
+      return order <= 0;
     default:
       return null;
   }

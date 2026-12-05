@@ -36,6 +36,14 @@ first.
   field. A spreadsheet still runs no cell of the file. A select whose
   options are both `=x` and `'=x` reads a CSV as the export wrote it,
   and an Excel or JSON file, which nothing guards, as it is.
+- **A form shows a field that depends on a number as the row its answers
+  make would match the same condition in a view**, and a grid tints a
+  row by a number as its filter would. The form read a number as a
+  float, as JavaScript writes it: it took `0x10` for 16 where a view's
+  filter takes no such number, and could not tell
+  `12345678901234567890` from `12345678901234567891`. It now reads the
+  condition's number as a view's filter does, an answer as its field
+  keeps it (`1 500` is 1500), and compares them exactly.
 
 ## 0.21.4 - 2026-12-05
 
