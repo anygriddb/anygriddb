@@ -776,7 +776,29 @@ const tableRoute = createRoute({
   },
 });
 
+/**
+ * The controls' gallery (components/dev/ui-gallery.tsx): in development,
+ * and in the build the screens' captures make (`VITE_UI_GALLERY`,
+ * scripts/ui-shots.sh). A release is built without either, and holds
+ * neither the page nor its code.
+ */
+const galleryRoutes =
+  import.meta.env.DEV || import.meta.env.VITE_UI_GALLERY === "1"
+    ? [
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/dev/ui",
+          component: page(() =>
+            import("../components/dev/ui-gallery").then(
+              (module) => module.UiGallery,
+            ),
+          ),
+        }),
+      ]
+    : [];
+
 const routeTree = rootRoute.addChildren([
+  ...galleryRoutes,
   loginRoute,
   signupRoute,
   invitationRoute,

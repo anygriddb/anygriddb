@@ -89,6 +89,12 @@ stack in Docker:
 | `pnpm --filter @anygriddb/web i18n:extract`   | refresh the Lingui catalogs                                                                                             |
 | `pnpm --filter @anygriddb/db db:types`        | regenerate the Kysely types from `DATABASE_URL`, freshly migrated                                                       |
 
+A shared control of `packages/ui` is changed with its gallery open: under
+`pnpm dev`, `/dev/ui` lays every control out in each of its states (rest,
+hover, focus, disabled, error, read-only), with the type scale and the
+theme's colours, light and dark. `pnpm ui:shots --only ui-gallery*`
+captures it; a release holds neither the page nor its code.
+
 ## Naming
 
 Under `apps/`, `packages/`, `scripts/`, `docker/`, and `docs/`:

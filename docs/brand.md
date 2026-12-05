@@ -57,6 +57,8 @@ Every size, stacking and pace comes from a scale, by its name;
 `scripts/check-conventions.mjs` refuses a text size or a stacking written
 as a value in `apps/web` and `packages/ui`. A size the scale lacks is
 added to it, here and in `packages/ui/src/styles.css`, or not used.
+Every step and every shared control in each of its states is on one page,
+`/dev/ui`, in development (`CONTRIBUTING.md`).
 
 | Type      | Size  | For                                               |
 | --------- | ----- | ------------------------------------------------- |

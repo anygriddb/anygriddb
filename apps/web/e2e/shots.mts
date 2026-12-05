@@ -986,6 +986,36 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       await page.getByRole("menuitem", { name: named(locale, item) }).click();
     });
   const list: Screen[] = [
+    // The controls' gallery (/dev/ui): every state of every shared
+    // control, a hover and a focus forced where the page asks for them.
+    {
+      id: "ui-gallery",
+      who: "nobody",
+      full: true,
+      open: async (page) => {
+        await page.goto("/dev/ui");
+        await settle(page);
+        await forceStates(page);
+      },
+    },
+    {
+      id: "ui-gallery-menu",
+      who: "nobody",
+      open: async (page) => {
+        await page.goto("/dev/ui");
+        await settle(page);
+        await page.getByRole("button", { name: "Open a menu" }).click();
+      },
+    },
+    {
+      id: "ui-gallery-dialog",
+      who: "nobody",
+      open: async (page) => {
+        await page.goto("/dev/ui");
+        await settle(page);
+        await page.getByRole("button", { name: "Open a dialog" }).click();
+      },
+    },
     { id: "auth-sign-in", who: "nobody", open: go("/login") },
     { id: "auth-sign-up", who: "nobody", open: go("/signup") },
     { id: "welcome", who: "admin", full: true, open: go("/welcome") },
@@ -1256,6 +1286,56 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
 }
 
 /** The page has stopped moving: no request out, fonts in, a frame drawn. */
+/**
+ * Draws the states the gallery asks for (`data-force`) as a pointer or a
+ * key would: the browser's own :hover and :focus-visible through the
+ * DevTools protocol, and React Aria's attributes beside them. The
+ * session stays open until the page closes, and the states with it.
+ */
+async function forceStates(page: Page): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send("DOM.enable");
+  await session.send("CSS.enable");
+  const { root } = await session.send("DOM.getDocument", { depth: -1 });
+  const controls =
+    "button, input, select, textarea, a, [role=checkbox], [role=button], [role=combobox], [role=group], [tabindex]";
+  const states = [
+    ["hover", ["hover"]],
+    ["focus", ["focus", "focus-visible", "focus-within"]],
+  ] as const;
+  // One control a cell: a date's first part, not all three at once.
+  for (const [state, pseudo] of states) {
+    const { nodeIds: cells } = await session.send("DOM.querySelectorAll", {
+      nodeId: root.nodeId,
+      selector: `[data-force="${state}"]`,
+    });
+    for (const cell of cells) {
+      const { nodeId } = await session.send("DOM.querySelector", {
+        nodeId: cell,
+        selector: controls,
+      });
+      if (nodeId === 0) continue;
+      await session.send("CSS.forcePseudoState", {
+        nodeId,
+        forcedPseudoClasses: [...pseudo],
+      });
+    }
+  }
+  await page.evaluate((selector) => {
+    for (const cell of document.querySelectorAll("[data-force]")) {
+      const control = cell.querySelector(selector);
+      if (!control) continue;
+      if (cell.getAttribute("data-force") === "hover") {
+        control.setAttribute("data-hovered", "true");
+      } else {
+        control.setAttribute("data-focused", "true");
+        control.setAttribute("data-focus-visible", "true");
+        cell.firstElementChild?.setAttribute("data-focus-within", "true");
+      }
+    }
+  }, controls);
+}
+
 async function settle(page: Page): Promise<void> {
   await page
     .waitForLoadState("networkidle", { timeout: 15_000 })

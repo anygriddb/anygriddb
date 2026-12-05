@@ -50,7 +50,8 @@ trap cleanup EXIT
 
 pnpm --filter @anygriddb/web exec playwright install chromium
 "${compose[@]}" up -d db mail --wait
-pnpm --filter @anygriddb/web build
+# The build holds the controls' gallery (/dev/ui), which a release does not.
+VITE_UI_GALLERY=1 pnpm --filter @anygriddb/web build
 
 (cd apps/api && exec pnpm exec tsx src/index.ts) >"$root/ui-shots.log" 2>&1 &
 server=$!
