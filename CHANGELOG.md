@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- Shift+F10 opens the grid's cell menu in Safari too, which never turned
+  the key into a menu, though the list of shortcuts offers it; in every
+  browser the menu opens under the active cell.
+
 ## 0.21.4 - 2026-12-05
 
 **Nothing to do before or after upgrading.** A script that read a
