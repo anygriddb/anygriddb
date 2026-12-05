@@ -166,6 +166,24 @@ test.describe("a field's menu", () => {
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(names).toHaveCount(4);
 
+    // A condition written, then left without Apply, goes: the next
+    // opening shows the filter the view applies, never the one dropped.
+    const filterButton = page.getByRole("button", {
+      name: "Filter",
+      exact: true,
+    });
+    await filterButton.click();
+    await page.getByRole("button", { name: "Add a condition" }).click();
+    await expect(page.getByLabel("Operator")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Operator")).toHaveCount(0);
+    await filterButton.click();
+    await expect(
+      page.getByRole("button", { name: "Add a condition" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Operator")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
     // A condition with nothing typed yet asks nothing: every row shows,
     // and a row is added as before. A number took the empty value of
     // its condition, and the row was refused whole.
