@@ -704,11 +704,20 @@ test("a public form is embedded in the site its link names, and in no other", as
     if (message.text().includes("frame-ancestors"))
       refused.push(message.text());
   });
+  // The form is drawn from what it asks the server (share.open): asked
+  // nothing once the site and its frame are done, it ran nothing there.
+  // Read so in every browser: Firefox puts a page of its own in a refused
+  // frame, which nothing can look into.
+  const asked: string[] = [];
+  other.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/trpc/")) {
+      asked.push(request.url());
+    }
+  });
   await other.goto("https://elsewhere.example.org/");
   await expect.poll(() => refused.length).toBeGreaterThan(0);
-  await expect(
-    other.frameLocator("iframe").getByRole("button", { name: "Submit" }),
-  ).toHaveCount(0);
+  await other.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
 
   // The link is revoked from the view's own dialog, once that is
   // confirmed: the site that framed it shows a form no longer.
