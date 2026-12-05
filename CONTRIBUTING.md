@@ -278,9 +278,8 @@ named by its seed, which `scripts/shuffled-passes.sh` plays again), every
 journey three times in a row in Chromium, WebKit, and Firefox, the journeys
 measured (the artifact `e2e-coverage`), the sample databases on five
 engines, and the image built from nothing and started on `linux/amd64` and
-`linux/arm64`. Its verdict is `verify-ok`: every job but Firefox's, whose
-journeys do not all hold yet, so its run reports and holds nothing back. It
-holds back releases, not pull requests: see below.
+`linux/arm64`. Its verdict is `verify-ok`. It holds back releases, not pull
+requests: see below.
 
 Each night, `verify-live.yml` starts the image of `main` as an operator
 does (`scripts/verify/stack.sh`), then attacks and loads it for hours:
