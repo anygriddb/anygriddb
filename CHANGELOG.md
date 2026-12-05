@@ -19,6 +19,9 @@ first.
 
 ### Fixed
 
+- Acting as someone asks why each time. A reason typed then cancelled
+  was offered again at the next opening, for the same person or, without
+  leaving the page, for the next one, who is told it.
 - The colour rules dialog opens on the rules as they are. A rule added
   then cancelled came back at the next opening, and rules changed since
   the last one (an undo, a field put in the trash, someone else's save)

@@ -254,6 +254,18 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByText("Made here")).toBeVisible();
     await expect(page.getByText("With a password")).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Acting as them asks why each time: a reason written, then
+    // cancelled, is not offered again, to them or to anyone else.
+    const actAs = page.getByRole("button", { name: "Act as this person" });
+    const acting = page.getByRole("dialog", { name: `Act as Member ${stamp}` });
+    await actAs.click();
+    await acting.getByLabel("Reason").fill("A reason given up");
+    await acting.getByRole("button", { name: "Cancel" }).click();
+    await expect(acting).toBeHidden();
+    await actAs.click();
+    await expect(acting.getByLabel("Reason")).toHaveValue("");
+    await acting.getByRole("button", { name: "Cancel" }).click();
+    await expect(acting).toBeHidden();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editing = page.getByRole("dialog", {
       name: `Edit Member ${stamp}'s account`,
