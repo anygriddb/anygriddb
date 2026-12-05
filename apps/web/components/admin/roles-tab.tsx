@@ -83,10 +83,8 @@ export function RolesTab() {
       };
       if (current.id) {
         await trpc.admin.roles.update.mutate({ id: current.id, ...input });
-        toast.success(t`Role changed`);
       } else {
         await trpc.admin.roles.create.mutate(input);
-        toast.success(t`Role made`);
       }
       setDraft(null);
       setBusy(false);
@@ -297,7 +295,6 @@ export function RolesTab() {
           onConfirm={async () => {
             await trpc.admin.roles.delete.mutate({ id: removing.id });
             setRemoving(null);
-            toast.success(t`Role deleted`);
             await refresh();
           }}
         />

@@ -211,7 +211,6 @@ export function DashboardList({ baseId }: { baseId: string }) {
             await trpc.dashboards.delete.mutate({
               dashboardId: removing.id,
             });
-            toast.success(t`Dashboard deleted`);
             await queryClient.invalidateQueries({
               queryKey: api.dashboards.list.queryKey({ baseId }),
             });

@@ -58,7 +58,6 @@ export function GroupsTab() {
       await queryClient.invalidateQueries({
         queryKey: api.admin.groups.list.queryKey(),
       });
-      toast.success(t`Group created`);
       return created.id;
     } catch (cause) {
       toast.error(errorText(cause));

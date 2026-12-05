@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { sortRows } from "../../lib/sort-rows";
@@ -198,7 +197,6 @@ export function AccessesTab() {
             await queryClient.invalidateQueries({
               queryKey: api.admin.access.list.queryKey(),
             });
-            toast.success(t`Revoked`);
           }}
         />
       ) : null}

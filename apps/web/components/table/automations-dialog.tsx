@@ -1808,7 +1808,7 @@ export function AutomationsDialog({ onClose }: { onClose: () => void }) {
                               },
                             );
                             if (result.status === "success")
-                              toast.success(t`Done`);
+                              toast.success(t`The automation ran`);
                             else
                               refusal.show(
                                 t`Failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,

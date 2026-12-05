@@ -65,7 +65,6 @@ export function ProbeCard({
         await queryClient.invalidateQueries({
           queryKey: api.admin.notify.list.queryKey(),
         });
-        toast.success(row ? t`Integration updated` : t`Integration saved`);
       })
       .catch((error: unknown) => toast.error(errorText(error)))
       .finally(() => setBusy(false));

@@ -80,7 +80,6 @@ export function AttributesTab() {
       setLabel("");
       setScimField("");
       await refresh();
-      toast.success(t`Attribute added`);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -209,7 +208,6 @@ export function AttributesTab() {
             await trpc.admin.attributes.remove.mutate({ key: removing.key });
             setRemoving(null);
             await refresh();
-            toast.success(t`Attribute removed`);
           }}
         />
       ) : null}

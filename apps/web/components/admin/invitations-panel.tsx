@@ -45,13 +45,12 @@ export function InvitationsPanel() {
     },
     (invitation) => invitation.id,
   );
-  async function run(action: () => Promise<unknown>, done?: string) {
+  async function run(action: () => Promise<unknown>) {
     try {
       await action();
       await queryClient.invalidateQueries({
         queryKey: api.admin.invitations.queryKey(),
       });
-      if (done) toast.success(done);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -166,12 +165,10 @@ export function InvitationsPanel() {
           description={t`The link stops working. The base's owners can invite this person again.`}
           confirmLabel={t`Withdraw`}
           onConfirm={() =>
-            run(
-              () =>
-                trpc.admin.withdrawInvitation.mutate({
-                  invitationId: withdraw.id,
-                }),
-              t`Invitation withdrawn`,
+            run(() =>
+              trpc.admin.withdrawInvitation.mutate({
+                invitationId: withdraw.id,
+              }),
             )
           }
         />

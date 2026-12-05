@@ -138,9 +138,7 @@ export function AccountBases({
                         disabled={busy}
                         onChange={(event) => {
                           const next = event.target.value;
-                          void setOn(base.id, next).then((done) => {
-                            if (done) toast.success(t`Role changed`);
-                          });
+                          void setOn(base.id, next);
                         }}
                       >
                         <RoleOptions />
@@ -251,7 +249,6 @@ export function AccountBases({
                 onClick={() =>
                   void setOn(chosen.id, role).then((done) => {
                     if (!done) return;
-                    toast.success(t`Role given on ${{ base: chosen.name }}`);
                     closePicker();
                   })
                 }
@@ -277,7 +274,6 @@ export function AccountBases({
               baseId: removing.id,
             });
             await refresh();
-            toast.success(t`Removed from ${{ base: removing.name }}`);
           }}
         />
       ) : null}

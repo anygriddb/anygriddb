@@ -189,16 +189,10 @@ export function AccountsTab({
       setTicked(new Set());
       setDisabling(false);
       await list.refetch();
+      // The list says which are disabled; only what was refused is told.
       if (refused > 0) {
         toast.warning(
           t`${disabled} disabled; ${refused} could not be: read the list again.`,
-        );
-      } else {
-        toast.success(
-          plural(disabled, {
-            one: "# account disabled",
-            other: "# accounts disabled",
-          }),
         );
       }
     } catch (cause) {
@@ -677,8 +671,6 @@ function AddPersonDialog({
           toast.warning(
             t`${{ name: displayName }} added, but their link did not go by mail: ${errorText({ code: result.reason })}`,
           );
-        } else {
-          toast.success(t`${{ name: displayName }} added`);
         }
         onHanded(displayName, result.link);
       }

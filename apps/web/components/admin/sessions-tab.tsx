@@ -45,13 +45,13 @@ export function SessionsTab() {
     enabled: readsSettings,
   });
   const columns = useColumnSort<"account" | "signedIn" | "ends">();
-  async function run(action: () => Promise<unknown>, done: string) {
+  async function run(action: () => Promise<unknown>, done?: string) {
     try {
       await action();
       await queryClient.invalidateQueries({
         queryKey: api.admin.sessions.queryKey(),
       });
-      toast.success(done);
+      if (done) toast.success(done);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -174,6 +174,7 @@ export function SessionsTab() {
                               trpc.admin.endSession.mutate({
                                 sessionId: session.id,
                               }),
+                            // Someone is signed out on their own device.
                             t`Session ended`,
                           )
                         }

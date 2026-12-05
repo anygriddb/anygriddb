@@ -10,10 +10,7 @@ import {
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import {
-  AlertCircle,
-  Check,
   Download,
-  Loader2,
   MonitorSmartphone,
   MoreHorizontal,
   Printer,
@@ -22,8 +19,6 @@ import {
   Workflow,
   Zap,
 } from "lucide-react";
-import { formatClock } from "../../lib/format";
-import { useLocale } from "../../lib/i18n";
 import { ToolButton } from "./view-tools";
 
 /**
@@ -53,50 +48,6 @@ export function LocalSettings(props: { locked: boolean }) {
           : t`Your view settings stay local.`}
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** Whether the last change reached the database, and when. */
-export function SaveState(props: {
-  status: "idle" | "saving" | "saved" | "error" | undefined;
-  savedAt: Date | null | undefined;
-}) {
-  const { t } = useLingui();
-  const { locale } = useLocale();
-  if (props.status === "saving") {
-    return (
-      <span
-        role="status"
-        className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
-      >
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-        {t`Saving…`}
-      </span>
-    );
-  }
-  if (props.status === "error") {
-    return (
-      <span
-        role="status"
-        className="mr-1 inline-flex items-center gap-1 text-xs text-danger"
-      >
-        <AlertCircle className="h-3.5 w-3.5" aria-hidden />
-        {t`Save failed`}
-      </span>
-    );
-  }
-  if (!props.savedAt) return null;
-  // Routine edits are confirmed here, not by a toast.
-  return (
-    <span
-      role="status"
-      className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
-    >
-      <Check className="h-3.5 w-3.5" aria-hidden />
-      <span className="max-md:sr-only">
-        {t`Saved at ${{ time: formatClock(props.savedAt, locale) }}`}
-      </span>
-    </span>
   );
 }
 

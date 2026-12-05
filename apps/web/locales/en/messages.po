@@ -800,10 +800,6 @@ msgid "{days} days"
 msgstr "{days} days"
 
 #: components/admin/accounts-tab.tsx
-msgid "{disabled, plural, one {# account disabled} other {# accounts disabled}}"
-msgstr "{disabled, plural, one {# account disabled} other {# accounts disabled}}"
-
-#: components/admin/accounts-tab.tsx
 msgid "{disabled} disabled; {refused} could not be: read the list again."
 msgstr "{disabled} disabled; {refused} could not be: read the list again."
 
@@ -927,10 +923,6 @@ msgstr "{left, plural, one {# role left to answer} other {# roles left to answer
 msgid "{lines, plural, one {of # role} other {of # roles}}"
 msgstr "{lines, plural, one {of # role} other {of # roles}}"
 
-#: components/admin/reviews-tab.tsx
-msgid "{lines, plural, one {Review started: # role to review} other {Review started: # roles to review}}"
-msgstr "{lines, plural, one {Review started: # role to review} other {Review started: # roles to review}}"
-
 #: components/admin/admin-overview.tsx
 msgid "{lockedCount, plural, one {locked account} other {locked accounts}}"
 msgstr "{lockedCount, plural, one {locked account} other {locked accounts}}"
@@ -958,10 +950,6 @@ msgstr "{name} ({email})"
 #: components/admin/roles-tab.tsx
 msgid "{name} (copy)"
 msgstr "{name} (copy)"
-
-#: components/admin/accounts-tab.tsx
-msgid "{name} added"
-msgstr "{name} added"
 
 #: components/shell/base-activity.tsx
 msgid "{name} added “{row}” to {table}"
@@ -1557,10 +1545,6 @@ msgstr "A code by email is not offered to someone who holds a role of Administra
 #: components/settings/second-factor.tsx
 msgid "A code by email is one more way into this account: confirm it is you before it is added."
 msgstr "A code by email is one more way into this account: confirm it is you before it is added."
-
-#: components/settings/second-factor.tsx
-msgid "A code by email is set up"
-msgstr "A code by email is set up"
 
 #: components/settings/second-factor.tsx
 msgid "A code by email is set up."
@@ -2282,10 +2266,6 @@ msgstr "Accept the invitation"
 msgid "Access denied"
 msgstr "Access denied"
 
-#: components/settings/base-settings.tsx
-msgid "Access granted"
-msgstr "Access granted"
-
 #: components/admin/admin-sections.ts
 #: components/admin/review-page.tsx
 #: components/admin/reviews-tab.tsx
@@ -2782,10 +2762,6 @@ msgstr "Address copied"
 #: components/admin/api-tokens-tab.tsx
 msgid "Address of the API"
 msgstr "Address of the API"
-
-#: components/views/calendar-feed.tsx
-msgid "Address revoked"
-msgstr "Address revoked"
 
 #: components/admin/limits-tab.tsx
 msgid "Addresses refused"
@@ -3406,6 +3382,10 @@ msgstr "API tokens and public links"
 msgid "API tokens revoked"
 msgstr "API tokens revoked"
 
+#: components/admin/account-actions.tsx
+msgid "API tokens revoked for {name}"
+msgstr "API tokens revoked for {name}"
+
 #: components/admin/accesses-tab.tsx
 msgid "Application"
 msgstr "Application"
@@ -3525,14 +3505,6 @@ msgstr "Attendees"
 msgid "attention, alerts, usage, new version, update"
 msgstr "attention, alerts, usage, new version, update"
 
-#: components/admin/attributes-tab.tsx
-msgid "Attribute added"
-msgstr "Attribute added"
-
-#: components/admin/attributes-tab.tsx
-msgid "Attribute removed"
-msgstr "Attribute removed"
-
 #: components/admin/account-attributes.tsx
 #: components/admin/admin-sections.ts
 msgid "Attributes"
@@ -3541,10 +3513,6 @@ msgstr "Attributes"
 #: components/admin/attributes-tab.tsx
 msgid "Attributes of a person"
 msgstr "Attributes of a person"
-
-#: components/admin/account-attributes.tsx
-msgid "Attributes saved"
-msgstr "Attributes saved"
 
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
@@ -5141,10 +5109,6 @@ msgstr "Dark theme"
 msgid "Dashboard"
 msgstr "Dashboard"
 
-#: components/dashboards/dashboard-list.tsx
-msgid "Dashboard deleted"
-msgstr "Dashboard deleted"
-
 #: lib/errors.ts
 msgid "Dashboard not found"
 msgstr "Dashboard not found"
@@ -5597,7 +5561,6 @@ msgstr "Disable {name}'s account?"
 msgid "Disable accounts nobody uses"
 msgstr "Disable accounts nobody uses"
 
-#: components/admin/account-actions.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/support-tab.tsx
 #: components/reviews/review-lines.tsx
@@ -5669,8 +5632,6 @@ msgstr "Domains: {domains}. Invitations already sent to other addresses stop wor
 #: components/admin/accounts-tab.tsx
 #: components/admin/oauth-clients-tab.tsx
 #: components/admin/support-tab.tsx
-#: components/admin/webhooks-tab.tsx
-#: components/fields/button-cell.tsx
 #: components/shell/new-table-dialog.tsx
 #: components/table/automations-dialog.tsx
 msgid "Done"
@@ -5955,10 +5916,6 @@ msgstr "Email notices"
 msgid "Email now"
 msgstr "Email now"
 
-#: components/admin/integrations-tab.tsx
-msgid "Email settings saved"
-msgstr "Email settings saved"
-
 #: components/admin/admin-sections.ts
 msgid "email, SMTP, single sign-on, OpenID Connect, SAML, syslog, SIEM, collector, TLS"
 msgstr "email, SMTP, single sign-on, OpenID Connect, SAML, syslog, SIEM, collector, TLS"
@@ -6031,10 +5988,6 @@ msgstr "Enable a second factor to create and manage bases."
 #: components/shell/home-page.tsx
 msgid "Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
 msgstr "Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
-
-#: components/admin/account-actions.tsx
-msgid "Enabled"
-msgstr "Enabled"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Enabled again"
@@ -7254,14 +7207,6 @@ msgstr "Group by"
 msgid "Group by this field"
 msgstr "Group by this field"
 
-#: components/admin/groups-tab.tsx
-msgid "Group created"
-msgstr "Group created"
-
-#: components/admin/group-page.tsx
-msgid "Group deleted"
-msgstr "Group deleted"
-
 #: lib/errors.ts
 msgid "Group not found"
 msgstr "Group not found"
@@ -7273,10 +7218,6 @@ msgstr "Group of accounts"
 #: components/admin/limits-tab.tsx
 msgid "Group roles a restore point keeps, on the base or one table"
 msgstr "Group roles a restore point keeps, on the base or one table"
-
-#: components/admin/group-page.tsx
-msgid "Group updated"
-msgstr "Group updated"
 
 #. placeholder {0}: groups.length
 #: components/table/view-toolbar.tsx
@@ -7761,16 +7702,6 @@ msgstr "Instance"
 msgid "Integration errors"
 msgstr "Integration errors"
 
-#: components/admin/notify-form.tsx
-#: components/admin/notify-probe.tsx
-msgid "Integration saved"
-msgstr "Integration saved"
-
-#: components/admin/notify-form.tsx
-#: components/admin/notify-probe.tsx
-msgid "Integration updated"
-msgstr "Integration updated"
-
 #: lib/errors.ts
 msgid "Internal error"
 msgstr "Internal error"
@@ -7972,14 +7903,6 @@ msgid "Invitation"
 msgstr "Invitation"
 
 #: components/settings/base-settings.tsx
-msgid "Invitation created"
-msgstr "Invitation created"
-
-#: components/shell/pending-invitations.tsx
-msgid "Invitation declined"
-msgstr "Invitation declined"
-
-#: components/settings/base-settings.tsx
 msgid "Invitation emailed"
 msgstr "Invitation emailed"
 
@@ -7990,10 +7913,6 @@ msgstr "Invitation sent again to {email}"
 #: components/public/invitation-page.tsx
 msgid "Invitation to “{name}”"
 msgstr "Invitation to “{name}”"
-
-#: components/admin/invitations-panel.tsx
-msgid "Invitation withdrawn"
-msgstr "Invitation withdrawn"
 
 #: components/admin/api-tokens-tab.tsx
 #: components/shell/pending-invitations.tsx
@@ -8216,7 +8135,6 @@ msgstr "Its widgets go with it. A deleted dashboard cannot be brought back: the 
 msgid "JavaScript, run apart from the instance, with your access to this base and nothing else: it opens no file and no connection of its own."
 msgstr "JavaScript, run apart from the instance, with your access to this base and nothing else: it opens no file and no connection of its own."
 
-#: components/admin/support-tab.tsx
 #: lib/errors.ts
 #: lib/jobs.tsx
 msgid "Job cancelled"
@@ -8552,10 +8470,6 @@ msgstr "Limit interactive sign-in (password, single sign-on, passkeys) to these 
 msgid "Limits and usage"
 msgstr "Limits and usage"
 
-#: components/admin/limits-tab.tsx
-msgid "Limits saved"
-msgstr "Limits saved"
-
 #: components/dashboards/widget-form.tsx
 msgid "Line"
 msgstr "Line"
@@ -8802,14 +8716,6 @@ msgstr "Logic"
 msgid "Logo"
 msgstr "Logo"
 
-#: components/admin/identity-tab.tsx
-msgid "Logo removed"
-msgstr "Logo removed"
-
-#: components/admin/identity-tab.tsx
-msgid "Logo saved"
-msgstr "Logo saved"
-
 #: components/admin/admin-sections.ts
 msgid "Logs"
 msgstr "Logs"
@@ -9002,17 +8908,9 @@ msgstr "Measured field"
 msgid "Median"
 msgstr "Median"
 
-#: components/admin/group-page.tsx
-msgid "Member added"
-msgstr "Member added"
-
 #: components/admin/trails.tsx
 msgid "Member of a group"
 msgstr "Member of a group"
-
-#: components/admin/group-page.tsx
-msgid "Member removed"
-msgstr "Member removed"
 
 #: components/admin/base-admin-members.tsx
 #: components/admin/bases-tab.tsx
@@ -9344,10 +9242,6 @@ msgstr "Name of the instance"
 #: components/admin/support-tab.tsx
 msgid "Name or email"
 msgstr "Name or email"
-
-#: components/settings/profile-form.tsx
-msgid "Name saved"
-msgstr "Name saved"
 
 #: components/admin/reviews-tab.tsx
 msgid "Name the review."
@@ -10293,10 +10187,6 @@ msgstr "Offer to submit another response"
 msgid "Offered role: {role}. Sent to {email}."
 msgstr "Offered role: {role}. Sent to {email}."
 
-#: components/admin/integrations-tab.tsx
-msgid "OIDC settings saved"
-msgstr "OIDC settings saved"
-
 #: components/admin/sign-in-trail.tsx
 #: components/admin/trails.tsx
 #: components/shell/base-activity.tsx
@@ -10771,14 +10661,6 @@ msgstr "Passkey"
 msgid "Passkey {place}, added on {day}"
 msgstr "Passkey {place}, added on {day}"
 
-#: components/settings/second-factor.tsx
-msgid "Passkey registered"
-msgstr "Passkey registered"
-
-#: components/settings/second-factor.tsx
-msgid "Passkey removed"
-msgstr "Passkey removed"
-
 #: components/admin/health-tab.tsx
 msgid "Passkeys are available once this connection is trusted (authority installed or your own certificate)."
 msgstr "Passkeys are available once this connection is trusted (authority installed or your own certificate)."
@@ -10969,10 +10851,6 @@ msgstr "Permissions on the base, and what gives each"
 #: components/admin/effective-rights.tsx
 msgid "Permissions on this table, and what gives each"
 msgstr "Permissions on this table, and what gives each"
-
-#: components/settings/table-rules-panel.tsx
-msgid "Permissions saved"
-msgstr "Permissions saved"
 
 #: components/admin/admin-sections.ts
 msgid "permissions, rights, owner, editor, viewer"
@@ -11291,11 +11169,6 @@ msgstr "Push address"
 #: components/record/record-panel.tsx
 msgid "put back"
 msgstr "put back"
-
-#: components/history/earlier.tsx
-#: components/record/record-panel.tsx
-msgid "Put back"
-msgstr "Put back"
 
 #: components/record/record-panel.tsx
 msgid "Put the row back"
@@ -11647,14 +11520,6 @@ msgstr "Relaxed requirements"
 msgid "Relaxed: listed with the instance's other relaxed requirements, under"
 msgstr "Relaxed: listed with the instance's other relaxed requirements, under"
 
-#: components/admin/health-tab.tsx
-msgid "Release check is off"
-msgstr "Release check is off"
-
-#: components/admin/health-tab.tsx
-msgid "Release check is on"
-msgstr "Release check is on"
-
 #: components/shell/page-crashed.tsx
 msgid "Reload the page"
 msgstr "Reload the page"
@@ -11832,10 +11697,6 @@ msgstr "Remove this integration?"
 msgid "removed"
 msgstr "removed"
 
-#: components/admin/base-admin-members.tsx
-msgid "Removed {name} from the base"
-msgstr "Removed {name} from the base"
-
 #: components/reviews/review-lines.tsx
 msgid "Removed by {by} on {day}"
 msgstr "Removed by {by} on {day}"
@@ -11843,10 +11704,6 @@ msgstr "Removed by {by} on {day}"
 #: components/admin/accounts-tab.tsx
 msgid "Removed by the identity provider"
 msgstr "Removed by the identity provider"
-
-#: components/admin/account-bases.tsx
-msgid "Removed from {base}"
-msgstr "Removed from {base}"
 
 #: components/settings/account-settings.tsx
 msgid "Removes your sign-in and attributes your audit history and comments to a deleted account. Values you entered in bases stay until a manager deletes those rows. A base you alone own needs another owner first, and the only administrator cannot leave."
@@ -12082,7 +11939,6 @@ msgstr "Restore points kept for"
 msgid "Restore points of a base"
 msgstr "Restore points of a base"
 
-#: components/admin/bases-tab.tsx
 #: lib/trash.tsx
 msgid "Restored from the trash"
 msgstr "Restored from the trash"
@@ -12090,10 +11946,6 @@ msgstr "Restored from the trash"
 #: components/settings/restore-points.tsx
 msgid "Restoring the base as it was on {date}…"
 msgstr "Restoring the base as it was on {date}…"
-
-#: components/settings/table-rules-panel.tsx
-msgid "Restrictions cleared"
-msgstr "Restrictions cleared"
 
 #: components/settings/webhooks-panel.tsx
 #: components/table/automations-dialog.tsx
@@ -12216,41 +12068,13 @@ msgstr "Rights at the end of this day"
 msgid "Role"
 msgstr "Role"
 
-#: components/admin/account-bases.tsx
-#: components/admin/base-admin-members.tsx
-#: components/admin/group-page.tsx
-#: components/admin/roles-tab.tsx
-msgid "Role changed"
-msgstr "Role changed"
-
-#: components/admin/roles-tab.tsx
-msgid "Role deleted"
-msgstr "Role deleted"
-
 #: components/admin/base-admin-members.tsx
 msgid "Role for {name}"
 msgstr "Role for {name}"
 
-#: components/admin/account-bases.tsx
-#: components/admin/group-page.tsx
-msgid "Role given on {base}"
-msgstr "Role given on {base}"
-
 #: components/settings/person-event-labels.ts
 msgid "Role given on a base you own"
 msgstr "Role given on a base you own"
-
-#: components/settings/table-rules-panel.tsx
-msgid "Role given table by table"
-msgstr "Role given table by table"
-
-#: components/admin/base-admin-members.tsx
-msgid "Role given to {name}"
-msgstr "Role given to {name}"
-
-#: components/admin/roles-tab.tsx
-msgid "Role made"
-msgstr "Role made"
 
 #: components/admin/trails.tsx
 msgid "Role of a group"
@@ -12277,10 +12101,6 @@ msgstr "Role on {base}"
 #: components/settings/base-settings.tsx
 msgid "Role on {table}"
 msgstr "Role on {table}"
-
-#: components/admin/group-page.tsx
-msgid "Role removed"
-msgstr "Role removed"
 
 #: components/admin/admin-sections.ts
 #: components/admin/roles-tab.tsx
@@ -12627,10 +12447,6 @@ msgstr "Same as primary when empty"
 msgid "SAML"
 msgstr "SAML"
 
-#: components/admin/integrations-tab.tsx
-msgid "SAML settings saved"
-msgstr "SAML settings saved"
-
 #: components/table/automations-dialog.tsx
 msgid "Saturday"
 msgstr "Saturday"
@@ -12668,7 +12484,7 @@ msgstr "Save and verify"
 msgid "Save changes"
 msgstr "Save changes"
 
-#: components/table/view-actions.tsx
+#: components/shell/save-state.tsx
 msgid "Save failed"
 msgstr "Save failed"
 
@@ -12712,43 +12528,20 @@ msgstr "Save the map tiles"
 msgid "Save the name and the note"
 msgstr "Save the name and the note"
 
-#: components/admin/account-actions.tsx
-#: components/admin/alerts-section.tsx
-#: components/admin/notification-defaults-section.tsx
-#: components/settings/base-settings.tsx
-msgid "Saved"
-msgstr "Saved"
-
-#: components/table/view-actions.tsx
+#: components/shell/save-state.tsx
 msgid "Saved at {time}"
 msgstr "Saved at {time}"
 
 #: components/admin/integrations-tab.tsx
-msgid "Saved collector removed"
-msgstr "Saved collector removed"
-
-#: components/admin/integrations-tab.tsx
-msgid "Saved email cleared"
-msgstr "Saved email cleared"
-
-#: components/admin/integrations-tab.tsx
-msgid "Saved OIDC cleared"
-msgstr "Saved OIDC cleared"
-
-#: components/admin/integrations-tab.tsx
 msgid "Saved once the collector took a test event, over TLS with its certificate verified. An address of a private network is refused unless private networks are allowed, under Notifications."
 msgstr "Saved once the collector took a test event, over TLS with its certificate verified. An address of a private network is refused unless private networks are allowed, under Notifications."
-
-#: components/admin/integrations-tab.tsx
-msgid "Saved SAML cleared"
-msgstr "Saved SAML cleared"
 
 #: components/admin/notify-common.tsx
 msgid "Saved. Restart the process before traces use this endpoint."
 msgstr "Saved. Restart the process before traces use this endpoint."
 
 #: components/grid/grid-cell.tsx
-#: components/table/view-actions.tsx
+#: components/shell/save-state.tsx
 msgid "Saving…"
 msgstr "Saving…"
 
@@ -12926,6 +12719,10 @@ msgstr "second factor, passwords, failed sign-ins, lock, sessions, sign-in addre
 #: components/admin/auth-labels.ts
 msgid "Second factors removed"
 msgstr "Second factors removed"
+
+#: components/admin/account-actions.tsx
+msgid "Second factors removed for {name}"
+msgstr "Second factors removed for {name}"
 
 #: components/admin/limits-tab.tsx
 msgid "seconds"
@@ -13208,6 +13005,10 @@ msgstr "Session lifetime"
 msgid "Sessions"
 msgstr "Sessions"
 
+#: components/admin/account-actions.tsx
+msgid "Sessions ended for {name}"
+msgstr "Sessions ended for {name}"
+
 #: components/admin/security-tab.tsx
 msgid "Sessions ended: {sessions}. API tokens revoked: {tokens}."
 msgstr "Sessions ended: {sessions}. API tokens revoked: {tokens}."
@@ -13286,12 +13087,6 @@ msgstr "Settings"
 #: components/shell/sidebar.tsx
 msgid "Settings and sharing"
 msgstr "Settings and sharing"
-
-#: components/admin/identity-tab.tsx
-#: components/admin/security-tab.tsx
-#: components/admin/settings-tab.tsx
-msgid "Settings saved"
-msgstr "Settings saved"
 
 #: components/settings/second-factor.tsx
 msgid "Setup key"
@@ -13419,14 +13214,6 @@ msgstr "Side schema"
 #: components/admin/sign-in-trail.tsx
 msgid "SIEM webhook"
 msgstr "SIEM webhook"
-
-#: components/admin/integrations-tab.tsx
-msgid "SIEM webhook cleared"
-msgstr "SIEM webhook cleared"
-
-#: components/admin/integrations-tab.tsx
-msgid "SIEM webhook saved"
-msgstr "SIEM webhook saved"
 
 #: components/record/circuit-labels.ts
 #: components/record/take-step.tsx
@@ -13705,6 +13492,10 @@ msgstr "Single sign-on only leaves administrators their password, the way in if 
 msgid "Single sign-on unlinked"
 msgstr "Single sign-on unlinked"
 
+#: components/admin/account-actions.tsx
+msgid "Single sign-on unlinked for {name}"
+msgstr "Single sign-on unlinked for {name}"
+
 #: components/admin/limits-tab.tsx
 msgid "Sites a link may be shown in"
 msgstr "Sites a link may be shown in"
@@ -13855,10 +13646,6 @@ msgstr "Source not found"
 #: components/admin/alerts-section.tsx
 msgid "Source out of reach"
 msgstr "Source out of reach"
-
-#: components/admin/sources-tab.tsx
-msgid "Source saved"
-msgstr "Source saved"
 
 #: components/admin/sources-tab.tsx
 msgid "Source type"
@@ -14232,10 +14019,6 @@ msgstr "Synced tables still show their copies (oldest from {date}); refresh is p
 msgid "Syslog collector"
 msgstr "Syslog collector"
 
-#: components/admin/integrations-tab.tsx
-msgid "Syslog collector saved"
-msgstr "Syslog collector saved"
-
 #: components/shell/user-menu.tsx
 msgid "System"
 msgstr "System"
@@ -14550,6 +14333,10 @@ msgstr "The application can no longer get new tokens. Tokens it already holds st
 msgid "The automation acts with your access; every write is recorded in the audit trail."
 msgstr "The automation acts with your access; every write is recorded in the audit trail."
 
+#: components/table/automations-dialog.tsx
+msgid "The automation ran"
+msgstr "The automation ran"
+
 #: components/admin/permission-labels.ts
 msgid "The base"
 msgstr "The base"
@@ -14569,10 +14356,6 @@ msgstr "The base as it is now, its rows with their dates, authors, and statuses,
 #: components/settings/restore-points.tsx
 msgid "The base as it was on {date} can no longer be restored. The base itself is not changed."
 msgstr "The base as it was on {date} can no longer be restored. The base itself is not changed."
-
-#: components/admin/open-base.tsx
-msgid "The base is closed to you again"
-msgstr "The base is closed to you again"
 
 #: components/shell/trashed-bases.tsx
 msgid "The base is erased here. The audit history is kept. The schema {schema} stays in the external source."
@@ -14617,6 +14400,10 @@ msgstr "The browser refused to copy: select the text and copy it."
 #: components/admin/support-tab.tsx
 msgid "The bundle holds the version, health checks, counts, and which features are set up: no data, no address, no secret. Who has access is exported from Security."
 msgstr "The bundle holds the version, health checks, counts, and which features are set up: no data, no address, no secret. Who has access is exported from Security."
+
+#: components/fields/button-cell.tsx
+msgid "The button's automations ran"
+msgstr "The button's automations ran"
 
 #: components/shell/shortcuts-dialog.tsx
 msgid "The cell's menu: insert, move, continue a series"
@@ -14681,10 +14468,6 @@ msgstr "The client's database requires a value"
 #: lib/errors.ts
 msgid "The client's table changed: refresh its fields"
 msgstr "The client's table changed: refresh its fields"
-
-#: components/settings/second-factor.tsx
-msgid "The code by email is off"
-msgstr "The code by email is off"
 
 #: lib/errors.ts
 msgid "The code could not be sent: try again in a minute, or use a backup code"
@@ -16870,10 +16653,6 @@ msgstr "Unlock view"
 #: components/record/record-panel.tsx
 msgid "unlocked"
 msgstr "unlocked"
-
-#: components/admin/account-actions.tsx
-msgid "Unlocked"
-msgstr "Unlocked"
 
 #: components/settings/base-settings.tsx
 msgid "Unmute {name}"

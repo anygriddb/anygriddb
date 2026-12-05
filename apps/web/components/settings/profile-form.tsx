@@ -2,9 +2,8 @@ import { Button, Input, Label } from "@anygriddb/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useState, type SubmitEvent } from "react";
-import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { SavedHere, useSaving } from "../shell/save-state";
 
 /**
  * The person's name, which they change themselves; their address, which
@@ -17,11 +16,11 @@ export function ProfileForm(props: {
   nameManaged: boolean;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const [name, setName] = useState(props.displayName);
-  const [busy, setBusy] = useState(false);
+  const saving = useSaving();
+  const busy = saving.mark?.status === "saving";
   // A rename saved elsewhere (another tab) shows here unless one is typed.
   const [shown, setShown] = useState(props.displayName);
   if (shown !== props.displayName) {
@@ -33,18 +32,12 @@ export function ProfileForm(props: {
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!changed) return;
-    setBusy(true);
-    try {
+    await saving.save("name", async () => {
       await trpc.auth.rename.mutate({ displayName: name.trim() });
       await queryClient.invalidateQueries({
         queryKey: api.session.current.queryKey(),
       });
-      toast.success(t`Name saved`);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (
@@ -74,6 +67,7 @@ export function ProfileForm(props: {
             {t`Others see this name in comments, history, and signatures.`}
           </p>
         )}
+        <SavedHere saving={saving} at="name" />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="profile-email">{t`Email`}</Label>

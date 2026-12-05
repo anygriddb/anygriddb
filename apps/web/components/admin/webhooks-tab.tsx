@@ -72,7 +72,6 @@ export function WebhooksTab() {
       await queryClient.invalidateQueries({
         queryKey: api.admin.access.hooks.queryKey(),
       });
-      toast.success(t`Done`);
     } catch (cause) {
       toast.error(errorText(cause));
     }

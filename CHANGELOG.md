@@ -53,6 +53,16 @@ first.
   is read from a mark on its tab instead of a band over its rows, and
   "Local settings" in the bar says why a reader's changes to a view stay
   in their browser.
+- A settings page says beside the setting how its save went: "Saving…",
+  then "Saved at" and the time, or what the server refused, under the
+  section's title or next to the form's button, as a view's bar does for
+  its rows. The toasts that said "Saved", "Settings saved", "Done", or
+  that repeated what the page already shows (a role changed, a member
+  added, an attribute removed) are gone. A toast is kept for what can be
+  undone, what ends out of sight (a job, a mail, the clipboard, a test of
+  a connection), and what changes something elsewhere (sessions ended,
+  tables added to another base); "Done" after an account's action now
+  says which, for whom.
 
 ## 0.21.10 - 2026-12-05
 

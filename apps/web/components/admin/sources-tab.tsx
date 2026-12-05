@@ -582,7 +582,6 @@ function SourceForm(props: {
       } else {
         await trpc.admin.sources.create.mutate(input());
       }
-      toast.success(t`Source saved`);
       props.onSaved();
       props.onClose();
     });

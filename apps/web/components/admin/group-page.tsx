@@ -110,12 +110,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
       }),
     ]);
 
-  async function run(action: () => Promise<unknown>, done?: string) {
+  async function run(action: () => Promise<unknown>) {
     setBusy(true);
     try {
       await action();
       await refresh();
-      if (done) toast.success(done);
       return true;
     } catch (cause) {
       toast.error(errorText(cause));
@@ -178,14 +177,12 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
               },
             ]);
             if (!named) return;
-            void run(
-              () =>
-                trpc.admin.groups.update.mutate({
-                  groupId,
-                  displayName: name.trim(),
-                  description: description.trim() || null,
-                }),
-              t`Group updated`,
+            void run(() =>
+              trpc.admin.groups.update.mutate({
+                groupId,
+                displayName: name.trim(),
+                description: description.trim() || null,
+              }),
             ).then((ok) => {
               if (ok) setEditing(false);
             });
@@ -259,13 +256,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                     aria-label={t`Remove ${{ name: member.displayName }}`}
                     disabled={busy}
                     onClick={() =>
-                      void run(
-                        () =>
-                          trpc.admin.groups.removeMember.mutate({
-                            groupId,
-                            userId: member.userId,
-                          }),
-                        t`Member removed`,
+                      void run(() =>
+                        trpc.admin.groups.removeMember.mutate({
+                          groupId,
+                          userId: member.userId,
+                        }),
                       )
                     }
                   >
@@ -298,10 +293,8 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
               selectionMode="single"
               selected={[]}
               onToggle={(id) => {
-                void run(
-                  () =>
-                    trpc.admin.groups.addMember.mutate({ groupId, userId: id }),
-                  t`Member added`,
+                void run(() =>
+                  trpc.admin.groups.addMember.mutate({ groupId, userId: id }),
                 ).then((ok) => {
                   if (!ok) return;
                   setPickingMember(false);
@@ -367,14 +360,12 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                       disabled={busy}
                       onChange={(event) => {
                         const next = event.target.value;
-                        void run(
-                          () =>
-                            trpc.admin.groups.setBaseRole.mutate({
-                              groupId,
-                              baseId: row.baseId,
-                              role: next,
-                            }),
-                          t`Role changed`,
+                        void run(() =>
+                          trpc.admin.groups.setBaseRole.mutate({
+                            groupId,
+                            baseId: row.baseId,
+                            role: next,
+                          }),
                         );
                       }}
                     >
@@ -402,14 +393,12 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                       aria-label={t`Remove from ${{ base: row.baseName }}`}
                       disabled={busy}
                       onClick={() =>
-                        void run(
-                          () =>
-                            trpc.admin.groups.setBaseRole.mutate({
-                              groupId,
-                              baseId: row.baseId,
-                              role: null,
-                            }),
-                          t`Role removed`,
+                        void run(() =>
+                          trpc.admin.groups.setBaseRole.mutate({
+                            groupId,
+                            baseId: row.baseId,
+                            role: null,
+                          }),
                         )
                       }
                     >
@@ -443,14 +432,12 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                 onToggle={(id) => {
                   const chosen = bases.found.find((base) => base.id === id);
                   if (!chosen) return;
-                  void run(
-                    () =>
-                      trpc.admin.groups.setBaseRole.mutate({
-                        groupId,
-                        baseId: chosen.id,
-                        role: baseRole,
-                      }),
-                    t`Role given on ${{ base: chosen.name }}`,
+                  void run(() =>
+                    trpc.admin.groups.setBaseRole.mutate({
+                      groupId,
+                      baseId: chosen.id,
+                      role: baseRole,
+                    }),
                   ).then((ok) => {
                     if (!ok) return;
                     setPickingBase(false);
@@ -547,7 +534,6 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
             await queryClient.invalidateQueries({
               queryKey: api.admin.groups.list.queryKey(),
             });
-            toast.success(t`Group deleted`);
             void navigate({ to: "/admin/people/groups" });
           }}
         />

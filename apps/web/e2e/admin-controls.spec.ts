@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import {
   accessibilityViolations,
+  answered,
   enableTotp,
   findAccount,
   mailedLink,
@@ -11,6 +12,7 @@ import {
   MAKE_ADMINISTRATOR,
   openAdmin,
   proveItIsYou,
+  savedHere,
   signIn,
   signUp,
   signUpWithTable,
@@ -163,7 +165,6 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await proof.getByRole("button", { name: "Confirm" }).click();
     await expect(proof.getByRole("alert")).toBeVisible();
     await proveItIsYou(page);
-    await expect(page.getByText(`Role given to Member ${stamp}`)).toBeVisible();
     const given = page.getByRole("row", { name: new RegExp(memberEmail) });
     await expect(given.getByLabel(`Role for Member ${stamp}`)).toHaveValue(
       "editor",
@@ -190,8 +191,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .filter({ hasText: "by Admin Controls" });
     await expect(deleted).toHaveCount(1);
     expect(await accessibilityViolations(page)).toEqual([]);
+    const backFromTrash = answered(page, "admin.baseOverview.restore");
     await deleted.getByRole("button", { name: "Restore" }).click();
-    await expect(page.getByText("Restored from the trash")).toBeVisible();
+    await backFromTrash;
     await expect(deleted).toHaveCount(0);
 
     // And every webhook and automation, which act as their authors.
@@ -240,7 +242,10 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .getByRole("dialog")
       .getByRole("button", { name: "Revoke" })
       .click();
-    await expect(page.getByText("Done")).toBeVisible();
+    // Out of sight, on the member's own scripts: told.
+    await expect(
+      page.getByText(`API tokens revoked for Member ${stamp}`),
+    ).toBeVisible();
 
     // The account's page (ROADMAP #19), opened from its row, at an address
     // of its own. A name and an address corrected there: an address
@@ -566,7 +571,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     ).toBeVisible();
     await reports.fill("60");
     await saveLimits.click();
-    await expect(page.getByText("Limits saved")).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     await page.reload();
     await expect(reports).toHaveValue("60");
     await reports.fill("30");
@@ -756,7 +761,12 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .getByRole("dialog", { name: `Give Newcomer ${stamp} the support role?` })
       .getByRole("button", { name: "Give the role" })
       .click();
-    await expect(page.getByText("Saved")).toBeVisible();
+    // The dialog closes once the role is given; it stays on a refusal.
+    await expect(
+      page.getByRole("dialog", {
+        name: `Give Newcomer ${stamp} the support role?`,
+      }),
+    ).toBeHidden();
     await openAdmin(page, "Trails", "Sign-ins");
     await expect(
       page
@@ -810,7 +820,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .getByRole("dialog", { name: "Disable 2 accounts?" })
       .getByRole("button", { name: "Disable", exact: true })
       .click();
-    await expect(page.getByText("2 accounts disabled")).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Disable 2 accounts?" }),
+    ).toBeHidden();
     // The list was on active accounts: they left it, and are among the
     // disabled, where nothing is left to tick.
     await page.getByLabel("Status").selectOption("disabled");
@@ -854,15 +866,16 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await page.getByRole("link", { name: `Newcomer ${stamp}` }).click();
     const roleOn = page.getByLabel(`Role on ${baseName}`, { exact: true });
     await expect(roleOn).toHaveValue("editor");
+    const changed = answered(page, "admin.setBaseRole");
     await roleOn.selectOption("viewer");
-    await expect(page.getByText("Role changed")).toBeVisible();
+    await changed;
     await expect(roleOn).toHaveValue("viewer");
     await page.getByRole("button", { name: `Remove from ${baseName}` }).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Remove", exact: true })
       .click();
-    await expect(page.getByText(`Removed from ${baseName}`)).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
     await expect(roleOn).toBeHidden();
     await page.getByRole("button", { name: "Give a role on a base" }).click();
     // Every base of the instance listed: a list long enough to scroll is
@@ -876,7 +889,6 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .selectOption("commenter");
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.getByRole("button", { name: "Give the role" }).click();
-    await expect(page.getByText(`Role given on ${baseName}`)).toBeVisible();
     await expect(
       page.getByLabel(`Role on ${baseName}`, { exact: true }),
     ).toHaveValue("commenter");
@@ -909,20 +921,24 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await page.getByRole("button", { name: "New group" }).click();
     await page.getByLabel("Name", { exact: true }).fill(`Team ${stamp}`);
     await page.getByRole("button", { name: "Create", exact: true }).click();
-    await expect(page.getByText("Group created")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: new RegExp(`Team ${stamp}`) }),
+    ).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.getByRole("link", { name: new RegExp(`Team ${stamp}`) }).click();
     await page.waitForURL(/\/admin\/people\/groups\/[0-9a-f-]{36}$/);
     const groupPage = new URL(page.url()).pathname;
     await page.getByRole("button", { name: "Add a member" }).click();
     await page.getByLabel("Find an account").fill(`Renamed ${stamp}`);
+    const added = answered(page, "admin.groups.addMember");
     await page.getByRole("option", { name: new RegExp(movedEmail) }).click();
-    await expect(page.getByText("Member added")).toBeVisible();
+    await added;
     await page.getByRole("button", { name: "Give a role on a base" }).click();
     await page.getByLabel("Role", { exact: true }).selectOption("editor");
     await page.getByLabel("Find a base").fill(baseName);
+    const groupGiven = answered(page, "admin.groups.setBaseRole");
     await page.getByRole("option", { name: baseName }).click();
-    await expect(page.getByText(`Role given on ${baseName}`)).toBeVisible();
+    await groupGiven;
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The member's page says the role, and that the group gives it.
@@ -948,7 +964,6 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await openAdmin(page, "People", "Attributes");
     await page.getByLabel("New attribute").fill(ward);
     await page.getByRole("button", { name: "Add the attribute" }).click();
-    await expect(page.getByText("Attribute added")).toBeVisible();
     await expect(
       page
         .getByRole("listitem")
@@ -959,15 +974,16 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await page.goto(memberPage);
     await page.getByLabel(ward, { exact: true }).fill("north");
     await page.getByRole("button", { name: "Save the attributes" }).click();
-    await expect(page.getByText("Attributes saved")).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The group on one table instead (ADR 0131): its role on the base
     // taken back, a role on Samples given in the base's settings, which
     // its rule narrows for every member, and its page says so.
     await page.goto(groupPage);
+    const taken = answered(page, "admin.groups.setBaseRole");
     await page.getByRole("button", { name: `Remove from ${baseName}` }).click();
-    await expect(page.getByText("Role removed")).toBeVisible();
+    await taken;
     const {
       rows: [adminBase],
     } = await control.query<{ id: string }>(
@@ -1019,7 +1035,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .selectOption({ label: "Hidden" });
     expect(await accessibilityViolations(page)).toEqual([]);
     await ruling.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Permissions saved")).toBeVisible();
+    await expect(savedHere(ruling)).toBeVisible();
     await page.goto(groupPage);
     await expect(page.getByText(`${baseName} › Samples`)).toBeVisible();
     await expect(page.getByText("Viewer, narrowed by its rules")).toBeVisible();
@@ -1193,7 +1209,11 @@ test("an auditor reads every page of Administration and changes nothing", async 
       .getByRole("button", { name: "Give the role" })
       .click();
     await proveItIsYou(page);
-    await expect(page.getByText("Saved")).toBeVisible();
+    await expect(
+      page.getByRole("dialog", {
+        name: `Give Auditor ${stamp} the auditor role?`,
+      }),
+    ).toBeHidden();
     // Given for a while (ADR 0147): its end on the account's page, then
     // on the sign-in trail.
     await page.getByRole("link", { name: `Auditor ${stamp}` }).click();
@@ -1367,7 +1387,11 @@ test("an account manager adds a person, and reaches nothing else", async ({
       .getByRole("button", { name: "Give the role" })
       .click();
     await proveItIsYou(page);
-    await expect(page.getByText("Saved")).toBeVisible();
+    await expect(
+      page.getByRole("dialog", {
+        name: `Give Manager ${stamp} the account manager role?`,
+      }),
+    ).toBeHidden();
 
     // Its part and nothing else.
     await manager.goto("/admin");
@@ -1534,10 +1558,9 @@ test("an administrator opens a base to read it, and its owner is told why", asyn
 
     // Closed by hand: the base is closed to the administrator again.
     await page.goto(`/admin/bases/${String(baseId)}`);
+    const closed = answered(page, "admin.baseOverview.close");
     await reading.getByRole("button", { name: "Close it now" }).click();
-    await expect(
-      page.getByText("The base is closed to you again"),
-    ).toBeVisible();
+    await closed;
     await expect(reading.getByText(/reads it until/)).toHaveCount(0);
     await owner.reload();
     await expect(
@@ -1557,10 +1580,9 @@ test("an administrator opens a base to read it, and its owner is told why", asyn
     await page.getByRole("button", { name: "Give a role to someone" }).click();
     await page.getByLabel("Find an account").fill(`Guest ${guestStamp}`);
     await page.getByRole("option", { name: new RegExp(guestEmail) }).click();
+    const guestGiven = answered(page, "admin.setBaseRole");
     await page.getByRole("button", { name: "Give the role" }).click();
-    await expect(
-      page.getByText(`Role given to Guest ${guestStamp}`),
-    ).toBeVisible();
+    await guestGiven;
     await owner.reload();
     await owner
       .getByRole("button", { name: /^Notifications, \d+ unread$/ })
@@ -1809,7 +1831,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
       .getByLabel("Scripts in automations")
       .selectOption({ label: "Allowed" });
     await proveItIsYou(page);
-    await expect(page.getByText("Settings saved")).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
 
     // The same script is saved, run by hand, and its log read.
     await page.goto(table);
@@ -1821,7 +1843,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
     ).toBeHidden();
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.getByRole("button", { name: "Run now" }).click();
-    await expect(page.getByText("Done", { exact: true })).toBeVisible();
+    await expect(page.getByText("The automation ran")).toBeVisible();
     await dialog.getByRole("button", { name: "Runs" }).click();
     await expect(dialog.getByText("Succeeded")).toBeVisible();
     // The run says what started it in the dialog's own words, and when
@@ -1896,7 +1918,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
     await page
       .getByLabel("Scripts in automations")
       .selectOption({ label: "Off" });
-    await expect(page.getByText("Settings saved")).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
     expect(blocked).toEqual([]);
   } finally {
     await control.end();
@@ -1950,8 +1972,6 @@ test("an administrator makes a role, and whoever holds it does what it gives", a
   expect(await accessibilityViolations(page)).toEqual([]);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await proveItIsYou(page);
-  // The toast itself: the list may still say "No role made here yet."
-  await expect(page.getByText("Role made", { exact: true })).toBeVisible();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 
   // Given as the four are: by invitation, from the base's settings.
@@ -1982,8 +2002,9 @@ test("an administrator makes a role, and whoever holds it does what it gives", a
   await page.goto("/admin/people/roles");
   await page.getByRole("button", { name: `Change the role ${name}` }).click();
   await page.getByLabel("Export", { exact: true }).check();
+  const roleChanged = answered(page, "admin.roles.update");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Role changed", { exact: true })).toBeVisible();
+  await roleChanged;
   await holder.reload();
   await expect(holder.getByRole("gridcell", { name: "Chair" })).toBeVisible();
   await holder.getByRole("button", { name: "More actions" }).click();
@@ -2077,9 +2098,7 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await starting.getByRole("button", { name: "Start the review" }).click();
   await proveItIsYou(page);
   // The owner and the member: two roles, the review's page opened.
-  await expect(
-    page.getByText("Review started: 2 roles to review"),
-  ).toBeVisible();
+  await expect(page.getByText(/of 2 roles/).first()).toBeVisible();
   await expect(
     page.getByRole("heading", { name: `Q4 ${stamp}` }),
   ).toBeVisible();
