@@ -595,8 +595,17 @@ test.describe("a file of more rows than one batch", () => {
     };
     const names = page.locator('[role="gridcell"][data-column="name"]');
 
-    // One column pasted, a comma in its value: one cell.
+    // A link to this machine is refused before anything is asked of it.
     let dialog = await openImport();
+    await dialog
+      .getByLabel("Or import from a link")
+      .fill("https://127.0.0.1/clients.csv");
+    await dialog.getByRole("button", { name: "Read the link" }).click();
+    await expect(
+      dialog.getByText("Only a public HTTPS address can be read."),
+    ).toBeVisible();
+
+    // One column pasted, a comma in its value: one cell.
     await dialog
       .getByLabel("Or paste rows copied from a spreadsheet")
       .fill("Name\nDupont, Jean");

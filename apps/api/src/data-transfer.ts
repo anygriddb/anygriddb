@@ -9,6 +9,7 @@ import {
   type Permission,
   AppError,
   type Binding,
+  ceilingOf,
   cellText,
   effectiveTableRole,
   listText,
@@ -49,8 +50,10 @@ import { viewReading } from "./data/view-read.js";
 import {
   detectImportFormat,
   IMPORT_LIMITS,
+  linkedFilename,
   maxImportBytes,
 } from "./import-file.js";
+import { downloadOutbound, type OutboundReach } from "./outbound/index.js";
 import {
   scanImportFileIsolated,
   scanWorkbookIsolated,
@@ -75,6 +78,19 @@ type Deps = {
   uploads: UploadSlots;
   /** The rows of a file the environment fixes: they win when set (ADR 0083). */
   rowsFixed?: RowsFixed;
+  /** How a file read from a link reaches its host: tests pin their own. */
+  linkReach?: Omit<OutboundReach, "allowPrivate">;
+};
+
+const DOWNLOAD_TIMEOUT_MS = ceilingOf("timeout.download_ms");
+
+/** What reading a link may answer a person, by the status it is sent with. */
+const LINK_REFUSALS: Partial<Record<ErrorCode, 400 | 413>> = {
+  download_address_refused: 400,
+  download_unreadable: 400,
+  download_is_a_page: 400,
+  invalid_import: 400,
+  download_too_large: 413,
 };
 
 type Actor = NonNullable<Awaited<ReturnType<typeof requestActor>>>;
@@ -525,6 +541,75 @@ const previewQuery = z.union([
   z.object({ baseId: z.uuid() }).strict(),
 ]);
 
+const linkBody = z.object({ url: z.string().min(1).max(2_000) }).strict();
+
+/**
+ * Whether the actor may import into what the query names: rows into a
+ * table need the right to import there; a new table needs it on the base,
+ * with the right to shape its tables.
+ */
+async function mayImportInto(
+  db: Database,
+  actor: Actor,
+  query: z.infer<typeof previewQuery>,
+): Promise<boolean> {
+  if ("tableId" in query) {
+    const table = await loadTable(db, query.tableId);
+    return table !== null && allowed(actor.bindings, table, "data.import");
+  }
+  const role = roleFor(actor.bindings, "base", query.baseId);
+  return granted(role, "schema.manage") && granted(role, "data.import");
+}
+
+/**
+ * Reads a file received for an import once, in a worker, for its columns,
+ * its count and a sample, stages it as it came, and answers the preview.
+ */
+async function answerPreview(
+  deps: Deps,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  userId: string,
+  file: { path: string; filename: string; size: number },
+) {
+  if (file.size === 0) return deny(reply, 413);
+  try {
+    const format = detectImportFormat(file.filename);
+    if (file.size > maxImportBytes(format)) return await deny(reply, 413);
+    const scanned = await scanImportFileIsolated(
+      format,
+      file.path,
+      await importCeiling(deps.db, deps.rowsFixed),
+      (await madeNamesFor(deps.db, request.headers["accept-language"])).field,
+    );
+    const importId = await stageImport(deps.db, deps.files, {
+      userId,
+      filename: file.filename,
+      path: file.path,
+      size: file.size,
+      shape: scanned.shape,
+    });
+    return await reply.send({
+      importId,
+      filename: file.filename,
+      format,
+      ...scanned.preview,
+    });
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      (error.code === "invalid_import" || error.code === "import_too_large")
+    ) {
+      return await deny(reply, 400, error.code);
+    }
+    if (error instanceof AppError && error.code === "imports_busy") {
+      return await denyBusy(reply, "imports_busy");
+    }
+    request.log.error({ err: error }, "import preview failed");
+    return await deny(reply, 500);
+  }
+}
+
 export function registerDataTransferRoutes(
   app: FastifyInstance,
   deps: Deps,
@@ -544,15 +629,8 @@ export function registerDataTransferRoutes(
       if (!query.success) return deny(reply, 400);
       const actor = await actorOf(deps.db, request);
       if (!actor) return deny(reply, 401);
-      if ("tableId" in query.data) {
-        const table = await loadTable(deps.db, query.data.tableId);
-        if (!table || !allowed(actor.bindings, table, "data.import"))
-          return deny(reply, 403);
-      } else {
-        const role = roleFor(actor.bindings, "base", query.data.baseId);
-        if (!granted(role, "schema.manage") || !granted(role, "data.import")) {
-          return deny(reply, 403);
-        }
+      if (!(await mayImportInto(deps.db, actor, query.data))) {
+        return deny(reply, 403);
       }
       const release = deps.uploads.take(`user:${actor.user.id}`);
       if (!release) return denyBusy(reply);
@@ -585,41 +663,78 @@ export function registerDataTransferRoutes(
           received();
           release();
         }
-        if (size === 0) return await deny(reply, 413);
-        let preview: Record<string, unknown>;
+        return await answerPreview(deps, request, reply, actor.user.id, {
+          path,
+          filename,
+          size,
+        });
+      } finally {
+        await folder.remove();
+      }
+    },
+  );
+
+  /**
+   * Reads a file from an address a person gives (ADR 0188), then answers
+   * as `POST /api/import/preview` does, under the same rights. The address
+   * is checked as every call out is (ADR 0125), never relaxed to a private
+   * network (ADR 0140), and is neither kept nor written to the logs: it
+   * may carry a key.
+   */
+  app.post(
+    "/api/import/link",
+    declaredRoute({ asks: ["data.import"], also: ["schema.manage"] }),
+    async (request, reply) => {
+      const query = previewQuery.safeParse(request.query);
+      const body = linkBody.safeParse(request.body);
+      if (!query.success || !body.success) return deny(reply, 400);
+      const actor = await actorOf(deps.db, request);
+      if (!actor) return deny(reply, 401);
+      if (!(await mayImportInto(deps.db, actor, query.data))) {
+        return deny(reply, 403);
+      }
+      const release = deps.uploads.take(`user:${actor.user.id}`);
+      if (!release) return denyBusy(reply);
+      const folder = await localFolder("import");
+      try {
+        const path = join(folder.path, "upload");
+        let file: { filename: string; size: number };
         try {
-          const format = detectImportFormat(filename);
-          if (size > maxImportBytes(format)) return await deny(reply, 413);
-          const scanned = await scanImportFileIsolated(
-            format,
+          const read = await downloadOutbound({
+            ...deps.linkReach,
+            allowPrivate: false,
+            url: body.data.url,
             path,
-            await importCeiling(deps.db, deps.rowsFixed),
-            (await madeNamesFor(deps.db, request.headers["accept-language"]))
-              .field,
-          );
-          const importId = await stageImport(deps.db, deps.files, {
-            userId: actor.user.id,
-            filename,
-            path,
-            size,
-            shape: scanned.shape,
+            maxBytes: IMPORT_LIMITS.maxTextBytes,
+            timeoutMs: DOWNLOAD_TIMEOUT_MS,
           });
-          preview = { importId, filename, format, ...scanned.preview };
+          file = {
+            filename: cleanFilename(linkedFilename(read)),
+            size: read.size,
+          };
         } catch (error) {
-          if (
-            error instanceof AppError &&
-            (error.code === "invalid_import" ||
-              error.code === "import_too_large")
-          ) {
-            return await deny(reply, 400, error.code);
+          // The service's word for a refused address names a relaxation
+          // an administrator may grant: none is, for a link.
+          const code =
+            error instanceof AppError
+              ? error.code === "invalid_outbound_target"
+                ? "download_address_refused"
+                : error.code
+              : undefined;
+          const status = code ? LINK_REFUSALS[code] : undefined;
+          if (code && status) {
+            request.log.warn({ err: error }, "import link refused");
+            return await deny(reply, status, code);
           }
-          if (error instanceof AppError && error.code === "imports_busy") {
-            return await denyBusy(reply, "imports_busy");
-          }
-          request.log.error({ err: error }, "import preview failed");
+          request.log.error({ err: error }, "import link failed");
           return await deny(reply, 500);
+        } finally {
+          release();
         }
-        return await reply.send(preview);
+        return await answerPreview(deps, request, reply, actor.user.id, {
+          path,
+          ...file,
+        });
       } finally {
         await folder.remove();
       }

@@ -1,6 +1,7 @@
 /**
  * An export under a search, against a real database: the file holds the
- * rows the search finds, and the count it is checked by is the same.
+ * rows the search finds, and the count it is checked by is the same. An
+ * import's preview, from a file sent or from a link.
  */
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -9,12 +10,20 @@ import { join } from "node:path";
 import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import type { Database } from "@anygriddb/db";
-import Fastify from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "./auth/access.js";
 import { createApiToken } from "./auth/tokens.js";
 import { exportTable, registerDataTransferRoutes } from "./data-transfer.js";
 import { DiskStore } from "./files/index.js";
+import {
+  closeLocalHttps,
+  HOST,
+  localHttps,
+  pinAgent,
+  publicLookup,
+  resolvePublic,
+} from "./outbound/local-https.test-helpers.js";
 import { READ_PLACES } from "./import-isolated.js";
 import { uploadSlots } from "./upload-slots.js";
 import { withAudit } from "./data/audit-context.js";
@@ -273,6 +282,165 @@ describe("an export under a search", () => {
     } finally {
       for (const give of held) give();
       await app.close();
+    }
+  });
+});
+
+describe("an import from a link", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let folder = "";
+  let clients = "";
+  let origin = "";
+  const tokens = { editor: "", viewer: "" };
+  const asked: string[] = [];
+  let app: FastifyInstance;
+
+  async function person(role: "editor" | "viewer", baseId: string) {
+    const id = (
+      await db
+        .insertInto("users")
+        .values({
+          email: `${role}-link-${suffix}@example.org`,
+          displayName: role,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await withAudit(db, { userId: id, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({ userId: id, role, scope: "base", scopeId: baseId })
+        .execute(),
+    );
+    return (await createApiToken(db, id, "import")).token;
+  }
+
+  const link = (token: string, payload: unknown) =>
+    app.inject({
+      method: "POST",
+      url: `/api/import/link?tableId=${clients}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: payload as Record<string, unknown>,
+    });
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("import_link");
+    db = created.db;
+    close = created.close;
+    folder = await mkdtemp(join(tmpdir(), "import-link-"));
+    const owner = (
+      await db
+        .insertInto("users")
+        .values({ email: `owner-link-${suffix}@example.org`, displayName: "O" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const baseId = (await insertBase(db, owner, { name: "Sales" })).id;
+    clients = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Clients",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      })
+    ).id;
+    tokens.editor = await person("editor", baseId);
+    tokens.viewer = await person("viewer", baseId);
+    const served = await localHttps((request, response) => {
+      asked.push(request.url ?? "");
+      const answers: Record<string, () => void> = {
+        "/clients.csv": () => {
+          response.writeHead(200, { "content-type": "text/plain" });
+          response.end("Name\nInitech\nGlobex\n");
+        },
+        "/share": () => {
+          response.writeHead(302, { location: "/sign-in" });
+          response.end();
+        },
+        "/sign-in": () => {
+          response.writeHead(200, { "content-type": "text/html" });
+          response.end("<form></form>");
+        },
+        "/inside": () => {
+          response.writeHead(302, { location: "https://10.0.0.7/" });
+          response.end();
+        },
+      };
+      const answer = answers[request.url ?? ""];
+      if (answer) answer();
+      else {
+        response.writeHead(404);
+        response.end();
+      }
+    });
+    origin = `https://${HOST}:${String(served.port)}`;
+    app = Fastify();
+    await app.register(cookie);
+    registerDataTransferRoutes(app, {
+      db,
+      bus: { publish: async () => undefined } as never,
+      files: new DiskStore(join(folder, "files")),
+      uploads: uploadSlots(4),
+      linkReach: {
+        resolve: resolvePublic,
+        lookup: publicLookup,
+        agent: pinAgent(served.port, served.ca),
+        ca: served.ca,
+      },
+    });
+  }, 120_000);
+
+  afterAll(async () => {
+    await app.close();
+    closeLocalHttps();
+    await close?.();
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  it("reads the file at a link and answers its preview, as an upload's", async () => {
+    const answer = await link(tokens.editor, { url: `${origin}/clients.csv` });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({
+      filename: "clients.csv",
+      format: "csv",
+      total: 2,
+    });
+    expect(String(answer.json().importId)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("asks nothing of the address for someone who may not import", async () => {
+    const before = asked.length;
+    const answer = await link(tokens.viewer, { url: `${origin}/clients.csv` });
+    expect(answer.statusCode).toBe(403);
+    expect(asked.length).toBe(before);
+  });
+
+  it("says why no file came", async () => {
+    const cases: Array<[string, string]> = [
+      [`${origin}/share`, "download_is_a_page"],
+      [`${origin}/missing`, "download_unreadable"],
+      [`${origin}/inside`, "download_address_refused"],
+      ["https://127.0.0.1/clients.csv", "download_address_refused"],
+      [`http://${HOST}/clients.csv`, "download_address_refused"],
+    ];
+    for (const [url, code] of cases) {
+      const answer = await link(tokens.editor, { url });
+      expect([url, answer.statusCode, answer.json().code]).toEqual([
+        url,
+        400,
+        code,
+      ]);
+    }
+  });
+
+  it("refuses a request it does not expect", async () => {
+    for (const payload of [
+      {},
+      { url: "" },
+      { url: `${origin}/clients.csv`, also: true },
+      { url: `${origin}/${"a".repeat(2_000)}` },
+    ]) {
+      expect((await link(tokens.editor, payload)).statusCode).toBe(400);
     }
   });
 });

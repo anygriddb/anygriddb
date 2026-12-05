@@ -1,6 +1,6 @@
 # 0064 — Imports read as they are written
 
-- Status: Accepted
+- Status: Accepted; amended by 0188
 - Date: 2026-11-13
 
 ## Context

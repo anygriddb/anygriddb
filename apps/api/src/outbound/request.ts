@@ -263,7 +263,10 @@ function followWith(status: number, call: OutboundCall): OutboundCall | null {
  * lookup that is cut goes on in the background: what it answers is no
  * longer read.
  */
-function before<T>(deadline: number, work: () => Promise<T>): Promise<T> {
+export function before<T>(
+  deadline: number,
+  work: () => Promise<T>,
+): Promise<T> {
   const left = deadline - Date.now();
   if (left <= 0) return Promise.reject(new Error("Timeout"));
   return new Promise((resolve, reject) => {

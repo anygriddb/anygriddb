@@ -119,6 +119,60 @@ export function detectImportFormat(filename: string): ImportFormat {
   return format;
 }
 
+/** The types a server may give a file an import takes, by its format. */
+const LINKED_TYPES: Record<string, ImportFormat> = {
+  "text/csv": "csv",
+  "application/csv": "csv",
+  "text/tab-separated-values": "tsv",
+  "application/json": "json",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+};
+
+const PAGE_TYPES: ReadonlySet<string> = new Set([
+  "text/html",
+  "application/xhtml+xml",
+]);
+
+function knownExtension(name: string): boolean {
+  const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
+  return extension !== undefined && extension in EXTENSIONS;
+}
+
+function lastPart(url: string): string | undefined {
+  const part = new URL(url).pathname.split("/").pop() ?? "";
+  try {
+    return decodeURIComponent(part) || undefined;
+  } catch {
+    // An address badly encoded names no file: its type may still say one.
+    return undefined;
+  }
+}
+
+/**
+ * The name a file read from a link is imported under (ADR 0188): the one
+ * its server gives, else the last part of its address, when either ends
+ * in a format an import takes; else the format its type says, after that
+ * name or the address's host. A web page is said to be one before
+ * anything else: a file shared behind a sign-in, or shown on a page of
+ * its own, answers with one at an address that ends in `.csv`.
+ */
+export function linkedFilename(file: {
+  url: string;
+  filename: string | undefined;
+  contentType: string | undefined;
+}): string {
+  if (file.contentType && PAGE_TYPES.has(file.contentType)) {
+    throw new AppError("download_is_a_page");
+  }
+  const last = lastPart(file.url);
+  if (file.filename && knownExtension(file.filename)) return file.filename;
+  if (last && knownExtension(last)) return last;
+  const format = file.contentType ? LINKED_TYPES[file.contentType] : undefined;
+  if (!format) throw new AppError("invalid_import");
+  const stem = (file.filename ?? last ?? "").replace(/\.[^.]*$/, "");
+  return `${stem || new URL(file.url).hostname}.${format}`;
+}
+
 /** The largest file of a format an import takes. */
 export function maxImportBytes(format: ImportFormat): number {
   switch (format) {
