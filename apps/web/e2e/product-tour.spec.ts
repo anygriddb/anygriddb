@@ -47,3 +47,15 @@ test("skip ends the product tour for this browser", async ({ page }) => {
   await page.getByRole("grid").waitFor();
   await expect(tour).toHaveCount(0);
 });
+
+test("Escape ends the product tour for this browser", async ({ page }) => {
+  await signUpWithTable(page, "Escape Tour", { productTour: true });
+  await page.getByRole("button", { name: "Add a row", exact: true }).click();
+  const tour = page.getByRole("dialog", { name: "Product tour" });
+  await expect(tour).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tour).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("grid").waitFor();
+  await expect(tour).toHaveCount(0);
+});

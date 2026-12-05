@@ -1,19 +1,13 @@
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
-import {
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useLayoutEffect, useState, type CSSProperties } from "react";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import { finishProductTour, productTourDone } from "../../lib/product-tour";
-
-const STEP_COUNT = 5;
 
 type StepId = "sidebar" | "views" | "filter" | "rows" | "command";
 
 const STEPS: StepId[] = ["sidebar", "views", "filter", "rows", "command"];
+const STEP_COUNT = STEPS.length;
 
 /**
  * Prefer the named anchor when it is on screen; otherwise the navigation
@@ -34,24 +28,38 @@ function isOnScreen(element: Element): boolean {
   return box.width > 0 && box.height > 0 && box.right > 0 && box.bottom > 0;
 }
 
-function readAnchorBox(anchorId: string): DOMRect | null {
+type Box = Pick<DOMRect, "top" | "left" | "width" | "height">;
+
+function readAnchorBox(anchorId: string): Box | null {
   const element = document.querySelector(`[data-tour-anchor="${anchorId}"]`);
-  return element && isOnScreen(element)
-    ? element.getBoundingClientRect()
-    : null;
+  if (!element || !isOnScreen(element)) return null;
+  const { top, left, width, height } = element.getBoundingClientRect();
+  return { top, left, width, height };
+}
+
+function sameBox(a: Box | null, b: Box | null): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.top === b.top &&
+    a.left === b.left &&
+    a.width === b.width &&
+    a.height === b.height
+  );
 }
 
 /**
  * A short first visit of the product chrome, once the table has rows.
- * Grid tips stay hidden while it runs; Skip or Finish keep it done in
- * this browser. Each step is a non-modal popover next to its anchor.
+ * Grid tips stay hidden while it runs; Skip, Finish, Escape or a click
+ * elsewhere keep it done in this browser. Each step is a popover next to
+ * its anchor, which closes on Escape and outside clicks as every popover
+ * does.
  */
 export function ProductTour({ onFinished }: { onFinished: () => void }) {
   const { t } = useLingui();
   const narrow = useNarrowScreen();
   const [active, setActive] = useState(() => !productTourDone());
   const [step, setStep] = useState(0);
-  const [box, setBox] = useState<DOMRect | null>(null);
+  const [box, setBox] = useState<Box | null>(null);
 
   const stepId = STEPS[step] ?? "sidebar";
   const anchorId = active ? resolveAnchor(stepId, narrow) : null;
@@ -68,7 +76,10 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
     let cancelled = false;
     const update = () => {
       if (cancelled) return;
-      setBox(readAnchorBox(anchorId));
+      // The anchor is read again four times a second, as a layout can move
+      // without a resize or a scroll; an unchanged box draws nothing.
+      const next = readAnchorBox(anchorId);
+      setBox((current) => (sameBox(current, next) ? current : next));
     };
     const frame = window.requestAnimationFrame(update);
     window.addEventListener("resize", update);
@@ -81,21 +92,7 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
       window.removeEventListener("scroll", update, true);
       window.clearInterval(timer);
     };
-  }, [active, anchorId, step]);
-
-  useEffect(() => {
-    if (!active) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        finishProductTour();
-        setActive(false);
-        onFinished();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [active, onFinished]);
+  }, [active, anchorId]);
 
   let title = t`Your bases`;
   let body = t`Your bases and tables live here. Pin the ones you open often.`;
