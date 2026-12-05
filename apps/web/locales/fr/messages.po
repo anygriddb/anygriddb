@@ -649,6 +649,11 @@ msgstr "{0} événements"
 msgid "{0} of {1} lines"
 msgstr "{0} sur {1} lignes"
 
+#. placeholder {0}: step + 1
+#: components/shell/product-tour.tsx
+msgid "{0} of {STEP_COUNT}"
+msgstr "{0} sur {STEP_COUNT}"
+
 #. placeholder {0}: event.displayName ?? "AnyGridDB"
 #. placeholder {0}: event.userName ?? "—"
 #. placeholder {1}: event.actingName
@@ -3620,6 +3625,7 @@ msgstr "ms moy."
 
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
+#: components/shell/product-tour.tsx
 #: components/table/automations-dialog.tsx
 msgid "Back"
 msgstr "Retour"
@@ -6696,6 +6702,10 @@ msgstr "Remplies : {filled} sur {cells}"
 msgid "Filter"
 msgstr "Filtrer"
 
+#: components/shell/product-tour.tsx
+msgid "Filter and search"
+msgstr "Filtrer et chercher"
+
 #: components/admin/notify-form.tsx
 msgid "Filter by name"
 msgstr "Filtrer par nom"
@@ -6727,6 +6737,10 @@ msgstr "Trouver une table par son schéma ou son nom"
 #: components/admin/group-page.tsx
 msgid "Find an account"
 msgstr "Trouver un compte"
+
+#: components/shell/product-tour.tsx
+msgid "Finish"
+msgstr "Terminer"
 
 #: components/fields/field-settings.tsx
 msgid "Fire"
@@ -8203,6 +8217,10 @@ msgstr "JSON"
 msgid "JSON in a cell"
 msgstr "JSON dans une cellule"
 
+#: components/shell/product-tour.tsx
+msgid "Jump anywhere"
+msgstr "Aller n’importe où"
+
 #: components/shell/shortcuts-dialog.tsx
 msgid "Jump to the edge of the grid"
 msgstr "Aller au bord de la grille"
@@ -9278,6 +9296,10 @@ msgstr "Nom, Notes, et une liste Statut."
 msgid "Name: value"
 msgstr "Nom : valeur"
 
+#: components/shell/product-tour.tsx
+msgid "Narrow what the view shows with a filter, or search for a value."
+msgstr "Restreignez ce que la vue montre avec un filtre, ou cherchez une valeur."
+
 #: components/fields/formula-docs.ts
 msgid "Natural logarithm; blank for 0 or less."
 msgstr "Logarithme népérien ; vide pour 0 ou moins."
@@ -9421,6 +9443,7 @@ msgstr "Version plus récente"
 
 #: components/admin/admin-list.tsx
 #: components/reviews/review-lines.tsx
+#: components/shell/product-tour.tsx
 msgid "Next"
 msgstr "Suivant"
 
@@ -10388,6 +10411,10 @@ msgstr "Ouvrir"
 msgid "Open “{row}”"
 msgstr "Ouvrir « {row} »"
 
+#: components/shell/product-tour.tsx
+msgid "Open a row"
+msgstr "Ouvrir une ligne"
+
 #: components/fields/field-settings.tsx
 msgid "Open a URL"
 msgstr "Ouvrir une URL"
@@ -10431,6 +10458,14 @@ msgstr "Ouvrir Sources dans Administration"
 #: components/shell/app-shell.tsx
 msgid "Open the navigation"
 msgstr "Ouvrir la navigation"
+
+#: components/shell/product-tour.tsx
+msgid "Open the navigation to reach your bases and tables."
+msgstr "Ouvrez la navigation pour atteindre vos bases et vos tables."
+
+#: components/shell/product-tour.tsx
+msgid "Open the navigation, then Search, to jump to a base or a table. Press ? for every shortcut."
+msgstr "Ouvrez la navigation, puis Chercher, pour aller à une base ou une table. Appuyez sur ? pour tous les raccourcis."
 
 #: components/shell/shortcuts-dialog.tsx
 msgid "Open the row (or {shift} {enter}, {shift} F2)"
@@ -10961,6 +10996,10 @@ msgstr "Préparation de l’import…"
 msgid "Preparing the print…"
 msgstr "Préparation de l’impression…"
 
+#: components/shell/product-tour.tsx
+msgid "Press Space, or open a row, for its fields, comments, and history."
+msgstr "Appuyez sur Espace, ou ouvrez une ligne, pour ses champs, ses commentaires et son historique."
+
 #: components/fields/cell-editor.tsx
 #: components/fields/cell-value.tsx
 #: components/settings/table-rules-panel.tsx
@@ -11015,6 +11054,10 @@ msgstr "Réseaux privés"
 #: components/table/import-dialog.tsx
 msgid "Problem"
 msgstr "Problème"
+
+#: components/shell/product-tour.tsx
+msgid "Product tour"
+msgstr "Visite guidée"
 
 #: lib/known-text.ts
 msgid "Products"
@@ -12723,6 +12766,10 @@ msgstr "Rechercher des bases"
 msgid "Search functions"
 msgstr "Chercher une fonction"
 
+#: components/shell/product-tour.tsx
+msgid "Search jumps to a base or a table. Press ? for every shortcut."
+msgstr "Chercher mène à une base ou une table. Appuyez sur ? pour tous les raccourcis."
+
 #: components/admin/logs-tab.tsx
 msgid "Search the lines"
 msgstr "Rechercher dans les lignes"
@@ -13533,6 +13580,7 @@ msgstr "Sites où un lien peut s’afficher"
 msgid "Sites that may embed it (optional)"
 msgstr "Sites qui peuvent l’intégrer (facultatif)"
 
+#: components/shell/product-tour.tsx
 #: components/table/import-dialog.tsx
 msgid "Skip"
 msgstr "Ignorer"
@@ -14019,6 +14067,10 @@ msgstr "Suspendu : n’agit sur rien tant que son auteur ou ce qu’il atteint 
 msgid "Switch"
 msgstr "Interrupteur"
 
+#: components/shell/product-tour.tsx
+msgid "Switch how you look at the rows: grid, form, kanban, and more."
+msgstr "Changez la façon de voir les lignes : grille, formulaire, kanban, et plus."
+
 #: components/admin/access-tab.tsx
 msgid "Switch off"
 msgstr "Désactiver"
@@ -14181,6 +14233,10 @@ msgstr "Retiré depuis le début de la revue"
 #: components/table/view-tools.tsx
 msgid "Tall"
 msgstr "Haute"
+
+#: components/shell/product-tour.tsx
+msgid "Tap a card to open the row, with its fields, comments, and history."
+msgstr "Touchez une carte pour ouvrir la ligne, avec ses champs, ses commentaires et son historique."
 
 #: components/grid/grid-tips.tsx
 msgid "Tap a card to open the row."
@@ -16913,6 +16969,7 @@ msgstr "Réglages de la vue"
 msgid "Viewer"
 msgstr "Lecteur"
 
+#: components/shell/product-tour.tsx
 #: components/table/view-tabs.tsx
 msgid "Views"
 msgstr "Vues"
@@ -17565,6 +17622,14 @@ msgstr "Votre compte a été désactivé pour inactivité"
 #: components/settings/person-event-labels.ts
 msgid "Your account will soon be disabled"
 msgstr "Votre compte sera bientôt désactivé"
+
+#: components/shell/product-tour.tsx
+msgid "Your bases"
+msgstr "Vos bases"
+
+#: components/shell/product-tour.tsx
+msgid "Your bases and tables live here. Pin the ones you open often."
+msgstr "Vos bases et vos tables sont ici. Épinglez celles que vous ouvrez souvent."
 
 #: lib/errors.ts
 msgid "Your field or row rules on this table hide part of it: copy it without its rows"

@@ -10,6 +10,10 @@ first.
 
 ### Added
 
+- A short product tour on the first grid that has rows: five steps for
+  the bases list, the views, filter and search, opening a row, and the
+  command palette. Skip or Finish keeps it done in that browser; the
+  grid's keyboard tips show after it. Escape skips it.
 - When an administrator acts as someone, the owners of every base that
   person can reach are told at once (one notice per owner listing those
   bases), as they already were for emergency access.
