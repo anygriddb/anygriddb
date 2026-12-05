@@ -37,10 +37,33 @@ export function watchPolicy(page: Page): string[] {
  */
 export function watchFailures(page: Page): string[] {
   const failures: string[] = [];
+  const webkit = page.context().browser()?.browserType().name() === "webkit";
   page.on("pageerror", (error) => {
-    failures.push(`${error.name}: ${error.message}`);
+    const failure = `${error.name}: ${error.message}`;
+    if (webkit && reportedByWebKitAlone(failure, page.url())) return;
+    failures.push(failure);
   });
   return failures;
+}
+
+/**
+ * What WebKit reports as an error of the page, where no script failed: a
+ * resize observer's notifications left for the next frame, and a request
+ * to the app's own origin that a navigation cut short, which it says was
+ * refused "due to access control checks". Chromium reports neither.
+ */
+function reportedByWebKitAlone(failure: string, address: string): boolean {
+  if (
+    failure ===
+    ": ResizeObserver loop completed with undelivered notifications."
+  ) {
+    return true;
+  }
+  const cut =
+    /^Fetch API cannot load https?:\s*\/+([^/\s]+)\/\S* due to access control checks\.$/.exec(
+      failure,
+    );
+  return cut !== null && cut[1] === new URL(address).host;
 }
 
 /** A unique part for a journey's names: time, then random bytes. */

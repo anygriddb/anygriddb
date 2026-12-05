@@ -738,8 +738,8 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       buffer: Buffer.from(
         [
           "email,name,bases",
-          `${filedEmail},Filed A ${stamp},${baseName}:viewer`,
-          `e2e-filed-b-${stamp}@example.com,Filed B ${stamp},`,
+          `${filedEmail},Filed ${stamp} A,${baseName}:viewer`,
+          `e2e-filed-b-${stamp}@example.com,Filed ${stamp} B,`,
           `${newcomerEmail},Newcomer again,`,
         ].join("\n"),
       ),
@@ -759,7 +759,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     expect(await mailedLink(filedEmail, "reset")).toContain("/reset/");
 
     // Both ticked and disabled together, as each would be from its row.
-    await page.getByLabel("Search accounts").fill(`Filed`);
+    // The list shows every status, an earlier run's filed accounts among
+    // them: these two are found by their own stamp.
+    await page.getByLabel("Search accounts").fill(`Filed ${stamp}`);
     await expect(page.getByText("2 accounts", { exact: true })).toBeVisible();
     await page.getByLabel("Select every account of this page").check();
     await page.getByRole("button", { name: "Disable 2 accounts" }).click();
