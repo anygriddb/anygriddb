@@ -346,32 +346,26 @@ describe("an import from a link", () => {
     ).id;
     tokens.editor = await person("editor", baseId);
     tokens.viewer = await person("viewer", baseId);
+    // What the host answers, by path: a file, a share that leads to a
+    // sign-in page, and a redirect to a private address.
+    const pages = new Map<string, [number, Record<string, string>, string]>([
+      [
+        "/clients.csv",
+        [200, { "content-type": "text/plain" }, "Name\nInitech\nGlobex\n"],
+      ],
+      ["/share", [302, { location: "/sign-in" }, ""]],
+      ["/sign-in", [200, { "content-type": "text/html" }, "<form></form>"]],
+      ["/inside", [302, { location: "https://10.0.0.7/" }, ""]],
+    ]);
     const served = await localHttps((request, response) => {
       asked.push(request.url ?? "");
-      const answers: Record<string, () => void> = {
-        "/clients.csv": () => {
-          response.writeHead(200, { "content-type": "text/plain" });
-          response.end("Name\nInitech\nGlobex\n");
-        },
-        "/share": () => {
-          response.writeHead(302, { location: "/sign-in" });
-          response.end();
-        },
-        "/sign-in": () => {
-          response.writeHead(200, { "content-type": "text/html" });
-          response.end("<form></form>");
-        },
-        "/inside": () => {
-          response.writeHead(302, { location: "https://10.0.0.7/" });
-          response.end();
-        },
-      };
-      const answer = answers[request.url ?? ""];
-      if (answer) answer();
-      else {
-        response.writeHead(404);
-        response.end();
-      }
+      const [status, headers, body] = pages.get(request.url ?? "") ?? [
+        404,
+        {},
+        "",
+      ];
+      response.writeHead(status, headers);
+      response.end(body);
     });
     origin = `https://${HOST}:${String(served.port)}`;
     app = Fastify();
