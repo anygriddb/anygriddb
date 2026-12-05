@@ -281,6 +281,68 @@ export async function signUpWithTable(
 }
 
 /**
+ * What reflects an element's ARIA references. Before 163, Firefox ends the
+ * page when one of them is read on the same element from two script worlds:
+ * Playwright's locators read them from their own world, axe from the page's.
+ */
+const ARIA_REFERENCES = [
+  "ariaActiveDescendantElement",
+  "ariaControlsElements",
+  "ariaDescribedByElements",
+  "ariaDetailsElements",
+  "ariaErrorMessageElements",
+  "ariaFlowToElements",
+  "ariaLabelledByElements",
+  "ariaOwnsElements",
+];
+
+function readsReferencesOnce(page: Page): boolean {
+  const browser = page.context().browser();
+  return (
+    browser?.browserType().name() === "firefox" &&
+    Number.parseInt(browser.version(), 10) < 163
+  );
+}
+
+/**
+ * Takes the reference properties out of each frame's own world while axe
+ * reads it, and puts them back. Without them, axe reads each reference from
+ * its attribute, as in a browser that has none: the same names, the same
+ * rules, and no second read.
+ */
+async function setReferences(page: Page, present: boolean): Promise<void> {
+  for (const frame of page.frames()) {
+    await frame.evaluate(
+      ({ names, present }) => {
+        const held = window as unknown as {
+          ariaReferences?: Array<[string, PropertyDescriptor | undefined]>;
+        };
+        if (!present) {
+          held.ariaReferences = names.map((name) => [
+            name,
+            Object.getOwnPropertyDescriptor(Element.prototype, name),
+          ]);
+          for (const name of names) {
+            Object.defineProperty(Element.prototype, name, {
+              configurable: true,
+              get: () => null,
+            });
+          }
+          return;
+        }
+        for (const [name, descriptor] of held.ariaReferences ?? []) {
+          if (descriptor)
+            Object.defineProperty(Element.prototype, name, descriptor);
+          else Reflect.deleteProperty(Element.prototype, name);
+        }
+        delete held.ariaReferences;
+      },
+      { names: ARIA_REFERENCES, present },
+    );
+  }
+}
+
+/**
  * Checks the page against WCAG 2.2 A and AA with axe: a journey asserts
  * the list of violations is empty, each named with the nodes it found.
  */
@@ -303,9 +365,12 @@ export async function accessibilityViolations(page: Page): Promise<string[]> {
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
+  const once = readsReferencesOnce(page);
+  if (once) await setReferences(page, false);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  if (once) await setReferences(page, true);
   return result.violations.map(
     (violation) =>
       `${violation.id}: ${violation.nodes
