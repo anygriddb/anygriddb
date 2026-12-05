@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+### Security
+
+- **An automation's runs and a webhook's deliveries name only the rows
+  their reader's rule lets them read** (GHSA-8mxh-qwch-5gpw). Someone who
+  manages a table's automations or webhooks through a made role, under a
+  row rule, could read there which of the rows kept from them changed,
+  and when, and in a run on one of them what its steps said, what its
+  scripts logged included. Such a run now says when it ran, how it was
+  started and whether it held, and of its steps only their kind and
+  whether each held; such a delivery does not say which row it was about.
+
 ## 0.21.7 - 2026-12-05
 
 **Nothing to do before upgrading.** After it, an automation run now from

@@ -18,9 +18,11 @@ import {
 } from "../auth/access.js";
 import { type SessionUser, withActingRights } from "../auth/session.js";
 import { readGateSettings } from "../settings.js";
+import { readerEngine } from "../data/acl.js";
 import type { TableRow } from "../data/engine.js";
 import { sessionBindings } from "../data/emergency-access.js";
 import { liveBase } from "../data/live.js";
+import { rowsInScope } from "../data/rows.js";
 import { findLiveTable } from "../services/rows.js";
 import type { Context } from "./context.js";
 import { requireUser, sharedLookup } from "./init.js";
@@ -91,6 +93,25 @@ export async function requireEnrolledUser(ctx: Context): Promise<SessionUser> {
 }
 
 export type TableAccess = Actor & { table: TableRow; role: Grant };
+
+/**
+ * Of the rows a log names, those the person reads by their rules on the
+ * table: a log of what changed (a webhook's deliveries, an automation's
+ * runs) names, and shows what was done on, only these to them.
+ */
+export async function rowsTheyRead(
+  ctx: Context,
+  access: TableAccess,
+  rowIds: readonly (string | null)[],
+): Promise<ReadonlySet<string>> {
+  const named = rowIds.filter((rowId): rowId is string => rowId !== null);
+  if (named.length === 0) return new Set();
+  const { engine } = await readerEngine(ctx.db, access.table.id, {
+    userId: access.user.id,
+    bindings: access.bindings,
+  });
+  return new Set(await rowsInScope(ctx.db, engine, named, "rows.read"));
+}
 
 /**
  * For an act that needs a second permission besides the one its guard

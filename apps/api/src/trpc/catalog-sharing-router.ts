@@ -47,6 +47,7 @@ import {
   guardBase,
   guardTable,
   handle,
+  rowsTheyRead,
   tableAccess,
 } from "./guard.js";
 import { asking } from "./init.js";
@@ -329,18 +330,30 @@ export const catalogSharingProcedures = {
     .input(webhookDeliveriesInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        await tableAccess(
+        const access = await tableAccess(
           ctx,
           await authorize(ctx),
           await webhookTableId(ctx.db, input.webhookId),
           "webhooks.manage",
           "no_row",
         );
+        const deliveries = await listDeliveries(
+          ctx.db,
+          input.webhookId,
+          input.limit,
+        );
+        const read = await rowsTheyRead(
+          ctx,
+          access,
+          deliveries.map((delivery) => delivery.rowId),
+        );
         return {
-          deliveries: await listDeliveries(
-            ctx.db,
-            input.webhookId,
-            input.limit,
+          // A delivery about a row their rule keeps from them does not
+          // say which.
+          deliveries: deliveries.map((delivery) =>
+            delivery.rowId === null || read.has(delivery.rowId)
+              ? delivery
+              : { ...delivery, rowId: null },
           ),
         };
       }),
