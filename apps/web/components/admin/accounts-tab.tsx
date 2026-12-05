@@ -13,9 +13,11 @@ import {
   Input,
   Label,
   ListPicker,
+  Loading,
   ReadOnly,
   Select,
-  Spinner,
+  SkeletonRows,
+  SkeletonText,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -349,7 +351,11 @@ export function AccountsTab({
           </Select>
         </div>
       </div>
-      {list.isLoading ? <Spinner /> : null}
+      {list.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {list.error ? (
         <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
       ) : null}
@@ -786,9 +792,9 @@ function AddPersonDialog({
                       className="max-h-48"
                       empty={
                         bases.loading ? (
-                          <span className="flex justify-center">
-                            <Spinner />
-                          </span>
+                          <Loading>
+                            <SkeletonText lines={2} />
+                          </Loading>
                         ) : (
                           t`No base by that name`
                         )

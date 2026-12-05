@@ -6,7 +6,8 @@ import {
   DialogFooter,
   Label,
   ListPicker,
-  Spinner,
+  Loading,
+  SkeletonText,
   Textarea,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
@@ -189,7 +190,9 @@ function HandoffForm({
       {info.isError ? (
         <p className="text-sm text-danger">{errorText(info.error)}</p>
       ) : !data ? (
-        <Spinner />
+        <Loading>
+          <SkeletonText lines={3} />
+        </Loading>
       ) : nothing ? (
         <p className="text-sm text-muted-foreground">
           {t`Nothing to hand over: no base owned alone, no automation, no webhook, no API token.`}
@@ -244,9 +247,9 @@ function HandoffForm({
                 !searching ? (
                   t`Type a name or an address`
                 ) : choices.loading ? (
-                  <span className="flex justify-center">
-                    <Spinner />
-                  </span>
+                  <Loading>
+                    <SkeletonText lines={2} />
+                  </Loading>
                 ) : (
                   t`No account by that name`
                 )

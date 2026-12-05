@@ -41,6 +41,7 @@ import {
   Kbd,
   Label,
   ListPicker,
+  Loading,
   OptionBadge,
   parseDate,
   Popover,
@@ -49,6 +50,10 @@ import {
   ReadOnly,
   Select,
   Sheet,
+  Skeleton,
+  SkeletonRows,
+  SkeletonSections,
+  SkeletonText,
   Spinner,
   Textarea,
   Tooltip,
@@ -568,6 +573,20 @@ export function UiGallery() {
             <Kbd>Ctrl K</Kbd>
             <Spinner />
             <DragHandle label="Move the card" />
+          </div>
+        </Section>
+
+        <Section
+          title="Waiting"
+          note="What a page, a list or a panel draws while it waits: nothing for 150 ms, then the shape of what comes. The spinner above is for a button at work and the app's first load."
+        >
+          <div className="grid gap-6 md:grid-cols-2">
+            <Loading label="Loading the example">
+              <Skeleton className="h-9 w-48" />
+            </Loading>
+            <SkeletonText lines={3} />
+            <SkeletonRows rows={3} columns={3} />
+            <SkeletonSections sections={1} className="md:col-span-2" />
           </div>
         </Section>
 

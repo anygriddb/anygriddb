@@ -8,7 +8,8 @@ import {
   Checkbox,
   Input,
   Label,
-  Spinner,
+  Loading,
+  SkeletonSections,
   Textarea,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -119,7 +120,12 @@ function SmtpSection() {
       <LoadFailed error={smtp.error} onRetry={() => void smtp.refetch()} />
     );
   }
-  if (!smtp.data) return <Spinner />;
+  if (!smtp.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const hostValue = host ?? smtp.data.host ?? "";
   const portValue = port ?? String(smtp.data.port ?? 587);
@@ -345,7 +351,12 @@ function OidcSection() {
       <LoadFailed error={oidc.error} onRetry={() => void oidc.refetch()} />
     );
   }
-  if (!oidc.data) return <Spinner />;
+  if (!oidc.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const issuerValue = issuer ?? oidc.data.issuer ?? "";
   const clientIdValue = clientId ?? oidc.data.clientId ?? "";
@@ -583,7 +594,12 @@ function SamlSection() {
       <LoadFailed error={saml.error} onRetry={() => void saml.refetch()} />
     );
   }
-  if (!saml.data) return <Spinner />;
+  if (!saml.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const entryValue = entryPoint ?? saml.data.entryPoint ?? "";
   const issuerValue = issuer ?? saml.data.issuer ?? "";
@@ -788,7 +804,12 @@ function SyslogSection() {
       <LoadFailed error={syslog.error} onRetry={() => void syslog.refetch()} />
     );
   }
-  if (!syslog.data) return <Spinner />;
+  if (!syslog.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
   const data = syslog.data;
 
   /** One change at a time; a refusal is said, and the page stays usable. */
@@ -977,7 +998,12 @@ function SiemSection() {
       <LoadFailed error={siem.error} onRetry={() => void siem.refetch()} />
     );
   }
-  if (!siem.data) return <Spinner />;
+  if (!siem.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const urlValue = url ?? siem.data.url ?? "";
 

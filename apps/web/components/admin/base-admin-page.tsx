@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonSections } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -58,7 +58,12 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
       </div>
     );
   }
-  if (!detail.data) return <Spinner />;
+  if (!detail.data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const { base, members, tables, accesses, open } = detail.data;
   const orderedTables = sortRows(
     tables,

@@ -1,4 +1,4 @@
-import { Checkbox, Select, Spinner } from "@anygriddb/ui";
+import { Checkbox, Loading, Select, SkeletonText } from "@anygriddb/ui";
 import {
   ALERT_CHOICES,
   type AlertChoice,
@@ -175,7 +175,11 @@ export function AlertsSection() {
         description={t`What administrators are told about: here, on the first page of Administration, and by email when it is set up, once a day at most while an alert stays open. An alert closes by itself once its cause is gone.`}
         className="text-sm"
       >
-        {state.isLoading ? <Spinner /> : null}
+        {state.isLoading ? (
+          <Loading>
+            <SkeletonText />
+          </Loading>
+        ) : null}
         {state.data && alerts.length === 0 ? (
           <p className="text-muted-foreground">{t`No alert is open.`}</p>
         ) : null}

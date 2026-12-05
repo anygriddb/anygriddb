@@ -6,7 +6,9 @@ import {
   DialogFooter,
   Input,
   Label,
+  Loading,
   Select,
+  SkeletonText,
   Spinner,
 } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -432,7 +434,11 @@ function NewBaseForm(props: NewBaseProps) {
               <legend className="mb-1 text-xs font-medium text-muted-foreground">
                 {t`Starting point`}
               </legend>
-              {templates.isLoading ? <Spinner /> : null}
+              {templates.isLoading ? (
+                <Loading>
+                  <SkeletonText />
+                </Loading>
+              ) : null}
               <div
                 role="radiogroup"
                 className="grid max-h-[46vh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2"

@@ -12,6 +12,13 @@ export {
 export { Checkbox, Input, Label, Select, Textarea } from "./input";
 export { ReadOnly, useReadOnly } from "./read-only";
 export {
+  Loading,
+  Skeleton,
+  SkeletonRows,
+  SkeletonSections,
+  SkeletonText,
+} from "./skeleton";
+export {
   AriaLocaleProvider,
   CalendarDate,
   CalendarDateTime,

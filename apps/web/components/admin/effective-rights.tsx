@@ -1,4 +1,4 @@
-import { Spinner } from "@anygriddb/ui";
+import { Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useWhen } from "../../lib/i18n";
@@ -99,9 +99,9 @@ export function EffectiveRights({
   }
   if (!rights.data) {
     return (
-      <div className="flex justify-center py-2">
-        <Spinner />
-      </div>
+      <Loading className="py-2">
+        <SkeletonRows rows={3} />
+      </Loading>
     );
   }
 

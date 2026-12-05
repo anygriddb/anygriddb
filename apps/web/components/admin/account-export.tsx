@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -71,7 +71,12 @@ export function AccountExport({ userId }: { userId: string }) {
       </section>
     );
   }
-  if (!summary.data) return <Spinner />;
+  if (!summary.data)
+    return (
+      <Loading>
+        <SkeletonText lines={4} />
+      </Loading>
+    );
   const data = summary.data;
 
   return (

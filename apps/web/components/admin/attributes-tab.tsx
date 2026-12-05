@@ -1,4 +1,11 @@
-import { Button, Input, Label, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  Select,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,7 +53,12 @@ export function AttributesTab() {
       <LoadFailed error={listed.error} onRetry={() => void listed.refetch()} />
     );
   }
-  if (!listed.data) return <Spinner />;
+  if (!listed.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
 
   const refresh = () =>
     queryClient.invalidateQueries({

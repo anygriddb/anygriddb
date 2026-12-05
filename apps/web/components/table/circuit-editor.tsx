@@ -12,7 +12,9 @@ import {
   DialogFooter,
   Input,
   Label,
+  Loading,
   Select,
+  SkeletonText,
   Spinner,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -82,7 +84,9 @@ export function CircuitEditor(props: { tableId: string; onClose: () => void }) {
             onClose={props.onClose}
           />
         ) : (
-          <Spinner />
+          <Loading>
+            <SkeletonText lines={6} />
+          </Loading>
         )}
       </DialogContent>
     </Dialog>

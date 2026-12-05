@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -80,7 +80,11 @@ export function WebhooksTab() {
   const cell = "px-3 py-2 text-xs";
   return (
     <div className="flex flex-col gap-6">
-      {access.isLoading ? <Spinner /> : null}
+      {access.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {access.error ? (
         <p role="alert" className="text-sm text-danger">
           {errorText(access.error)}

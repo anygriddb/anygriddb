@@ -2,7 +2,7 @@
  * Notification channels (ADR 0092). The form is the provider's fields:
  * a secret is written and never shown again.
  */
-import { Checkbox, Spinner } from "@anygriddb/ui";
+import { Checkbox, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -44,7 +44,12 @@ export function NotificationsTab() {
       <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
     );
   }
-  if (!providers.data || !list.data) return <Spinner />;
+  if (!providers.data || !list.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
 
   const kinds = providers.data;
   const channels = list.data.filter((row) => {

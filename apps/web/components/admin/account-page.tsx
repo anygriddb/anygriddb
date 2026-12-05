@@ -8,7 +8,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   Label,
-  Spinner,
+  Loading,
+  SkeletonSections,
   Textarea,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -85,7 +86,12 @@ export function AccountAdminPage({ userId }: { userId: string }) {
       </div>
     );
   }
-  if (!detail.data) return <Spinner />;
+  if (!detail.data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const account = detail.data;
   const self = account.id === session.data?.id;
   const target: AccountTarget = {

@@ -5,7 +5,7 @@
  * them to components as props, so components do not depend on the router.
  */
 import { SIGN_ON_REFUSALS } from "@anygriddb/core";
-import { Spinner } from "@anygriddb/ui";
+import { Loading, SkeletonText } from "@anygriddb/ui";
 import {
   createRootRoute,
   createRoute,
@@ -262,9 +262,9 @@ const PublicBase = page(() =>
 
 function Pending() {
   return (
-    <div className="flex flex-1 items-center justify-center p-6">
-      <Spinner />
-    </div>
+    <Loading className="flex-1 overflow-hidden p-6 md:p-10">
+      <SkeletonText lines={4} className="max-w-xl" />
+    </Loading>
   );
 }
 

@@ -1,6 +1,13 @@
 import { plural } from "@lingui/core/macro";
 import { CHANGE_ACTIONS } from "@anygriddb/core";
-import { Button, Input, Label, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  Select,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
@@ -216,7 +223,11 @@ export function ChangesTrail({
       <p className="text-xs text-muted-foreground">
         {t`The log shows who changed which fields. Values stay in each row's history, behind the table's access rights.`}
       </p>
-      {log.isLoading && !invalid ? <Spinner /> : null}
+      {log.isLoading && !invalid ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {invalid ? null : (
         <>
           <AdminTable tableClassName="text-xs">

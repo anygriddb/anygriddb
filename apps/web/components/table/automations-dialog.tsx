@@ -24,7 +24,9 @@ import {
   DialogFooter,
   Input,
   Label,
+  Loading,
   Select,
+  SkeletonRows,
   Spinner,
   Textarea,
   Tooltip,
@@ -1643,7 +1645,11 @@ function RunsList({ automationId }: { automationId: string }) {
         : t`Skipped`;
   return (
     <div className="max-h-[50vh] overflow-auto">
-      {runs.isLoading ? <Spinner /> : null}
+      {runs.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       <table className="w-full text-xs">
         <thead className="sticky top-0 bg-muted text-left">
           <tr>
@@ -1762,7 +1768,11 @@ export function AutomationsDialog({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <div className="flex min-h-0 flex-col gap-2">
-            {list.isLoading ? <Spinner /> : null}
+            {list.isLoading ? (
+              <Loading>
+                <SkeletonRows />
+              </Loading>
+            ) : null}
             <ul className="divide-y divide-border overflow-y-auto text-sm">
               {(list.data?.automations ?? []).map((automation) => (
                 <li

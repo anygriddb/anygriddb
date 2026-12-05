@@ -1,5 +1,12 @@
 import type { InstanceSettingsPatch } from "@anygriddb/core";
-import { Button, Label, Select, Spinner, Textarea } from "@anygriddb/ui";
+import {
+  Button,
+  Label,
+  Loading,
+  Select,
+  SkeletonSections,
+  Textarea,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -74,7 +81,12 @@ function TrailCopyStatus() {
     );
   }
   const data = status.data;
-  if (!data) return <Spinner />;
+  if (!data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const waiting = data.waiting ?? 0;
   // The count stops at a bound: past it, the page says "more than".
   const waitingText = data.waitingMore
@@ -142,7 +154,12 @@ function SecurityTab() {
     });
   }
   const data = settings.data;
-  if (!data) return <Spinner />;
+  if (!data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const minutes = (value: number) =>
     value < 60
       ? t`${{ value }} minutes`

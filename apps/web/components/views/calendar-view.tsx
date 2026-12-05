@@ -1,10 +1,11 @@
 import {
   Button,
   cn,
+  Loading,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Spinner,
+  SkeletonText,
 } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -69,7 +70,11 @@ function DayRows(props: {
       <p className="border-b border-border px-3 py-2 text-xs font-semibold first-letter:uppercase">
         {props.dayName}
       </p>
-      {read.isLoading ? <Spinner className="m-3" /> : null}
+      {read.isLoading ? (
+        <Loading className="p-3">
+          <SkeletonText lines={3} />
+        </Loading>
+      ) : null}
       {read.isError ? (
         <LoadFailed error={read.error} onRetry={() => void read.refetch()} />
       ) : null}

@@ -3,9 +3,11 @@ import {
   Input,
   Label,
   ListPicker,
+  Loading,
   ReadOnly,
   Select,
-  Spinner,
+  SkeletonSections,
+  SkeletonText,
   Textarea,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
@@ -78,7 +80,12 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
       </div>
     );
   }
-  if (!detail.data) return <Spinner />;
+  if (!detail.data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
 
   const group = detail.data;
   const local = group.provider === null;
@@ -304,9 +311,9 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
               className="max-h-48"
               empty={
                 members.loading ? (
-                  <span className="flex justify-center">
-                    <Spinner />
-                  </span>
+                  <Loading>
+                    <SkeletonText lines={2} />
+                  </Loading>
                 ) : (
                   t`No account by that name`
                 )
@@ -448,9 +455,9 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                 className="max-h-48"
                 empty={
                   bases.loading ? (
-                    <span className="flex justify-center">
-                      <Spinner />
-                    </span>
+                    <Loading>
+                      <SkeletonText lines={2} />
+                    </Loading>
                   ) : (
                     t`No base by that name`
                   )

@@ -3,6 +3,8 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  Loading,
+  SkeletonRows,
   Spinner,
 } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -97,7 +99,11 @@ export function TrashDialog(props: {
         title={t`Trash of ${{ name: props.baseName }}`}
         description={t`Deleted items stay here for ${{ days }} days with their data, then are deleted permanently.`}
       >
-        {list.isLoading ? <Spinner /> : null}
+        {list.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
         {list.isSuccess && items.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t`The trash is empty.`}

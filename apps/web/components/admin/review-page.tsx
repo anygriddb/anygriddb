@@ -1,4 +1,4 @@
-import { Button, getLocalTimeZone, Spinner } from "@anygriddb/ui";
+import { Button, getLocalTimeZone, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -53,7 +53,12 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
       <LoadFailed error={review.error} onRetry={() => void review.refetch()} />
     );
   }
-  if (!review.data) return <Spinner />;
+  if (!review.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   const data = review.data;
   const zone = getLocalTimeZone();
   const lastDay = when.day(lastDayOf(data.dueAt, zone).toDate(zone));
@@ -157,7 +162,9 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
             <LinePager pages={pages} next={lines.data.next} />
           </>
         ) : (
-          <Spinner />
+          <Loading>
+            <SkeletonRows />
+          </Loading>
         )}
       </section>
       <ConfirmDialog

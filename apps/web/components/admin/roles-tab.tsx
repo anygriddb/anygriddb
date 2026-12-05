@@ -1,5 +1,12 @@
 import type { Permission } from "@anygriddb/core";
-import { Button, Checkbox, Input, Label, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Label,
+  Loading,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,7 +50,12 @@ export function RolesTab() {
       <LoadFailed error={roles.error} onRetry={() => void roles.refetch()} />
     );
   }
-  if (!roles.data) return <Spinner />;
+  if (!roles.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
 
   const label = new Map(
     families.flatMap((family) =>

@@ -21,7 +21,9 @@ import {
   DialogFooter,
   Input,
   Label,
+  Loading,
   Select,
+  SkeletonRows,
   Spinner,
   Textarea,
 } from "@anygriddb/ui";
@@ -248,7 +250,11 @@ export function SourcesTab() {
           {t`Add a source`}
         </Button>
       </div>
-      {list.isLoading ? <Spinner /> : null}
+      {list.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {list.data?.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t`No source yet. Add one to show its tables in a base, read and written where they live.`}
@@ -932,7 +938,12 @@ function SourceTables(props: { source: Source }) {
   const [baseId, setBaseId] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  if (tables.isLoading) return <Spinner />;
+  if (tables.isLoading)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   if (tables.isError) {
     return (
       <p role="alert" className="text-sm text-danger">

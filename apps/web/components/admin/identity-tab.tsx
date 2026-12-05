@@ -2,6 +2,8 @@ import {
   Button,
   Input,
   Label,
+  Loading,
+  SkeletonSections,
   Spinner,
   Textarea,
   useReadOnly,
@@ -72,7 +74,12 @@ export function IdentityTab() {
       />
     );
   }
-  if (!settings.data) return <Spinner />;
+  if (!settings.data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const saved = settings.data;
   return (
     <div className="flex max-w-lg flex-col gap-8">

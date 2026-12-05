@@ -8,7 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Loading,
   Sheet,
+  SkeletonText,
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -467,7 +469,13 @@ function Comments({ rowId }: { rowId: string }) {
               .map((reply) => render(reply, true, resolved)),
           ];
         })}
-        {list.length === 0 ? (
+        {comments.isPending ? (
+          <li>
+            <Loading>
+              <SkeletonText lines={2} />
+            </Loading>
+          </li>
+        ) : list.length === 0 ? (
           <li className="text-sm text-muted-foreground">{t`No comments`}</li>
         ) : null}
       </ul>
@@ -600,6 +608,13 @@ function History({ row }: { row: RowItem }) {
   );
   return (
     <ul className="flex flex-col gap-3">
+      {audit.isPending ? (
+        <li>
+          <Loading>
+            <SkeletonText lines={3} />
+          </Loading>
+        </li>
+      ) : null}
       {(audit.data?.events ?? []).map((event, index) => {
         const before = (event.oldValue ?? {}) as Record<string, unknown>;
         const after = (event.newValue ?? {}) as Record<string, unknown>;
