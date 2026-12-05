@@ -97,12 +97,6 @@ jobs:
   # Every journey in Chromium, WebKit and Firefox, each played three times
   # in a row on the same instance, one at a time: a journey that leans on
   # what another left, or passes now and then, fails here.
-  #
-  # Firefox's journeys do not all hold yet: its page crashes while the
-  # accessibility checks read it, and a few of its navigations are cut
-  # short. Its run says what failed, as a warning and the failed journeys'
-  # artifact, and holds nothing back until they hold; then its
-  # reports-only line goes.
   e2e:
     name: e2e ${{ matrix.browser }}, repeated
     runs-on: ubuntu-latest
@@ -111,9 +105,6 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit, firefox]
-        include:
-          - browser: firefox
-            reports-only: true
     env:
       E2E_BROWSER: ${{ matrix.browser }}
     steps:
@@ -141,20 +132,26 @@ jobs:
       # Repeated by the config (playwright.config.ts), each project of the
       # chain included, one journey at a time.
       - name: Every journey three times
-        id: journeys
-        continue-on-error: ${{ matrix.reports-only == true }}
         env:
           E2E_REPEAT_EACH: "3"
-        run: bash scripts/e2e.sh
-
-      - name: Say what failed where it holds nothing back
-        if: steps.journeys.outcome == 'failure' && matrix.reports-only
+          DEBUG: ${{ matrix.browser == 'firefox' && 'pw:browser' || '' }}
         run: |
-          echo "::warning title=Journeys failed in $E2E_BROWSER::They hold nothing back yet: the artifact failed-journeys-$E2E_BROWSER keeps what they left."
-          echo "Journeys failed in $E2E_BROWSER, reported only: see the artifact failed-journeys-$E2E_BROWSER." >> "$GITHUB_STEP_SUMMARY"
+          memory() {
+            while sleep 5; do
+              printf 'memory %s ' "$(date -u +%T)"
+              ps -eo rss=,args= | awk '/ms-playwright\// { n++; s += $1; if ($1 > m) m = $1 }
+                END { printf "browser_processes=%d rss_total_mb=%d largest_mb=%d ", n, s / 1024, m / 1024 }'
+              free -m | awk '/^Mem:/ { printf "available_mb=%d ", $7 }'
+              df -m /dev/shm | awk 'NR == 2 { printf "shm_used_mb=%d\n", $3 }'
+            done
+          }
+          memory &
+          sampler=$!
+          trap 'kill "$sampler"' EXIT
+          bash scripts/e2e.sh
 
       - name: Keep what a failed journey left
-        if: failure() || steps.journeys.outcome == 'failure'
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failed-journeys-${{ matrix.browser }}
