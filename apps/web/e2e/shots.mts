@@ -1206,6 +1206,33 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       full: true,
       open: go(path),
     })),
+    // A setting saved says so beside it, not in a toast: the language
+    // chosen away and back, so that nothing else a screen shows changes.
+    {
+      id: "admin-setting-saved",
+      who: "admin",
+      open: openFrom("/admin/instance", async (page, locale) => {
+        await call(page, "admin.stepUp", { password: PASSWORD });
+        const language = page.getByLabel(say(locale, "Default language"), {
+          exact: true,
+        });
+        const kept = await language.inputValue();
+        for (const choice of [kept === "fr" ? "en" : "fr", kept]) {
+          const saved = page.waitForResponse(
+            (response) =>
+              response.ok() &&
+              response.url().includes("/trpc/admin.updateSettings"),
+          );
+          await language.selectOption(choice);
+          await saved;
+        }
+        const at = say(locale, "Saved at {time}").replace(" {time}", "");
+        await page
+          .getByRole("status")
+          .filter({ hasText: new RegExp(`^${at} `) })
+          .waitFor();
+      }),
+    },
     // "Find a setting" narrows the rail to what a word reaches.
     {
       id: "admin-find-a-setting",
