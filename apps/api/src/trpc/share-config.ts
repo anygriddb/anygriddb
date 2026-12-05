@@ -1,5 +1,6 @@
 import {
   isFilterGroup,
+  REMOVED_FIELD,
   type FilterGroup,
   type ViewConfig,
 } from "@anygriddb/core";
@@ -34,7 +35,9 @@ type Form = NonNullable<ViewConfig["form"]>;
  * A form as a link gives it. A field it does not show keeps its place, as
  * a condition counts only on fields placed before it, under a name that
  * says nothing, and a condition on it keeps neither its test nor its
- * value: the browser knows no such field and leaves the condition out.
+ * value: the browser knows no such field and leaves the condition out. A
+ * condition on a field deleted for good keeps its mark, without its test
+ * or value: the browser hides its field, as the server does.
  */
 function publicForm(form: Form, shown: ReadonlySet<string>): Form {
   if (!form.fields) return form;
@@ -52,7 +55,13 @@ function publicForm(form: Form, shown: ReadonlySet<string>): Form {
         ? masked(node)
         : shown.has(node.column)
           ? node
-          : { column: nameOf(node.column), op: "is_not_empty" as const },
+          : {
+              column:
+                node.column === REMOVED_FIELD
+                  ? REMOVED_FIELD
+                  : nameOf(node.column),
+              op: "is_not_empty" as const,
+            },
     ),
   });
   return {

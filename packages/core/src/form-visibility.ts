@@ -12,6 +12,9 @@
  * - A condition reads only the answers of fields shown: a field hidden by
  *   its own condition reads as empty, so hiding it hides, in turn, the
  *   fields that depend on it.
+ * - A condition on a field deleted for good (`REMOVED_FIELD`) can never be
+ *   answered: it hides its field until it is set again (the form's editor
+ *   says so).
  */
 import {
   isFilterGroup,
@@ -19,6 +22,7 @@ import {
   type FilterGroup,
 } from "./filter";
 import { evaluateFilter, type FilterEvalContext } from "./filter-eval";
+import { REMOVED_FIELD } from "./view-config";
 
 export type FormFieldRule = {
   column: string;
@@ -39,6 +43,9 @@ export function visibleFormFields(
     const placed = new Set(before);
     before.add(field.column);
     if (field.hidden) continue;
+    if (field.showIf && conditionFields(field.showIf).includes(REMOVED_FIELD)) {
+      continue;
+    }
     const condition = field.showIf ? onFields(field.showIf, placed) : undefined;
     if (condition && evaluateFilter(condition, read, context) === false) {
       continue;
@@ -61,13 +68,27 @@ export function misplacedConditionFields(
   for (const field of fields) {
     if (field.showIf) {
       const named = conditionFields(field.showIf).filter(
-        (name) => !before.has(name),
+        (name) => !before.has(name) && name !== REMOVED_FIELD,
       );
       if (named.length > 0) misplaced.set(field.column, named);
     }
     before.add(field.column);
   }
   return misplaced;
+}
+
+/** The fields whose condition names a field deleted for good: hidden. */
+export function heldConditionFields(
+  fields: readonly FormFieldRule[],
+): Set<string> {
+  return new Set(
+    fields
+      .filter(
+        (field) =>
+          field.showIf && conditionFields(field.showIf).includes(REMOVED_FIELD),
+      )
+      .map((field) => field.column),
+  );
 }
 
 function conditionFields(group: FilterGroup): string[] {

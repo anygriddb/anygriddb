@@ -8059,6 +8059,10 @@ msgid "Its condition reads a field placed after it: it is ignored."
 msgstr "Its condition reads a field placed after it: it is ignored."
 
 #: components/views/form-view.tsx
+msgid "Its condition reads a field that was deleted: it is hidden until its condition is set again."
+msgstr "Its condition reads a field that was deleted: it is hidden until its condition is set again."
+
+#: components/views/form-view.tsx
 msgid "Its link takes answers from"
 msgstr "Its link takes answers from"
 

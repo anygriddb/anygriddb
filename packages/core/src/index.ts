@@ -585,7 +585,11 @@ export {
 
 export { evaluateFilter, type FilterEvalContext } from "./filter-eval";
 
-export { misplacedConditionFields, visibleFormFields } from "./form-visibility";
+export {
+  heldConditionFields,
+  misplacedConditionFields,
+  visibleFormFields,
+} from "./form-visibility";
 
 export {
   buildICalendar,

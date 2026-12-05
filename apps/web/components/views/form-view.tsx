@@ -2,6 +2,7 @@ import {
   type FilterGroup,
   type FilterKind,
   formWindowNeverOpens,
+  heldConditionFields,
   misplacedConditionFields,
   visibleFormFields,
   withRequiredFormFields,
@@ -439,6 +440,7 @@ export function FormView(props: ViewProps) {
       return column ? [{ field, column }] : [];
     });
   const misplaced = misplacedConditionFields(fields);
+  const held = heldConditionFields(fields);
   // The files each attachment field sent, shown by name; the answer names
   // their keys (`values`).
   const [sent, setSent] = useState<Record<string, SentFile[]>>({});
@@ -737,7 +739,9 @@ export function FormView(props: ViewProps) {
                       />
                       {t`Required`}
                     </label>
-                    {included && !byTable && earlier.length > 0 ? (
+                    {included &&
+                    !byTable &&
+                    (earlier.length > 0 || held.has(column.name)) ? (
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button
@@ -808,6 +812,11 @@ export function FormView(props: ViewProps) {
                   {misplaced.has(column.name) ? (
                     <p className="w-full text-xs text-danger">
                       {t`Its condition reads a field placed after it: it is ignored.`}
+                    </p>
+                  ) : null}
+                  {held.has(column.name) ? (
+                    <p className="w-full text-xs text-danger">
+                      {t`Its condition reads a field that was deleted: it is hidden until its condition is set again.`}
                     </p>
                   ) : null}
                 </li>

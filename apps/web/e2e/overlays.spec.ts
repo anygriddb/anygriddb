@@ -204,6 +204,7 @@ test.describe("a narrow screen", () => {
         name: "Requests",
         columns: [
           { name: "title", label: "Title", fieldType: "text", required: true },
+          { name: "detail", label: "Detail", fieldType: "text" },
         ],
       },
     });
@@ -218,6 +219,30 @@ test.describe("a narrow screen", () => {
     const viewId = (
       (await formView.json()) as { result: { data: { id: string } } }
     ).result.data.id;
+    // A field shown on the answer to a field deleted for good since: its
+    // condition can no longer be met, so it stays hidden and says why.
+    const held = await page.request.post("/trpc/catalog.updateView", {
+      data: {
+        viewId,
+        patch: {
+          form: {
+            fields: [
+              { column: "title" },
+              {
+                column: "detail",
+                showIf: {
+                  conjunction: "and",
+                  conditions: [
+                    { column: "ag_removed", op: "is", value: "other" },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(held.ok(), await held.text()).toBe(true);
     const whole = { x: 0, y: 0, width: 390, height: 844 };
     await page.goto(`/b/${baseId}/t/${tableId}`);
     await cards.getByRole("button", { name: "Add a row", exact: true }).click();
@@ -228,9 +253,20 @@ test.describe("a narrow screen", () => {
     await page.keyboard.press("Escape");
     await expect(newRow).toHaveCount(0);
     await page.goto(`/b/${baseId}/t/${tableId}/${viewId}`);
+    await expect(
+      page.getByRole("textbox", { name: "Title", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", { name: "Detail", exact: true }),
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Form fields" }).click();
     const fields = page.getByRole("dialog", { name: "Form fields" });
     await expect(fields.getByLabel("Submit button label")).toBeVisible();
+    await expect(
+      fields.getByText(
+        "Its condition reads a field that was deleted: it is hidden until its condition is set again.",
+      ),
+    ).toBeVisible();
     expect(await fields.boundingBox()).toEqual(whole);
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.keyboard.press("Escape");

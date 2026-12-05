@@ -46,6 +46,12 @@ deleted for good and a field of the same name made since** (Security).
 
 ### Fixed
 
+- A form field shown only on the answer to a field deleted for good since
+  was shown to every answer, its condition dropped. Its condition now
+  names a deleted field, which no field made later under the same name
+  answers: the field stays hidden, on the form and its link, and the
+  form's editor says why until its condition is set again. A field the
+  table requires stays shown, as before.
 - An automation whose condition names a field in the trash stopped every
   automation of its table from reacting to that table's rows, the time
   the field stayed there. It is held alone now, and the others run.
