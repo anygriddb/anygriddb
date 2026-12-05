@@ -56,10 +56,6 @@ export function AccountAdminPage({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const labels = useAuthLabels();
   const [opening, setOpening] = useState(false);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const needs = useNeeds();
-  const refusal = useRefusal();
   const detail = useQuery(api.admin.account.queryOptions({ userId }));
   const actions = useAccountActions({
     mails: detail.data?.smtpReady ?? false,
@@ -311,56 +307,77 @@ export function AccountAdminPage({ userId }: { userId: string }) {
 
       {actions.dialogs}
       {opening ? (
-        <Dialog open onOpenChange={(open) => !open && setOpening(false)}>
-          <DialogContent
-            title={t`Act as ${account.displayName}`}
-            description={t`For 30 minutes you see and do what they can. Every change is recorded under your name, as you acting as them. They are told.`}
-          >
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="act-as-reason">{t`Reason`}</Label>
-              <Textarea
-                id="act-as-reason"
-                aria-invalid={needs.invalid("act-as-reason")}
-                maxLength={200}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-              />
-            </div>
-            <Refusal text={needs.said ?? refusal.text} />
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setOpening(false)}>
-                {t`Cancel`}
-              </Button>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  const given = needs.met([
-                    {
-                      missing: !reason.trim(),
-                      say: t`Say why you act as them: they are told.`,
-                      field: "act-as-reason",
-                    },
-                  ]);
-                  if (!given) return;
-                  refusal.clear();
-                  setBusy(true);
-                  void trpc.admin.startActing
-                    .mutate({ userId: account.id, reason })
-                    .then(async () => {
-                      await session.refetch();
-                      await navigate({ to: "/" });
-                    })
-                    .catch((cause: unknown) => refusal.say(cause))
-                    .finally(() => setBusy(false));
-                }}
-              >
-                {t`Act as this person`}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ActAsDialog account={account} onClose={() => setOpening(false)} />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Asks why the administrator acts as someone, then starts. Drawn only
+ * while open, so each opening asks again: a reason given up is not
+ * offered for the next, whoever that is for.
+ */
+function ActAsDialog(props: {
+  account: { id: string; displayName: string };
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const session = useSession();
+  const navigate = useNavigate();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const needs = useNeeds();
+  const refusal = useRefusal();
+  return (
+    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
+      <DialogContent
+        title={t`Act as ${props.account.displayName}`}
+        description={t`For 30 minutes you see and do what they can. Every change is recorded under your name, as you acting as them. They are told.`}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="act-as-reason">{t`Reason`}</Label>
+          <Textarea
+            id="act-as-reason"
+            aria-invalid={needs.invalid("act-as-reason")}
+            maxLength={200}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </div>
+        <Refusal text={needs.said ?? refusal.text} />
+        <DialogFooter>
+          <Button variant="ghost" onClick={props.onClose}>
+            {t`Cancel`}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              const given = needs.met([
+                {
+                  missing: !reason.trim(),
+                  say: t`Say why you act as them: they are told.`,
+                  field: "act-as-reason",
+                },
+              ]);
+              if (!given) return;
+              refusal.clear();
+              setBusy(true);
+              void trpc.admin.startActing
+                .mutate({ userId: props.account.id, reason })
+                .then(async () => {
+                  await session.refetch();
+                  await navigate({ to: "/" });
+                })
+                .catch((cause: unknown) => refusal.say(cause))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t`Act as this person`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

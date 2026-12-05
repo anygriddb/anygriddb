@@ -2443,7 +2443,7 @@ msgstr "URL ACS"
 msgid "ACS URL for the identity provider:"
 msgstr "URL ACS pour le fournisseur d’identité :"
 
-#. placeholder {0}: account.displayName
+#. placeholder {0}: props.account.displayName
 #: components/admin/account-page.tsx
 msgid "Act as {0}"
 msgstr "Agir en tant que {0}"
