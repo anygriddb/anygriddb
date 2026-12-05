@@ -87,26 +87,26 @@ const TYPE_CLASS: Record<(typeof TYPE)[number][0], string> = {
 };
 
 const TOKENS = [
-  "background",
-  "card",
-  "head",
-  "muted",
-  "foreground",
-  "muted-foreground",
-  "border",
-  "rule",
-  "strong-border",
-  "primary",
-  "accent",
-  "danger",
-  "warning",
-  "warning-surface",
-  "success",
-  "success-surface",
-  "selection",
-  "highlight",
-  "margin",
-  "ring",
+  "--ag-background",
+  "--ag-card",
+  "--ag-head",
+  "--ag-muted",
+  "--ag-foreground",
+  "--ag-muted-foreground",
+  "--ag-border",
+  "--ag-rule",
+  "--ag-strong-border",
+  "--ag-primary",
+  "--ag-accent",
+  "--ag-danger",
+  "--ag-warning",
+  "--ag-warning-surface",
+  "--ag-success",
+  "--ag-success-surface",
+  "--ag-selection",
+  "--ag-highlight",
+  "--ag-margin",
+  "--ag-ring",
 ] as const;
 
 const COLOURS = [
@@ -493,14 +493,14 @@ export function UiGallery() {
 
       <Section
         title="Colours"
-        note="The theme's tokens (--ag-*), then the options' colours and a colour rule's band."
+        note="The theme's tokens, then the options' colours and a colour rule's band."
       >
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
           {TOKENS.map((token) => (
             <li key={token} className="flex items-center gap-2 text-xs">
               <span
                 className="h-6 w-6 shrink-0 rounded-sm border border-border"
-                style={{ background: `var(--ag-${token})` }}
+                style={{ background: `var(${token})` }}
               />
               <span className="font-mono">{token}</span>
             </li>
