@@ -6,6 +6,7 @@ import {
   filterOperatorsFor,
   MAX_FILTER_CONDITIONS,
   MAX_FILTER_DEPTH,
+  REMOVED_FIELD,
   WITHIN_MODES,
   type FilterCondition,
   type FilterGroup,
@@ -457,6 +458,15 @@ export function FilterBuilder({
                       if (next) update(index, newCondition(next));
                     }}
                   >
+                    {columns.some(
+                      (item) => item.name === node.column,
+                    ) ? null : (
+                      <option value={node.column}>
+                        {node.column === REMOVED_FIELD
+                          ? t`Deleted field`
+                          : node.column}
+                      </option>
+                    )}
                     {columns.map((item) => (
                       <option key={item.name} value={item.name}>
                         {item.label}

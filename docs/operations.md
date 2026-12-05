@@ -888,24 +888,25 @@ scrape_configs:
       - targets: ["anygriddb.example.net:3000"]
 ```
 
-| Series                                                                                 | Meaning                                        |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `anygriddb_http_requests_total`, `anygriddb_http_request_duration_seconds`             | HTTP by route                                  |
-| `anygriddb_trpc_procedure_duration_seconds`                                            | tRPC by procedure/outcome                      |
-| `anygriddb_db_pool_connections`                                                        | pool open/idle/waiting                         |
-| `anygriddb_db_query_duration_seconds`                                                  | own-DB query time (no statement label)         |
-| `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers)  |
-| `anygriddb_database_unreachable_total`                                                 | connections the DB did not give, or ended      |
-| `anygriddb_database_full_total`                                                        | statements refused for a full DB disk          |
-| `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                  |
-| `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                           |
-| `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed    |
-| `anygriddb_client_errors_total`                                                        | browser-reported failures                      |
-| `anygriddb_websocket_connections`, `anygriddb_websocket_refused_total`                 | sockets / refusals                             |
-| `anygriddb_automation_scripts_total`, `anygriddb_automation_runs_paced_total`          | scripts / pacing                               |
-| `anygriddb_webhook_filters_refused_total`                                              | events a webhook's unreadable filter held back |
-| `anygriddb_acting_as_total` / `anygriddb_build_info`                                   | acting-as / version                            |
-| `anygriddb_undeclared_permission_total`                                                | a check its way in did not declare: report it  |
+| Series                                                                                 | Meaning                                         |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `anygriddb_http_requests_total`, `anygriddb_http_request_duration_seconds`             | HTTP by route                                   |
+| `anygriddb_trpc_procedure_duration_seconds`                                            | tRPC by procedure/outcome                       |
+| `anygriddb_db_pool_connections`                                                        | pool open/idle/waiting                          |
+| `anygriddb_db_query_duration_seconds`                                                  | own-DB query time (no statement label)          |
+| `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers)   |
+| `anygriddb_database_unreachable_total`                                                 | connections the DB did not give, or ended       |
+| `anygriddb_database_full_total`                                                        | statements refused for a full DB disk           |
+| `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                   |
+| `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                            |
+| `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed     |
+| `anygriddb_client_errors_total`                                                        | browser-reported failures                       |
+| `anygriddb_websocket_connections`, `anygriddb_websocket_refused_total`                 | sockets / refusals                              |
+| `anygriddb_automation_scripts_total`, `anygriddb_automation_runs_paced_total`          | scripts / pacing                                |
+| `anygriddb_webhook_filters_refused_total`                                              | events a webhook's unreadable filter held back  |
+| `anygriddb_automation_fields_gone_total`                                               | automations held by a field they name that went |
+| `anygriddb_acting_as_total` / `anygriddb_build_info`                                   | acting-as / version                             |
+| `anygriddb_undeclared_permission_total`                                                | a check its way in did not declare: report it   |
 
 Plus process/node defaults. Starter alerts:
 

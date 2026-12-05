@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { z } from "zod";
 import {
   isSideFieldType,
   AppError,
@@ -37,8 +38,11 @@ import {
   isTimeZone,
   isWritableType,
   canBeRequired,
+  automationActionSchema,
+  automationTriggerSchema,
   filterColumnNames,
   filterGroupSchema,
+  forgetFieldInAutomation,
   filterNamesGone,
   filterRenaming,
   type FilterGroup,
@@ -810,8 +814,11 @@ export async function loadBaseRows(
  * place: views', webhooks', row rules' (the rows a rule reaches, and
  * those it shows each field on), and those of the fields that read this
  * table through a link (the rows a link offers, those a lookup counts).
- * Removed, a condition would keep fewer rows out; under its old name, a
- * field made later would take it up.
+ * Every place an automation of the base names it does too: its trigger,
+ * its conditions, the fields it writes, the texts it fills, and a script
+ * that may read it (`forgetFieldInAutomation`). Removed, a condition would
+ * keep fewer rows out; under its old name, a field made later would take
+ * it up.
  */
 async function forgetColumn(
   tx: AuditTx,
@@ -901,6 +908,35 @@ async function forgetColumn(
         },
       })
       .where("id", "=", column.id)
+      .execute();
+  }
+  const automations = await tx
+    .selectFrom("automations as a")
+    .innerJoin("dataTables as t", "t.id", "a.tableId")
+    .innerJoin("dataTables as purged", "purged.baseId", "t.baseId")
+    .select(["a.id", "a.tableId", "a.trigger", "a.actions"])
+    .where("purged.id", "=", tableId)
+    .execute();
+  for (const automation of automations) {
+    const trigger = automationTriggerSchema.safeParse(automation.trigger);
+    const actions = z
+      .array(automationActionSchema)
+      .safeParse(automation.actions);
+    if (!trigger.success || !actions.success) continue;
+    const next = forgetFieldInAutomation(
+      {
+        tableId: automation.tableId,
+        trigger: trigger.data,
+        actions: actions.data,
+      },
+      tableId,
+      name,
+    );
+    if (!next) continue;
+    await tx
+      .updateTable("automations")
+      .set({ trigger: next.trigger, actions: next.actions })
+      .where("id", "=", automation.id)
       .execute();
   }
   const rules = await tx

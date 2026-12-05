@@ -158,6 +158,11 @@ const automationStepSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("run_script"),
       code: z.string().min(1).max(MAX_SCRIPT_LENGTH),
+      /**
+       * Fields its code may name that were deleted for good: it does not
+       * run until it is saved again, which clears them.
+       */
+      removed: z.array(columnNameSchema).max(50).optional(),
     })
     .strict(),
 ]);

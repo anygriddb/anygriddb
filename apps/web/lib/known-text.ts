@@ -59,6 +59,8 @@ const KNOWN: Record<string, MessageDescriptor> = {
   "Script used too much memory": msg`The script used too much memory and was stopped`,
   "Script stopped": msg`The script was stopped`,
   "Not configured": msg`Not configured`,
+  "Field gone": msg`Not run: a field it names was deleted or is in the trash`,
+  "Script field gone": msg`Not run: its script may read a field that was deleted, until it is saved again`,
 
   // Row statuses.
   draft: msg`Draft`,

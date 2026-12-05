@@ -8,6 +8,37 @@ first.
 
 ## Unreleased
 
+## 0.21.6 - 2026-12-05
+
+**Nothing to do before upgrading. After it, look at the automations of a
+table where a field was deleted for good and a field of the same name
+made since** (Security). An automation that names a field that no longer
+reads is held, and says so in its settings, until someone saves it
+again.
+
+### Security
+
+- **An automation no longer acts through a field made under the name of
+  one deleted for good** (GHSA-68h2-fw4m-3352). Someone who may change a
+  base's fields but not its automations (a role made with "Manage the
+  schema" and without "Manage automations", since 0.9.1) could put a field
+  an automation names in the trash, let it be deleted for good (by the
+  trash's retention, or by whoever empties it), then make a field of the
+  same name, a formula for instance: the automation took it up in its
+  conditions, its watched fields, the fields it writes and the values it
+  sends, and ran with its author's rights. Its author's automation could
+  so delete or change rows the field's maker may not, add rows to another
+  table, or mail a row's values to an address their field held. Now every
+  place an automation names a field deleted for good names a deleted field
+  instead, which no field made later takes up; a script that may read it
+  is held until it is read and saved again. An automation that names a
+  field in the trash or deleted does not run, says so in its table's
+  automations, is logged once and counted
+  (`anygriddb_automation_fields_gone_total`), until someone who manages
+  automations sets it again; saving it as it is is refused. What to look
+  at: the change trail says who deleted each field and who made the field
+  of the same name, and an automation's runs say what it did.
+
 ### Changed
 
 - **An application can be given a base reached through some of its
@@ -21,6 +52,15 @@ first.
 
 ### Fixed
 
+- A form field shown only on the answer to a field deleted for good since
+  was shown to every answer, its condition dropped. Its condition now
+  names a deleted field, which no field made later under the same name
+  answers: the field stays hidden, on the form and its link, and the
+  form's editor says why until its condition is set again. A field the
+  table requires stays shown, as before.
+- An automation whose condition names a field in the trash stopped every
+  automation of its table from reacting to that table's rows, the time
+  the field stayed there. It is held alone now, and the others run.
 - In Administration, an account's number of bases counted roles that had
   ended and bases in the trash, and left out the bases reached through a
   role on some of their tables, and sorting accounts by it did the same; a
