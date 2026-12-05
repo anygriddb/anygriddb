@@ -11,6 +11,7 @@ import {
   type Binding,
   cellText,
   effectiveTableRole,
+  listText,
   type EngineColumn,
   type ErrorCode,
   EXPORT_FORMATS,
@@ -172,7 +173,8 @@ async function loadTable(
 
 /**
  * A cell as exported: people by name, links and attachments by label,
- * other arrays as lists. JSON keeps lists; CSV and XLSX join them.
+ * other arrays as lists. JSON keeps lists; CSV and XLSX write them as one
+ * text (`listText`), which an import reads back item by item.
  */
 export function exportValue(
   column: EngineColumn,
@@ -233,7 +235,7 @@ function excelValue(
   value: ReturnType<typeof exportValue>,
 ): string | number | boolean | Date | null {
   if (value === null) return null;
-  if (Array.isArray(value)) return excelString(value.join(", "));
+  if (Array.isArray(value)) return excelString(listText(value));
   if (typeof value === "string") {
     if (DATE_TYPES.has(column.fieldType) && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       return new Date(`${value}T00:00:00Z`);
@@ -351,7 +353,10 @@ export function exportWriter(
             headers,
             values.map((cells) =>
               Object.fromEntries(
-                headers.map((header, at) => [header, cells[at] ?? null]),
+                headers.map((header, at) => {
+                  const cell = cells[at] ?? null;
+                  return [header, Array.isArray(cell) ? listText(cell) : cell];
+                }),
               ),
             ),
           )}`,

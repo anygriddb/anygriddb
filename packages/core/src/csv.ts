@@ -1,8 +1,13 @@
 import { isDecimalString } from "./decimal";
 import { AppError } from "./errors";
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
-/** A cell an export guarded: an apostrophe before what would run. */
-const FORMULA_GUARDED = /^'[=+\-@\t\r]/;
+/**
+ * What a spreadsheet runs when a cell starts with it, after the
+ * apostrophes a text may already start with: the export guards both, so
+ * that taking one apostrophe off always gives the text back.
+ */
+const FORMULA_START = /^'*[=+\-@\t\r]/;
+/** A cell an export guarded: an apostrophe before what it guards. */
+const FORMULA_GUARDED = /^'+[=+\-@\t\r]/;
 
 type DelimitedOptions = {
   delimiter?: "," | ";" | "\t";
@@ -272,14 +277,105 @@ export function isFormulaGuarded(text: string): boolean {
   return FORMULA_GUARDED.test(text);
 }
 
+/**
+ * Whether a file of this format may carry the guard a CSV export writes: a
+ * delimited text may; a workbook and a JSON file hold their texts as they
+ * are.
+ */
+export function carriesGuard(format: string): boolean {
+  return format === "csv" || format === "tsv";
+}
+
+/** A cell without the apostrophe an export put before it, if it holds one. */
+export function unguarded(text: string): string {
+  return FORMULA_GUARDED.test(text) ? text.slice(1) : text;
+}
+
 /** A plain decimal runs nothing: `-5` stays a number in a spreadsheet. */
-function wouldRun(text: string): boolean {
-  return FORMULA_PREFIX.test(text) && !isDecimalString(text);
+function needsGuard(text: string): boolean {
+  return FORMULA_START.test(text) && !isDecimalString(text);
+}
+
+/** Separates the items of a list written as one text. */
+const LIST_SEPARATOR = /[,;\n]/;
+/** An item `listItems` would not read back as it is. */
+const LIST_QUOTED = /[,;\n]|^["\s]|\s$/;
+
+/**
+ * A list as one text, its items after commas, as an export writes it. An
+ * item holding a comma, a semicolon or a line, starting with a double
+ * quote, or starting or ending with a space is written in double quotes,
+ * two quotes in it standing for one: `listItems` reads each back whole.
+ */
+export function listText(items: readonly string[]): string {
+  return items
+    .map((item) =>
+      LIST_QUOTED.test(item) ? `"${item.replaceAll('"', '""')}"` : item,
+    )
+    .join(", ");
+}
+
+/**
+ * The items a list written as one text holds: split at its commas,
+ * semicolons and lines, each trimmed, an empty one left out. An item in
+ * double quotes is read whole, two quotes in it standing for one; a quote
+ * that does not close before the next separator is the item's own text.
+ */
+export function listItems(text: string): string[] {
+  const items: string[] = [];
+  let at = 0;
+  while (at <= text.length) {
+    const quoted = quotedItem(text, at);
+    if (quoted) {
+      if (quoted.item !== "") items.push(quoted.item);
+      at = quoted.next;
+      continue;
+    }
+    const rest = text.slice(at);
+    const end = rest.search(LIST_SEPARATOR);
+    const item = (end < 0 ? rest : rest.slice(0, end)).trim();
+    if (item !== "") items.push(item);
+    at = end < 0 ? text.length + 1 : at + end + 1;
+  }
+  return items;
+}
+
+/** The quoted item at `at`, and where the next one starts; null if none is. */
+function quotedItem(
+  text: string,
+  at: number,
+): { item: string; next: number } | null {
+  let index = at;
+  while (index < text.length && isListSpace(text.charAt(index))) index += 1;
+  if (text.charAt(index) !== '"') return null;
+  let item = "";
+  index += 1;
+  for (;;) {
+    const quote = text.indexOf('"', index);
+    if (quote < 0) return null;
+    item += text.slice(index, quote);
+    if (text.charAt(quote + 1) !== '"') {
+      index = quote + 1;
+      break;
+    }
+    item += '"';
+    index = quote + 2;
+  }
+  while (index < text.length && isListSpace(text.charAt(index))) index += 1;
+  if (index < text.length && !LIST_SEPARATOR.test(text.charAt(index))) {
+    return null;
+  }
+  return { item, next: index + 1 };
+}
+
+/** A space around an item, which `trim` takes off: never a line, which separates. */
+function isListSpace(char: string): boolean {
+  return char !== "\n" && char.trim() === "";
 }
 
 function escapeCell(value: unknown): string {
   const raw = cellText(value);
-  const guarded = wouldRun(raw) ? `'${raw}` : raw;
+  const guarded = needsGuard(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(guarded)) {
     return `"${guarded.replace(/"/g, '""')}"`;
   }

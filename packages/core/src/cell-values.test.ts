@@ -175,6 +175,20 @@ describe("coerceCellValue", () => {
     expect(coerceCellValue(select, "open")).toBe("Open");
     expect(coerceCellValue(multi, "done, open")).toEqual(["Done", "Open"]);
     expect(coerceCellValue(multi, "done, unknown")).toBeUndefined();
+    // An option holding a separator, written in quotes as an export does.
+    const marks = {
+      fieldType: "multi_select" as const,
+      config: {
+        options: ["a,b", "c;d", '"x"', "plain"].map((name) => ({
+          name,
+          color: "gray" as const,
+        })),
+      },
+    };
+    expect(
+      coerceCellValue(marks, '"a,b", "c;d", """x""", plain, "A,B"'),
+    ).toEqual(["a,b", "c;d", '"x"', "plain"]);
+    expect(coerceCellValue(marks, "a,b")).toBeUndefined();
     expect(coerceCellValue({ fieldType: "text", config: {} }, "")).toBeNull();
     expect(
       coerceCellValue(

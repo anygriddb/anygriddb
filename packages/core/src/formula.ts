@@ -190,7 +190,14 @@ const COLUMN_REF = /^[a-z_][a-z0-9_]*$/;
 
 const MAX_FORMULA_NODES = ceilingOf("formula.nodes");
 const MAX_FORMULA_DEPTH = ceilingOf("formula.depth");
+/**
+ * A formula's size as written back (`formulaSize`): its spaces and its
+ * fields' names are not counted, so that what `formatFormula` writes of a
+ * formula, whatever its fields are called, is taken back.
+ */
 const MAX_FORMULA_SOURCE = ceilingOf("formula.source_chars");
+/** A formula's text as written, spaces and fields' names included. */
+const MAX_FORMULA_TEXT = ceilingOf("formula.text_chars");
 
 const nodeSchema: z.ZodType<FormulaExpr> = z.lazy(() =>
   z.union([
@@ -519,7 +526,7 @@ export function parseFormula(
   refs: readonly FormulaRef[],
 ): FormulaExpr {
   const input = source.trim();
-  if (input.length === 0 || input.length > MAX_FORMULA_SOURCE) {
+  if (input.length === 0 || input.length > MAX_FORMULA_TEXT) {
     throw new AppError("invalid_formula");
   }
   // Spans count from the start of `source`, past its spaces and the `=`.
@@ -740,7 +747,50 @@ export function parseFormula(
     throw new FormulaError("invalid_formula", spanAt(index));
   }
   assertFormulaShape(expr);
+  if (formulaSize(expr) > MAX_FORMULA_SOURCE) {
+    throw new AppError("invalid_formula");
+  }
   return expr;
+}
+
+/**
+ * A formula's size: the length of the text `formatFormula` writes of it,
+ * without the spaces it adds, a field counted as one character whatever
+ * its name. The same formula has the same size however it was written.
+ */
+function formulaSize(expr: FormulaExpr): number {
+  const size = (node: FormulaExpr, parent: number): number => {
+    switch (node.op) {
+      case "num":
+        return (node.exact ?? String(node.value)).length;
+      case "str":
+        return quoteText(node.value).length;
+      case "bool":
+        return node.value ? 4 : 5;
+      case "col":
+        return 1;
+      case "neg":
+        return 1 + size(node.arg, 5);
+      case "if":
+        return 6 + size(node.cond, 0) + size(node.then, 0) + size(node.else, 0);
+      case "call":
+        return (
+          node.fn.length +
+          1 +
+          node.args.reduce((sum, arg) => sum + size(arg, 0) + 1, 0) +
+          (node.args.length === 0 ? 1 : 0)
+        );
+      default: {
+        const spec = BINARY_TEXT[node.op];
+        const text =
+          size(node.left, spec.precedence) +
+          spec.text.length +
+          size(node.right, spec.precedence + 1);
+        return spec.precedence < parent ? text + 2 : text;
+      }
+    }
+  };
+  return size(expr, 0);
 }
 
 const BINARY_TEXT: Record<BinaryOp, { text: string; precedence: number }> = {

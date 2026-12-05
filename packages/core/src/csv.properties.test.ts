@@ -1,6 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
-import { DelimitedReader, parseDelimited, toCsv } from "./csv";
+import {
+  DelimitedReader,
+  listItems,
+  listText,
+  parseDelimited,
+  toCsv,
+  unguarded,
+} from "./csv";
 import { PROPERTY_TIMEOUT, propertyRuns } from "./property.test-helpers";
 
 vi.setConfig({ testTimeout: PROPERTY_TIMEOUT });
@@ -16,6 +23,14 @@ function wouldRun(cell: string): boolean {
     RUNS_AT_START.some((start) => cell.startsWith(start)) &&
     !PLAIN_DECIMAL.test(cell)
   );
+}
+
+/**
+ * What an export guards: what would run, and what would once its
+ * apostrophes are taken off, so that taking one off gives it back.
+ */
+function guards(cell: string): boolean {
+  return wouldRun(cell.replace(/^'+/, "")) && !PLAIN_DECIMAL.test(cell);
 }
 
 /**
@@ -166,7 +181,7 @@ function exported(headers: readonly string[], rows: unknown[][]): string {
 
 /** A cell as written: its text, or its text behind the guard's apostrophe. */
 function keptAs(read: string, shown: string): boolean {
-  return read === shown || (read === `'${shown}` && wouldRun(shown));
+  return guards(shown) ? read === `'${shown}` : read === shown;
 }
 
 describe("a CSV export, whatever its cells hold", () => {
@@ -220,10 +235,48 @@ describe("a CSV export, whatever its cells hold", () => {
           expect(record).toHaveLength(shown.length);
           for (const [column, cell] of record.entries()) {
             expect(keptAs(cell, shown[column] ?? "")).toBe(true);
+            // The import takes the guard off, and has the text again.
+            expect(unguarded(cell)).toBe(shown[column] ?? "");
           }
         }
       }),
       propertyRuns(400),
+    );
+  });
+});
+
+describe("a list written as one text", () => {
+  const item = fc.oneof(
+    fc.string({ unit: TRICKY, maxLength: 6 }),
+    fc.string({ unit: "grapheme", maxLength: 6 }),
+  );
+
+  it("reads back as its items, whatever they hold", () => {
+    fc.assert(
+      fc.property(fc.array(item, { maxLength: 5 }), (items) => {
+        expect(listItems(listText(items))).toEqual(
+          items.filter((text) => text !== ""),
+        );
+      }),
+      propertyRuns(1000),
+    );
+  });
+
+  it("reads a list with no quote as it always did", () => {
+    const plain = fc.string({
+      unit: fc.constantFrom(",", ";", "\n", " ", "a", "é", "'"),
+      maxLength: 20,
+    });
+    fc.assert(
+      fc.property(plain, (text) => {
+        expect(listItems(text)).toEqual(
+          text
+            .split(/[,;\n]/)
+            .map((part) => part.trim())
+            .filter((part) => part !== ""),
+        );
+      }),
+      propertyRuns(1000),
     );
   });
 });

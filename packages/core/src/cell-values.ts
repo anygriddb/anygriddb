@@ -17,6 +17,7 @@ import {
   type FieldType,
   type WritableType,
 } from "./field-types";
+import { listItems } from "./csv";
 import { AppError } from "./errors";
 import { isIsoDate, isIsoDateTime } from "./iso-date";
 import { isJsonDocument, parseJsonDocument } from "./json-text";
@@ -294,13 +295,6 @@ function fieldZone(config: ColumnConfig, context: CoerceContext): string {
     : "UTC";
 }
 
-function splitList(raw: string): string[] {
-  return raw
-    .split(/[,;\n]/)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-}
-
 type CoerceContext = {
   /** Resolves a pasted user name or email to a user id. */
   resolveUser?: (text: string) => string | undefined;
@@ -362,8 +356,9 @@ type CellRule = {
   readList?: "document";
   /**
    * A list's items, each a whole value: a list sent as such is read so, a
-   * text after it is split at its commas, semicolons and lines. An item of
-   * a list sent as such is never split again: an option may hold a comma.
+   * text as `listItems` reads it, at its commas, semicolons and lines, an
+   * item in double quotes whole. An item of a list sent as such is never
+   * split again: an option may hold a comma.
    */
   readItems?: (
     items: readonly string[],
@@ -455,7 +450,7 @@ function itemsOfText(
   context: CoerceContext,
 ): CellValue | undefined {
   return cellRuleOf(column.fieldType)?.readItems?.(
-    splitList(trimmed),
+    listItems(trimmed),
     column,
     context,
   );

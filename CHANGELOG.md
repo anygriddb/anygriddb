@@ -8,6 +8,54 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A division in a formula, and a mean a rollup or a formula computes,
+  is rounded once to 20 decimals, half away from zero, on a table
+  AnyGridDB stores and on a PostgreSQL source. It was rounded first at a
+  scale of PostgreSQL's own, which could turn a 21st decimal of 4 into a
+  5: `1 / 20002` read `0.00004999500049995001` instead of
+  `0.00004999500049995`. MySQL, MariaDB and Oracle already rounded once,
+  and SQL Server wherever its field does not say it may round.
+- **A list keeps an item that holds a comma, a semicolon or a quote**
+  through a CSV or Excel export and its import, and through a copy and
+  its paste: a multiple select's option `a,b` came back as two options,
+  `a` and `b`, or was refused, and so did a person whose name holds a
+  comma. A list's item in such an export (an option, a person, a linked
+  record, a file, a lookup's value) that holds a comma, a semicolon or a
+  line, starts with a double quote, or starts or ends with a space is
+  now written in double quotes, a quote in it doubled (`"a,b", plain`);
+  an import, a paste and the API's `typecast` read it back whole. A list
+  without quotes means what it meant: `a, b` is still two items.
+- **A text that starts with an apostrophe before `=`, `+`, `-` or `@`
+  comes back as it was through a CSV export and its import.** The export
+  put its apostrophe before a formula, and an import that took it off
+  could not tell `=x` from a text written `'=x`: `'=x` came back as
+  `=x`. Such a text now gets one apostrophe more (`''=x`), and an import
+  told to take the export's apostrophe off takes one, whatever the
+  field. A spreadsheet still runs no cell of the file. A select whose
+  options are both `=x` and `'=x` reads a CSV as the export wrote it,
+  and an Excel or JSON file, which nothing guards, as it is.
+- **A form shows a field that depends on a number as the row its answers
+  make would match the same condition in a view**, and a grid tints a
+  row by a number as its filter would. The form read a number as a
+  float, as JavaScript writes it: it took `0x10` for 16 where a view's
+  filter takes no such number, and could not tell
+  `12345678901234567890` from `12345678901234567891`. It now reads the
+  condition's number as a view's filter does, an answer as its field
+  keeps it (`1 500` is 1500), and compares them exactly.
+- **A formula shown in a field's settings can always be saved again.**
+  The settings show a formula with spaces between its parts and its
+  fields by their current names; a formula near 4,000 characters, or
+  whose fields were renamed longer, came back longer than the 4,000
+  characters a formula could hold, and saving the field was refused as
+  `invalid_formula`. The 4,000 characters now count the formula without
+  the spaces between its parts and with each field as one, which is the
+  same however it is written. Its text, spaces and fields' names
+  included, may hold 256,000 characters (`formula.text_chars`). Near the
+  limit, a number or a function's name is counted as the settings write
+  it: `.5` as `0.5`, `AVG` as `AVERAGE`.
+
 ## 0.21.4 - 2026-12-05
 
 **Nothing to do before or after upgrading.** A script that read a

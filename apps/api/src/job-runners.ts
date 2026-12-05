@@ -6,6 +6,7 @@ import {
   airtableToSnapshot,
   AppError,
   type Binding,
+  carriesGuard,
   duplicateBaseJobInputSchema,
   duplicateJobInputSchema,
   effectiveTableRole,
@@ -319,6 +320,7 @@ const runImport =
         total: staged.shape.total,
         batches: () =>
           readImportFileIsolated(staged.shape, path, IMPORT_BATCH, maxRows),
+        guarded: carriesGuard(staged.shape.format),
       };
       const result = await importIntoTable(deps.db, {
         userId,
