@@ -3,6 +3,8 @@ import {
   CompiledQuery,
   Kysely,
   PostgresDialect,
+  type PostgresDialectConfig,
+  PostgresDriver,
   type PostgresPool,
   sql,
   type Transaction,
@@ -71,14 +73,179 @@ export const SESSION_OPTIONS = [
 const APPLICATION_NAME = "anygriddb-api";
 
 /**
- * AnyGridDB's database gave no connection: it does not answer, refuses
- * the sign-in, or has none left. Nothing was sent, so nothing was done.
- * The cause says which.
+ * AnyGridDB's database gave no connection, or ended the one a statement
+ * ran on. It does not answer, refuses the sign-in, or has none left:
+ * nothing was sent. Or it stopped, restarted or was told to end the
+ * session, or the network between them broke, under a statement: what
+ * that statement's transaction had not committed is rolled back with the
+ * session. The cause says which.
  */
 export class DatabaseUnreachable extends Error {
   constructor(cause: unknown) {
-    super("The database gave no connection", { cause });
+    super("The database gave no connection, or ended the one in use", {
+      cause,
+    });
     this.name = "DatabaseUnreachable";
+  }
+}
+
+/**
+ * What says that a statement's connection is gone. The driver's own words
+ * for a connection that ended under it, or that it already knows ended;
+ * the system's codes for one the network broke; PostgreSQL's for a
+ * session it ends (class 08, and 57P01 to 57P03: told to stop, stopping
+ * after another process crashed, starting up or shutting down). Any other
+ * failure is the statement's own: refused, or stopped by the pool's own
+ * limits (57014, 55P03; and 25P03, which ends a session the application
+ * left waiting in a transaction, its fault and not the server's).
+ */
+const ENDED_WORDS = new Set([
+  "Connection terminated unexpectedly",
+  "Connection terminated",
+  "Client has encountered a connection error and is not queryable",
+  "Client was closed and is not queryable",
+]);
+const BROKEN_CODES = new Set([
+  "ECONNRESET",
+  "ECONNABORTED",
+  "EPIPE",
+  "ETIMEDOUT",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+const ENDED_SESSION_CODES = new Set(["57P01", "57P02", "57P03"]);
+
+function connectionEnded(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code =
+    "code" in error && typeof error.code === "string" ? error.code : null;
+  if (code === null) return ENDED_WORDS.has(error.message);
+  return (
+    code.startsWith("08") ||
+    ENDED_SESSION_CODES.has(code) ||
+    BROKEN_CODES.has(code)
+  );
+}
+
+/**
+ * A cursor that stops waiting once its connection is gone. Closing one
+ * waits for the server to say it is ready again, which a server that
+ * ended the connection never says: a read a few rows at a time that met
+ * it would wait forever, its connection never given back to the pool.
+ */
+class EndingCursor<Row> extends Cursor<Row> {
+  #ended = false;
+
+  constructor(...args: ConstructorParameters<typeof Cursor<Row>>) {
+    super(...args);
+    // Told only to a listener; the reader is told by its read.
+    this.on("error", (error: unknown) => {
+      if (connectionEnded(error)) this.#ended = true;
+    });
+  }
+
+  override close(): Promise<void>;
+  override close(callback: (err: Error) => void): undefined;
+  override close(callback?: (err: Error) => void): Promise<void> | undefined {
+    if (callback !== undefined) {
+      super.close(callback);
+      return undefined;
+    }
+    // Nothing to wait for: the portal went with the session.
+    return this.#ended ? Promise.resolve() : super.close();
+  }
+}
+
+type Connection = Awaited<ReturnType<PostgresDriver["acquireConnection"]>>;
+
+/** PostgreSQL found no room left on its disk for what it had to write. */
+const DISK_FULL = "53100";
+
+type Watchers = {
+  onUnreachable: (error: DatabaseUnreachable) => void;
+  onFull: (error: Error) => void;
+};
+
+/**
+ * Kysely's driver, with what a statement meets when its connection ends
+ * told apart from a statement that failed: it becomes `DatabaseUnreachable`,
+ * as a connection the pool could not give does, counted once for each
+ * connection it ends. Without it a request that was writing when the
+ * server stopped would end as an internal fault. A statement refused for
+ * a full disk is counted too.
+ */
+class WatchedDriver extends PostgresDriver {
+  readonly #watched = new WeakSet<Connection>();
+  readonly #ended = new WeakSet<Connection>();
+  readonly #watchers: Watchers;
+
+  constructor(config: PostgresDialectConfig, watchers: Watchers) {
+    super(config);
+    this.#watchers = watchers;
+  }
+
+  override async acquireConnection(
+    options?: Parameters<PostgresDriver["acquireConnection"]>[0],
+  ): Promise<Connection> {
+    const connection = await super.acquireConnection(options);
+    if (!this.#watched.has(connection)) {
+      this.#watched.add(connection);
+      this.#watch(connection);
+    }
+    return connection;
+  }
+
+  /**
+   * A rollback on a connection that has ended has nothing left to undo:
+   * the session took the transaction with it. Its failure would take the
+   * place of the error that ended the transaction (a full disk, said by
+   * the server as it stopped), which goes on instead.
+   */
+  override async rollbackTransaction(
+    connection: Parameters<PostgresDriver["rollbackTransaction"]>[0],
+  ): Promise<void> {
+    try {
+      await super.rollbackTransaction(connection);
+    } catch (error) {
+      if (!(error instanceof DatabaseUnreachable)) throw error;
+    }
+  }
+
+  #told(connection: Connection, error: unknown): unknown {
+    if (error instanceof DatabaseUnreachable) return error;
+    if (!connectionEnded(error)) {
+      if (error instanceof Error && Reflect.get(error, "code") === DISK_FULL) {
+        this.#watchers.onFull(error);
+      }
+      return error;
+    }
+    const unreachable = new DatabaseUnreachable(error);
+    if (!this.#ended.has(connection)) {
+      this.#ended.add(connection);
+      this.#watchers.onUnreachable(unreachable);
+    }
+    return unreachable;
+  }
+
+  /** Every statement on the connection, the transaction's own included. */
+  #watch(connection: Connection): void {
+    const execute = connection.executeQuery.bind(connection);
+    const stream = connection.streamQuery.bind(connection);
+    const told = (error: unknown) => this.#told(connection, error);
+    connection.executeQuery = async (query, options) => {
+      try {
+        return await execute(query, options);
+      } catch (error) {
+        throw told(error);
+      }
+    };
+    connection.streamQuery = async function* (query, chunkSize, options) {
+      try {
+        yield* stream(query, chunkSize, options);
+      } catch (error) {
+        throw told(error);
+      }
+    };
   }
 }
 
@@ -88,8 +255,13 @@ export function createDb(
     max?: number;
     /** An idle connection failed, e.g. the server restarted. */
     onError?: (error: Error) => void;
-    /** A query got no connection: the database did not give one. */
+    /**
+     * A query got no connection, or the one it ran on ended under it:
+     * once for each connection asked for or lost.
+     */
     onUnreachable?: (error: DatabaseUnreachable) => void;
+    /** A statement found no room left on the database's disk (53100). */
+    onFull?: (error: Error) => void;
     waitMs?: number;
   } = {},
 ) {
@@ -133,8 +305,19 @@ export function createDb(
       }),
     end: () => pool.end(),
   };
+  const config: PostgresDialectConfig = {
+    pool: connecting,
+    cursor: EndingCursor,
+  };
   const db = new Kysely<DB>({
-    dialect: new PostgresDialect({ pool: connecting, cursor: Cursor }),
+    dialect: new (class extends PostgresDialect {
+      override createDriver() {
+        return new WatchedDriver(config, {
+          onUnreachable,
+          onFull: options.onFull ?? (() => undefined),
+        });
+      }
+    })(config),
     plugins: [
       // Column names only: keys inside jsonb documents (audit snapshots,
       // view and field configs) are data and stay as written.

@@ -29,6 +29,18 @@ function queryParameters(schema: z.ZodType): unknown[] {
   );
 }
 
+/**
+ * What any request may meet before the server reads it: Node answers 431
+ * to an address and headers longer than 16 KB together, a long filter or
+ * list of ids included.
+ */
+export const TOO_LONG = {
+  "431": {
+    description:
+      "The address and headers are longer than the server reads (16 KB together)",
+  },
+};
+
 /** Why a write is made, where a field asks for it. */
 const REASON_HEADER = {
   name: "X-Reason",
@@ -137,14 +149,16 @@ export function buildOpenApi(
     "401": { description: "Missing or invalid token" },
     "404": { description: "Unknown or unreadable base" },
     "429": { description: "Rate limited" },
+    ...TOO_LONG,
   };
   paths["/bases"] = {
     get: {
-      summary: "List the bases the token reads",
+      summary: "List the bases the token reaches",
       tags: ["Bases"],
       responses: {
         "200": {
-          description: "Bases, each with the role the token has on it",
+          description:
+            "Bases the token reaches through a role on the base or on one of its tables, each with the role the token has on the base itself",
           content: json({
             type: "object",
             properties: {
@@ -158,12 +172,13 @@ export function buildOpenApi(
                     role: {
                       type: ["string", "null"],
                       description:
-                        "owner, editor, commenter or viewer, or the names of the roles an administrator made that apply, joined by +",
+                        "owner, editor, commenter or viewer, or the names of the roles an administrator made that apply, joined by +; null when the token reaches only some of its tables, which the base's list of tables gives",
                     },
                     permissions: {
                       type: "array",
                       items: { type: "string" },
-                      description: "What the roles that apply give on the base",
+                      description:
+                        "What the roles that apply give on the base; empty when only roles on some of its tables apply",
                     },
                   },
                 },
@@ -173,6 +188,7 @@ export function buildOpenApi(
         },
         "401": refused["401"],
         "429": refused["429"],
+        ...TOO_LONG,
       },
     },
   };
@@ -325,6 +341,7 @@ export function buildOpenApi(
           : "Row locked or signed",
       },
       "429": { description: "Rate limited" },
+      ...TOO_LONG,
     };
     paths[`/tables/${table.id}/records`] = {
       get: {

@@ -407,23 +407,56 @@ async function readableBaseTables(
   );
 }
 
-export async function listBases(deps: PublicApiDeps, actor: Actor) {
-  const ids = [
+/**
+ * The live bases the caller reaches (ADR 0131), as `listTables` lets it
+ * in: those it holds a role on, and those it reads a live table of through
+ * a role on that table. Its roles are already a token's where a token asks
+ * (`scopeBindings`): its bases only, through roles that let a token in.
+ */
+async function reachedBases(deps: PublicApiDeps, actor: Actor) {
+  const scoped = (scope: "base" | "table") => [
     ...new Set(
       actor.bindings
-        .filter((binding) => binding.scope === "base")
+        .filter((binding) => binding.scope === scope)
         .map((binding) => binding.scopeId),
     ),
   ];
-  const rows =
-    ids.length === 0
-      ? []
-      : await deps.db
-          .selectFrom("bases")
-          .selectAll()
-          .where("id", "in", ids)
-          .where(liveBase())
-          .execute();
+  const onBases = scoped("base");
+  // What the base gives is left out here: a role there lists it already.
+  const readTables = scoped("table").filter((tableId) =>
+    roleGrants(roleFor(actor.bindings, "table", tableId), "rows.read"),
+  );
+  if (onBases.length === 0 && readTables.length === 0) return [];
+  return deps.db
+    .selectFrom("bases as b")
+    .selectAll("b")
+    .where(liveBase("b"))
+    .where((eb) =>
+      eb.or([
+        ...(onBases.length === 0 ? [] : [eb("b.id", "in", onBases)]),
+        ...(readTables.length === 0
+          ? []
+          : [
+              eb.exists(
+                eb
+                  .selectFrom("dataTables as t")
+                  .select("t.id")
+                  .whereRef("t.baseId", "=", "b.id")
+                  .where("t.id", "in", readTables)
+                  .where(liveTable("t")),
+              ),
+            ]),
+      ]),
+    )
+    .execute();
+}
+
+/**
+ * The bases the caller reaches, each with what it holds on the base
+ * itself: none for someone who holds roles on some of its tables only.
+ */
+export async function listBases(deps: PublicApiDeps, actor: Actor) {
+  const rows = await reachedBases(deps, actor);
   return {
     bases: rows.map((base) => {
       const held = roleFor(actor.bindings, "base", base.id);

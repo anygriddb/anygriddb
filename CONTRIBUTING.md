@@ -272,11 +272,24 @@ night on `main`, by hand (`gh workflow run verify.yml --ref main`), and on a
 pull request that changes it. It runs the unit and integration suites
 several times, each pass in another random order (a pass that fails is
 named by its seed, which `scripts/shuffled-passes.sh` plays again), every
-journey three times in a row in Chromium, Firefox, and WebKit, the journeys
+journey three times in a row in Chromium, WebKit, and Firefox, the journeys
 measured (the artifact `e2e-coverage`), the sample databases on five
 engines, and the image built from nothing and started on `linux/amd64` and
-`linux/arm64`. Its verdict is `verify-ok`. It holds back releases, not pull
-requests: see below.
+`linux/arm64`. Its verdict is `verify-ok`: every job but Firefox's, whose
+journeys do not all hold yet, so its run reports and holds nothing back. It
+holds back releases, not pull requests: see below.
+
+Each night, `verify-live.yml` starts the image of `main` as an operator
+does (`scripts/verify/stack.sh`), then attacks and loads it for hours:
+Schemathesis fuzzes the public and administration APIs from their OpenAPI
+documents, ZAP scans the web app and the APIs, testssl.sh reads its TLS, a
+fixed time of load is held to `scripts/verify/load-thresholds.json`, and
+each of the last three releases is upgraded to it with its data kept. Its
+logs print counts only, and ZAP's findings go to code scanning: the logs of
+a public repository are public. Each job's script runs against a local
+stack too, where it shows what it found: `scripts/verify/stack.sh up`, then
+`fuzz.sh`, `zap.sh`, `tls.sh` or `load.sh` in `scripts/verify/`;
+`upgrade.sh <version>` starts stacks of its own.
 
 ## Releases
 

@@ -1,4 +1,5 @@
 import { AppError } from "@anygriddb/core";
+import { DatabaseUnreachable } from "@anygriddb/db";
 import { describe, expect, it, vi } from "vitest";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import {
@@ -135,5 +136,16 @@ describe("job helpers", () => {
       message: "Internal error",
     });
     expect(jobError("text")).toMatchObject({ code: "internal_error" });
+  });
+
+  it("says what AnyGridDB's database did to the run", () => {
+    const ended = Object.assign(new Error("terminating connection"), {
+      code: "57P01",
+    });
+    expect(jobError(new DatabaseUnreachable(ended))).toMatchObject({
+      code: "database_unreachable",
+    });
+    // The same code from beside the pool (a client's database) is not it.
+    expect(jobError(ended)).toMatchObject({ code: "internal_error" });
   });
 });

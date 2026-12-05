@@ -47,6 +47,30 @@ describe("table rules input", () => {
     }
   });
 
+  it("shows a field on some rows only at an access that shows it", () => {
+    const some = {
+      conjunction: "and",
+      conditions: [{ column: "ward", op: "is", value: "north" }],
+    };
+    const rule = (access: string) => ({
+      tableId,
+      userId,
+      rowFilter: null,
+      columns: [{ column: "salary", access, rows: some }],
+    });
+    for (const access of ["read", "write"]) {
+      expect(setTableAclInputSchema.safeParse(rule(access)).success).toBe(true);
+    }
+    // A field hidden on some rows is not a rule: hidden is hidden on all.
+    const hidden = setTableAclInputSchema.safeParse(rule("hide"));
+    expect(hidden.success).toBe(false);
+    expect(hidden.error?.issues).toContainEqual(
+      expect.objectContaining({
+        message: "A hidden field holds on no row",
+      }),
+    );
+  });
+
   it("takes a group in place of a person", () => {
     const parsed = setTableAclInputSchema.parse({
       tableId,

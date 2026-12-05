@@ -8,6 +8,84 @@ first.
 
 ## Unreleased
 
+## 0.21.4 - 2026-12-05
+
+**Nothing to do before or after upgrading.** A script that read a
+write's `500 internal_error` while PostgreSQL stopped or filled up reads
+`503 database_unreachable` or `507 database_full` now (Fixed, below).
+
+### Security
+
+- **On SQL Server, a text compared by a part of it takes `[` as itself**
+  (GHSA-58h5-fj6q-r5v3): a condition that contains, starts with or ends
+  with a text, and a search, on a client table read from SQL Server.
+  Its LIKE read `[` as the start of a set of characters, and only `%`,
+  `_` and `\` were escaped: a row rule "starts with `[PUB]`" matched
+  every label starting with P, U or B, and a member under it saw rows,
+  or values of a field shown on some rows only, that the rule was
+  written to keep from them. The other engines read `[` as itself.
+- The image no longer carries glob 7.2.3, which the spreadsheet writer's
+  zip library pulled in (GHSA-c6wh-w8c3-cv3g): it takes glob 14.0.6, as
+  the rest of the image already did. AnyGridDB never reached the path
+  the advisory fixes, a glob with an absolute pattern to ignore; image
+  scanners named it.
+
+### Fixed
+
+- The API's documents, the tables' and Administration's, say that any
+  request may be answered 431: Node refuses an address and headers
+  longer than 16 KB together before the request is read, a long filter
+  or list of ids included.
+- `GET /api/v1/bases` and the MCP tool `list_bases` list a base reached
+  through roles on some of its tables only, as when a member's role is
+  given table by table: until now they left it out, while its tables
+  and records answered the same token. Such a base comes with `role`
+  null and no `permissions`, which say what is held on the base itself;
+  its list of tables says what the token reads.
+- **A write under way when PostgreSQL stops, restarts or crashes answers
+  `503 database_unreachable`,** as one that finds it down does. It
+  answered `500 internal_error` now and then, which reads as a fault of
+  the application. What it had not committed went with the session. A
+  job that loses its database so says the same, and a read of many rows
+  in turn (an export) that loses it ends at once: it waited forever, and
+  kept a connection of the pool. `anygriddb_database_unreachable_total`
+  counts these connections too.
+- **A write that PostgreSQL refuses for a full disk answers
+  `507 database_full` each time it says so,** the write it was making
+  when it stopped included. As it stops, PostgreSQL tells that
+  statement its disk is full; the rollback that followed on the closed
+  connection failed in turn, took the place of what PostgreSQL said,
+  and the write answered `500 internal_error`. A write from a page,
+  refused so, carried the code under the status 400. Each refusal is
+  counted in `anygriddb_database_full_total`, and a job that meets one,
+  or loses its database, is logged as a request is.
+- **A start refused for its settings ends on the sentence that says
+  why,** and a code that says it failed: a database that asked for a
+  password none was given, refused the sign-in or did not answer, a
+  setting of the environment, a certificate or key file that cannot be
+  read or used, a files' folder that cannot be written. A stack followed
+  the sentence, and for the database a second failure of its own, which
+  buried the cause. `anygriddb database prepare` given a database that
+  gives no connection says so in one sentence too.
+
+## 0.21.3 - 2026-12-04
+
+**Nothing to do before or after upgrading.** A script or client that gave
+a role on a table, by an account's id, to someone the base does not
+reach yet is answered `unknown_account` now: it invites that person to
+the base first (Security, below).
+
+### Security
+
+- **A role on a table is given only to someone its base already
+  reaches** (GHSA-x8c4-3h24-53fg): a role there, on the base or one of
+  its tables, their own or a group's, current or ended. Anyone else is
+  invited by address, as on the base's screen. Given any other id, the
+  call answers as for an id that names no account. Until now someone
+  who manages a base's members could give a table's role to any account
+  of the instance by its id, without an invitation, and then see that
+  account's address and name among the table's people.
+
 ## 0.21.2 - 2026-12-04
 
 **Nothing to do before or after upgrading,** unless something reaches

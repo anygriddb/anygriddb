@@ -122,6 +122,27 @@ describe("buildOpenApi", () => {
     ]);
   });
 
+  it("says that any request may be too long for the server to read", () => {
+    const document = buildOpenApi(
+      { id: "base-1", name: "CRM" },
+      [{ id: "11111111-2222-4333-8444-555555555555", name: "Deals", columns }],
+      "https://grid.example.org",
+    );
+    const operations = Object.entries(document.paths).flatMap(
+      ([path, methods]) =>
+        Object.entries(methods as Record<string, { responses: object }>).map(
+          ([method, operation]) => [`${method} ${path}`, operation] as const,
+        ),
+    );
+    expect(operations).toHaveLength(9);
+    // Node answers 431 before the route is read: every operation meets it.
+    expect(
+      operations
+        .filter(([, operation]) => !("431" in operation.responses))
+        .map(([name]) => name),
+    ).toEqual([]);
+  });
+
   it("names a table's states and steps, as its circuit holds them", () => {
     const id = "11111111-2222-4333-8444-555555555555";
     const document = buildOpenApi(

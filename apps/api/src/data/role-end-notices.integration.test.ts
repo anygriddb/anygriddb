@@ -18,7 +18,7 @@ import { setMemberRole } from "./members.js";
 import { tellRoleEnds } from "./role-end-notices.js";
 import { setInstanceRoleEnd, setRoleEnd } from "./role-ends.js";
 import { insertBase, insertTable } from "./schema-ops.js";
-import { setTableRole } from "./sharing.js";
+import { giveOnTableOnly } from "./sharing.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 const DAY = 86_400_000;
@@ -92,13 +92,7 @@ describe("a notice before a role ends", () => {
         role: "viewer",
       });
     }
-    await setTableRole(
-      db,
-      ids.owner,
-      { id: tableId, baseId },
-      { userId: ids.gil },
-      "editor",
-    );
+    await giveOnTableOnly(db, ids.owner, tableId, ids.gil, "editor");
     groupId = (
       await createLocalGroup(db, ids.owner, {
         displayName: "Night",

@@ -39,6 +39,34 @@ export function toTRPCError(error: AppError): TRPCError {
 }
 
 /**
+ * The status of a response whose every call failed with one public error
+ * that tRPC has no code for: tRPC would send it as 400, where a write the
+ * database refused for want of room is 507 (`database_full`). Anything
+ * else keeps tRPC's own: a status it names, a batch where a call went
+ * through or failed otherwise, an answer streamed before its end.
+ */
+export function procedureStatus({
+  errors,
+  info,
+  eagerGeneration,
+}: {
+  errors: readonly TRPCError[];
+  info: { calls: readonly unknown[] } | undefined;
+  eagerGeneration?: boolean;
+}): { status?: number } {
+  const calls = info?.calls.length ?? 0;
+  if (eagerGeneration || calls === 0 || errors.length !== calls) return {};
+  const statuses = new Set(
+    errors.map((error) =>
+      error.cause instanceof AppError ? error.cause.status : undefined,
+    ),
+  );
+  const [status, ...others] = statuses;
+  if (others.length > 0 || status === undefined) return {};
+  return TRPC_CODES[status] === undefined ? { status } : {};
+}
+
+/**
  * What a tRPC client learns about a failure (ADR 0013): the public error's
  * code and detail, or a transport code when there is none.
  */

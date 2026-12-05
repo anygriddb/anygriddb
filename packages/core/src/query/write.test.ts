@@ -268,6 +268,71 @@ describe("write builders", () => {
     ).toThrow("Invalid row id");
   });
 
+  it("takes up to 10,000 ids at once, and refuses more", () => {
+    const ids = (count: number) =>
+      new Array<string>(count).fill("aaaaaaaa-0000-4000-8000-000000000001");
+    const lock = (count: number) => () =>
+      buildReadStatuses({ table: "t_orders", ids: ids(count) });
+    expect(lock(10_000)().values).toEqual([JSON.stringify(ids(10_000))]);
+    expect(lock(10_001)).toThrow("Invalid limit");
+  });
+
+  it("writes up to 200 fields of a row, and refuses more", () => {
+    const many = Array.from({ length: 201 }, (_, index) => ({
+      name: `f${String(index)}`,
+      fieldType: "text" as const,
+      config: {},
+    }));
+    const values = (count: number) =>
+      Object.fromEntries(
+        many.slice(0, count).map((column) => [column.name, "x"]),
+      );
+    const update = (count: number) => () =>
+      buildUpdate({
+        table: "t_orders",
+        columns: many,
+        id: "11111111-1111-4111-8111-111111111111",
+        values: values(count),
+      });
+    expect(update(200)().values).toHaveLength(201);
+    expect(update(201)).toThrow("Invalid column count");
+  });
+
+  it("writes up to 500 rows in one statement, each with its place, number and stamp", () => {
+    const rows = (count: number) =>
+      new Array<Record<string, string>>(count).fill({ title: "A" });
+    const insert = (count: number) => () =>
+      buildInsertMany({ table: "t_orders", columns, rows: rows(count) });
+    expect(insert(500)().text).toContain(`, 499)) as r ("c0", "n")`);
+    expect(insert(501)).toThrow("Invalid limit");
+    const stamp = {
+      createdAt: "2026-03-01T08:15:30.123456Z",
+      updatedAt: "2026-03-01T08:15:30.123456Z",
+      createdBy: null,
+      updatedBy: null,
+    };
+    const two = { table: "t_orders", columns, rows: rows(2) };
+    // One per row: as many as the rows, never one more or one less.
+    expect(
+      buildInsertMany({
+        ...two,
+        positions: ["1", "2"],
+        seqs: ["1", "2"],
+        stamps: [stamp, stamp],
+      }).values,
+    ).toHaveLength(2 * 5);
+    for (const [label, extra, code] of [
+      ["three places", { positions: ["1", "2", "3"] }, "Invalid place"],
+      ["one place", { positions: ["1"] }, "Invalid place"],
+      ["three numbers", { seqs: ["1", "2", "3"] }, "Invalid body"],
+      ["one number", { seqs: ["1"] }, "Invalid body"],
+      ["three stamps", { stamps: [stamp, stamp, stamp] }, "Invalid body"],
+      ["one stamp", { stamps: [stamp] }, "Invalid body"],
+    ] as const) {
+      expect(() => buildInsertMany({ ...two, ...extra }), label).toThrow(code);
+    }
+  });
+
   it("rejects computed columns, bad values, and bad ids", () => {
     expect(() =>
       buildInsert({ table: "t_orders", columns, values: { total: 1 } }),

@@ -1,10 +1,12 @@
 import { actingUserId } from "./data/acting-context.js";
+import { databaseFailure } from "./data/pg-error.js";
 import { abandonConversion } from "./data/conversion-job.js";
 import { removeBase, removeTable } from "./data/tables.js";
 import { readerRulesPrint } from "./data/acl.js";
 import {
   accountExportJobInputSchema,
   AppError,
+  ERRORS,
   type Binding,
   effectiveTableRole,
   JOB_HEARTBEAT_MS,
@@ -446,9 +448,14 @@ export class JobStoppedAfter extends Error {
   }
 }
 
-/** A failure as its author may read it: a stable code, never internals. */
+/**
+ * A failure as its author may read it: a stable code, never internals.
+ * What AnyGridDB's database did to the run is said as a request says it.
+ */
 export function jobError(error: unknown): PublicError {
-  return publicError(error);
+  return publicError(
+    error instanceof AppError ? error : (databaseFailure(error) ?? error),
+  );
 }
 
 const INTERRUPTED = publicError(new AppError("interrupted"));
@@ -537,7 +544,8 @@ export async function runJob(
       });
     } else {
       const failure = jobError(cause);
-      if (failure.code === "internal_error") deps.log(cause, "job failed");
+      // A fault, or the database's: never one its author made.
+      if (ERRORS[failure.code][0] >= 500) deps.log(cause, "job failed");
       finished = await finishJob(deps.db, job, {
         status: "failed",
         error: failure,

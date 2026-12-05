@@ -8,6 +8,10 @@ import {
   uniqueViolation,
   violatedUnique,
 } from "./pg-error.js";
+import {
+  postgresStandIn,
+  type StandInAnswer,
+} from "./postgres-stand-in.test-helpers.js";
 import { isUniqueViolation } from "./schema-ops.js";
 
 const unique = () =>
@@ -16,6 +20,38 @@ const unique = () =>
     constraint: "users_email_unique",
     detail: "Key (email)=(ada@example.com) already exists.",
   });
+
+/**
+ * A row written in a transaction on a server whose answer to the insert is
+ * `ending`: what the transaction threw, how many times the pool counted a
+ * connection lost, and what the server was asked.
+ */
+async function writeMeeting(ending: StandInAnswer) {
+  const server = await postgresStandIn((statement) =>
+    statement.startsWith("insert") ? ending : undefined,
+  );
+  const onUnreachable = vi.fn();
+  const onFull = vi.fn();
+  const { db, close } = createDb(server.url, { onUnreachable, onFull });
+  try {
+    const failure: unknown = await db
+      .transaction()
+      .execute((tx) => sql`insert into notes default values`.execute(tx))
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    return {
+      failure,
+      counted: onUnreachable.mock.calls.length,
+      full: onFull.mock.calls.length,
+      statements: [...server.statements],
+    };
+  } finally {
+    await close();
+    await server.close();
+  }
+}
 
 function thrownBy(error: unknown): unknown {
   try {
@@ -127,6 +163,106 @@ describe("a database that gives no connection", () => {
         Object.assign(new Error("out of memory"), { code: "53200" }),
       ),
     ).toBeNull();
+  });
+
+  it("is what a statement meets when its connection ends under it", async () => {
+    const endings: Array<[string, StandInAnswer]> = [
+      ["closed", { end: "closed" }],
+      ["reset", { end: "reset" }],
+      ["told to stop", { error: "57P01", severity: "FATAL" }],
+      ["after another process crashed", { error: "57P02", severity: "FATAL" }],
+      ["starting up", { error: "57P03", severity: "FATAL" }],
+      ["broken", { error: "08006", severity: "FATAL" }],
+    ];
+    for (const [how, ending] of endings) {
+      const { failure, counted, statements } = await writeMeeting(ending);
+      expect(failure, how).toBeInstanceOf(DatabaseUnreachable);
+      expect(databaseFailure(failure)?.code, how).toBe("database_unreachable");
+      // The rollback on the ended connection fails too: counted once.
+      expect(counted, how).toBe(1);
+      expect(statements, how).toEqual([
+        "begin",
+        "insert into notes default values",
+      ]);
+    }
+  });
+
+  it("is what a statement alone, or a read a few rows at a time, meets", async () => {
+    const server = await postgresStandIn(() => ({ end: "reset" }));
+    const onUnreachable = vi.fn();
+    const { db, close } = createDb(server.url, { onUnreachable });
+    const thrown = (work: Promise<unknown>) =>
+      work.then(
+        () => null,
+        (error: unknown) => error,
+      );
+    try {
+      expect(await thrown(sql`select 1`.execute(db))).toBeInstanceOf(
+        DatabaseUnreachable,
+      );
+      const streamed = thrown(
+        (async () => {
+          for await (const chunk of db
+            .selectFrom("users")
+            .select("id")
+            .stream(10)) {
+            return chunk;
+          }
+          return null;
+        })(),
+      );
+      expect(await streamed).toBeInstanceOf(DatabaseUnreachable);
+      // Two connections lost, one each.
+      expect(onUnreachable).toHaveBeenCalledTimes(2);
+    } finally {
+      await close();
+      await server.close();
+    }
+  });
+
+  it("is not what a statement the server refused meets", async () => {
+    const refusals: Array<[string, string]> = [
+      ["a table that is not there", "42P01"],
+      ["the pool's time limit", "57014"],
+      ["a lock waited for too long", "55P03"],
+      ["a duplicate", "23505"],
+    ];
+    for (const [how, code] of refusals) {
+      const { failure, counted } = await writeMeeting({ error: code });
+      expect(failure, how).not.toBeInstanceOf(DatabaseUnreachable);
+      expect(failure, how).toMatchObject({ code });
+      expect(databaseFailure(failure)?.code, how).not.toBe(
+        "database_unreachable",
+      );
+      expect(counted, how).toBe(0);
+    }
+  });
+
+  it("says a full disk the server told as it stopped, past the rollback that failed", async () => {
+    // PostgreSQL that cannot write its log stops: the statement that asked
+    // is told why, then its connection ends with every other.
+    const { failure, counted, full } = await writeMeeting({
+      error: "53100",
+      severity: "PANIC",
+    });
+    expect(failure).toMatchObject({ code: "53100" });
+    expect(databaseFailure(failure)?.code).toBe("database_full");
+    expect(databaseFailure(failure)?.status).toBe(507);
+    expect(full).toBe(1);
+    // The connection did end: counted as one lost.
+    expect(counted).toBe(1);
+  });
+
+  it("says a full disk the server told and lived through, and counts it", async () => {
+    // A table's file that could not grow: the session goes on.
+    const { failure, counted, full } = await writeMeeting({ error: "53100" });
+    expect(databaseFailure(failure)?.code).toBe("database_full");
+    expect(full).toBe(1);
+    expect(counted).toBe(0);
+    // Out of memory is another matter, neither counted nor said so.
+    const memory = await writeMeeting({ error: "53200" });
+    expect(databaseFailure(memory.failure)).toBeNull();
+    expect(memory.full).toBe(0);
   });
 
   it("is what a query meets when nothing listens, and is counted once", async () => {

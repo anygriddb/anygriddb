@@ -87,11 +87,22 @@ export function refSql(name: string): string {
   return `q.${quoteIdent(name)}`;
 }
 
+/**
+ * What LIKE reads as more than itself: SQL Server reads `[` as the start
+ * of a set of characters too. Oracle refuses an escape before anything
+ * but `%`, `_` and the escape itself, and has no set.
+ */
+const LIKE_SPECIAL = /[\\%_]/g;
+const LIKE_SPECIAL_SQLSERVER = /[\\%_[]/g;
+
 function likePattern(
   value: string,
   mode: "contains" | "starts" | "ends",
+  d: SqlDialect,
 ): string {
-  const escaped = value.replace(/[\\%_]/g, (char) => `\\${char}`);
+  const special =
+    d.name === "sqlserver" ? LIKE_SPECIAL_SQLSERVER : LIKE_SPECIAL;
+  const escaped = value.replace(special, (char) => `\\${char}`);
   if (mode === "starts") return `${escaped}%`;
   if (mode === "ends") return `%${escaped}`;
   return `%${escaped}%`;
@@ -456,15 +467,15 @@ export function compileCondition(
         case "is_not":
           return `(${x} is null or lower(${x}) <> lower(${d.textParam(ctx.params.bind(text))}))`;
         case "contains":
-          return `(${d.like(x, ctx.params.bind(likePattern(text, "contains")))})`;
+          return `(${d.like(x, ctx.params.bind(likePattern(text, "contains", d)))})`;
         case "not_contains":
           // Not `coalesce(x, '')`: Oracle takes '' for NULL, and refuses
           // to mix it with a national character column.
-          return `(${x} is null or not ${d.like(x, ctx.params.bind(likePattern(text, "contains")))})`;
+          return `(${x} is null or not ${d.like(x, ctx.params.bind(likePattern(text, "contains", d)))})`;
         case "starts_with":
-          return `(${d.like(x, ctx.params.bind(likePattern(text, "starts")))})`;
+          return `(${d.like(x, ctx.params.bind(likePattern(text, "starts", d)))})`;
         case "ends_with":
-          return `(${d.like(x, ctx.params.bind(likePattern(text, "ends")))})`;
+          return `(${d.like(x, ctx.params.bind(likePattern(text, "ends", d)))})`;
         default:
           throw new AppError("invalid_filter");
       }
@@ -539,7 +550,7 @@ export function compileCondition(
       if (op === "contains" || op === "not_contains") {
         const text = textValue(value);
         if (text === undefined) return unusable(ctx, condition);
-        const pattern = ctx.params.bind(likePattern(text, "contains"));
+        const pattern = ctx.params.bind(likePattern(text, "contains", d));
         const exists = d.linksLabelLike(x, pattern);
         return op === "contains" ? exists : `(not ${exists})`;
       }
@@ -563,7 +574,7 @@ export function compileCondition(
           if (text === undefined) return unusable(ctx, condition);
           const like = d.listTextLike(
             x,
-            ctx.params.bind(likePattern(text, "contains")),
+            ctx.params.bind(likePattern(text, "contains", d)),
           );
           return op === "contains" ? like : `(not ${like})`;
         }
@@ -587,7 +598,7 @@ export function compileCondition(
       if (op === "contains" || op === "not_contains") {
         const text = textValue(value);
         if (text === undefined) return unusable(ctx, condition);
-        const pattern = ctx.params.bind(likePattern(text, "contains"));
+        const pattern = ctx.params.bind(likePattern(text, "contains", d));
         const exists = `exists (select 1 from unnest(${asText}) v where v ilike ${pattern} escape '\\')`;
         return op === "contains" ? exists : `(not ${exists})`;
       }
@@ -659,7 +670,9 @@ export function compileSearch(
     return "false";
   }
   const d = ctx.d;
-  const pattern = d.textParam(ctx.params.bind(likePattern(text, "contains")));
+  const pattern = d.textParam(
+    ctx.params.bind(likePattern(text, "contains", d)),
+  );
   const parts: string[] = [];
   for (const ref of ctx.columns.values()) {
     const x = refSql(ref.name);

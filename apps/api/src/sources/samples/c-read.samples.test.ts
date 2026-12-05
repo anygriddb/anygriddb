@@ -3,8 +3,8 @@
  * lookups, ACL, limit bound.
  */
 import { loadBindings } from "../../auth/access.js";
-import { setTableRole } from "../../data/sharing.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { giveOnTableOnly } from "../../data/sharing.test-helpers.js";
 import type { EngineCatalog } from "@anygriddb/core";
 import { loadEngine } from "../../data/engine.js";
 import { aggregateRows, readPage, visibleFields } from "../../data/rows.js";
@@ -340,11 +340,11 @@ describe("samples C read engine on Chinook", () => {
         .slice(0, 8)
         .map((c) => ({ column: c.name, access: "read" as const }));
       // A rule narrows only a role given on its table (ADR 0131).
-      await setTableRole(
+      await giveOnTableOnly(
         control.db,
         control.actorId,
-        { id: trackId, baseId: control.baseId },
-        { userId: member },
+        trackId,
+        member,
         "editor",
       );
       await narrowOn(control.db, control.actorId, {

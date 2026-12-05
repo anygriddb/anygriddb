@@ -6,6 +6,7 @@ import {
   formulaReferences,
   formulaTokens,
   parseFormula,
+  type FormulaExpr,
 } from "./formula";
 
 const refs = [
@@ -118,6 +119,44 @@ describe("formulaExprSchema", () => {
     expect(
       formulaExprSchema.safeParse({ op: "col", name: "Bad Name" }).success,
     ).toBe(false);
+  });
+
+  /** What a stored AST is refused for, or "ok". */
+  const refusal = (expr: unknown): string => {
+    const parsed = formulaExprSchema.safeParse(expr);
+    return parsed.success
+      ? "ok"
+      : parsed.error.issues.map((issue) => issue.message).join("; ");
+  };
+  const one: FormulaExpr = { op: "num", value: 1 };
+  /** `count` nodes, the shallowest tree they make. */
+  const tree = (count: number): FormulaExpr => {
+    if (count === 1) return one;
+    if (count === 2) return { op: "neg", arg: one };
+    const left = Math.floor((count - 1) / 2);
+    return { op: "add", left: tree(left), right: tree(count - 1 - left) };
+  };
+  /** A number under `levels` signs: the leaf is that deep. */
+  const chain = (levels: number): FormulaExpr =>
+    levels === 0 ? one : { op: "neg", arg: chain(levels - 1) };
+
+  it("checks the arity of a call wherever it sits", () => {
+    const inside = (args: FormulaExpr[]): FormulaExpr => ({
+      op: "if",
+      cond: { op: "bool", value: true },
+      then: one,
+      else: { op: "add", left: one, right: { op: "call", fn: "abs", args } },
+    });
+    expect(refusal(inside([one]))).toBe("ok");
+    expect(refusal(inside([]))).toBe("Invalid arguments: abs");
+    expect(refusal(inside([one, one]))).toBe("Invalid arguments: abs");
+  });
+
+  it("counts every node and every level, the deepest included", () => {
+    expect(refusal(tree(500))).toBe("ok");
+    expect(refusal(tree(501))).toBe("Formula too large");
+    expect(refusal(chain(40))).toBe("ok");
+    expect(refusal(chain(41))).toBe("Formula too large");
   });
 });
 

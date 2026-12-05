@@ -34,6 +34,7 @@ import { createMadeRole } from "./made-roles.js";
 import { setMemberRole } from "./members.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import { setTableRole } from "./sharing.js";
+import { giveOnTableOnly } from "./sharing.test-helpers.js";
 import { trashBase } from "./trash.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -182,13 +183,7 @@ describe("a review of who has access", () => {
       userId: ids.lola,
       role: lead,
     });
-    await setTableRole(
-      db,
-      ids.owner,
-      { id: tableId, baseId: bases.ward },
-      { userId: ids.gil },
-      "editor",
-    );
+    await giveOnTableOnly(db, ids.owner, tableId, ids.gil, "editor");
     groupId = (
       await createLocalGroup(db, ids.owner, {
         displayName: "Night",

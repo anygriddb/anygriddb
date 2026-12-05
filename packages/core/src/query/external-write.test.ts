@@ -8,6 +8,7 @@ import {
   buildExternalLock,
   buildExternalUpdate,
   buildInsertedId,
+  keyParam,
   keyValues,
   sameCell,
   type StoredColumn,
@@ -77,6 +78,75 @@ describe("keyValues", () => {
     expect(() => keyValues(table("postgres", [], []), "x")).toThrow(
       /primary key/,
     );
+  });
+});
+
+describe("a key compared in its column's declared type", () => {
+  const cast = (type: string, dialect: DialectName = "sqlserver") =>
+    keyParam(dialect, type, "$1");
+
+  it("casts to a type it reads as a type alone", () => {
+    for (const type of [
+      "int",
+      "decimal(14,2)",
+      "decimal( 14 , 2 )",
+      "nvarchar(max)",
+      "NVARCHAR(MAX)",
+      "datetime2(7)",
+      "double precision",
+      "character varying(20)",
+      "int unsigned",
+      "number(10)",
+      `t${"x".repeat(63)}`,
+    ]) {
+      expect(cast(type), type).toBe(`cast($1 as ${type})`);
+    }
+    expect(cast("  bigint  ")).toBe("cast($1 as bigint)");
+    expect(cast("number(10)", "oracle")).toBe("cast($1 as number(10))");
+    // Only the engines that would compare otherwise take the cast.
+    expect(cast("int", "postgres")).toBe("$1");
+    expect(cast("int", "mysql")).toBe("$1");
+  });
+
+  it("compares as a bare parameter whatever a hostile declared type holds", () => {
+    for (const type of [
+      // What would close the cast and run a statement of its own.
+      "int); drop table lines; --",
+      "int); drop table lines; select cast(1 as int",
+      "int) or (1 = 1",
+      "nvarchar(50)) or 1=1 --",
+      "int;select 1",
+      "int(1);delete/**/from/**/lines;select(1)",
+      "decimal(14,2)) union select password from accounts where (1",
+      // Quotes, comments, and lines.
+      "varchar('x')",
+      'int"',
+      "int'",
+      "[int]",
+      "int -- x",
+      "int /* x */",
+      "int\nunion select 1",
+      "int\r\n; drop table lines",
+      "decimal(14,2)\n; drop table lines",
+      "int\u2028; drop table lines",
+      // Letters that only look like a type's.
+      "\uff49\uff4e\uff54",
+      "\u0456nt",
+      "\u0131nt",
+      "\u017fmallint",
+      "\u212aey",
+      // Not a type: a number first, an empty one, one too long.
+      "1int",
+      "decimal(14,2,3)",
+      "decimal(,2)",
+      "",
+      "   ",
+      `t${"x".repeat(64)}`,
+    ]) {
+      for (const dialect of ["sqlserver", "oracle"] as const) {
+        expect(cast(type, dialect), JSON.stringify(type)).toBe("$1");
+      }
+    }
   });
 });
 

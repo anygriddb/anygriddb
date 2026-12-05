@@ -61,6 +61,7 @@ import {
 } from "./integrations/trail-verify.js";
 import {
   assertSessionConnection,
+  NoDatabaseConnection,
   migrateStore,
   PooledConnection,
 } from "./database-start.js";
@@ -269,9 +270,11 @@ async function databasePrepare(args: string[]): Promise<number> {
         error instanceof PooledConnection
       ) {
         process.stderr.write(`${error.message}\n`);
+      } else if (error instanceof NoDatabaseConnection) {
+        // Not even a connection: nothing to tell through it either.
+        const hint = databasePasswordHint(process.env, error.cause);
+        process.stderr.write(`${hint ?? error.message}\n`);
       } else {
-        const hint = databasePasswordHint(process.env, error);
-        if (hint) process.stderr.write(`${hint}\n`);
         await notifyMigrationFailure(db, error);
       }
       return 1;
