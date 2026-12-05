@@ -6,14 +6,16 @@
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
+import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { createApiToken, findApiToken } from "../auth/tokens.js";
 import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import type { Env } from "../env.js";
+import { acceptFormBodies } from "../http.js";
 import { registerOauthClient, revokeOauthClient } from "../oauth/clients.js";
-import { exchangeAuthorizationCode } from "../oauth/flow.js";
 import { codeChallengeS256 } from "../oauth/pkce.js";
+import { registerOauth } from "../oauth/routes.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -52,6 +54,29 @@ describe("an application's consent", () => {
   let otherTableId = "";
   let clientId = "";
   let clientSecret = "";
+  /** The application's side: the grant's own address for its token. */
+  let app: FastifyInstance;
+
+  /** What the application posts to exchange a code, as an application does. */
+  const exchange = (code: string, verifier: string) =>
+    app.inject({
+      method: "POST",
+      url: "/oauth/token",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT,
+        code_verifier: verifier,
+        client_id: clientId,
+        client_secret: clientSecret,
+      }).toString(),
+    });
+  const tokenOf = async (code: string, verifier: string) => {
+    const answer = await exchange(code, verifier);
+    expect(answer.statusCode).toBe(200);
+    return answer.json<{ access_token: string }>();
+  };
 
   const account = (who: string) => ({
     email: `${who}-${suffix}@example.org`,
@@ -78,6 +103,9 @@ describe("an application's consent", () => {
     const created = await createTestDatabase("oauth_router");
     db = created.db;
     close = created.close;
+    app = Fastify();
+    acceptFormBodies(app);
+    registerOauth(app, { db, publicUrl: "https://grid.example.org" });
     await owner.signUpFirst(account("owner"));
     await enrollTotp(owner);
     ownerId = (
@@ -113,6 +141,7 @@ describe("an application's consent", () => {
   }, 120_000);
 
   afterAll(async () => {
+    await app.close();
     await close?.();
   });
 
@@ -198,13 +227,7 @@ describe("an application's consent", () => {
       readOnly: true,
     });
     expect(consent.redirectUri).toBe(REDIRECT);
-    const tokens = await exchangeAuthorizationCode(db, {
-      clientId,
-      clientSecret,
-      code: consent.code,
-      redirectUri: REDIRECT,
-      codeVerifier: verifier,
-    });
+    const tokens = await tokenOf(consent.code, verifier);
     const found = await findApiToken(db, `Bearer ${tokens.access_token}`);
     expect(found?.user.id).toBe(ownerId);
     expect(found?.scope.baseIds).toEqual([baseId]);
@@ -220,15 +243,9 @@ describe("an application's consent", () => {
       ),
     ).toBe("access_denied");
     // Taken once.
-    await expect(
-      exchangeAuthorizationCode(db, {
-        clientId,
-        clientSecret,
-        code: consent.code,
-        redirectUri: REDIRECT,
-        codeVerifier: verifier,
-      }),
-    ).rejects.toMatchObject({ code: "invalid_input" });
+    const again = await exchange(consent.code, verifier);
+    expect(again.statusCode).toBe(400);
+    expect(again.json()).toEqual({ error: "invalid_grant" });
   });
 
   it("gives an application only the tables a role on them reaches", async () => {
@@ -239,13 +256,7 @@ describe("an application's consent", () => {
       codeChallenge,
       baseIds: [baseId],
     });
-    const tokens = await exchangeAuthorizationCode(db, {
-      clientId,
-      clientSecret,
-      code: consent.code,
-      redirectUri: REDIRECT,
-      codeVerifier: verifier,
-    });
+    const tokens = await tokenOf(consent.code, verifier);
     const application = browser().call({
       authorization: `Bearer ${tokens.access_token}`,
     });
