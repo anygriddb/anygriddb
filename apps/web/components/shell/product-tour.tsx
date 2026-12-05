@@ -2,7 +2,6 @@ import { Button, Popover, PopoverContent, PopoverTrigger } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import {
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useState,
   type CSSProperties,
@@ -64,12 +63,6 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
     onFinished();
   }
 
-  const finishFromKey = useEffectEvent(() => {
-    finishProductTour();
-    setActive(false);
-    onFinished();
-  });
-
   useLayoutEffect(() => {
     if (!active || !anchorId) return;
     let cancelled = false;
@@ -95,12 +88,14 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        finishFromKey();
+        finishProductTour();
+        setActive(false);
+        onFinished();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active]);
+  }, [active, onFinished]);
 
   let title = t`Your bases`;
   let body = t`Your bases and tables live here. Pin the ones you open often.`;

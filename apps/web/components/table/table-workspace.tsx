@@ -3,7 +3,7 @@ import { Button, Spinner } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import { productTourDone } from "../../lib/product-tour";
@@ -170,6 +170,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const [search, setSearch] = useState("");
   // The product tour runs once; when it finishes, the grid tips may show.
   const [tourDone, setTourDone] = useState(() => productTourDone());
+  const onTourFinished = useCallback(() => setTourDone(true), []);
   const viewType = activeView?.viewType ?? "grid";
   const isGrid = viewType === "grid";
   // A phone has no room for a grid's columns: its rows are cards.
@@ -511,7 +512,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           </div>
         ) : null}
         {isGrid && rows.total > 0 && !tourDone ? (
-          <ProductTour onFinished={() => setTourDone(true)} />
+          <ProductTour onFinished={onTourFinished} />
         ) : null}
         {isGrid && rows.total > 0 && tourDone ? (
           <GridTips canEdit={writable} />
