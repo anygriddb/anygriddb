@@ -30,6 +30,9 @@ import { AppError } from "./errors";
 
 const fieldTypeSchema = z.enum(FIELD_TYPES);
 
+/** A formula's text as sent: its own size is the parser's to count. */
+const MAX_FORMULA_TEXT = ceilingOf("formula.text_chars");
+
 export const descriptionSchema = z.string().trim().max(2_000);
 
 export const reasonSchema = z.string().trim().min(1).max(500);
@@ -74,7 +77,7 @@ export const columnDefinitionSchema = z
     required: z.boolean().optional(),
     unique: z.boolean().optional(),
     config: z.record(z.string(), z.unknown()).optional(),
-    formulaSource: z.string().trim().min(1).max(4_000).optional(),
+    formulaSource: z.string().trim().min(1).max(MAX_FORMULA_TEXT).optional(),
     /** Pre-v2 shapes, folded into `config`. */
     formula: formulaExprSchema.optional(),
     options: z
@@ -150,7 +153,7 @@ export const addColumnInputSchema = z.object({
   required: z.boolean().optional(),
   unique: z.boolean().optional(),
   config: z.record(z.string(), z.unknown()).optional(),
-  formulaSource: z.string().trim().min(1).max(4_000).optional(),
+  formulaSource: z.string().trim().min(1).max(MAX_FORMULA_TEXT).optional(),
   formula: formulaExprSchema.optional(),
   options: z.array(z.string().trim().min(1).max(80)).min(1).max(200).optional(),
 });
@@ -191,7 +194,7 @@ export const updateColumnInputSchema = z.object({
   unique: z.boolean().optional(),
   fieldType: fieldTypeSchema.optional(),
   config: z.record(z.string(), z.unknown()).optional(),
-  formulaSource: z.string().trim().min(1).max(4_000).optional(),
+  formulaSource: z.string().trim().min(1).max(MAX_FORMULA_TEXT).optional(),
   reason: reasonSchema.optional(),
   /** Where a day and an instant meet, for a conversion between them. */
   timeZone: timeZoneInputSchema.optional(),

@@ -10,6 +10,15 @@
         "$TURBO_ROOT$/docs/operations.md",
         "$TURBO_ROOT$/ARCHITECTURE.md"
       ]
+    },
+    "test:coverage": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.integration.test.ts",
+        "$TURBO_ROOT$/docs/operations.md",
+        "$TURBO_ROOT$/ARCHITECTURE.md"
+      ]
     }
   }
 }

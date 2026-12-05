@@ -11,12 +11,14 @@ import {
   type ImportCommitInput,
   isBlankCell,
   isFormulaGuarded,
+  listItems,
   MAX_READ_LIMIT,
   OPTION_COLORS,
   readCellValue,
   refusalDetail,
   resolveChangeReason,
   type SelectOption,
+  unguarded,
   type WriteColumn,
   ceilingOf,
 } from "@anygriddb/core";
@@ -171,6 +173,8 @@ export type ImportSource = {
   total: number;
   /** The rows from the first, `IMPORT_BATCH` at a time. */
   batches(): AsyncIterable<SheetRow[]>;
+  /** Its cells may carry a CSV export's guard (`carriesGuard`). */
+  guarded?: boolean;
 };
 
 /** Rows held in memory, numbered as a file's lines under its header. */
@@ -198,25 +202,38 @@ export function rowsSource(
 function splitValues(text: string, multiple: boolean): string[] {
   const trimmed = text.trim();
   if (trimmed === "") return [];
-  return multiple
-    ? trimmed
-        .split(/[,;\n]/)
-        .map((item) => item.trim())
-        .filter((item) => item !== "")
-    : [trimmed];
+  return multiple ? listItems(trimmed) : [trimmed];
 }
+
+/** How a select reads a cell that may carry a CSV export's guard. */
+type Choosing = {
+  options: readonly SelectOption[];
+  multiple: boolean;
+  /** The file is a CSV or TSV text (`ImportSource.guarded`). */
+  guarded: boolean;
+};
 
 /**
  * A select's value without the apostrophe an export put before a formula
- * sign, unless an option really is written with it.
+ * sign, unless only the cell as written names options. Where both do, a
+ * CSV export guarded the one without it (`'=x` stands for `=x`, `''=x` for
+ * `'=x`), and a workbook or JSON file, which nothing guards, means the cell
+ * as it is.
  */
-function unguardedChoice(
-  raw: string,
-  options: readonly SelectOption[],
-): string {
-  return isFormulaGuarded(raw) && !options.some((option) => option.name === raw)
-    ? raw.slice(1)
-    : raw;
+function unguardedChoice(raw: string, choosing: Choosing): string {
+  const bare = unguarded(raw);
+  if (bare === raw) return raw;
+  const names = new Set(
+    choosing.options.map((option) => option.name.toLowerCase()),
+  );
+  const named = (text: string) => {
+    const items = choosing.multiple ? listItems(text) : [text.trim()];
+    return (
+      items.length > 0 && items.every((item) => names.has(item.toLowerCase()))
+    );
+  };
+  if (choosing.guarded) return named(bare) || !named(raw) ? bare : raw;
+  return named(raw) ? raw : bare;
 }
 
 /**
@@ -228,14 +245,19 @@ function unguardedCell(
   column: WriteColumn,
   raw: string,
   stripText: boolean,
+  guarded: boolean,
 ): string {
   if (!isFormulaGuarded(raw)) return raw;
   if (column.fieldType === "text" || column.fieldType === "long_text") {
-    return stripText ? raw.slice(1) : raw;
+    return stripText ? unguarded(raw) : raw;
   }
   return isSelect(column.fieldType)
-    ? unguardedChoice(raw, column.config.options ?? [])
-    : raw.slice(1);
+    ? unguardedChoice(raw, {
+        options: column.config.options ?? [],
+        multiple: column.fieldType === "multi_select",
+        guarded,
+      })
+    : unguarded(raw);
 }
 
 /**
@@ -255,15 +277,18 @@ class OptionFinder {
     this.known = new Set(existing.map((option) => option.name.toLowerCase()));
   }
 
-  /** A cell's text, split when the field holds many; a list's items whole. */
-  add(value: string | readonly string[]): void {
+  /**
+   * A cell's text, split when the field holds many; a list's items whole.
+   * `guarded`: the file may carry a CSV export's guard.
+   */
+  add(value: string | readonly string[], guarded = false): void {
     const names =
       typeof value !== "string" && this.multiple
         ? value.map((item) => item.trim()).filter((item) => item !== "")
         : splitValues(
             unguardedChoice(
               typeof value === "string" ? value : value.join(", "),
-              this.existing,
+              { options: this.existing, multiple: this.multiple, guarded },
             ),
             this.multiple,
           );
@@ -336,7 +361,10 @@ async function findOptions(
   for await (const batch of source.batches()) {
     for (const row of batch) {
       for (const [index, finder] of finders) {
-        finder.add(row.lists?.[index] ?? row.cells[index] ?? "");
+        finder.add(
+          row.lists?.[index] ?? row.cells[index] ?? "",
+          source.guarded === true,
+        );
       }
     }
   }
@@ -813,7 +841,12 @@ export async function importIntoTable(
         // A list of the file is read as its items, never split again.
         const cell =
           row.lists?.[index] ??
-          unguardedCell(column, raw, input.stripTextGuard === true);
+          unguardedCell(
+            column,
+            raw,
+            input.stripTextGuard === true,
+            source.guarded === true,
+          );
         const reading = readCellValue(column, cell, {
           ...(input.resolveUser ? { resolveUser: input.resolveUser } : {}),
           ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),

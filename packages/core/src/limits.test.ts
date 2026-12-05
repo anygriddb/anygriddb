@@ -149,6 +149,7 @@ describe("the catalogue of limits", () => {
       "formula.nodes": 500,
       "formula.depth": 40,
       "formula.source_chars": 4000,
+      "formula.text_chars": 256_000,
       "formula.repeat_chars": 10_000,
       "formula.sql_chars": 1_000_000,
       "formula.json_path_steps": 32,

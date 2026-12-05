@@ -8,5 +8,18 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["lib/**/*.test.ts", "components/**/*.test.ts"],
+    // `pnpm test:coverage`: what the unit tests run of the sources. The
+    // screens themselves are the journeys' (`pnpm test:e2e:coverage`).
+    coverage: {
+      provider: "v8",
+      include: [
+        "app/**/*.{ts,tsx}",
+        "components/**/*.{ts,tsx}",
+        "lib/**/*.{ts,tsx}",
+      ],
+      exclude: ["**/*.test.{ts,tsx}"],
+      reporter: ["text-summary", "json-summary", "lcovonly"],
+      reportsDirectory: "coverage/unit",
+    },
   },
 });

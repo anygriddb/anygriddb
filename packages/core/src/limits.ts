@@ -290,6 +290,7 @@ export const LIMITS = {
   "formula.nodes": fixed("items", 500, "request"),
   "formula.depth": fixed("levels", 40, "request"),
   "formula.source_chars": fixed("characters", 4000, "request"),
+  "formula.text_chars": fixed("characters", 256_000, "request"),
   "formula.repeat_chars": fixed("characters", 10_000, "cell"),
   "formula.sql_chars": fixed("characters", 1_000_000, "request"),
   "formula.json_path_steps": fixed("items", 32, "request"),

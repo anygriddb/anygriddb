@@ -256,6 +256,9 @@ const FORMULAS: string[] = [
   "{n} / {m}",
   "{n} / 3",
   "1 / 3",
+  // A 21st decimal of 4, then 9s: rounded once, never at a scale of the
+  // engine's own first.
+  "1 / ({i} + 19999)",
   "MOD({i}, 3)",
   "-{n}",
   "{i} * 2.5",
@@ -582,6 +585,7 @@ const PINNED: Record<string, unknown[]> = {
   RF_sum: ["0", "1000000.1", "0"],
   RF_count: ["1", "1", "0"],
   "{n} / {m}": ["-2.9", null, "333333.36666666666666666667"],
+  "1 / ({i} + 19999)": ["0.00004999500049995", null, "0.00005001250312578145"],
   'IF(TRUE(), "y", "n") & IF(FALSE(), "y", "n")': ["yn", "yn", "yn"],
   'TEXT_BEFORE({s}, "o") & "|" & TEXT_AFTER({s}, "O") & "|" & TEXT_BEFORE({s}, "") & "|" & TEXT_AFTER({s}, "l")':
     ["Hell|||lo World", "|||", "|||an vital"],

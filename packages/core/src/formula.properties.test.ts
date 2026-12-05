@@ -13,14 +13,11 @@ import {
   parseFormula,
 } from "./formula";
 import { numberToDecimal, toDecimalString } from "./decimal";
-import { ceilingOf } from "./limits";
 import type { EngineColumn, EngineTable } from "./query/engine";
 import { buildReadRows } from "./query/read";
 import { PROPERTY_TIMEOUT, propertyRuns } from "./property.test-helpers";
 
 vi.setConfig({ testTimeout: PROPERTY_TIMEOUT });
-
-const MAX_SOURCE = ceilingOf("formula.source_chars");
 
 /** The fields a formula reads here, of every type a cell holds. */
 const FIELDS: ReadonlyArray<readonly [string, FieldType]> = [
@@ -157,15 +154,22 @@ const formula = (names: readonly string[]) =>
 const NAMES = FIELDS.map(([name]) => name);
 
 describe("formula text", () => {
-  it("reads back, as a formula, the text written from it", () => {
+  it("reads back, as a formula, the text written from it, whatever its fields are called", () => {
     fc.assert(
-      fc.property(formula(NAMES), refs, (expr, labels) => {
-        const text = formatFormula(expr, labels);
-        if (text.trim().length > MAX_SOURCE) {
-          expect(checkFormula(text, labels)?.code).toBe("invalid_formula");
+      fc.property(formula(NAMES), refs, refs, (expr, labels, renamed) => {
+        const problem = checkFormula(formatFormula(expr, labels), labels);
+        // Only a formula past its own size is refused, under any names.
+        if (problem) {
+          expect(problem.code).toBe("invalid_formula");
+          expect(
+            checkFormula(formatFormula(expr, renamed), renamed)?.code,
+          ).toBe("invalid_formula");
           return;
         }
-        expect(parseFormula(text, labels)).toEqual(expr);
+        expect(parseFormula(formatFormula(expr, labels), labels)).toEqual(expr);
+        expect(parseFormula(formatFormula(expr, renamed), renamed)).toEqual(
+          expr,
+        );
       }),
       propertyRuns(1000),
     );

@@ -3,10 +3,13 @@ import {
   DelimitedReader,
   detectDelimiter,
   isFormulaGuarded,
+  listItems,
+  listText,
   parseCsv,
   parseDelimited,
   toCsv,
   toCsvRows,
+  unguarded,
 } from "./csv";
 
 describe("csv", () => {
@@ -127,8 +130,46 @@ describe("the guard against formulas", () => {
   it("knows a cell it guarded", () => {
     expect(isFormulaGuarded("'-1+1")).toBe(true);
     expect(isFormulaGuarded("'=x")).toBe(true);
+    expect(isFormulaGuarded("''=x")).toBe(true);
     expect(isFormulaGuarded("'quoted")).toBe(false);
     expect(isFormulaGuarded("-5")).toBe(false);
+  });
+
+  it("guards a text that already starts with apostrophes before a formula, so the import gives it back", () => {
+    for (const [value, written] of [
+      ["=x", "'=x"],
+      ["'=x", "''=x"],
+      ["''-1+1", "'''-1+1"],
+      ["'-5", "''-5"],
+    ] as const) {
+      expect(toCsvRows(["n"], [{ n: value }])).toBe(written);
+      expect(unguarded(written)).toBe(value);
+    }
+    // What runs nothing is written as it is, and read back so.
+    for (const value of ["'quoted", "'5", "-5", "'", "''"]) {
+      expect(toCsvRows(["n"], [{ n: value }])).toBe(value);
+      expect(unguarded(value)).toBe(value);
+    }
+  });
+});
+
+describe("a list written as one text", () => {
+  it("quotes an item holding a separator or a quote, and reads it back whole", () => {
+    const items = ["a,b", "c;d", "plain", '"quoted"', 'say "hi"', "x\ny"];
+    const text = listText(items);
+    expect(text).toBe('"a,b", "c;d", plain, """quoted""", say "hi", "x\ny"');
+    expect(listItems(text)).toEqual(items);
+  });
+
+  it("reads a plain list as before: split at commas, semicolons and lines, trimmed", () => {
+    expect(listItems("a, b;c\n d ,, ")).toEqual(["a", "b", "c", "d"]);
+    expect(listItems("")).toEqual([]);
+    // A quote that does not close an item is the item's own text.
+    expect(listItems('"open, b" c, 5" screen')).toEqual([
+      '"open',
+      'b" c',
+      '5" screen',
+    ]);
   });
 });
 

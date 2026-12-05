@@ -104,6 +104,70 @@ describe("formatFormula", () => {
   });
 });
 
+describe("the size of a formula", () => {
+  /** Ten CONCATs of thirty texts of `length` characters, in one. */
+  const concats = (item: string) =>
+    `CONCAT(${Array.from({ length: 10 }, () => `CONCAT(${Array.from({ length: 30 }, () => item).join(",")})`).join(",")})`;
+
+  it("takes back the text it writes, the spaces it adds included", () => {
+    const written = concats('"aaaaaaaaaa"');
+    expect(written.length).toBeLessThanOrEqual(4000);
+    const expr = parseFormula(written, refs);
+    const formatted = formatFormula(expr, refs);
+    expect(formatted.length).toBeGreaterThan(4000);
+    expect(parseFormula(formatted, refs)).toEqual(expr);
+  });
+
+  it("takes it back once its fields have longer names", () => {
+    const expr = parseFormula(concats("{Prix TTC}"), refs);
+    // A backslash is written twice: the longest a name of 100 is written.
+    const renamed = refs.map((ref, at) => ({
+      ...ref,
+      label: `${"\\".repeat(99)}${String(at)}`,
+    }));
+    const formatted = formatFormula(expr, renamed);
+    expect(formatted.length).toBeGreaterThan(60_000);
+    expect(parseFormula(formatted, renamed)).toEqual(expr);
+  });
+
+  it("takes back the longest text a formula writes: 500 parts, names of 128 characters escaped", () => {
+    const fields = Array.from({ length: 480 }, (_, at) => ({
+      name: `f${String(at)}`,
+      label: `${"\\".repeat(124)}${String(at).padStart(4, "0")}`,
+    }));
+    const expr: FormulaExpr = {
+      op: "call",
+      fn: "concat",
+      args: Array.from({ length: 16 }, (_, group) => ({
+        op: "call" as const,
+        fn: "concat",
+        args: Array.from({ length: 30 }, (_, at) => ({
+          op: "col" as const,
+          name: `f${String(group * 30 + at)}`,
+        })),
+      })),
+    };
+    const formatted = formatFormula(expr, fields);
+    expect(formatted.length).toBeGreaterThan(120_000);
+    expect(parseFormula(formatted, fields)).toEqual(expr);
+  });
+
+  it("counts a formula's own parts, up to 4,000 characters", () => {
+    // CONCAT( and four texts in quotes, each after its comma or before ).
+    const text = (last: number) =>
+      `CONCAT(${[1000, 1000, 1000, last].map((length) => `"${"x".repeat(length)}"`).join(", ")})`;
+    expect(parseFormula(text(981), refs)).toMatchObject({ fn: "concat" });
+    expect(checkFormula(text(982), refs)?.code).toBe("invalid_formula");
+    // Spaces and a field's name are not counted; the text still has an end.
+    expect(
+      parseFormula(`${" ".repeat(5000)}{Prix TTC}${" ".repeat(5000)}`, refs),
+    ).toEqual({ op: "col", name: "price" });
+    expect(checkFormula(`1${" ".repeat(300_000)}+ 1`, refs)?.code).toBe(
+      "invalid_formula",
+    );
+  });
+});
+
 describe("formulaExprSchema", () => {
   it("accepts stored ASTs and rejects a wrong arity", () => {
     expect(

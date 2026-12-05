@@ -71,19 +71,22 @@ token: `pnpm --filter @anygriddb/api cli install-token` prints it. Full
 stack in Docker:
 `cd docker && docker compose up -d --build` (see [`README.md`](README.md)).
 
-| Command                                     | What                                                                              |
-| ------------------------------------------- | --------------------------------------------------------------------------------- |
-| `pnpm check`                                | format, conventions, lint, typecheck, unit tests — run before every PR            |
-| `pnpm format`                               | format the tree with Prettier                                                     |
-| `pnpm test`                                 | unit tests only (no Docker)                                                       |
-| `pnpm test:integration`                     | PostgreSQL and client engines in Testcontainers                                   |
-| `pnpm test:e2e`                             | Playwright journeys in Chromium, with axe accessibility checks                    |
-| `E2E_BROWSER=firefox pnpm test:e2e`         | the same journeys in Firefox (or `webkit`); `E2E_REPEAT_EACH=3`, each three times |
-| `pnpm test:e2e:coverage`                    | the same journeys, measured: what they ran, and what their pages reported         |
-| `pnpm test:samples`                         | sample databases on five engines ([`docker/lab/README.md`](docker/lab/README.md)) |
-| `pnpm vps:up`, `vps:run`, `vps:down`        | the stack under a small server's limits, and its load report (`scripts/vps/`)     |
-| `pnpm --filter @anygriddb/web i18n:extract` | refresh the Lingui catalogs                                                       |
-| `pnpm --filter @anygriddb/db db:types`      | regenerate the Kysely types from `DATABASE_URL`, freshly migrated                 |
+| Command                                       | What                                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                  | format, conventions, lint, typecheck, unit tests — run before every PR                                                  |
+| `pnpm format`                                 | format the tree with Prettier                                                                                           |
+| `pnpm test`                                   | unit tests only (no Docker)                                                                                             |
+| `pnpm test:integration`                       | PostgreSQL and client engines in Testcontainers                                                                         |
+| `pnpm test:e2e`                               | Playwright journeys in Chromium, with axe accessibility checks                                                          |
+| `E2E_BROWSER=firefox pnpm test:e2e`           | the same journeys in Firefox (or `webkit`); `E2E_REPEAT_EACH=3`, each three times                                       |
+| `pnpm test:e2e:coverage`                      | the same journeys, measured: what they ran, and what their pages reported                                               |
+| `pnpm test:coverage`                          | the unit tests, measured: `coverage/unit/` in each package (lcov and totals)                                            |
+| `pnpm test:integration:coverage`              | the integration tests, measured: `apps/api/coverage/integration/`, and `coverage/engines/` for the client engines'      |
+| `pnpm --filter @anygriddb/core test:mutation` | the core's sources changed one mutant at a time, to find what its tests let pass (`reports/mutation/`); long, not in CI |
+| `pnpm test:samples`                           | sample databases on five engines ([`docker/lab/README.md`](docker/lab/README.md))                                       |
+| `pnpm vps:up`, `vps:run`, `vps:down`          | the stack under a small server's limits, and its load report (`scripts/vps/`)                                           |
+| `pnpm --filter @anygriddb/web i18n:extract`   | refresh the Lingui catalogs                                                                                             |
+| `pnpm --filter @anygriddb/db db:types`        | regenerate the Kysely types from `DATABASE_URL`, freshly migrated                                                       |
 
 ## Naming
 
