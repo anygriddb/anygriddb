@@ -190,7 +190,7 @@ describe("a thread of comments, resolved and opened again", () => {
           .call()
           .rows.resolveComment({ commentId: thread, resolved: true }),
       ),
-    ).not.toBe("ok");
+    ).toBe("no_row");
     expect((await read(open))[0]?.resolvedAt).toBeNull();
   });
 
@@ -206,7 +206,7 @@ describe("a thread of comments, resolved and opened again", () => {
           .call()
           .rows.resolveComment({ commentId: hidden, resolved: true }),
       ),
-    ).not.toBe("ok");
+    ).toBe("access_denied");
     expect((await read(kept))[0]?.resolvedAt).toBeNull();
   });
 

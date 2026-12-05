@@ -45,7 +45,6 @@ import { granted } from "../access/declaration.js";
 import {
   addComment,
   commentPlace,
-  commentTableId,
   deleteComment,
   listComments,
   resolveComment,
@@ -79,6 +78,7 @@ import {
   readAudit,
   readByIds,
   readPage,
+  rowsInScope,
   safeTimeZone,
   visibleFields,
   writeColumns,
@@ -139,6 +139,28 @@ async function engineFor(
     userId: access.user.id,
     bindings: access.bindings,
   });
+}
+
+/**
+ * Who may act on a comment: one who may comment on its row, a row their
+ * rules let them act on. Who asks comes first, then the comment.
+ */
+async function commentAccess(
+  ctx: Context,
+  commentId: string,
+): Promise<TableAccess> {
+  const actor = await authorize(ctx);
+  const place = await commentPlace(ctx.db, commentId);
+  const access = await tableAccess(
+    ctx,
+    actor,
+    place.tableId,
+    "rows.comment",
+    "no_row",
+  );
+  const { engine } = await engineFor(ctx, access);
+  await assertRowsInScope(ctx.db, engine, [place.rowId], "rows.comment");
+  return access;
 }
 
 /** What the row service needs from a request. */
@@ -863,11 +885,17 @@ export const rowsRouter = t.router({
     .input(rowsGetInputSchema.pick({ tableId: true, rowIds: true }))
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        await guardTable(ctx, input.tableId, "rows.read");
+        const access = await guardTable(ctx, input.tableId, "rows.read");
+        const { engine } = await engineFor(ctx, access);
+        // Only the rows the reader's rules let them read are counted.
+        const shown = await rowsInScope(
+          ctx.db,
+          engine,
+          input.rowIds,
+          "rows.read",
+        );
         const { countComments } = await import("../data/comments.js");
-        return {
-          counts: await countComments(ctx.db, input.tableId, input.rowIds),
-        };
+        return { counts: await countComments(ctx.db, input.tableId, shown) };
       }),
     ),
   addComment: asking({ asks: ["rows.comment"] })
@@ -910,13 +938,7 @@ export const rowsRouter = t.router({
     .input(updateCommentInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const access = await tableAccess(
-          ctx,
-          await authorize(ctx),
-          await commentTableId(ctx.db, input.commentId),
-          "rows.comment",
-          "no_row",
-        );
+        const access = await commentAccess(ctx, input.commentId);
         const before = await ctx.db
           .selectFrom("comments")
           .select(["body", "rowId"])
@@ -952,17 +974,7 @@ export const rowsRouter = t.router({
     .input(resolveCommentInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const actor = await authorize(ctx);
-        const place = await commentPlace(ctx.db, input.commentId);
-        const access = await tableAccess(
-          ctx,
-          actor,
-          place.tableId,
-          "rows.comment",
-          "no_row",
-        );
-        const { engine } = await engineFor(ctx, access);
-        await assertRowsInScope(ctx.db, engine, [place.rowId], "rows.comment");
+        const access = await commentAccess(ctx, input.commentId);
         await resolveComment(ctx.db, {
           commentId: input.commentId,
           userId: access.user.id,
@@ -975,13 +987,7 @@ export const rowsRouter = t.router({
     .input(deleteCommentInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const access = await tableAccess(
-          ctx,
-          await authorize(ctx),
-          await commentTableId(ctx.db, input.commentId),
-          "rows.comment",
-          "no_row",
-        );
+        const access = await commentAccess(ctx, input.commentId);
         await deleteComment(
           ctx.db,
           input.commentId,

@@ -8,6 +8,19 @@ first.
 
 ## Unreleased
 
+### Security
+
+- **Comments on a row a member's rule keeps from them are no longer
+  theirs to count, change or delete** (GHSA-46r6-fr43-92x7, since 0.1.0).
+  A member whose row rule kept some rows of a table from them could still
+  read how many comments each of those rows held, by naming its key, and
+  change or delete the comments they had written there before the row
+  left their rule, naming people in them, who were notified. No value of
+  such a row and no comment's text was read. Now comments are counted
+  only on the rows a person's rule lets them read, and a comment is
+  changed, deleted or resolved only by someone whose rule lets them
+  comment on its row.
+
 ### Fixed
 
 - **A notification channel refused changes nothing.** A heartbeat made or
