@@ -10,6 +10,10 @@ first.
 
 ### Fixed
 
+- The colour rules dialog opens on the rules as they are. A rule added
+  then cancelled came back at the next opening, and rules changed since
+  the last one (an undo, a field put in the trash, someone else's save)
+  were not shown, and the next save wrote the old ones back.
 - A path with a part that starts with a dot, such as `/.git/config`,
   answers 404 instead of the app's page, whose 200 told a scanner the
   hidden file was there.

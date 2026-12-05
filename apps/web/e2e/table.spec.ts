@@ -345,6 +345,23 @@ test.describe("a field's menu", () => {
     await expect(page.locator('[role="rowheader"].row-tint-green')).toHaveCount(
       2,
     );
+    // Opened again, the dialog starts from the rules as they are: a rule
+    // added then cancelled is gone. It stayed in the dialog, and a save
+    // made later wrote it.
+    const ruleCount = rules.getByRole("button", { name: "Delete rule" });
+    await page.getByRole("button", { name: "Colour", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
+    await expect(ruleCount).toHaveCount(1);
+    await rules.getByRole("button", { name: "Add a colour rule" }).click();
+    await expect(ruleCount).toHaveCount(2);
+    await rules.getByRole("button", { name: "Cancel" }).click();
+    await expect(rules).toBeHidden();
+    await page.getByRole("button", { name: "Colour", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
+    await expect(rules.getByLabel("Value")).toHaveValue("Alpha");
+    await expect(ruleCount).toHaveCount(1);
+    await rules.getByRole("button", { name: "Cancel" }).click();
+    await expect(rules).toBeHidden();
 
     expect(blocked).toEqual([]);
   });

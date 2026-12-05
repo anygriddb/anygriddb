@@ -23,15 +23,19 @@ export function ColorRulesEditor(props: {
 }) {
   const { t } = useLingui();
   const [draft, setDraft] = useState<ColorRule[]>(() => [...props.rules]);
+  // The dialog is opened from a menu, which tells it by `open` alone: each
+  // opening starts from the rules as they are now, never from the draft a
+  // cancel left or from rules changed since (an undo, a field in the
+  // trash, someone else's save), which saving would have written back.
+  const [shown, setShown] = useState(props.open);
+  if (shown !== props.open) {
+    setShown(props.open);
+    if (props.open) setDraft([...props.rules]);
+  }
   const first = props.columns[0];
 
-  function open(next: boolean) {
-    if (next) setDraft([...props.rules]);
-    props.onOpenChange(next);
-  }
-
   return (
-    <Dialog open={props.open} onOpenChange={open}>
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent title={t`Colour rules`} wide>
         <p className="mb-3 text-sm text-muted-foreground">
           {t`The first matching rule colours the row.`}
@@ -104,7 +108,7 @@ export function ColorRulesEditor(props: {
           {t`Add a colour rule`}
         </Button>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => open(false)}>
+          <Button variant="ghost" onClick={() => props.onOpenChange(false)}>
             {t`Cancel`}
           </Button>
           <Button
