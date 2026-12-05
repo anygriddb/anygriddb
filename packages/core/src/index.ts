@@ -182,7 +182,6 @@ export {
   filterOperatorsFor,
   filterRenaming,
   isFilterGroup,
-  legacyFiltersToGroup,
   resolveAttributes,
   type FilterCondition,
   type FilterGroup,

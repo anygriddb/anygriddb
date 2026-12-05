@@ -149,6 +149,7 @@ export function ViewTabs(props: {
         props.className,
       )}
       aria-label={t`Views`}
+      data-tour-anchor="views"
     >
       {props.views.map((view, index) => {
         const Icon = VIEW_ICONS[view.viewType] ?? Sheet;

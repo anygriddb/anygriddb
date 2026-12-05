@@ -8,11 +8,25 @@ first.
 
 ## Unreleased
 
+### Breaking
+
+- The app's `rows.read` no longer takes the flat list `filters` an older
+  page sent: a client sends `filter`, a group of conditions, as the app
+  has for many versions. A view saved with flat filters is still read,
+  and becomes a group when it is opened. Nothing to do on an instance.
+
 ### Changed
 
 - A refused input (`invalid_input`) names, in `detail`, the first field
   the request got wrong (`rowIds`, `values.amount`), on the REST API and
   in the app alike; a key the request made up itself is not said back.
+
+### Added
+
+- A short product tour on the first grid that has rows: five steps for
+  the bases list, the views, filter and search, opening a row, and the
+  command palette. Skip or Finish keeps it done in that browser; the
+  grid's keyboard tips show after it. Escape skips it.
 
 ## 0.21.10 - 2026-12-05
 

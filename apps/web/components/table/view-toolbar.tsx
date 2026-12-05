@@ -196,7 +196,9 @@ export function ViewToolbar(props: {
         ) : null}
         {!drawsRows ? null : narrow ? (
           <>
-            {filterControl}
+            <span data-tour-anchor="filter" className="inline-flex">
+              {filterControl}
+            </span>
             <Tooltip content={t`View settings`}>
               <ToolButton
                 active={settingsActive}
@@ -216,7 +218,9 @@ export function ViewToolbar(props: {
         ) : (
           <>
             {fieldsControl}
-            {filterControl}
+            <span data-tour-anchor="filter" className="inline-flex">
+              {filterControl}
+            </span>
             {sortControl}
             {groupControl}
             {heightControl}

@@ -4,7 +4,7 @@ import { cellValueSchema } from "./cell-values";
 import { rollupFnSchema } from "./field-config";
 import { formulaExprSchema } from "./formula";
 import { FIELD_TYPES, type FieldType } from "./field-types";
-import { filterInputSchema, legacyFilterSchema } from "./filter";
+import { filterInputSchema } from "./filter";
 import {
   columnLabelSchema,
   columnNameSchema,
@@ -222,8 +222,11 @@ export const rowsReadInputSchema = z.object({
   tableId: z.uuid(),
   viewId: z.uuid().optional(),
   filter: filterInputSchema.optional(),
-  /** Flat filters from older clients, ANDed with `filter`. */
-  filters: z.array(legacyFilterSchema).max(50).optional(),
+  /**
+   * The flat list an older page sent. Refused rather than dropped as an
+   * unknown key: a client that still sends it would read every row.
+   */
+  filters: z.never().optional(),
   search: z.string().trim().min(1).max(200).optional(),
   sort: z.array(rowSortSchema).max(MAX_VIEW_SORTS).optional(),
   groupBy: z
