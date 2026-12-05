@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+## 0.21.5 - 2026-12-05
+
+**Nothing to do before upgrading. After it, look at the public links,
+calendar feeds and webhooks whose filter names a field converted, given
+other options or deleted since the filter was saved** (Security, the
+fourth line). A view whose filter no longer reads shows no rows and says
+why; saving its filter again restores it. An API client that sends "is
+not" or "is none of" an option the field does not have, or a range
+without two ends, is answered `invalid_filter` (Changed).
+
 ### Security
 
 - **A new password is refused when it is one of the 10,000 passwords
@@ -35,33 +45,33 @@ first.
 - The application's page allows no base element (`base-uri 'none'`, OWASP
   ASVS V3.4.3): it uses none, and one slipped into it could not change
   where its relative addresses lead. It allowed one of its own origin.
-- **A filtered view's public link, its calendar feed, a dashboard on
-  it, a link field's choices and a webhook no longer let out more when a
-  field their filter names is changed or deleted.** Someone who may
-  change a base's fields but not its views (a role made with "Manage the
-  schema" and without "Manage views", since 0.9.1; a base's owner, under
-  a member's own calendar view and its feed) could make such a filter
-  keep fewer rows out than it was written to: by converting the field to
-  another type (a value the field no longer takes was skipped); by
-  renaming or removing an option that an "is not", "is none of" or "has
-  none of" condition keeps out; by converting a field a rollup reads, so
-  that the rollup read as empty; or by putting the field in the trash
-  until it was deleted for good, which took its conditions out of the
-  filter (and a field made later under its name took them up). A filter,
-  or the fields a link shows or a form asks, stored in a form that no
-  longer read was dropped as well. Every version from 0.1.0 to 0.21.4.
-  Such a filter now keeps every row out until someone who may change it
-  saves it again: a link and a dashboard answer `invalid_filter`, a feed
-  answers as one that no longer exists, a link field offers and takes no
-  row, a webhook sends nothing (said once in the log, counted each time
-  in `anygriddb_webhook_filters_refused_total`), and the view shows no
-  rows with a notice that says why. Its condition on a field deleted for
-  good stays, as one on a field that no longer exists, in views,
-  webhooks, row rules, link fields' choices and rollups' conditions. A
-  link whose shown fields or form no longer read is closed
-  (`invalid_view`). One webhook's filter no longer holds back the
-  table's other webhooks. **To check:** a public link, a calendar feed or
-  a webhook whose filter names a field converted, given other options or
+- **A filtered view's public link, its calendar feed, a dashboard on it, a
+  link field's choices and a webhook no longer let out more when a field
+  their filter names is changed or deleted** (GHSA-gcwj-952j-3whx).
+  Someone who may change a base's fields but not its views (a role made
+  with "Manage the schema" and without "Manage views", since 0.9.1; a
+  base's owner, under a member's own calendar view and its feed) could
+  make such a filter keep fewer rows out than it was written to: by
+  converting the field to another type (a value the field no longer takes
+  was skipped); by renaming or removing an option that an "is not", "is
+  none of" or "has none of" condition keeps out; by converting a field a
+  rollup reads, so that the rollup read as empty; or by putting the field
+  in the trash until it was deleted for good, which took its conditions
+  out of the filter (and a field made later under its name took them up).
+  A filter, or the fields a link shows or a form asks, stored in a form
+  that no longer read was dropped as well. Every version from 0.1.0 to
+  0.21.4. Such a filter now keeps every row out until someone who may
+  change it saves it again: a link and a dashboard answer
+  `invalid_filter`, a feed answers as one that no longer exists, a link
+  field offers and takes no row, a webhook sends nothing (said once in the
+  log, counted each time in `anygriddb_webhook_filters_refused_total`),
+  and the view shows no rows with a notice that says why. Its condition on
+  a field deleted for good stays, as one on a field that no longer exists,
+  in views, webhooks, row rules, link fields' choices and rollups'
+  conditions. A link whose shown fields or form no longer read is closed
+  (`invalid_view`). One webhook's filter no longer holds back the table's
+  other webhooks. **To check:** a public link, a calendar feed or a
+  webhook whose filter names a field converted, given other options or
   deleted since the filter was saved, and what it sent then; the change
   trail says who changed the field and when.
 
