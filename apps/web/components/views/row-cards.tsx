@@ -79,6 +79,8 @@ export function RowCards(
     ],
   );
   const scrollRef = useRef<HTMLDivElement>(null);
+  // TanStack Virtual hands back a mutable instance, so the React Compiler
+  // leaves this component as written; its manual memoization stays.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: items.length,
