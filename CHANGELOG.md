@@ -10,6 +10,10 @@ first.
 
 ### Fixed
 
+- The colour rules dialog opens on the rules as they are. A rule added
+  then cancelled came back at the next opening, and rules changed since
+  the last one (an undo, a field put in the trash, someone else's save)
+  were not shown, and the next save wrote the old ones back.
 - A view saved while one of its fields is in the trash keeps that
   field's colour rules and the conditions its form puts on it: once the
   field is restored, the view colours its rows and asks its questions as
