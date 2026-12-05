@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A refused input (`invalid_input`) names, in `detail`, the first field
+  the request got wrong (`rowIds`, `values.amount`), on the REST API and
+  in the app alike; a key the request made up itself is not said back.
+
 ## 0.21.10 - 2026-12-05
 
 **Nothing to do before upgrading.** An import from a link needs the
