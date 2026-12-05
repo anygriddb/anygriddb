@@ -1,0 +1,150 @@
+/**
+ * A view's public link given its password, through the real router on a
+ * migrated database: the proof the password buys opens that link's
+ * readings and no other's, a wrong password opens nothing, and guesses
+ * lock the link but not who already gave the password.
+ */
+import { randomBytes } from "node:crypto";
+import { ceilingOf } from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { keyRing } from "../auth/key-ring.js";
+import type { Env } from "../env.js";
+import { createTestDatabase } from "../test-database.js";
+import {
+  browserFactory,
+  enrollTotp,
+  errorCode,
+} from "./caller.test-helpers.js";
+
+const suffix = randomBytes(6).toString("hex");
+const PASSWORD = "correct horse battery staple";
+const LINK_PASSWORD = "a link password";
+const ATTEMPTS = ceilingOf("link.password_attempts");
+
+describe("a public link's password", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  const env = {
+    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
+    PUBLIC_URL: "https://grid.example.org",
+  } as unknown as Env;
+  const hub = {
+    closeUser: () => 0,
+    closeAllBut: () => 0,
+    closeSession: () => 0,
+  };
+  const browser = browserFactory({ db: () => db, env, hub });
+  const owner = browser();
+  const visitor = browser();
+  let viewId = "";
+
+  const link = async (password?: string) =>
+    owner.call().catalog.createShare({
+      viewId,
+      ...(password ? { password } : {}),
+    });
+
+  const unlock = (token: string, password: string) =>
+    visitor.call().share.unlock({ token, password });
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("share_router");
+    db = created.db;
+    close = created.close;
+    await owner.signUpFirst({
+      email: `owner-${suffix}@example.org`,
+      displayName: "Olive Owner",
+      password: PASSWORD,
+    });
+    await enrollTotp(owner);
+    const baseId = (await owner.call().catalog.createBase({ name: "Events" }))
+      .id;
+    const tableId = (
+      await owner.call().catalog.createTable({
+        baseId,
+        name: "Talks",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    await owner
+      .call()
+      .rows.insert({ tableId, values: { title: "Opening talk" } });
+    const [grid] = (await owner.call().catalog.views({ tableId })).views;
+    viewId = grid?.id ?? "";
+  }, 120_000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("opens the link for its password, with a proof its readings then carry", async () => {
+    const { token } = await link(LINK_PASSWORD);
+    expect((await visitor.call().share.open({ token })).locked).toBe(true);
+    const opened = await unlock(token, LINK_PASSWORD);
+    expect(opened.locked).toBe(false);
+    const access = opened.access ?? undefined;
+    expect(access).toEqual(expect.any(String));
+    const shown = await visitor.call().share.open({ token, access });
+    expect(shown.locked).toBe(false);
+    expect(shown.table?.name).toBe("Talks");
+    const read = await visitor.call().share.rows({ token, access });
+    expect(read.rows.map((row) => row.title)).toEqual(["Opening talk"]);
+    // Without the proof, the readings stay closed.
+    expect(await errorCode(visitor.call().share.rows({ token }))).toBe(
+      "unknown_share",
+    );
+  });
+
+  it("opens a link with no password at once, and buys no proof", async () => {
+    const { token } = await link();
+    expect(await unlock(token, "anything at all")).toEqual({
+      locked: false,
+      access: null,
+    });
+  });
+
+  it("opens nothing for a wrong password, nor with another link's proof", async () => {
+    const { token } = await link(LINK_PASSWORD);
+    expect(await unlock(token, "not the password")).toEqual({
+      locked: true,
+      access: null,
+    });
+    const other = await link("another link password");
+    const proof = (await unlock(other.token, "another link password")).access;
+    const borrowed = await visitor
+      .call()
+      .share.open({ token, access: proof ?? undefined });
+    expect(borrowed.locked).toBe(true);
+    expect(
+      await errorCode(
+        visitor.call().share.rows({ token, access: proof ?? undefined }),
+      ),
+    ).toBe("unknown_share");
+  });
+
+  it("locks the link after so many wrong passwords, and keeps open who gave the right one", async () => {
+    const { token } = await link(LINK_PASSWORD);
+    const access = (await unlock(token, LINK_PASSWORD)).access ?? undefined;
+    for (let attempt = 1; attempt < ATTEMPTS; attempt += 1) {
+      expect((await unlock(token, "a guess")).locked).toBe(true);
+    }
+    expect(await errorCode(unlock(token, "a guess"))).toBe("share_locked");
+    // Locked, even the right password waits.
+    expect(await errorCode(unlock(token, LINK_PASSWORD))).toBe("share_locked");
+    expect(
+      (await visitor.call().share.rows({ token, access })).rows,
+    ).toHaveLength(1);
+  });
+
+  it("knows no link revoked or never made", async () => {
+    const made = await link(LINK_PASSWORD);
+    await owner.call().catalog.revokeShare({ shareId: made.id });
+    expect(await errorCode(unlock(made.token, LINK_PASSWORD))).toBe(
+      "unknown_share",
+    );
+    expect(
+      await errorCode(unlock(randomBytes(32).toString("base64url"), "x")),
+    ).toBe("unknown_share");
+  });
+});
