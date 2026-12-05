@@ -649,6 +649,11 @@ msgstr "{0} events"
 msgid "{0} of {1} lines"
 msgstr "{0} of {1} lines"
 
+#. placeholder {0}: step + 1
+#: components/shell/product-tour.tsx
+msgid "{0} of {STEP_COUNT}"
+msgstr "{0} of {STEP_COUNT}"
+
 #. placeholder {0}: event.displayName ?? "AnyGridDB"
 #. placeholder {0}: event.userName ?? "—"
 #. placeholder {1}: event.actingName
@@ -3611,6 +3616,7 @@ msgstr "Avg ms"
 
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
+#: components/shell/product-tour.tsx
 #: components/table/automations-dialog.tsx
 msgid "Back"
 msgstr "Back"
@@ -6687,6 +6693,10 @@ msgstr "Filled: {filled} of {cells}"
 msgid "Filter"
 msgstr "Filter"
 
+#: components/shell/product-tour.tsx
+msgid "Filter and search"
+msgstr "Filter and search"
+
 #: components/admin/notify-form.tsx
 msgid "Filter by name"
 msgstr "Filter by name"
@@ -6718,6 +6728,10 @@ msgstr "Find a table by its schema or name"
 #: components/admin/group-page.tsx
 msgid "Find an account"
 msgstr "Find an account"
+
+#: components/shell/product-tour.tsx
+msgid "Finish"
+msgstr "Finish"
 
 #: components/fields/field-settings.tsx
 msgid "Fire"
@@ -8194,6 +8208,10 @@ msgstr "JSON"
 msgid "JSON in a cell"
 msgstr "JSON in a cell"
 
+#: components/shell/product-tour.tsx
+msgid "Jump anywhere"
+msgstr "Jump anywhere"
+
 #: components/shell/shortcuts-dialog.tsx
 msgid "Jump to the edge of the grid"
 msgstr "Jump to the edge of the grid"
@@ -9269,6 +9287,10 @@ msgstr "Name, Notes, and a Status list."
 msgid "Name: value"
 msgstr "Name: value"
 
+#: components/shell/product-tour.tsx
+msgid "Narrow what the view shows with a filter, or search for a value."
+msgstr "Narrow what the view shows with a filter, or search for a value."
+
 #: components/fields/formula-docs.ts
 msgid "Natural logarithm; blank for 0 or less."
 msgstr "Natural logarithm; blank for 0 or less."
@@ -9412,6 +9434,7 @@ msgstr "Newer release"
 
 #: components/admin/admin-list.tsx
 #: components/reviews/review-lines.tsx
+#: components/shell/product-tour.tsx
 msgid "Next"
 msgstr "Next"
 
@@ -10379,6 +10402,10 @@ msgstr "Open"
 msgid "Open “{row}”"
 msgstr "Open “{row}”"
 
+#: components/shell/product-tour.tsx
+msgid "Open a row"
+msgstr "Open a row"
+
 #: components/fields/field-settings.tsx
 msgid "Open a URL"
 msgstr "Open a URL"
@@ -10422,6 +10449,14 @@ msgstr "Open Sources in Administration"
 #: components/shell/app-shell.tsx
 msgid "Open the navigation"
 msgstr "Open the navigation"
+
+#: components/shell/product-tour.tsx
+msgid "Open the navigation to reach your bases and tables."
+msgstr "Open the navigation to reach your bases and tables."
+
+#: components/shell/product-tour.tsx
+msgid "Open the navigation, then Search, to jump to a base or a table. Press ? for every shortcut."
+msgstr "Open the navigation, then Search, to jump to a base or a table. Press ? for every shortcut."
 
 #: components/shell/shortcuts-dialog.tsx
 msgid "Open the row (or {shift} {enter}, {shift} F2)"
@@ -10952,6 +10987,10 @@ msgstr "Preparing the import…"
 msgid "Preparing the print…"
 msgstr "Preparing the print…"
 
+#: components/shell/product-tour.tsx
+msgid "Press Space, or open a row, for its fields, comments, and history."
+msgstr "Press Space, or open a row, for its fields, comments, and history."
+
 #: components/fields/cell-editor.tsx
 #: components/fields/cell-value.tsx
 #: components/settings/table-rules-panel.tsx
@@ -11006,6 +11045,10 @@ msgstr "Private networks"
 #: components/table/import-dialog.tsx
 msgid "Problem"
 msgstr "Problem"
+
+#: components/shell/product-tour.tsx
+msgid "Product tour"
+msgstr "Product tour"
 
 #: lib/known-text.ts
 msgid "Products"
@@ -12714,6 +12757,10 @@ msgstr "Search bases"
 msgid "Search functions"
 msgstr "Search functions"
 
+#: components/shell/product-tour.tsx
+msgid "Search jumps to a base or a table. Press ? for every shortcut."
+msgstr "Search jumps to a base or a table. Press ? for every shortcut."
+
 #: components/admin/logs-tab.tsx
 msgid "Search the lines"
 msgstr "Search the lines"
@@ -13524,6 +13571,7 @@ msgstr "Sites a link may be shown in"
 msgid "Sites that may embed it (optional)"
 msgstr "Sites that may embed it (optional)"
 
+#: components/shell/product-tour.tsx
 #: components/table/import-dialog.tsx
 msgid "Skip"
 msgstr "Skip"
@@ -14010,6 +14058,10 @@ msgstr "Suspended: acts on nothing while its author or what it reaches may not"
 msgid "Switch"
 msgstr "Switch"
 
+#: components/shell/product-tour.tsx
+msgid "Switch how you look at the rows: grid, form, kanban, and more."
+msgstr "Switch how you look at the rows: grid, form, kanban, and more."
+
 #: components/admin/access-tab.tsx
 msgid "Switch off"
 msgstr "Switch off"
@@ -14172,6 +14224,10 @@ msgstr "Taken away since the review began"
 #: components/table/view-tools.tsx
 msgid "Tall"
 msgstr "Tall"
+
+#: components/shell/product-tour.tsx
+msgid "Tap a card to open the row, with its fields, comments, and history."
+msgstr "Tap a card to open the row, with its fields, comments, and history."
 
 #: components/grid/grid-tips.tsx
 msgid "Tap a card to open the row."
@@ -16904,6 +16960,7 @@ msgstr "View settings"
 msgid "Viewer"
 msgstr "Viewer"
 
+#: components/shell/product-tour.tsx
 #: components/table/view-tabs.tsx
 msgid "Views"
 msgstr "Views"
@@ -17556,6 +17613,14 @@ msgstr "Your account was disabled for inactivity"
 #: components/settings/person-event-labels.ts
 msgid "Your account will soon be disabled"
 msgstr "Your account will soon be disabled"
+
+#: components/shell/product-tour.tsx
+msgid "Your bases"
+msgstr "Your bases"
+
+#: components/shell/product-tour.tsx
+msgid "Your bases and tables live here. Pin the ones you open often."
+msgstr "Your bases and tables live here. Pin the ones you open often."
 
 #: lib/errors.ts
 msgid "Your field or row rules on this table hide part of it: copy it without its rows"

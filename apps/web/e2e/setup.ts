@@ -154,15 +154,25 @@ export async function mailedCode(to: string, subject: string): Promise<string> {
 }
 
 /**
- * The journeys meet the grid as a person who has hidden its tips, on every
- * page of their browser; the first journey shows them (`gridTips`).
+ * The journeys meet the grid as a person who has hidden its tips and
+ * finished the product tour, on every page of their browser; a journey
+ * that shows them opts in (`gridTips`, `productTour`).
  */
-async function hideGridTips(page: Page): Promise<void> {
-  await page.context().addInitScript(() => {
-    // A page that has not gone anywhere yet has no storage to read.
-    if (window.origin === "null") return;
-    window.localStorage.setItem("ag_grid_tips", "hidden");
-  });
+async function hideFirstVisitChrome(
+  page: Page,
+  options: { gridTips?: boolean; productTour?: boolean } = {},
+): Promise<void> {
+  const hideTips = !options.gridTips;
+  const hideTour = !options.productTour;
+  await page.context().addInitScript(
+    ({ tips, tour }) => {
+      // A page that has not gone anywhere yet has no storage to read.
+      if (window.origin === "null") return;
+      if (tips) window.localStorage.setItem("ag_grid_tips", "hidden");
+      if (tour) window.localStorage.setItem("ag_product_tour", "done");
+    },
+    { tips: hideTips, tour: hideTour },
+  );
 }
 
 /**
@@ -173,9 +183,9 @@ async function hideGridTips(page: Page): Promise<void> {
 export async function signUp(
   page: Page,
   input: { email: string; name: string; password: string },
-  options: { gridTips?: boolean } = {},
+  options: { gridTips?: boolean; productTour?: boolean } = {},
 ): Promise<void> {
-  if (!options.gridTips) await hideGridTips(page);
+  await hideFirstVisitChrome(page, options);
   await page.goto("/signup");
   await page.getByLabel("Email").fill(input.email);
   await page.getByLabel("Display name").fill(input.name);
@@ -212,7 +222,7 @@ export async function signIn(
   email: string,
   password: string,
 ): Promise<void> {
-  await hideGridTips(page);
+  await hideFirstVisitChrome(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
@@ -253,7 +263,7 @@ export function nextTotp(secret: string): string {
 export async function signUpWithTable(
   page: Page,
   name: string,
-  options: { gridTips?: boolean; base?: string } = {},
+  options: { gridTips?: boolean; productTour?: boolean; base?: string } = {},
 ): Promise<{ email: string }> {
   const stamp = uniqueStamp();
   const email = `e2e-${stamp}@example.com`;
