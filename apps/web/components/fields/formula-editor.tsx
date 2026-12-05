@@ -82,7 +82,8 @@ function highlight(view: EditorView): DecorationSet {
   return builder.finish();
 }
 
-// Formulas are short (4,000 characters at most): tokenize all of it.
+// Formulas are short (4,000 characters without their spaces and fields'
+// names): tokenize all of it.
 const highlighting = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;

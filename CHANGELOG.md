@@ -44,6 +44,17 @@ first.
   `12345678901234567890` from `12345678901234567891`. It now reads the
   condition's number as a view's filter does, an answer as its field
   keeps it (`1 500` is 1500), and compares them exactly.
+- **A formula shown in a field's settings can always be saved again.**
+  The settings show a formula with spaces between its parts and its
+  fields by their current names; a formula near 4,000 characters, or
+  whose fields were renamed longer, came back longer than the 4,000
+  characters a formula could hold, and saving the field was refused as
+  `invalid_formula`. The 4,000 characters now count the formula without
+  the spaces between its parts and with each field as one, which is the
+  same however it is written. Its text, spaces and fields' names
+  included, may hold 256,000 characters (`formula.text_chars`). Near the
+  limit, a number or a function's name is counted as the settings write
+  it: `.5` as `0.5`, `AVG` as `AVERAGE`.
 
 ## 0.21.4 - 2026-12-05
 

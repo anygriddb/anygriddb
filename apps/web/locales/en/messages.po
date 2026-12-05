@@ -1692,8 +1692,12 @@ msgid "A formula, once written as a query"
 msgstr "A formula, once written as a query"
 
 #: components/admin/limits-tab.tsx
-msgid "A formula's text"
-msgstr "A formula's text"
+msgid "A formula, without its spaces, each field counted once"
+msgstr "A formula, without its spaces, each field counted once"
+
+#: components/admin/limits-tab.tsx
+msgid "A formula's text, its spaces and fields' names included"
+msgstr "A formula's text, its spaces and fields' names included"
 
 #: lib/errors.ts
 msgid "A group already has this name"

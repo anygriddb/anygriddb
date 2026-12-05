@@ -173,6 +173,7 @@ export const FAMILY_OF = {
   "formula.nodes": "content",
   "formula.depth": "content",
   "formula.source_chars": "content",
+  "formula.text_chars": "content",
   "formula.repeat_chars": "content",
   "formula.sql_chars": "content",
   "formula.json_path_steps": "content",
