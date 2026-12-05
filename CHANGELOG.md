@@ -45,6 +45,14 @@ first.
   Connections' "Mail and sign-on", Sharing's "Access without sign-in"
   and "Webhooks and automations", at `/admin/sharing/webhooks`: its old
   address, `/admin/sharing/access`, opens the new one.
+- What the app says to everyone in it takes one line of 36 px over the
+  page, in one order: acting as someone, maintenance, a lost connection,
+  then the instance's announcement; "+ n" opens the others, and a line
+  cut short opens whole. Each reader can dismiss the announcement, which
+  stays away in that browser until its text changes. A view's description
+  is read from a mark on its tab instead of a band over its rows, and
+  "Local settings" in the bar says why a reader's changes to a view stay
+  in their browser.
 
 ## 0.21.10 - 2026-12-05
 

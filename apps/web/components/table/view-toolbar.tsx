@@ -17,7 +17,7 @@ import { useNarrowScreen } from "../../lib/narrow-screen";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
 import { canGroupBy, canSortBy } from "./field-roles";
-import { MoreActions, SaveState } from "./view-actions";
+import { LocalSettings, MoreActions, SaveState } from "./view-actions";
 import {
   ActiveFilters,
   ColorControl,
@@ -67,6 +67,11 @@ export function ViewToolbar(props: {
   shape: "grid" | "rows" | "form";
   filterOpen: boolean;
   onFilterOpen: (open: boolean) => void;
+  /**
+   * Set when the reader's settings stay in this browser: they may not
+   * change the view, which may be locked.
+   */
+  localSettings?: { locked: boolean };
   /** When the last change reached the database: the bar says so. */
   savedAt?: Date | null;
   saveStatus?: "idle" | "saving" | "saved" | "error";
@@ -243,6 +248,9 @@ export function ViewToolbar(props: {
         />
 
         <div className="ml-auto flex min-w-0 items-center gap-1">
+          {props.localSettings ? (
+            <LocalSettings locked={props.localSettings.locked} />
+          ) : null}
           <SaveState status={props.saveStatus} savedAt={props.savedAt} />
           <ToolButton
             aria-label={t`Undo`}

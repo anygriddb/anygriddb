@@ -4742,7 +4742,7 @@ msgstr "Connecté (primaire {version}, réplique {replica})"
 msgid "Connected (version {version})"
 msgstr "Connexion réussie (version {version})"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Connection lost: changes made by others will show once it is back."
 msgstr "Connexion perdue : les modifications des autres s’afficheront à son retour."
 
@@ -5625,6 +5625,10 @@ msgstr "L’espace disque est bas"
 #: components/admin/admin-overview.tsx
 msgid "Dismiss"
 msgstr "Ignorer"
+
+#: components/shell/notices.tsx
+msgid "Dismiss the announcement"
+msgstr "Ignorer l’annonce"
 
 #: components/fields/field-settings.tsx
 msgid "Display"
@@ -8719,6 +8723,10 @@ msgstr "Dossier local"
 msgid "Local group"
 msgstr "Groupe local"
 
+#: components/table/view-actions.tsx
+msgid "Local settings"
+msgstr "Réglages locaux"
+
 #: components/admin/change-labels.ts
 #: components/record/circuit-labels.ts
 msgid "Lock"
@@ -8773,7 +8781,7 @@ msgstr "Verrouillé jusqu’à déverrouillage"
 msgid "Locked view"
 msgstr "Vue verrouillée"
 
-#: components/table/table-header.tsx
+#: components/table/view-actions.tsx
 msgid "Locked view: your settings stay local."
 msgstr "Vue verrouillée : vos réglages restent locaux."
 
@@ -8860,7 +8868,7 @@ msgstr "L’e-mail n’est pas configuré"
 msgid "Maintenance"
 msgstr "Maintenance"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Maintenance is on: only administrators can sign in."
 msgstr "La maintenance est active : seuls les administrateurs peuvent se connecter."
 
@@ -10194,6 +10202,10 @@ msgstr "Avis envoyé par email"
 msgid "Notice queued for {0, plural, one {# account} other {# accounts}}"
 msgstr "Avis mis en file pour {0, plural, one {# compte} other {# comptes}}"
 
+#: components/shell/notices.tsx
+msgid "Notices"
+msgstr "Avis"
+
 #: components/admin/limits-tab.tsx
 msgid "Notices a channel sends in its window"
 msgstr "Avis qu’un canal envoie dans sa fenêtre"
@@ -11500,7 +11512,7 @@ msgstr "Destinataires du courriel d’une automatisation"
 msgid "Recipients, separated by commas"
 msgstr "Destinataires, séparés par des virgules"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Reconnect now"
 msgstr "Reconnecter maintenant"
 
@@ -13355,9 +13367,17 @@ msgstr "Afficher {field} sous condition"
 msgid "Show all"
 msgstr "Tout afficher"
 
+#: components/shell/notices.tsx
+msgid "Show every notice"
+msgstr "Afficher tous les avis"
+
 #: components/public/public-view.tsx
 msgid "Show more"
 msgstr "Afficher plus"
+
+#: components/shell/notices.tsx
+msgid "Show one line"
+msgstr "N’afficher qu’une ligne"
 
 #: components/dashboards/chart-view.tsx
 msgid "Show the chart"
@@ -13996,7 +14016,7 @@ msgstr "Étapes"
 msgid "Steps of a path into JSON"
 msgstr "Étapes d’un chemin dans du JSON"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Stop"
 msgstr "Arrêter"
 
@@ -17062,10 +17082,6 @@ msgstr "Actions de la vue"
 msgid "View as"
 msgstr "Voir en tant que"
 
-#: components/table/table-header.tsx
-msgid "View description"
-msgstr "Description de la vue"
-
 #: components/shell/airtable-report.tsx
 msgid "view filters, sorts, and hidden fields not carried over: Airtable's API does not give them"
 msgstr "filtres, tris et champs masqués des vues non repris : l’API d’Airtable ne les donne pas"
@@ -17335,6 +17351,10 @@ msgstr "Ce qu’il possédait transmis à une personne qui reste"
 #: components/settings/table-rules-panel.tsx
 msgid "What this member may do with {field}"
 msgstr "Ce que ce membre peut faire de {field}"
+
+#: components/table/view-tabs.tsx
+msgid "What this view is for"
+msgstr "À quoi sert cette vue"
 
 #: components/table/view-tabs.tsx
 msgid "What this view is for (empty: no description)"
@@ -17688,7 +17708,7 @@ msgid "You are a member of this base: open it as its members do."
 msgstr "Vous êtes membre de cette base : ouvrez-la comme ses membres."
 
 #. placeholder {0}: acting.displayName
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "You are acting as {0} until {until}."
 msgstr "Vous agissez en tant que {0} jusqu’à {until}."
 
@@ -17864,7 +17884,7 @@ msgstr "Votre signature vous engage : votre connexion en est la preuve, si elle
 msgid "Your SQL tables, read and written like a page of a notebook."
 msgstr "Vos tables SQL, lues et écrites comme une page de cahier."
 
-#: components/table/table-header.tsx
+#: components/table/view-actions.tsx
 msgid "Your view settings stay local."
 msgstr "Vos réglages de vue restent locaux."
 

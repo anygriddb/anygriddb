@@ -1233,6 +1233,27 @@ test.describe("a gallery, a timeline, a kanban, and a map past their first page"
       before.at(-2) ?? "",
     ]);
 
+    // What the view is for: on its name, not in a band over its rows.
+    await page.getByRole("button", { name: "View actions" }).click();
+    await page.getByRole("menuitem", { name: "Describe the view" }).click();
+    const describing = page.getByRole("dialog", { name: "Describe the view" });
+    await describing
+      .getByLabel("What this view is for (empty: no description)")
+      .fill("Cards by status, for the weekly review.");
+    await describing.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(describing).toBeHidden();
+    await expect(
+      page.getByText("Cards by status, for the weekly review."),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "What this view is for" }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "What this view is for" })
+        .getByText("Cards by status, for the weekly review."),
+    ).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+
     expect(blocked).toEqual([]);
   });
 });
