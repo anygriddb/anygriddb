@@ -17,10 +17,17 @@ import {
   saveAutomation,
   writtenTables,
   setAutomationEnabled,
+  stepsOutline,
   type AutomationDeps,
 } from "../automations.js";
 import type { Context } from "./context.js";
-import { authorize, guardTable, handle, tableAccess } from "./guard.js";
+import {
+  authorize,
+  guardTable,
+  handle,
+  rowsTheyRead,
+  tableAccess,
+} from "./guard.js";
 import { asking, t } from "./init.js";
 import { readerEngine } from "../data/acl.js";
 import { liveColumn, liveView } from "../data/live.js";
@@ -208,9 +215,27 @@ export const automationsRouter = t.router({
     )
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        await automationAccess(ctx, input.automationId);
+        const access = await automationAccess(ctx, input.automationId);
+        const runs = await listRuns(ctx.db, input.automationId, input.limit);
+        const read = await rowsTheyRead(
+          ctx,
+          access,
+          runs.map((run) => run.rowId),
+        );
         return {
-          runs: await listRuns(ctx.db, input.automationId, input.limit),
+          // A run on a row their rule keeps from them: when, how it was
+          // started and whether it held, not which row nor what its
+          // scripts wrote of it.
+          runs: runs.map((run) =>
+            run.rowId === null || read.has(run.rowId)
+              ? run
+              : {
+                  ...run,
+                  rowId: null,
+                  steps: stepsOutline(run.steps),
+                  error: null,
+                },
+          ),
         };
       }),
     ),

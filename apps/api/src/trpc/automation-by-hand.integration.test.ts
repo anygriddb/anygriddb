@@ -3,12 +3,15 @@
  * author, on a row the presser's rule lets them write and through a
  * button they see; a run started now acts as whoever started it. Neither
  * reaches, through someone else's automation, a row or a right their own
- * role and rules keep from them.
+ * role and rules keep from them. Nor do its runs, or a webhook's
+ * deliveries, tell them which of those rows changed, or what was done on
+ * them.
  */
 import type { AutomationAction, Permission } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
+import { writeSettings } from "../settings.js";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import {
   enrollTotp,
@@ -145,7 +148,7 @@ describe("an automation started by hand", () => {
     });
 
     // One who manages automations and writes no row; one who writes the
-    // north ward's rows only.
+    // north ward's rows only, and manages its automations and webhooks.
     keeper = browser();
     await madeOnTable(
       keeper,
@@ -157,7 +160,7 @@ describe("an automation started by hand", () => {
     const plannerId = await madeOnTable(
       planner,
       "planner",
-      ["rows.read", "rows.write", "automations.manage"],
+      ["rows.read", "rows.write", "automations.manage", "webhooks.manage"],
       bench.admin,
     );
     await owner.call().catalog.setTableAcl({
@@ -228,6 +231,95 @@ describe("an automation started by hand", () => {
       rowId: mine,
       trigger: "manual",
       triggeredBy: "planner",
+    });
+  });
+
+  describe("its runs and a webhook's deliveries, under a row rule", () => {
+    it("name to the manager only the rows their rule lets them read, and tell nothing of what was done on the others", async () => {
+      await writeSettings(db, ownerId, { automationScripts: true });
+      const telling = (
+        await owner.call().automations.create({
+          tableId,
+          name: "Telling",
+          enabled: true,
+          trigger: {
+            type: "schedule",
+            every: "week",
+            at: "09:00",
+            weekday: 0,
+            timeZone: "UTC",
+          },
+          actions: [
+            {
+              type: "run_script",
+              code: 'console.log("Seen", input.values.title); throw new Error(input.values.title);',
+            },
+          ],
+        })
+      ).id;
+      const south = await patient("Gus", "south");
+      const north = await patient("Hal", "north");
+      for (const rowId of [south, north]) {
+        await owner.call().automations.runNow({ automationId: telling, rowId });
+      }
+      const told = (
+        await planner.call().automations.runs({ automationId: telling })
+      ).runs;
+      expect(JSON.stringify(told)).not.toContain("Gus");
+      expect(told).toEqual([
+        expect.objectContaining({
+          rowId: north,
+          status: "failed",
+          error: "Error: Hal (line 1)",
+          steps: [
+            {
+              type: "1.run_script",
+              ok: false,
+              error: "Error: Hal (line 1)",
+              log: ["Seen Hal"],
+            },
+          ],
+        }),
+        expect.objectContaining({
+          rowId: null,
+          status: "failed",
+          error: null,
+          steps: [{ type: "1.run_script", ok: false }],
+        }),
+      ]);
+      // Whoever no rule narrows is told both.
+      expect((await runsOf(telling)).map((run) => run.rowId)).toEqual([
+        north,
+        south,
+      ]);
+    });
+
+    it("name to the manager only the rows their rule lets them read, among a webhook's deliveries", async () => {
+      const { id: webhookId } = await owner.call().catalog.createWebhook({
+        tableId,
+        kind: "smtp",
+        target: "ward-desk@example.org",
+        events: ["delete"],
+        name: "Ward desk",
+      });
+      const south = await patient("Ida", "south");
+      const north = await patient("Jon", "north");
+      await db
+        .insertInto("deliveries")
+        .values(
+          [south, north, null].map((rowId) => ({
+            webhookId,
+            event: "delete",
+            rowId,
+          })),
+        )
+        .execute();
+      const told = async (who: TestBrowser) =>
+        (await who.call().catalog.webhookDeliveries({ webhookId })).deliveries
+          .map((delivery) => delivery.rowId)
+          .sort();
+      expect(await told(planner)).toEqual([north, null, null].sort());
+      expect(await told(owner)).toEqual([south, north, null].sort());
     });
   });
 });
