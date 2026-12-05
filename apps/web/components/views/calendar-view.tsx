@@ -90,7 +90,7 @@ function DayRows(props: {
         ))}
       </ul>
       {all > rows.length ? (
-        <p className="border-t border-border px-3 py-1.5 text-[10px] text-muted-foreground">
+        <p className="border-t border-border px-3 py-1.5 text-micro text-muted-foreground">
           {t`The first ${shown} of ${total} rows`}
         </p>
       ) : null}
@@ -116,7 +116,7 @@ function MoreOfDay(props: {
   const more = String(props.more);
   const day = props.dayName;
   if (!props.query) {
-    return <span className="text-[10px] text-muted-foreground">+{more}</span>;
+    return <span className="text-micro text-muted-foreground">+{more}</span>;
   }
   const query = props.query;
   return (
@@ -127,7 +127,7 @@ function MoreOfDay(props: {
           // The name holds the count as it is written (WCAG 2.5.3).
           aria-label={t`+${more} rows on ${day}`}
           // As large as a pointer needs, whatever the size of its text.
-          className="inline-flex min-h-6 min-w-6 items-center self-start rounded px-1 text-[10px] text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex min-h-6 min-w-6 items-center self-start rounded px-1 text-micro text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           // The day under it takes a click to be picked, two to add a row,
           // and keys to move from day to day.
           onClick={(event) => event.stopPropagation()}

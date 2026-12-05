@@ -20,7 +20,9 @@
  * - the queries read a type's entry, never test a type by its name
  *   (`type-tests.mjs`);
  * - a decision record and the ones it changes name each other, in their
- *   files and in the index (`adr-links.mjs`).
+ *   files and in the index (`adr-links.mjs`);
+ * - the app writes its sizes and stacking from the scale of
+ *   docs/brand.md, never as values (`off-scale.mjs`).
  * Only files Git tracks are read. Exits 1 with one line per problem.
  */
 import { execFileSync } from "node:child_process";
@@ -30,6 +32,7 @@ import { adrProblems } from "./adr-links.mjs";
 import { conflictMarkers } from "./conflict-markers.mjs";
 import { CEILING_EXCEPTIONS, ceilingsIn } from "./ceilings.mjs";
 import { handRefusals } from "./hand-refusals.mjs";
+import { offScaleIn, SCALE_CHECKED } from "./off-scale.mjs";
 import { TYPE_TESTS_REFUSED, typeTestsIn } from "./type-tests.mjs";
 
 const SCOPES = ["apps/", "packages/", "scripts/", "docker/", "docs/"];
@@ -166,6 +169,19 @@ for (const path of tracked.filter(
   }
 }
 
+for (const path of tracked.filter(
+  (file) =>
+    SCALE_CHECKED.some((pattern) => pattern.test(file)) &&
+    !NOT_SHIPPED.test(file) &&
+    existsSync(file),
+)) {
+  for (const line of offScaleIn(readFileSync(path, "utf8"))) {
+    problems.push(
+      `${path}:${line}: a size or a stacking off the scale: use its name (docs/brand.md)`,
+    );
+  }
+}
+
 const ADR = "docs/adr/";
 const records = tracked
   .filter((file) => /^docs\/adr\/\d{4}-[^/]*\.md$/.test(file))
@@ -191,4 +207,6 @@ if (problems.length > 0) {
   );
   process.exit(1);
 }
-console.log("Conventions: file names, migrations, and versions are fine.");
+console.log(
+  "Conventions: file names, migrations, versions, and the scale are fine.",
+);

@@ -45,14 +45,35 @@ const TEXT_PAIRS: ReadonlyArray<[string, string]> = [
   ["warning", "card"],
   ["warning", "background"],
   ["warning", "warning-surface"],
+  ["success", "card"],
+  ["success", "background"],
+  ["success", "success-surface"],
 ];
 
-/** Non-text marks that carry meaning: focus ring and margin rule, 3:1. */
+/**
+ * Non-text marks that carry meaning, 3:1: the focus ring, the margin rule,
+ * and the band a colour rule draws at a row's edge.
+ */
 const MARK_PAIRS: ReadonlyArray<[string, string]> = [
   ["ring", "card"],
   ["ring", "background"],
   ["margin", "card"],
   ["margin", "head"],
+  ...[
+    "gray",
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "teal",
+    "blue",
+    "purple",
+    "pink",
+    "brown",
+  ].flatMap((tint): Array<[string, string]> => [
+    [`tint-${tint}`, "card"],
+    [`tint-${tint}`, "head"],
+  ]),
 ];
 
 describe.each([
@@ -70,6 +91,7 @@ describe.each([
   });
 
   it.each(MARK_PAIRS)("%s shows at 3:1 on %s", (mark, surface) => {
+    expect(palette[mark]).toBeDefined();
     expect(
       contrastRatio(palette[mark] ?? "", palette[surface] ?? ""),
     ).toBeGreaterThanOrEqual(3);

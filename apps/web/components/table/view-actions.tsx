@@ -35,7 +35,7 @@ export function SaveState(props: {
         role="status"
         className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
       >
-        <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
         {t`Saving…`}
       </span>
     );
@@ -46,7 +46,7 @@ export function SaveState(props: {
         role="status"
         className="mr-1 inline-flex items-center gap-1 text-xs text-danger"
       >
-        <AlertCircle className="h-3 w-3" aria-hidden />
+        <AlertCircle className="h-3.5 w-3.5" aria-hidden />
         {t`Save failed`}
       </span>
     );
@@ -58,7 +58,7 @@ export function SaveState(props: {
       role="status"
       className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
     >
-      <Check className="h-3 w-3" aria-hidden />
+      <Check className="h-3.5 w-3.5" aria-hidden />
       <span className="max-md:sr-only">
         {t`Saved at ${{ time: formatClock(props.savedAt, locale) }}`}
       </span>

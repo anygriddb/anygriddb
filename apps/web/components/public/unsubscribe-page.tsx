@@ -44,7 +44,7 @@ export function UnsubscribePage({ token }: { token: string }) {
   // The frame of every page outside the app, as sign-in and reset are.
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold">{t`Email notices`}</h1>
+      <h1 className="mb-6 text-display font-semibold">{t`Email notices`}</h1>
       <div className="flex flex-col gap-4">
         {state.status === "idle" ? (
           <>

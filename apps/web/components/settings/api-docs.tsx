@@ -51,7 +51,7 @@ function Code({ text }: { text: string }) {
         aria-label={t`Copy`}
         onClick={() => copy(text)}
       >
-        <Copy className="h-3 w-3" aria-hidden />
+        <Copy className="h-3.5 w-3.5" aria-hidden />
       </Button>
     </div>
   );

@@ -246,7 +246,7 @@ export function HomePage() {
             to="/settings"
             className="mt-4 flex items-center gap-3 rounded-sm border border-warning/40 bg-warning-surface p-4 text-sm"
           >
-            <ShieldAlert className="h-5 w-5 text-warning" aria-hidden />
+            <ShieldAlert className="h-4 w-4 text-warning" aria-hidden />
             {t`Enable a second factor to create and manage bases.`}
           </Link>
         ) : null}

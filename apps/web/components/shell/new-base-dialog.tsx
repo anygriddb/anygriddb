@@ -512,7 +512,7 @@ function NewBaseForm(props: NewBaseProps) {
             )}
             {...dropFile}
           >
-            <FileUp className="h-5 w-5" aria-hidden />
+            <FileUp className="h-4 w-4" aria-hidden />
             <p>
               {staged
                 ? t`File ready: ${{
@@ -577,7 +577,7 @@ function NewBaseForm(props: NewBaseProps) {
             )}
             {...dropFile}
           >
-            <FileUp className="h-5 w-5" aria-hidden />
+            <FileUp className="h-4 w-4" aria-hidden />
             <p>
               {workbook
                 ? t`Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above.`

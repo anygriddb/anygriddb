@@ -315,7 +315,7 @@ export function GalleryView(props: ViewProps) {
                               />
                             ) : (
                               <>
-                                <Paperclip className="h-5 w-5" aria-hidden />
+                                <Paperclip className="h-4 w-4" aria-hidden />
                                 {files.length > 0 ? (
                                   <span className="ml-1 text-xs">
                                     {files.length}

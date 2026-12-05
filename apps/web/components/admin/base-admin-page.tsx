@@ -78,7 +78,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
     <div className="flex flex-col gap-5">
       {back}
       <header>
-        <h2 className="text-lg font-semibold">{base.name}</h2>
+        <h2 className="text-title font-semibold">{base.name}</h2>
         <p className="text-sm text-muted-foreground">
           {t`Created ${{ when: when.day(base.createdAt) }}`} ·{" "}
           {formatBytes(base.fileBytes)} ·{" "}

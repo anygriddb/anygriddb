@@ -104,13 +104,13 @@ export function GridCell(props: {
       }
       data-column={column.name}
       className={cn(
-        "relative flex shrink-0 items-start overflow-visible border-r border-b border-rule px-2 py-1.5 text-[13px] leading-5",
+        "relative flex shrink-0 items-start overflow-visible border-r border-b border-rule px-2 py-1.5 text-sm leading-5",
         // While editing, sit above later rows so the panel receives clicks
         // (virtualized rows paint in document order otherwise).
         editing
-          ? cn("z-50 bg-card", props.left !== undefined && "sticky")
+          ? cn("z-editing bg-card", props.left !== undefined && "sticky")
           : props.left !== undefined
-            ? "sticky z-[5] bg-card"
+            ? "sticky z-sticky bg-card"
             : "bg-card",
         props.margin && "border-r-2 border-r-margin",
         (selected || (flags & FILLING) !== 0) && "bg-selection",
@@ -158,7 +158,7 @@ export function GridCell(props: {
       {active ? (
         <span
           className={cn(
-            "pointer-events-none absolute inset-0 z-10 border-2",
+            "pointer-events-none absolute inset-0 z-mark border-2",
             table.saveStatus === "saving"
               ? "border-primary/60"
               : table.saveStatus === "error"
@@ -170,15 +170,15 @@ export function GridCell(props: {
       {active && table.saveStatus === "saving" ? (
         <span
           role="status"
-          className="pointer-events-none absolute top-0.5 right-0.5 z-20 h-1.5 w-1.5 rounded-full bg-primary"
+          className="pointer-events-none absolute top-0.5 right-0.5 z-handle h-1.5 w-1.5 rounded-full bg-primary"
           aria-label={t`Saving…`}
         />
       ) : null}
       {props.peer && !active ? (
         // A colleague's cell: the purple of the options' palette, its
         // label at AA contrast in both themes.
-        <span className="pointer-events-none absolute inset-0 z-10 border-2 border-dashed border-[var(--ag-series-7)]">
-          <span className="opt-purple absolute -top-4 left-0 rounded-sm px-1 text-[10px] leading-4 font-medium">
+        <span className="pointer-events-none absolute inset-0 z-mark border-2 border-dashed border-[var(--ag-series-7)]">
+          <span className="opt-purple absolute -top-4 left-0 rounded-sm px-1 text-micro leading-4 font-medium">
             {props.peer.name}
           </span>
         </span>
@@ -186,7 +186,7 @@ export function GridCell(props: {
       {active && (flags & CORNER) !== 0 && props.canEdit && !editing ? (
         <span
           role="presentation"
-          className="absolute -right-1 -bottom-1 z-20 h-2.5 w-2.5 cursor-ns-resize border border-card bg-primary"
+          className="absolute -right-1 -bottom-1 z-handle h-2.5 w-2.5 cursor-ns-resize border border-card bg-primary"
           onPointerDown={(event) => {
             event.stopPropagation();
             props.onFillStart();

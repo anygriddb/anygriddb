@@ -467,7 +467,7 @@ export function Sidebar({
       className={cn(
         "relative flex shrink-0 flex-col border-r border-border bg-background",
         mode !== "docked" &&
-          "fixed inset-y-0 left-0 z-40 max-w-[85vw] transition-transform motion-reduce:transition-none",
+          "fixed inset-y-0 left-0 z-dialog max-w-[85vw] transition-transform duration-panel",
         // Folded away, it casts nothing on the page's edge.
         mode === "open" && "shadow-lg",
         mode === "closed" && "-translate-x-full",

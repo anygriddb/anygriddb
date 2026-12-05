@@ -75,7 +75,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
         to="/admin/people/reviews"
         className="flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
       >
-        <ArrowLeft className="h-3 w-3" aria-hidden />
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
         {t`Access reviews`}
       </Link>
       <RuledSection

@@ -120,7 +120,7 @@ export function AccountAdminPage({ userId }: { userId: string }) {
       {back}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">
+          <h2 className="truncate text-title font-semibold">
             {account.displayName}
           </h2>
           <p className="truncate text-sm text-muted-foreground">
@@ -185,7 +185,10 @@ export function AccountAdminPage({ userId }: { userId: string }) {
           )}
           {account.lock ? (
             <span className="mt-0.5 flex items-start gap-1 text-warning">
-              <LockKeyhole className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+              <LockKeyhole
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                aria-hidden
+              />
               {account.lock.until
                 ? t`Locked until ${{ date: date(account.lock.until) }}`
                 : t`Locked until unlocked`}

@@ -173,7 +173,7 @@ function FieldRow({
         className={cn(
           "relative -mx-2 min-h-8 rounded-md border border-transparent px-2 py-1",
           asTitle
-            ? "text-xl leading-tight font-semibold break-words"
+            ? "text-title leading-tight font-semibold break-words"
             : "text-sm",
           canEditField && "cursor-text hover:border-border",
           editing && !opensPanel(column.fieldType) && "h-9",
@@ -196,7 +196,7 @@ function FieldRow({
               role="checkbox"
               aria-checked={value === true}
               aria-label={column.label}
-              className="absolute inset-0 z-[1] rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+              className="absolute inset-0 z-lifted rounded-md focus-visible:outline-2 focus-visible:outline-ring"
               onClick={(event) => {
                 event.stopPropagation();
                 toggle();
@@ -208,7 +208,7 @@ function FieldRow({
                 ref={editButton}
                 type="button"
                 aria-label={t`Edit ${{ field: column.label }}`}
-                className="absolute top-1 right-1 z-[1] inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-100 hover:bg-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                className="absolute top-1 right-1 z-lifted inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-100 hover:bg-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
                 onClick={(event) => {
                   event.stopPropagation();
                   setEditing(true);
@@ -412,12 +412,12 @@ function Comments({ rowId }: { rowId: string }) {
               >
                 {comment.resolvedAt ? (
                   <>
-                    <RotateCcw className="inline h-3 w-3" aria-hidden />{" "}
+                    <RotateCcw className="inline h-3.5 w-3.5" aria-hidden />{" "}
                     {t`Reopen`}
                   </>
                 ) : (
                   <>
-                    <Check className="inline h-3 w-3" aria-hidden />{" "}
+                    <Check className="inline h-3.5 w-3.5" aria-hidden />{" "}
                     {t`Resolve`}
                   </>
                 )}
@@ -431,7 +431,7 @@ function Comments({ rowId }: { rowId: string }) {
                   setEditing({ id: comment.id, body: comment.body })
                 }
               >
-                <Pencil className="inline h-3 w-3" aria-hidden /> {t`Edit`}
+                <Pencil className="inline h-3.5 w-3.5" aria-hidden /> {t`Edit`}
               </button>
             ) : null}
             {comment.authorId === session.data?.id ||
@@ -446,7 +446,8 @@ function Comments({ rowId }: { rowId: string }) {
                   })
                 }
               >
-                <Trash2 className="inline h-3 w-3" aria-hidden /> {t`Delete`}
+                <Trash2 className="inline h-3.5 w-3.5" aria-hidden />{" "}
+                {t`Delete`}
               </button>
             ) : null}
           </div>
@@ -492,7 +493,7 @@ function Comments({ rowId }: { rowId: string }) {
         >
           {replyTo ? (
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <CornerDownRight className="h-3 w-3" aria-hidden />
+              <CornerDownRight className="h-3.5 w-3.5" aria-hidden />
               {t`Reply`}
               <button
                 type="button"
@@ -653,7 +654,7 @@ function History({ row }: { row: RowItem }) {
               ) : null}
               {event.fingerprint ? (
                 <p
-                  className="font-mono text-[11px] text-muted-foreground"
+                  className="font-mono text-micro text-muted-foreground"
                   title={event.fingerprint}
                 >
                   {t`SHA-256 fingerprint: ${{ short: event.fingerprint.slice(0, 16) }}…`}
@@ -945,7 +946,7 @@ export function RecordPanel({
             asTitle
           />
         ) : (
-          <h2 className="pt-4 pb-3 text-xl leading-tight font-semibold break-words">
+          <h2 className="pt-4 pb-3 text-title leading-tight font-semibold break-words">
             {title || t`Untitled`}
           </h2>
         )}
@@ -1064,7 +1065,7 @@ export function RecordPanel({
                   ? row.id
                   : t`Row ${{ number: cellText(row.ag_seq) }}`}
               </p>
-              <h1 className="mb-4 text-xl font-semibold">
+              <h1 className="mb-4 text-title font-semibold">
                 {title || t`Untitled`}
               </h1>
               <dl className="grid grid-cols-[12rem_1fr] gap-x-4 gap-y-2 text-sm">
