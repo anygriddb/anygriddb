@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A page left while a part of the app was still loading no longer reloads
+  itself in place of the page asked for: in Firefox and Safari, a link
+  followed or an address typed just as a page opened could bring the person
+  back to it.
+- Shift+F10 opens the grid's cell menu in Safari too, which never turned
+  the key into a menu, though the list of shortcuts offers it; in every
+  browser the menu opens under the active cell.
+
 ## 0.21.7 - 2026-12-05
 
 **Nothing to do before upgrading.** After it, an automation run now from
@@ -47,13 +57,6 @@ its settings acts as whoever runs it, not as its author (Security).
   renamed with its address and settings changed, and its failures cleared.
   The schedules are checked first now, and a channel, its schedules and
   the line on the sign-in trail are written together or not at all.
-- A page left while a part of the app was still loading no longer reloads
-  itself in place of the page asked for: in Firefox and Safari, a link
-  followed or an address typed just as a page opened could bring the person
-  back to it.
-- Shift+F10 opens the grid's cell menu in Safari too, which never turned
-  the key into a menu, though the list of shortcuts offers it; in every
-  browser the menu opens under the active cell.
 
 ## 0.21.6 - 2026-12-05
 
