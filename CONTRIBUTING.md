@@ -78,6 +78,7 @@ stack in Docker:
 | `pnpm test`                                   | unit tests only (no Docker)                                                                                             |
 | `pnpm test:integration`                       | PostgreSQL and client engines in Testcontainers                                                                         |
 | `pnpm test:e2e`                               | Playwright journeys in Chromium, with axe accessibility checks                                                          |
+| `E2E_BROWSER=firefox pnpm test:e2e`           | the same journeys in Firefox (or `webkit`); `E2E_REPEAT_EACH=3`, each three times                                       |
 | `pnpm test:e2e:coverage`                      | the same journeys, measured: what they ran, and what their pages reported                                               |
 | `pnpm test:coverage`                          | the unit tests, measured: `coverage/unit/` in each package (lcov and totals)                                            |
 | `pnpm test:integration:coverage`              | the integration tests, measured: `apps/api/coverage/integration/`, and `coverage/engines/` for the client engines'      |
@@ -266,8 +267,19 @@ fingerprint in `.gitleaksignore`. A pull request runs the tests of the
 packages it changes, and every test, none replayed from the cache, once it
 changes a file outside the packages: the workflows, `scripts/`, `docker/`,
 or the root's configuration (`scripts/ci-turbo.sh`). Trivy scans the image's
-system and Node.js packages on `main` and weekly. Secrets belong in GitHub
+system and Node.js packages on `main` and daily. Secrets belong in GitHub
 Actions secrets or `docker/.env`, never in the tree.
+
+What takes hours runs in `Verify` (`.github/workflows/verify.yml`): each
+night on `main`, by hand (`gh workflow run verify.yml --ref main`), and on a
+pull request that changes it. It runs the unit and integration suites
+several times, each pass in another random order (a pass that fails is
+named by its seed, which `scripts/shuffled-passes.sh` plays again), every
+journey three times in a row in Chromium, WebKit, and Firefox, the journeys
+measured (the artifact `e2e-coverage`), the sample databases on five
+engines, and the image built from nothing and started on `linux/amd64` and
+`linux/arm64`. Its verdict is `verify-ok`. It holds back releases, not pull
+requests: see below.
 
 Each night, `verify-live.yml` starts the image of `main` as an operator
 does (`scripts/verify/stack.sh`), then attacks and loads it for hours:
@@ -306,7 +318,15 @@ Until 1.0, a release that breaks something raises the second number
    breaks and what to do about it (environment variables, storage,
    PostgreSQL version).
 4. Push the tag: `git push origin vX.Y.Z`. The Release workflow waits for
-   `CI` on `main` to pass on that commit, builds the image for
+   `CI` on `main` to pass on that commit, and for `verify.yml` and
+   `verify-live.yml` to have passed on it (the list is the matrix of its
+   job `verified`). A run of theirs still going on the commit is waited
+   for, up to six hours; a commit none of their runs passed on is
+   refused, and the message says how to start one:
+   `gh workflow run verify.yml --ref vX.Y.Z` runs it on exactly the
+   tagged commit, as `--ref main` does while `main` is still that
+   commit. A nightly run on `main` counts when it ran on that very
+   commit. It then builds the image for
    `linux/amd64` and `linux/arm64`, each on a runner of its own, starts
    each as an operator does and scans its packages, and only then
    pushes them to `ghcr.io/anygriddb/anygriddb` under one name (version,
@@ -320,7 +340,8 @@ Until 1.0, a release that breaks something raises the second number
    is published.
 
 To rehearse a release, run the Release workflow by hand on `main`
-(Actions, Release, Run workflow): it does everything but publish.
+(Actions, Release, Run workflow): it does everything but publish, and asks
+the same runs of the commit as a release does.
 
 How an operator installs and runs a release:
 [`docs/operations.md`](docs/operations.md#install).

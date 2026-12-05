@@ -75,7 +75,9 @@ test("an application's consent says what its token reaches in each base", async 
     // Desk is run by someone else now; this account keeps one table of it.
     const stamp = uniqueStamp();
     const clientId = `agc_e2e_${stamp}`;
-    const callback = "http://127.0.0.1:9/callback";
+    // A port no browser refuses: WebKit cancels a navigation to one of
+    // the ports browsers block (9 among them) before it can be routed.
+    const callback = "http://127.0.0.1:65530/callback";
     await control.query("begin");
     const me = await control.query<{ id: string }>(
       "select id from users where email = $1",
@@ -120,7 +122,7 @@ test("an application's consent says what its token reaches in each base", async 
     expect(await accessibilityViolations(page)).toEqual([]);
     await shared.check();
     await page.getByRole("button", { name: "Allow" }).click();
-    await page.waitForURL(/^http:\/\/127\.0\.0\.1:9\/callback\?/);
+    await page.waitForURL(/^http:\/\/127\.0\.0\.1:65530\/callback\?/);
     const back = new URL(page.url());
     expect(back.searchParams.get("code")).toMatch(/^ago_/);
     expect(back.searchParams.get("state")).toBe(stamp);

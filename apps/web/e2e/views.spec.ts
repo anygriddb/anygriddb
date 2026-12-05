@@ -209,7 +209,11 @@ test.describe("a kanban, a gallery, and a calendar", () => {
     // it. The row's panel takes the keyboard, and Escape gives it back to
     // the card.
     for (const key of ["Enter", " "]) {
-      await card("Bravo").focus();
+      // Reached as a keyboard user reaches it, by Tab from the card above:
+      // a browser may draw the focus ring for the keyboard alone.
+      await handle("Alpha").focus();
+      await page.keyboard.press("Tab");
+      await expect(card("Bravo")).toBeFocused();
       await page.keyboard.press(key);
       await expect(panel.getByRole("heading", { name: "Bravo" })).toBeVisible();
       await expect(panel).toBeFocused();

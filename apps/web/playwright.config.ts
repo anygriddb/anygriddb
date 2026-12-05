@@ -8,17 +8,40 @@ const appUrl = process.env.PUBLIC_URL ?? "https://localhost:4010";
 const port = new URL(appUrl).port || "4010";
 // Set by `pnpm test:e2e:coverage`: the server writes what it ran when it ends.
 const coverageDir = process.env.E2E_COVERAGE_DIR;
+// Chromium unless E2E_BROWSER names another: one browser a run, since the
+// journeys of one run share one database and its first account.
+const BROWSERS = ["chromium", "firefox", "webkit"] as const;
+const browserName = BROWSERS.find(
+  (name) => name === (process.env.E2E_BROWSER ?? "chromium"),
+);
+if (!browserName) {
+  throw new Error(`E2E_BROWSER is one of ${BROWSERS.join(", ")}`);
+}
+// A page's coverage is read through Chromium's own protocol.
+if (coverageDir && browserName !== "chromium") {
+  throw new Error("The journeys are measured in Chromium only");
+}
+// Each journey played that many times in a row on the one instance, one
+// at a time: two side by side would trash each other's bases. Not
+// `--repeat-each`: Playwright repeats with it the last project of a chain
+// alone, and every project here but the last is another's dependency.
+const repeatEach = Number(process.env.E2E_REPEAT_EACH ?? "1");
+if (!Number.isInteger(repeatEach) || repeatEach < 1) {
+  throw new Error("E2E_REPEAT_EACH is a whole number from 1");
+}
 const serve = coverageDir
   ? `NODE_V8_COVERAGE=${JSON.stringify(`${coverageDir}/server-raw`)} pnpm exec tsx src/index.ts`
   : "pnpm exec tsx src/index.ts";
 
 export default defineConfig({
   testDir: "e2e",
+  repeatEach,
+  ...(repeatEach > 1 ? { workers: 1 } : {}),
   timeout: 90_000,
   expect: { timeout: 15_000 },
   use: {
     baseURL: appUrl,
-    browserName: "chromium",
+    browserName,
     // A toast fading in has, for a moment, too little contrast: an
     // accessibility check that lands then fails. With reduced motion, as
     // a person who asks for it sees them, toasts and panels appear whole.
@@ -29,7 +52,9 @@ export default defineConfig({
     // (alert 46) and retries it, and a page's last asset could fail with
     // ERR_TOO_MANY_RETRIES. A browser where someone accepted the
     // certificate does not do this.
-    launchOptions: { args: ["--ignore-certificate-errors"] },
+    ...(browserName === "chromium"
+      ? { launchOptions: { args: ["--ignore-certificate-errors"] } }
+      : {}),
   },
   projects: [
     // The instance's first account, made with its operator's token

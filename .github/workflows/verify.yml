@@ -1,0 +1,286 @@
+name: Verify
+
+# Everything the pull request's checks leave out because it takes hours:
+# each suite several times, in random orders; the journeys in three
+# browsers and measured; the sample databases on five engines; the image
+# built and started on both architectures. Each night on main, by hand
+# (`gh workflow run verify.yml --ref main`), and on a pull request that
+# changes what runs here. A version is released only from a commit this
+# workflow passed on (release.yml, job verified).
+on:
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/verify.yml
+      - .github/workflows/samples.yml
+      - scripts/shuffled-passes.sh
+
+permissions:
+  contents: read
+
+# A pull request's newer push replaces its older run. Elsewhere the group
+# is the commit, as in CI: each commit's run goes to its end, and a release
+# reads it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  # The unit tests ten times, each pass in another order of files and of
+  # the tests in each: one that leans on another, or fails now and then,
+  # fails a pass, named by its seed (scripts/shuffled-passes.sh).
+  unit:
+    name: unit, shuffled
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Ten passes, each in another order
+        run: scripts/shuffled-passes.sh 10 "$GITHUB_RUN_ID" test tests
+
+  # The integration suites five times each, against PostgreSQL and the
+  # client engines, every pass with the files in another order. A file's
+  # tests keep theirs: each file tells one story step by step (the first
+  # account, then what it does), and a test leans on the ones before it.
+  integration:
+    name: integration ${{ matrix.suite }}, shuffled
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [app, engines]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Five passes, each with the files in another order
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: scripts/shuffled-passes.sh 5 "$GITHUB_RUN_ID" "test:integration:$SUITE" files
+
+  # Every journey in Chromium, WebKit and Firefox, each played three times
+  # in a row on the same instance, one at a time: a journey that leans on
+  # what another left, or passes now and then, fails here.
+  e2e:
+    name: e2e ${{ matrix.browser }}, repeated
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    env:
+      E2E_BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The runner has Chromium's libraries, not every other browser's.
+      - name: The browser and its system libraries
+        run: pnpm --filter @anygriddb/web exec playwright install --with-deps "$E2E_BROWSER"
+
+      # Repeated by the config (playwright.config.ts), each project of the
+      # chain included, one journey at a time.
+      - name: Every journey three times
+        env:
+          E2E_REPEAT_EACH: "3"
+        run: bash scripts/e2e.sh
+
+      - name: Keep what a failed journey left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-journeys-${{ matrix.browser }}
+          path: apps/web/test-results
+          if-no-files-found: ignore
+
+  # The journeys measured: what of the browser's code and the server's they
+  # ran, and what their pages reported as going wrong (scripts/e2e.sh).
+  e2e-coverage:
+    name: e2e coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: The journeys, measured
+        run: |
+          set -o pipefail
+          pnpm test:e2e:coverage 2>&1 | tee "$RUNNER_TEMP/coverage.log"
+
+      - name: What they ran, in the run's summary
+        if: always()
+        run: |
+          set -euo pipefail
+          lines="$(grep -E '^(Browser|Server|Pages reported):' "$RUNNER_TEMP/coverage.log" 2>/dev/null || true)"
+          {
+            echo "### Journeys' coverage"
+            if [ -n "$lines" ]; then
+              while IFS= read -r line; do echo "- $line"; done <<<"$lines"
+            else
+              echo "- No report was written."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-coverage
+          path: |
+            coverage/e2e/client
+            coverage/e2e/server
+            coverage/e2e/pages
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The sample databases (Chinook, Northwind, Sakila, Pagila) on the five
+  # engines, Oracle Free included. A job's call is read by GitHub at this
+  # run's commit, never from a runner's files; actionlint does not know the
+  # `$/` form zizmor asks for yet, and both run on every pull request.
+  samples:
+    name: samples
+    uses: ./.github/workflows/samples.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
+  # The image an operator runs, built as a release builds it, from nothing,
+  # on each architecture natively, then started as an operator starts it.
+  image:
+    name: image ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Version
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' package.json | head -n 1)"
+          {
+            echo "version=$version"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            ANYGRIDDB_VERSION=${{ steps.version.outputs.version }}
+            ANYGRIDDB_COMMIT=${{ github.sha }}
+            ANYGRIDDB_CREATED=${{ steps.version.outputs.created }}
+          provenance: false
+          load: true
+          tags: anygriddb:local
+
+      - name: Start it as an operator would
+        env:
+          SMOKE_VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/smoke-image.sh
+
+  # More suites join as jobs of their own above this line, each named in
+  # verify-ok's needs: the property-based tests run with many more cases
+  # than a pull request's, the mutation runs.
+
+  # One verdict: every job above passed. A run of this workflow that did
+  # not pass holds back a release of its commit.
+  verify-ok:
+    name: verify-ok
+    if: always()
+    needs: [unit, integration, e2e, e2e-coverage, samples, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          if jq -e 'any(.[]; .result != "success")' <<<"$NEEDS" >/dev/null; then
+            echo "a job did not pass" >&2
+            exit 1
+          fi

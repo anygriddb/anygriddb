@@ -34,8 +34,9 @@ cleanup() {
 trap cleanup EXIT
 
 # The browser only, never its system packages: a CI runner already has
-# the libraries, and fetching packages ties every run to a mirror.
-pnpm --filter @anygriddb/web exec playwright install chromium
+# Chromium's libraries, and fetching packages ties every run to a mirror.
+# E2E_BROWSER (playwright.config.ts) runs the journeys in another one.
+pnpm --filter @anygriddb/web exec playwright install "${E2E_BROWSER:-chromium}"
 
 "${compose[@]}" up -d db mail --wait
 

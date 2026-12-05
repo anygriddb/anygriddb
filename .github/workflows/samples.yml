@@ -1,19 +1,16 @@
 name: Samples
 
 # The sample-database suites (Chinook, Northwind, Sakila, Pagila) on the
-# five engines (incl. Oracle Free): long, so weekly and on demand, not on
-# every push.
+# five engines (incl. Oracle Free): too long for every push. Verify runs
+# them each night (verify.yml), and they run alone by hand. No concurrency
+# group: called, a group's expressions read Verify's run, and two runs of
+# Verify on main, each verifying its own commit, would cancel each other's.
 on:
-  schedule:
-    - cron: "17 3 * * 1"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
