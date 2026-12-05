@@ -249,14 +249,22 @@
   z-index: 50;
 }
 
-/* Motion that runs on its own stops for whoever asks for less of it. */
+/*
+ * Motion that runs on its own stops for whoever asks for less of it. A
+ * transition takes no time at all: a short one on every element would
+ * start one on each property that changes (`transition-property` is `all`
+ * unless a class names some), and an overlay waiting for its own to end
+ * stayed open when one was cut short. An animation ends at once, so that
+ * whatever waits for its end still hears it.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
