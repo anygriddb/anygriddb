@@ -244,10 +244,12 @@ test("the grid, the record panel, and a form pass axe and work by keyboard", asy
   await page.keyboard.press("Enter");
   await expect(resize).toHaveAttribute("aria-valuenow", "240");
 
-  // A column is resized by dragging its edge.
-  const dueHeader = page.getByRole("columnheader", { name: /Due/ });
-  const before = (await dueHeader.boundingBox())?.width ?? 0;
-  const edge = await dueHeader
+  // A column is resized by dragging its edge. One near the left, so that
+  // the release falls inside the window: Firefox under test is told of no
+  // release past its edge, and the drag would end on the next click.
+  const notesHeader = page.getByRole("columnheader", { name: /Notes/ });
+  const before = (await notesHeader.boundingBox())?.width ?? 0;
+  const edge = await notesHeader
     .getByRole("separator", { name: "Resize", exact: true })
     .boundingBox();
   if (!edge) throw new Error("the column has no resize edge");
@@ -262,7 +264,7 @@ test("the grid, the record panel, and a form pass axe and work by keyboard", asy
   );
   await page.mouse.up();
   await expect
-    .poll(async () => (await dueHeader.boundingBox())?.width ?? 0)
+    .poll(async () => (await notesHeader.boundingBox())?.width ?? 0)
     .toBeGreaterThan(before + 30);
 
   await page.getByRole("button", { name: "Add a row", exact: true }).click();

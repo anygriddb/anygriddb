@@ -51,14 +51,21 @@ export function showLoadFailure(
  * to get the new page (`reload`), and never in a loop (`leave`). With no
  * network a reload would put the browser's own error page in place of the
  * app, and what the screen held would be lost: the app's fallback says what
- * failed, and the page is reloaded when the network is back (`wait`).
+ * failed, and the page is reloaded when the network is back (`wait`). A
+ * page that has begun to leave may have what it was loading stopped: that
+ * piece failed for the navigation, and a reload would take the person
+ * back to the page they were leaving (`leave`).
  */
 export function afterFailedLoad(input: {
   online: boolean;
   /** When this tab last reloaded itself for an update, or 0. */
   reloadedAt: number;
+  /** When the page last began to leave (`beforeunload`), or 0. */
+  leavingAt: number;
   now: number;
 }): "reload" | "wait" | "leave" {
+  // A leave given up, a prompt answered "stay", is over within seconds.
+  if (input.now - input.leavingAt < 5_000) return "leave";
   if (!input.online) return "wait";
   return input.now - input.reloadedAt < 30_000 ? "leave" : "reload";
 }

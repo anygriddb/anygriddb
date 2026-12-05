@@ -4,6 +4,7 @@
  * close, menus are keyboard-navigable with type-ahead, and every overlay
  * is announced by its role and label.
  */
+import { asksForMenu } from "./menu-key";
 import { needsTabStop } from "./scroll-stop";
 import { useUiText } from "./text";
 import { GripVertical, X } from "lucide-react";
@@ -17,6 +18,7 @@ import {
   useId,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
   type ReactNode,
@@ -513,10 +515,20 @@ export function ContextMenuTrigger({
   asChild?: true;
   children: ReactElement<{
     onContextMenu?: (event: ReactMouseEvent<HTMLElement>) => void;
+    onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void;
   }>;
 }) {
   const { openAt } = useContextMenu();
   const own = children.props.onContextMenu;
+  const ownKey = children.props.onKeyDown;
+  // Under the focused element, or under the item it names as active: a
+  // grid that keeps the keyboard opens the active cell's menu.
+  const openUnder = (element: HTMLElement) => {
+    const active = element.getAttribute("aria-activedescendant");
+    const item = active ? element.ownerDocument.getElementById(active) : null;
+    const box = (item ?? element).getBoundingClientRect();
+    openAt({ x: box.left, y: box.bottom });
+  };
   return cloneElement(children, {
     onContextMenu: (event: ReactMouseEvent<HTMLElement>) => {
       own?.(event);
@@ -524,11 +536,18 @@ export function ContextMenuTrigger({
       event.preventDefault();
       // From the keyboard, the event has no pointer position.
       if (event.clientX === 0 && event.clientY === 0) {
-        const box = (event.target as HTMLElement).getBoundingClientRect();
-        openAt({ x: box.left, y: box.bottom });
+        openUnder(event.target as HTMLElement);
       } else {
         openAt({ x: event.clientX, y: event.clientY });
       }
+    },
+    // Shift+F10 opens the menu itself, where a browser would not; the key
+    // taken, a browser that would have does not open it a second time.
+    onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+      ownKey?.(event);
+      if (event.defaultPrevented || !asksForMenu(event)) return;
+      event.preventDefault();
+      openUnder(event.target as HTMLElement);
     },
   });
 }

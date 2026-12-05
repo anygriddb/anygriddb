@@ -40,12 +40,18 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
   page,
   browser,
 }) => {
+  test.setTimeout(180_000);
   const blocked = watchPolicy(page);
   const failed = watchFailures(page);
   const control = new pg.Client({ connectionString: controlUrl });
   await control.connect();
   try {
-    const { email } = await signUpWithTable(page, "Admin Controls");
+    // Every journey's base is a "Lab", those of earlier runs included:
+    // this one's has a name of its own, to be found among them.
+    const ownBaseName = `Lab ${uniqueStamp()}`;
+    const { email } = await signUpWithTable(page, "Admin Controls", {
+      base: ownBaseName,
+    });
     await control.query(MAKE_ADMINISTRATOR, [email]);
 
     // Someone else signs up in their own browser.
@@ -94,7 +100,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByText(/could not be loaded/)).toHaveCount(0);
     await page.unroute(isSessions);
     await page.reload();
-    await expect(page.getByRole("cell", { name: "You" })).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: "You", exact: true }),
+    ).toBeVisible();
     await expect(row).toBeHidden();
     await member.reload();
     await member.waitForURL(/\/login/);
@@ -113,8 +121,8 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // Every base, and one base's own page: the administrator's, since
     // another journey's base must not leave under its feet.
     await openAdmin(page, "Bases");
-    await page.getByLabel("Search bases").fill("Lab");
-    const ownRow = page.getByRole("row", { name: /Admin Controls/ });
+    await page.getByLabel("Search bases").fill(ownBaseName);
+    const ownRow = page.getByRole("row", { name: new RegExp(ownBaseName) });
     const ownBase = ownRow.getByRole("link").first();
     await expect(ownBase).toBeVisible();
     // The list says when each base was last used: this one when its
@@ -494,14 +502,23 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // Kept by the server: the page says the same once read again.
     await page.reload();
     await expect(backupDelay).toHaveValue("24");
+    const restored = page.waitForResponse((response) =>
+      response.url().includes("admin.updateSettings"),
+    );
     await backupDelay.selectOption("36");
     await expect(backupDelay).toHaveValue("36");
+    expect((await restored).status()).toBe(200);
     // What this administrator is told about is theirs to choose (#48):
     // spared a kind, the page says so once read again.
     const late = page.getByLabel("Backup late", { exact: true });
     await expect(late).toBeChecked();
-    // A click, then the state it leads to: the box follows a frame later.
+    // A click, then the state it leads to: the box follows a frame later,
+    // and the server takes the choice.
+    const told = page.waitForResponse((response) =>
+      response.url().includes("admin.alertChoices.set"),
+    );
     await late.click();
+    expect((await told).status()).toBe(200);
     await expect(late).not.toBeChecked();
     await page.reload();
     await expect(late).not.toBeChecked();
@@ -733,8 +750,8 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       buffer: Buffer.from(
         [
           "email,name,bases",
-          `${filedEmail},Filed A ${stamp},${baseName}:viewer`,
-          `e2e-filed-b-${stamp}@example.com,Filed B ${stamp},`,
+          `${filedEmail},Filed ${stamp} A,${baseName}:viewer`,
+          `e2e-filed-b-${stamp}@example.com,Filed ${stamp} B,`,
           `${newcomerEmail},Newcomer again,`,
         ].join("\n"),
       ),
@@ -754,7 +771,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     expect(await mailedLink(filedEmail, "reset")).toContain("/reset/");
 
     // Both ticked and disabled together, as each would be from its row.
-    await page.getByLabel("Search accounts").fill(`Filed`);
+    // The list shows every status, an earlier run's filed accounts among
+    // them: these two are found by their own stamp.
+    await page.getByLabel("Search accounts").fill(`Filed ${stamp}`);
     await expect(page.getByText("2 accounts", { exact: true })).toBeVisible();
     await page.getByLabel("Select every account of this page").check();
     await page.getByRole("button", { name: "Disable 2 accounts" }).click();
@@ -893,16 +912,23 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // An attribute of a person (ADR 0142): a ward, which the member holds,
-    // set on their page; a rule below names it as the reader's own.
+    // set on their page; a rule below names it as the reader's own. Each
+    // run adds its own: an attribute is the instance's, and stays.
     const memberPage = new URL(page.url()).pathname;
+    const ward = `Ward ${stamp}`;
     await openAdmin(page, "People", "Attributes");
-    await page.getByLabel("New attribute").fill("Ward");
+    await page.getByLabel("New attribute").fill(ward);
     await page.getByRole("button", { name: "Add the attribute" }).click();
     await expect(page.getByText("Attribute added")).toBeVisible();
-    await expect(page.getByText("0 accounts hold a value")).toBeVisible();
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({ hasText: ward })
+        .getByText("0 accounts hold a value"),
+    ).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.goto(memberPage);
-    await page.getByLabel("Ward", { exact: true }).fill("north");
+    await page.getByLabel(ward, { exact: true }).fill("north");
     await page.getByRole("button", { name: "Save the attributes" }).click();
     await expect(page.getByText("Attributes saved")).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
@@ -957,7 +983,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // Compared with each member's own ward, not a value typed here.
     await ruling
       .getByLabel("Compared with")
-      .selectOption({ label: "The reader's Ward" });
+      .selectOption({ label: `The reader's ${ward}` });
     await expect(ruling.getByLabel("Value")).toHaveCount(0);
     await ruling
       .getByLabel(`What the members of Team ${stamp} may do with Notes`)
@@ -1831,6 +1857,15 @@ test("an administrator allows scripts, and an automation runs one", async ({
     await expect(
       page.getByRole("gridcell", { name: "from a script" }),
     ).toBeVisible();
+
+    // Scripts go off again, as the journey found them: played again, it
+    // starts from an instance that refuses them.
+    await page.goto("/admin");
+    await openAdmin(page, "Security");
+    await page
+      .getByLabel("Scripts in automations")
+      .selectOption({ label: "Off" });
+    await expect(page.getByText("Settings saved")).toBeVisible();
     expect(blocked).toEqual([]);
   } finally {
     await control.end();

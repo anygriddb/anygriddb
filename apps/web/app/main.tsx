@@ -12,6 +12,10 @@ import "./globals.css";
 // reloaded once to get the new page, and a tab with no network waits for it
 // (`afterFailedLoad`).
 let waitingForNetwork = false;
+let leavingAt = 0;
+window.addEventListener("beforeunload", () => {
+  leavingAt = Date.now();
+});
 window.addEventListener("vite:preloadError", (event) => {
   const key = "ag_reloaded_for_update";
   let reloadedAt: number;
@@ -23,6 +27,7 @@ window.addEventListener("vite:preloadError", (event) => {
   const next = afterFailedLoad({
     online: window.navigator.onLine,
     reloadedAt,
+    leavingAt,
     now: Date.now(),
   });
   if (next === "leave") return;

@@ -1,7 +1,7 @@
 import type { Database, DB } from "@anygriddb/db";
 import Fastify from "fastify";
 import { Kysely, PostgresDialect } from "kysely";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RATE_LIMITS, registerRateLimit } from "./rate-limit.js";
 import { rateStoreIn } from "./rate-store.js";
 import { unaskedDatabase } from "./unasked-database.test-helpers.js";
@@ -14,6 +14,17 @@ function busyDatabase(): Database {
 }
 
 describe("requests PostgreSQL cannot count", () => {
+  // A window is a minute of the clock's: requests that cross one are
+  // counted again from nothing, as designed. Each test starts as one
+  // begins, the clock then running as it does.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-01-05T09:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   async function server(counting: Database, warned: unknown[] = []) {
     const app = Fastify();
     await registerRateLimit(app, {

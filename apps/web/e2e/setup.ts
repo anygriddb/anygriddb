@@ -37,10 +37,33 @@ export function watchPolicy(page: Page): string[] {
  */
 export function watchFailures(page: Page): string[] {
   const failures: string[] = [];
+  const webkit = page.context().browser()?.browserType().name() === "webkit";
   page.on("pageerror", (error) => {
-    failures.push(`${error.name}: ${error.message}`);
+    const failure = `${error.name}: ${error.message}`;
+    if (webkit && reportedByWebKitAlone(failure, page.url())) return;
+    failures.push(failure);
   });
   return failures;
+}
+
+/**
+ * What WebKit reports as an error of the page, where no script failed: a
+ * resize observer's notifications left for the next frame, and a request
+ * to the app's own origin that a navigation cut short, which it says was
+ * refused "due to access control checks". Chromium reports neither.
+ */
+function reportedByWebKitAlone(failure: string, address: string): boolean {
+  if (
+    failure ===
+    ": ResizeObserver loop completed with undelivered notifications."
+  ) {
+    return true;
+  }
+  const cut =
+    /^Fetch API cannot load https?:\s*\/+([^/\s]+)\/\S* due to access control checks\.$/.exec(
+      failure,
+    );
+  return cut !== null && cut[1] === new URL(address).host;
 }
 
 /** A unique part for a journey's names: time, then random bytes. */
@@ -171,12 +194,16 @@ export async function signUp(
         () => null,
       ),
   ]);
-  if (outcome === "session") return;
   if (outcome === null) throw new Error(`sign-up of ${input.email} stalled`);
-  await page.goto(await mailedLink(input.email, "signup"));
-  await page.getByLabel("Password").fill(input.password);
-  await page.getByRole("button", { name: "Create my account" }).click();
-  await page.waitForURL(/\/welcome/);
+  if (outcome === "mailed") {
+    await page.goto(await mailedLink(input.email, "signup"));
+    await page.getByLabel("Password").fill(input.password);
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await page.waitForURL(/\/welcome/);
+  }
+  // The address reads /welcome before the app has drawn the page: Firefox
+  // and WebKit drop a navigation started in between for the app's own.
+  await page.getByRole("list", { name: "Steps" }).waitFor();
 }
 
 /** Signs in with a password, from the sign-in page. */
@@ -220,11 +247,13 @@ export function nextTotp(secret: string): string {
 /**
  * A new account with a second factor, a base, and a table, open on its
  * grid. Each journey gets its own account, so journeys run side by side.
+ * The base is "Lab" unless `base` names it: a journey that looks for its
+ * own among every base of the instance gives it a name of its own.
  */
 export async function signUpWithTable(
   page: Page,
   name: string,
-  options: { gridTips?: boolean } = {},
+  options: { gridTips?: boolean; base?: string } = {},
 ): Promise<{ email: string }> {
   const stamp = uniqueStamp();
   const email = `e2e-${stamp}@example.com`;
@@ -239,7 +268,7 @@ export async function signUpWithTable(
   // A modal leaves the page behind it inert: actions are looked up in it.
   const dialog = page.getByRole("dialog");
   await page.getByRole("button", { name: "New base" }).first().click();
-  await dialog.getByLabel("Base name").fill("Lab");
+  await dialog.getByLabel("Base name").fill(options.base ?? "Lab");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Bases" })
@@ -249,6 +278,68 @@ export async function signUpWithTable(
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("grid").waitFor();
   return { email };
+}
+
+/**
+ * What reflects an element's ARIA references. Before 163, Firefox ends the
+ * page when one of them is read on the same element from two script worlds:
+ * Playwright's locators read them from their own world, axe from the page's.
+ */
+const ARIA_REFERENCES = [
+  "ariaActiveDescendantElement",
+  "ariaControlsElements",
+  "ariaDescribedByElements",
+  "ariaDetailsElements",
+  "ariaErrorMessageElements",
+  "ariaFlowToElements",
+  "ariaLabelledByElements",
+  "ariaOwnsElements",
+];
+
+function readsReferencesOnce(page: Page): boolean {
+  const browser = page.context().browser();
+  return (
+    browser?.browserType().name() === "firefox" &&
+    Number.parseInt(browser.version(), 10) < 163
+  );
+}
+
+/**
+ * Takes the reference properties out of each frame's own world while axe
+ * reads it, and puts them back. Without them, axe reads each reference from
+ * its attribute, as in a browser that has none: the same names, the same
+ * rules, and no second read.
+ */
+async function setReferences(page: Page, present: boolean): Promise<void> {
+  for (const frame of page.frames()) {
+    await frame.evaluate(
+      ({ names, present }) => {
+        const held = window as unknown as {
+          ariaReferences?: Array<[string, PropertyDescriptor | undefined]>;
+        };
+        if (!present) {
+          held.ariaReferences = names.map((name) => [
+            name,
+            Object.getOwnPropertyDescriptor(Element.prototype, name),
+          ]);
+          for (const name of names) {
+            Object.defineProperty(Element.prototype, name, {
+              configurable: true,
+              get: () => null,
+            });
+          }
+          return;
+        }
+        for (const [name, descriptor] of held.ariaReferences ?? []) {
+          if (descriptor)
+            Object.defineProperty(Element.prototype, name, descriptor);
+          else Reflect.deleteProperty(Element.prototype, name);
+        }
+        delete held.ariaReferences;
+      },
+      { names: ARIA_REFERENCES, present },
+    );
+  }
 }
 
 /**
@@ -274,9 +365,12 @@ export async function accessibilityViolations(page: Page): Promise<string[]> {
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
+  const once = readsReferencesOnce(page);
+  if (once) await setReferences(page, false);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  if (once) await setReferences(page, true);
   return result.violations.map(
     (violation) =>
       `${violation.id}: ${violation.nodes

@@ -81,23 +81,68 @@ describe("a page whose words could not be loaded", () => {
 describe("afterFailedLoad", () => {
   const now = 1_800_000_000_000;
 
-  it("reloads a tab opened before an update, once", () => {
-    expect(afterFailedLoad({ online: true, reloadedAt: 0, now })).toBe(
-      "reload",
-    );
-    // It just did, and the piece still fails: not in a loop.
+  it("leaves alone a piece that failed as the page began to leave", () => {
     expect(
-      afterFailedLoad({ online: true, reloadedAt: now - 5_000, now }),
+      afterFailedLoad({
+        online: true,
+        reloadedAt: 0,
+        leavingAt: now - 200,
+        now,
+      }),
     ).toBe("leave");
     expect(
-      afterFailedLoad({ online: true, reloadedAt: now - 31_000, now }),
+      afterFailedLoad({
+        online: false,
+        reloadedAt: 0,
+        leavingAt: now - 200,
+        now,
+      }),
+    ).toBe("leave");
+    // The leave was given up: a piece that fails later is the update's.
+    expect(
+      afterFailedLoad({
+        online: true,
+        reloadedAt: 0,
+        leavingAt: now - 6_000,
+        now,
+      }),
+    ).toBe("reload");
+  });
+
+  it("reloads a tab opened before an update, once", () => {
+    expect(
+      afterFailedLoad({ online: true, reloadedAt: 0, leavingAt: 0, now }),
+    ).toBe("reload");
+    // It just did, and the piece still fails: not in a loop.
+    expect(
+      afterFailedLoad({
+        online: true,
+        reloadedAt: now - 5_000,
+        leavingAt: 0,
+        now,
+      }),
+    ).toBe("leave");
+    expect(
+      afterFailedLoad({
+        online: true,
+        reloadedAt: now - 31_000,
+        leavingAt: 0,
+        now,
+      }),
     ).toBe("reload");
   });
 
   it("waits for the network rather than reload onto the browser's error page", () => {
-    expect(afterFailedLoad({ online: false, reloadedAt: 0, now })).toBe("wait");
     expect(
-      afterFailedLoad({ online: false, reloadedAt: now - 5_000, now }),
+      afterFailedLoad({ online: false, reloadedAt: 0, leavingAt: 0, now }),
+    ).toBe("wait");
+    expect(
+      afterFailedLoad({
+        online: false,
+        reloadedAt: now - 5_000,
+        leavingAt: 0,
+        now,
+      }),
     ).toBe("wait");
   });
 });

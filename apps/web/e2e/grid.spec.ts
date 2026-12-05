@@ -4,6 +4,7 @@ import {
   test,
   type Locator,
   type Page,
+  type Request,
   type WebSocketRoute,
 } from "./journey";
 import {
@@ -367,10 +368,13 @@ test.describe("a number field that refuses negatives, then empties", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Field name").fill("Stock");
     // A list with no option is not sent: the dialog says what it needs,
-    // where it is given, and nothing reaches the server.
+    // where it is given, and nothing is sent to be written. The page's
+    // own timers may read meanwhile: a write is what counts.
     await pickFieldType(page, dialog, "Single select");
     let asked = 0;
-    const count = () => (asked += 1);
+    const count = (request: Request) => {
+      if (request.method() !== "GET") asked += 1;
+    };
     page.on("request", count);
     await dialog.getByRole("button", { name: "Create field" }).click();
     await expect(dialog.getByText("Add at least one option.")).toBeVisible();
@@ -1436,10 +1440,21 @@ test.describe("a cell being edited, as another person changes the rows", () => {
 test.describe("what is copied, pasted, and typed in the grid", () => {
   test.use({
     extraHTTPHeaders: { "x-forwarded-for": "198.51.100.99" },
-    permissions: ["clipboard-read", "clipboard-write"],
+    // Playwright grants these in Chromium alone: another browser refuses
+    // to open a page asked for them, and is asked for none. The journeys
+    // that read or write the clipboard from the page run in Chromium.
+    permissions: async ({ browserName }, use) => {
+      await use(
+        browserName === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
+      );
+    },
   });
 
-  test("comes back exact, or is refused and counted", async ({ page }) => {
+  test("comes back exact, or is refused and counted", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "the clipboard is Chromium's alone");
     await signUpWithTable(page, "Exact Copier");
     const tableId = tableOf(page);
     for (const [name, fieldType, config] of [
@@ -1568,7 +1583,9 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
 
   test("reads what is pasted in the reader's language, or refuses it", async ({
     page,
+    browserName,
   }) => {
+    test.skip(browserName !== "chromium", "the clipboard is Chromium's alone");
     await signUpWithTable(page, "Lena Language");
     const tableId = tableOf(page);
     for (const [name, fieldType] of [
