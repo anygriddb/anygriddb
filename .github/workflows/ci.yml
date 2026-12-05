@@ -57,11 +57,30 @@ jobs:
       - name: Formatting, conventions, licenses, and the scripts' own tests
         run: pnpm format:check && pnpm check:conventions && pnpm check:licenses && pnpm test:scripts
 
+      # The unit tests run measured: what they ran of each package's
+      # sources is in the job's summary and its artifact. No threshold yet.
       - name: Lint, typecheck, test
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci-turbo.sh lint typecheck test
+        run: scripts/ci-turbo.sh lint typecheck test:coverage
+
+      - name: Coverage of the unit tests
+        if: ${{ !cancelled() }}
+        run: node scripts/coverage-summary.mjs unit >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the unit tests' coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-unit
+          path: |
+            apps/*/coverage/unit
+            packages/*/coverage/unit
+          if-no-files-found: ignore
+          retention-days: 14
+          # A job run again replaces what its first attempt kept.
+          overwrite: true
 
       - name: Translation catalogs match the sources
         run: pnpm --filter @anygriddb/web i18n:verify
@@ -103,7 +122,22 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci-turbo.sh test:integration:app
+        run: scripts/ci-turbo.sh test:integration:app:coverage
+
+      - name: Coverage of the integration tests
+        if: ${{ !cancelled() }}
+        run: node scripts/coverage-summary.mjs integration >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the integration tests' coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-integration
+          path: apps/*/coverage/integration
+          if-no-files-found: ignore
+          retention-days: 14
+          # A job run again replaces what its first attempt kept.
+          overwrite: true
 
   # The integration suites that start a client's engine (MySQL, MariaDB,
   # SQL Server, Oracle), the conformance suite first among them: most of

@@ -38,6 +38,10 @@ describe("requests PostgreSQL cannot count", () => {
     ["refuses to count", unaskedDatabase],
     ["is too busy to", busyDatabase],
   ])("are held to their limits when it %s", async (_how, counting) => {
+    // A count starts again at each window of the clock: every request of
+    // this test falls in one, however slowly it runs.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-05T10:00:00.000Z"));
     const warned: unknown[] = [];
     const { app, send } = await server(counting(), warned);
     try {
@@ -56,6 +60,7 @@ describe("requests PostgreSQL cannot count", () => {
       expect(warned).toHaveLength(1);
     } finally {
       await app.close();
+      vi.useRealTimers();
     }
   });
 });

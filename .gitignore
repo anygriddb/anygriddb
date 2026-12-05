@@ -4,6 +4,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 coverage/
+# A mutation run's copy of the package it tests, then its reports and the
+# results the next run starts from (packages/core/stryker.config.mjs).
+.stryker-tmp/
+**/reports/mutation/
 playwright-report/
 test-results/
 blob-report/

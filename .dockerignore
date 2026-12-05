@@ -14,7 +14,9 @@ data
 apps/*/data
 docker/lab/certs
 docker/lab/seeds
-coverage
+**/coverage
+**/.stryker-tmp
+**/reports/mutation
 **/test-results
 **/playwright-report
 **/blob-report
