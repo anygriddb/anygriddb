@@ -22,7 +22,9 @@ import {
 import type { Context } from "./context.js";
 import { authorize, guardTable, handle, tableAccess } from "./guard.js";
 import { asking, t } from "./init.js";
+import { readerEngine } from "../data/acl.js";
 import { liveColumn, liveView } from "../data/live.js";
+import { assertRowsInScope } from "../data/rows.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 
 async function automationDeps(ctx: Context): Promise<AutomationDeps> {
@@ -212,8 +214,14 @@ export const automationsRouter = t.router({
         };
       }),
     ),
-  /** Runs an automation now, on one row when given, to try it out. */
-  runNow: asking({ asks: ["automations.manage"] })
+  /**
+   * Runs an automation now, on one row when given, to try it out: as
+   * whoever runs it, who writes and exports only what they may.
+   */
+  runNow: asking({
+    asks: ["automations.manage"],
+    also: ["rows.write", "data.export"],
+  })
     .input(z.object({ automationId: z.uuid(), rowId: z.uuid().optional() }))
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -229,10 +237,14 @@ export const automationsRouter = t.router({
           depth: 0,
           trigger: "manual",
           triggeredBy: user.id,
+          as: user.id,
         });
       }),
     ),
-  /** A click on a button cell that runs automations. */
+  /**
+   * A click on a button cell that runs automations, each as its author: on
+   * a row the presser's rule lets them write, through a button they see.
+   */
   pressButton: asking({ asks: ["rows.write"] })
     .input(
       z.object({
@@ -243,11 +255,16 @@ export const automationsRouter = t.router({
     )
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user, table } = await guardTable(
-          ctx,
-          input.tableId,
-          "rows.write",
-        );
+        const access = await guardTable(ctx, input.tableId, "rows.write");
+        const { user, table } = access;
+        const { engine } = await readerEngine(ctx.db, table.id, {
+          userId: user.id,
+          bindings: access.bindings,
+        });
+        if (engine.access?.hidden(table.id, input.column)) {
+          throw new AppError("invalid_automation");
+        }
+        await assertRowsInScope(ctx.db, engine, [input.rowId], "rows.write");
         const column = await ctx.db
           .selectFrom("dataColumns")
           .select("fieldType")

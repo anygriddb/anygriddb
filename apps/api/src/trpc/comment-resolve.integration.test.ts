@@ -3,6 +3,8 @@
  * anyone who may comment on its row, said with who did it, opened again
  * by a reply; and refused to whoever may only read, to a member whose
  * rule keeps the row from them, of a reply, and of a deleted comment.
+ * Comments on a row a member's rule keeps from them are not counted for
+ * them, nor theirs to change or delete, their own included.
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
@@ -40,6 +42,7 @@ describe("a thread of comments, resolved and opened again", () => {
   const viewer = browser();
   const stranger = browser();
   let tableId = "";
+  let viewerId = "";
   let open = "";
   let kept = "";
   let thread = "";
@@ -84,6 +87,7 @@ describe("a thread of comments, resolved and opened again", () => {
         password: PASSWORD,
       });
       await joinBase(db, { baseId, userId, role });
+      if (role === "viewer") viewerId = userId;
       if (role === "commenter") {
         // The commenter reads the open row, and not the one kept from them.
         await owner.call().catalog.splitBaseRole({ baseId, userId });
@@ -190,7 +194,7 @@ describe("a thread of comments, resolved and opened again", () => {
           .call()
           .rows.resolveComment({ commentId: thread, resolved: true }),
       ),
-    ).not.toBe("ok");
+    ).toBe("no_row");
     expect((await read(open))[0]?.resolvedAt).toBeNull();
   });
 
@@ -206,7 +210,7 @@ describe("a thread of comments, resolved and opened again", () => {
           .call()
           .rows.resolveComment({ commentId: hidden, resolved: true }),
       ),
-    ).not.toBe("ok");
+    ).toBe("access_denied");
     expect((await read(kept))[0]?.resolvedAt).toBeNull();
   });
 
@@ -325,5 +329,119 @@ describe("a thread of comments, resolved and opened again", () => {
     const [first] = await read(open);
     expect(first?.resolvedByName).toBeNull();
     expect(first?.resolvedAt).not.toBeNull();
+  });
+
+  describe("on a row that left the member's rule", () => {
+    const bodyOf = async (commentId: string) =>
+      await db
+        .selectFrom("comments")
+        .select(["body", "deletedAt"])
+        .where("id", "=", commentId)
+        .executeTakeFirstOrThrow();
+    const notices = async () =>
+      (
+        await db
+          .selectFrom("notifications")
+          .select("id")
+          .where("userId", "=", viewerId)
+          .execute()
+      ).length;
+    const naming = (body: string) => `@[Vic](${viewerId}) ${body}`;
+    let left = "";
+    let theirs = "";
+    let ownersOwn = "";
+
+    beforeAll(async () => {
+      left = (
+        await owner.call().rows.insert({ tableId, values: { ref: "open" } })
+      ).id;
+      theirs = (
+        await commenter
+          .call()
+          .rows.addComment({ tableId, rowId: left, body: "Mine, said early" })
+      ).id;
+      ownersOwn = (
+        await owner
+          .call()
+          .rows.addComment({ tableId, rowId: left, body: "Two" })
+      ).id;
+      // The row leaves the commenter's rule: they no longer read it.
+      await owner.call().rows.updateMany({
+        tableId,
+        updates: [{ rowId: left, values: { ref: "closed" } }],
+      });
+    });
+
+    it("counts for the member only the rows their rule lets them read", async () => {
+      const asked = { tableId, rowIds: [open, kept, left] };
+      const mine = await commenter.call().rows.commentCounts(asked);
+      expect(Object.keys(mine.counts)).toEqual([open]);
+      const all = await owner.call().rows.commentCounts(asked);
+      expect(all.counts[left]).toBe(2);
+      expect(Object.keys(all.counts).sort()).toEqual([open, kept, left].sort());
+    });
+
+    it("does not let the member change their comment there, nor name anyone", async () => {
+      const before = await notices();
+      expect(
+        await errorCode(
+          commenter
+            .call()
+            .rows.updateComment({ commentId: theirs, body: naming("later") }),
+        ),
+      ).toBe("access_denied");
+      expect(await bodyOf(theirs)).toMatchObject({ body: "Mine, said early" });
+      expect(await notices()).toBe(before);
+    });
+
+    it("does not let the member delete their comment there", async () => {
+      expect(
+        await errorCode(
+          commenter.call().rows.deleteComment({ commentId: theirs }),
+        ),
+      ).toBe("access_denied");
+      expect(await bodyOf(theirs)).toMatchObject({ deletedAt: null });
+    });
+
+    it("lets the member change, name in, and delete their comment on a row they read", async () => {
+      const own = (
+        await commenter
+          .call()
+          .rows.addComment({ tableId, rowId: open, body: "Draft" })
+      ).id;
+      const before = await notices();
+      expect(
+        await errorCode(
+          commenter
+            .call()
+            .rows.updateComment({ commentId: own, body: naming("checked") }),
+        ),
+      ).toBe("ok");
+      expect(await bodyOf(own)).toMatchObject({ body: naming("checked") });
+      expect(await notices()).toBe(before + 1);
+      expect(
+        await errorCode(
+          commenter.call().rows.deleteComment({ commentId: own }),
+        ),
+      ).toBe("ok");
+      expect((await bodyOf(own)).deletedAt).not.toBeNull();
+    });
+
+    it("leaves the base's owner free to act on that row's comments", async () => {
+      expect(
+        await errorCode(
+          owner
+            .call()
+            .rows.updateComment({ commentId: ownersOwn, body: "Two, amended" }),
+        ),
+      ).toBe("ok");
+      expect(
+        await errorCode(
+          owner.call().rows.deleteComment({ commentId: ownersOwn }),
+        ),
+      ).toBe("ok");
+      expect(await bodyOf(ownersOwn)).toMatchObject({ body: "Two, amended" });
+      expect((await bodyOf(ownersOwn)).deletedAt).not.toBeNull();
+    });
   });
 });
