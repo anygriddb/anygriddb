@@ -100,13 +100,13 @@ jobs:
   #
   # Firefox's journeys do not all hold yet: its page crashes while the
   # accessibility checks read it, and a few of its navigations are cut
-  # short. Its run shows what fails and holds nothing back (verify-ok reads
-  # it as passed) until they hold; then its reports-only line goes.
+  # short. Its run says what failed, as a warning and the failed journeys'
+  # artifact, and holds nothing back until they hold; then its
+  # reports-only line goes.
   e2e:
     name: e2e ${{ matrix.browser }}, repeated
     runs-on: ubuntu-latest
     timeout-minutes: 360
-    continue-on-error: ${{ matrix.reports-only == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -141,12 +141,20 @@ jobs:
       # Repeated by the config (playwright.config.ts), each project of the
       # chain included, one journey at a time.
       - name: Every journey three times
+        id: journeys
+        continue-on-error: ${{ matrix.reports-only == true }}
         env:
           E2E_REPEAT_EACH: "3"
         run: bash scripts/e2e.sh
 
+      - name: Say what failed where it holds nothing back
+        if: steps.journeys.outcome == 'failure' && matrix.reports-only
+        run: |
+          echo "::warning title=Journeys failed in $E2E_BROWSER::They hold nothing back yet: the artifact failed-journeys-$E2E_BROWSER keeps what they left."
+          echo "Journeys failed in $E2E_BROWSER, reported only: see the artifact failed-journeys-$E2E_BROWSER." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep what a failed journey left
-        if: failure()
+        if: failure() || steps.journeys.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failed-journeys-${{ matrix.browser }}
