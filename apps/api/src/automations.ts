@@ -1073,6 +1073,11 @@ type RunRequest = {
   depth: number;
   trigger: string;
   triggeredBy?: string;
+  /**
+   * Whom it acts as, when not its author: a run started now acts as
+   * whoever started it, with their rights, rules and exports.
+   */
+  as?: string;
   /** A row deleted: it is not read; the trail's entry gives its values. */
   deleted?: { auditId?: string };
   /** Template values of their own: a webhook call's body. */
@@ -1091,7 +1096,10 @@ type Run = {
   automation: AutomationRow;
   request: RunRequest;
   actions: readonly AutomationAction[];
-  /** Its author: it runs with their rights as they are now. */
+  /**
+   * Whom it acts as, with their rights as they are now: its author, or
+   * whoever started it now.
+   */
   creatorId: string;
   /** The automation's table, as its author writes it. */
   own: RowScope;
@@ -1224,8 +1232,11 @@ async function openRun(
     refused: "failed",
     error: "Access denied",
   } as const;
-  if (!automation.createdBy) return denied;
-  const creatorId = automation.createdBy;
+  // Started now by someone, it acts as them: nobody reaches through
+  // another's automation a row, a field or a right their own role and
+  // rules keep from them.
+  const creatorId = request.as ?? automation.createdBy;
+  if (!creatorId) return denied;
   const own = await creatorEngine(deps.db, creatorId, automation.tableId);
   if (!own) return denied;
   const takenOut = tablesTakenOut(parsed.actions, automation.tableId);

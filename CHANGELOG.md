@@ -10,9 +10,24 @@ first.
 
 ## 0.21.7 - 2026-12-05
 
-**Nothing to do before upgrading.**
+**Nothing to do before upgrading.** After it, an automation run now from
+its settings acts as whoever runs it, not as its author (Security).
 
 ### Security
+
+- **A button or a run started now no longer acts, through its author's
+  automation, where its starter may not** (GHSA-6fvg-c86q-98fp). A member
+  who may write a table's rows could press a button on any row by naming
+  it, one their row rule keeps from them included, and through a button
+  field their field rule hides (since 0.1.0); someone who may manage the
+  table's automations through a role made without "Write rows", or with a
+  row rule, could run another person's automation now on any row (since
+  0.9.1). Either way the automation acted on that row with its author's
+  rights. Now a button is pressed only on a row the presser's rule lets
+  them write, through a button they see, and the automation still acts as
+  its author; an automation run now acts as whoever runs it, with their
+  own rights, rules and exports. An automation's runs say who started
+  each one, on which row.
 
 - **Comments on a row a member's rule keeps from them are no longer
   theirs to count, change or delete** (GHSA-46r6-fr43-92x7, since 0.1.0).
