@@ -492,6 +492,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={openCommandPalette}
+          data-tour-anchor="command"
           className="mx-2 flex h-7 items-center gap-2 rounded-md border border-border bg-card px-2 text-sm text-muted-foreground hover:bg-muted"
         >
           <Search className="h-4 w-4" aria-hidden />
@@ -502,6 +503,7 @@ export function Sidebar({
       <nav
         className="flex-1 overflow-y-auto px-2 py-3"
         aria-label={t`Bases`}
+        data-tour-anchor="sidebar"
         hidden={!reads}
       >
         {pinned.length > 0 ? (

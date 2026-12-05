@@ -6,6 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useLocale } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
+import { productTourDone } from "../../lib/product-tour";
 import { useChannel, usePresence } from "../../lib/realtime";
 import { useCatalog, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -17,6 +18,7 @@ import { GridView } from "../grid/grid-view";
 import { RecordPanel } from "../record/record-panel";
 import { LoadFailed } from "../shell/load-failed";
 import { EmptyState } from "../shell/notebook-page";
+import { ProductTour } from "../shell/product-tour";
 import { RowCards } from "../views/row-cards";
 import type { ViewProps } from "../views/view-common";
 import { DEFAULT_FROZEN, orderColumns, visibleColumns } from "./column-layout";
@@ -166,6 +168,8 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   });
   const { writable, canAdd, canDelete, byHand } = rights;
   const [search, setSearch] = useState("");
+  // The product tour runs once; when it finishes, the grid tips may show.
+  const [tourDone, setTourDone] = useState(() => productTourDone());
   const viewType = activeView?.viewType ?? "grid";
   const isGrid = viewType === "grid";
   // A phone has no room for a grid's columns: its rows are cards.
@@ -506,8 +510,16 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
             {t`Which fields this view shows or its form asks can no longer be read: its public link stays closed until they are saved again.`}
           </div>
         ) : null}
-        {isGrid && rows.total > 0 ? <GridTips canEdit={writable} /> : null}
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        {isGrid && rows.total > 0 && !tourDone ? (
+          <ProductTour onFinished={() => setTourDone(true)} />
+        ) : null}
+        {isGrid && rows.total > 0 && tourDone ? (
+          <GridTips canEdit={writable} />
+        ) : null}
+        <div
+          className="flex min-h-0 flex-1 overflow-hidden"
+          data-tour-anchor="rows"
+        >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {isGrid && narrow ? (
               <RowCards {...viewProps} groupBy={groupBy} canAdd={canAdd} />

@@ -10,6 +10,10 @@ first.
 
 ### Added
 
+- A short product tour on the first grid that has rows: five steps for
+  the bases list, the views, filter and search, opening a row, and the
+  command palette. Skip or Finish keeps it done in that browser; the
+  grid's keyboard tips show after it. Escape skips it.
 - An import reads its file from a link: paste the public HTTPS address
   that downloads it, under the place a file is dropped. The file is read
   once, through the same checks as a file sent; an address on a private

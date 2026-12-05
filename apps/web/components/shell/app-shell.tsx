@@ -214,6 +214,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className={buttonVariants({ size: "icon", variant: "ghost" })}
                   aria-label={t`Open the navigation`}
                   aria-expanded={navigation === "open"}
+                  data-tour-anchor="nav-menu"
                   onClick={() => setOpenedOn(page)}
                 >
                   <Menu className="h-4 w-4" aria-hidden />
