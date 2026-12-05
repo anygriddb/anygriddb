@@ -36,7 +36,7 @@ import { resolveRowTint } from "./row-tint";
 import { RowViews } from "./row-views";
 import { TableContext, type TableContextValue } from "./table-context";
 import { type TableDialog, TableDialogs } from "./table-dialogs";
-import { CopyNote, TableHeader, ViewNotes } from "./table-header";
+import { CopyNote, TableHeader } from "./table-header";
 import { tableRights } from "./table-rights";
 import { useAggregates } from "./use-aggregates";
 import { useFieldChanges } from "./use-field-changes";
@@ -455,13 +455,13 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           shape={isGrid ? "grid" : viewType === "form" ? "form" : "rows"}
           filterOpen={filterOpen}
           onFilterOpen={setFilterOpen}
+          localSettings={
+            !settings.editable && activeView
+              ? { locked: activeView.locked }
+              : undefined
+          }
           savedAt={writes.savedAt}
           saveStatus={writes.saveStatus}
-        />
-        <ViewNotes
-          view={activeView}
-          description={config.description}
-          editable={settings.editable}
         />
         {rows.viewFilterBroken ? (
           <div

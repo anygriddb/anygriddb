@@ -4742,7 +4742,7 @@ msgstr "Connected (primary {version}, replica {replica})"
 msgid "Connected (version {version})"
 msgstr "Connected (version {version})"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Connection lost: changes made by others will show once it is back."
 msgstr "Connection lost: changes made by others will show once it is back."
 
@@ -5625,6 +5625,10 @@ msgstr "Disk space is low"
 #: components/admin/admin-overview.tsx
 msgid "Dismiss"
 msgstr "Dismiss"
+
+#: components/shell/notices.tsx
+msgid "Dismiss the announcement"
+msgstr "Dismiss the announcement"
 
 #: components/fields/field-settings.tsx
 msgid "Display"
@@ -8719,6 +8723,10 @@ msgstr "Local folder"
 msgid "Local group"
 msgstr "Local group"
 
+#: components/table/view-actions.tsx
+msgid "Local settings"
+msgstr "Local settings"
+
 #: components/admin/change-labels.ts
 #: components/record/circuit-labels.ts
 msgid "Lock"
@@ -8773,7 +8781,7 @@ msgstr "Locked until unlocked"
 msgid "Locked view"
 msgstr "Locked view"
 
-#: components/table/table-header.tsx
+#: components/table/view-actions.tsx
 msgid "Locked view: your settings stay local."
 msgstr "Locked view: your settings stay local."
 
@@ -8860,7 +8868,7 @@ msgstr "Mail is not configured"
 msgid "Maintenance"
 msgstr "Maintenance"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Maintenance is on: only administrators can sign in."
 msgstr "Maintenance is on: only administrators can sign in."
 
@@ -10194,6 +10202,10 @@ msgstr "Notice emailed"
 msgid "Notice queued for {0, plural, one {# account} other {# accounts}}"
 msgstr "Notice queued for {0, plural, one {# account} other {# accounts}}"
 
+#: components/shell/notices.tsx
+msgid "Notices"
+msgstr "Notices"
+
 #: components/admin/limits-tab.tsx
 msgid "Notices a channel sends in its window"
 msgstr "Notices a channel sends in its window"
@@ -11500,7 +11512,7 @@ msgstr "Recipients of an automation's mail"
 msgid "Recipients, separated by commas"
 msgstr "Recipients, separated by commas"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Reconnect now"
 msgstr "Reconnect now"
 
@@ -13355,9 +13367,17 @@ msgstr "Show {field} on a condition"
 msgid "Show all"
 msgstr "Show all"
 
+#: components/shell/notices.tsx
+msgid "Show every notice"
+msgstr "Show every notice"
+
 #: components/public/public-view.tsx
 msgid "Show more"
 msgstr "Show more"
+
+#: components/shell/notices.tsx
+msgid "Show one line"
+msgstr "Show one line"
 
 #: components/dashboards/chart-view.tsx
 msgid "Show the chart"
@@ -13996,7 +14016,7 @@ msgstr "Steps"
 msgid "Steps of a path into JSON"
 msgstr "Steps of a path into JSON"
 
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "Stop"
 msgstr "Stop"
 
@@ -17062,10 +17082,6 @@ msgstr "View actions"
 msgid "View as"
 msgstr "View as"
 
-#: components/table/table-header.tsx
-msgid "View description"
-msgstr "View description"
-
 #: components/shell/airtable-report.tsx
 msgid "view filters, sorts, and hidden fields not carried over: Airtable's API does not give them"
 msgstr "view filters, sorts, and hidden fields not carried over: Airtable's API does not give them"
@@ -17335,6 +17351,10 @@ msgstr "What they owned handed to someone who stays"
 #: components/settings/table-rules-panel.tsx
 msgid "What this member may do with {field}"
 msgstr "What this member may do with {field}"
+
+#: components/table/view-tabs.tsx
+msgid "What this view is for"
+msgstr "What this view is for"
 
 #: components/table/view-tabs.tsx
 msgid "What this view is for (empty: no description)"
@@ -17688,7 +17708,7 @@ msgid "You are a member of this base: open it as its members do."
 msgstr "You are a member of this base: open it as its members do."
 
 #. placeholder {0}: acting.displayName
-#: components/shell/app-shell.tsx
+#: components/shell/notices.tsx
 msgid "You are acting as {0} until {until}."
 msgstr "You are acting as {0} until {until}."
 
@@ -17864,7 +17884,7 @@ msgstr "Your signature commits you: your sign-in is its proof, when it is less t
 msgid "Your SQL tables, read and written like a page of a notebook."
 msgstr "Your SQL tables, read and written like a page of a notebook."
 
-#: components/table/table-header.tsx
+#: components/table/view-actions.tsx
 msgid "Your view settings stay local."
 msgstr "Your view settings stay local."
 

@@ -8,6 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@anygriddb/ui";
 import {
   AlignLeft,
@@ -20,6 +23,7 @@ import {
   GanttChart,
   History,
   Images,
+  Info,
   Kanban,
   ListTree,
   Lock,
@@ -190,6 +194,29 @@ export function ViewTabs(props: {
                 />
               ) : null}
             </Link>
+            {active &&
+            typeof view.config.description === "string" &&
+            view.config.description ? (
+              // What the view is for, on its name rather than in a band
+              // over its rows.
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t`What this view is for`}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <Info className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  aria-label={t`What this view is for`}
+                  className="max-w-sm text-sm whitespace-pre-line"
+                >
+                  {view.config.description}
+                </PopoverContent>
+              </Popover>
+            ) : null}
             {active ? (
               <DropdownMenu>
                 <DropdownMenuTrigger

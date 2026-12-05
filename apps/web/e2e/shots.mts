@@ -680,6 +680,7 @@ async function seed(
     longitudeColumn: "longitude",
   });
   await ensureView("grouped", tasks, "grid", "By status", {
+    description: "Tasks by status, the estimate summed: the weekly review.",
     groupBy: [{ column: statusColumn, direction: "asc" }],
     aggregations: { [estimateColumn]: "sum" },
   });
@@ -1262,6 +1263,48 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
           },
         ]
       : []),
+    {
+      // What the app tells everyone, every notice at once: the instance's
+      // answer is given maintenance and an announcement here, so that no
+      // other screen of the run shows them.
+      id: "notices",
+      who: "admin",
+      open: async (page, locale) => {
+        await page.route("**/trpc/**", async (route) => {
+          const url = new URL(route.request().url());
+          const names = url.pathname.replace(/^\/trpc\//, "").split(",");
+          const at = names.indexOf("auth.instance");
+          if (at < 0) return route.fallback();
+          const response = await route.fetch();
+          const body = (await response.json()) as unknown;
+          const answers = (Array.isArray(body) ? body : [body]) as Array<{
+            result?: { data?: Record<string, unknown> };
+          }>;
+          const data = answers[at]?.result?.data;
+          if (data) {
+            data.maintenance = true;
+            data.banner =
+              "The instance is upgraded tonight at ten: save your work before then.";
+          }
+          await route.fulfill({ response, json: body });
+        });
+        await page.goto(table("grid"));
+        const zone = page.getByRole("status", {
+          name: named(locale, "Notices"),
+        });
+        await zone.getByRole("button", { expanded: false }).click();
+      },
+    },
+    {
+      id: "view-description",
+      who: "admin",
+      open: async (page, locale) => {
+        await page.goto(table("grouped"));
+        await page
+          .getByRole("button", { name: say(locale, "What this view is for") })
+          .click();
+      },
+    },
     {
       id: "state-not-found",
       who: "admin",

@@ -4,6 +4,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import {
@@ -11,6 +14,7 @@ import {
   Check,
   Download,
   Loader2,
+  MonitorSmartphone,
   MoreHorizontal,
   Printer,
   Trash2,
@@ -21,6 +25,36 @@ import {
 import { formatClock } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { ToolButton } from "./view-tools";
+
+/**
+ * That the reader's settings of this view stay in this browser, where they
+ * may not change the view itself: a mark of the bar, its reason a click
+ * away, rather than a band over the rows.
+ */
+export function LocalSettings(props: { locked: boolean }) {
+  const { t } = useLingui();
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="mr-1 inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <MonitorSmartphone className="h-3.5 w-3.5" aria-hidden />
+          <span className="max-md:sr-only">{t`Local settings`}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={t`Local settings`}
+        className="max-w-xs text-sm"
+      >
+        {props.locked
+          ? t`Locked view: your settings stay local.`
+          : t`Your view settings stay local.`}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /** Whether the last change reached the database, and when. */
 export function SaveState(props: {

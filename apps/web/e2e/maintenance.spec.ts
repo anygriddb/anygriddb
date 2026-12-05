@@ -2,6 +2,7 @@ import { journeysDatabaseUrl } from "./database-url";
 import { expect, test } from "./journey";
 import pg from "pg";
 import {
+  accessibilityViolations,
   MAKE_ADMINISTRATOR,
   proveItIsYou,
   signUp,
@@ -61,10 +62,17 @@ test("maintenance keeps everyone but administrators out, and an announcement sho
       .getByLabel("Announcement")
       .fill("Upgrade in progress, back at 18:00.");
     await page.getByRole("button", { name: "Publish" }).click();
-    const banner = page
-      .getByRole("status")
-      .filter({ hasText: "Upgrade in progress, back at 18:00." });
+    // One zone, one line: maintenance first, the announcement behind it.
+    const banner = page.getByRole("status", { name: "Notices" });
     await expect(banner).toContainText("only administrators can sign in");
+    await expect(
+      banner.getByText("Upgrade in progress, back at 18:00."),
+    ).toBeHidden();
+    await banner.getByRole("button", { name: /^\+ 1/ }).click();
+    await expect(
+      banner.getByText("Upgrade in progress, back at 18:00."),
+    ).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
 
     // The member was signed out, and the sign-in page says why.
     await member.reload();
