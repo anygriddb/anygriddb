@@ -38,7 +38,7 @@ esac
 whole_number() {
   [[ "$1" =~ ^[0-9]{1,15}$ ]]
 }
-if ! whole_number "$passes" || [ "$passes" -lt 1 ]; then
+if ! whole_number "$passes" || [[ "$passes" -lt 1 ]]; then
   echo "passes is a whole number from 1, got: $passes" >&2
   exit 2
 fi
