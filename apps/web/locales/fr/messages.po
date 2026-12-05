@@ -10292,7 +10292,7 @@ msgstr "Seulement les lignes qui correspondent"
 
 #: components/oauth/consent-page.tsx
 msgid "Only these tables: {tables}"
-msgstr "Seulement ces tables : {tables}"
+msgstr "Seulement ces tables : {tables}"
 
 #: components/admin/sources-tab.tsx
 msgid "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
