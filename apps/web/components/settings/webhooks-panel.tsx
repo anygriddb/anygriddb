@@ -523,6 +523,11 @@ export function WebhooksPanel(props: {
                 ? ` · ${t`created by ${{ name: hook.createdBy }}`}`
                 : ""}
             </p>
+            {hook.filterBroken ? (
+              <p className="text-xs text-danger">
+                {t`Its condition names a field that was deleted or changed: it sends nothing until it is set again.`}
+              </p>
+            ) : null}
             {!hook.active && hook.disabledReason ? (
               <p className="text-xs text-danger">
                 {t`Turned off after ${{ count: hook.failureCount }} failures in a row.`}

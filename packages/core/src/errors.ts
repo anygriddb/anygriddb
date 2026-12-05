@@ -571,6 +571,22 @@ export class AppError extends Error {
   }
 }
 
+/**
+ * The public error a schema's refusal names, if it names one: a check of
+ * a rule of the product rather than of a shape (a range of two ends) says
+ * which error the caller is told (`params.code`, `filterInputSchema`).
+ */
+export function namedRefusal(error: unknown): AppError | undefined {
+  const issues =
+    error instanceof Error ? (error as { issues?: unknown }).issues : undefined;
+  if (!Array.isArray(issues)) return undefined;
+  for (const issue of issues as Array<{ params?: { code?: unknown } }>) {
+    const code = issue.params?.code;
+    if (isErrorCode(code)) return new AppError(code);
+  }
+  return undefined;
+}
+
 /** What a client receives about a failure: its code, detail, and message. */
 /**
  * What a single sign-on that came back refused may say on the sign-in

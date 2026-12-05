@@ -284,6 +284,27 @@ describe("baseSnapshotSchema", () => {
     ).toBe(false);
   });
 
+  it("carries a view's setting that no longer reads, so a copy shows no more", () => {
+    const view = (config: unknown) => ({
+      ...minimal,
+      tables: [
+        {
+          ...minimal.tables[0],
+          views: [{ name: "Open", viewType: "grid", config }],
+        },
+      ],
+    });
+    const unreadable = { filter: { conjunction: "and", conditions: "x" } };
+    const parsed = baseSnapshotSchema.parse(view({ unreadable }));
+    expect(parsed.tables[0]?.views[0]?.config?.unreadable).toEqual(unreadable);
+    expect(
+      baseSnapshotSchema.safeParse(view({ unreadable: { sort: [] } })).success,
+    ).toBe(false);
+    expect(baseSnapshotSchema.safeParse(view({ extra: true })).success).toBe(
+      false,
+    );
+  });
+
   it("refuses unknown keys and empty tables", () => {
     expect(
       baseSnapshotSchema.safeParse({ ...minimal, extra: true }).success,

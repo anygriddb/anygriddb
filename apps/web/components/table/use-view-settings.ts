@@ -33,7 +33,11 @@ export function useViewSettings(input: {
     setLocal({});
   }
   const config: ViewConfig = useMemo(
-    () => applyViewConfigPatch((view?.config ?? {}) as never, local as never),
+    () =>
+      applyViewConfigPatch(
+        (view?.config ?? {}) as never,
+        local as never,
+      ) as ViewConfig,
     [view?.config, local],
   );
   const editable = canEditView(view, role, true);

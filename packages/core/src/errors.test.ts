@@ -4,6 +4,7 @@ import {
   ERROR_CODES,
   ERRORS,
   isErrorCode,
+  namedRefusal,
   publicError,
   SIGN_ON_REFUSALS,
   signOnRefusal,
@@ -65,5 +66,20 @@ describe("signOnRefusal", () => {
       "sso_refused",
     );
     expect(signOnRefusal(undefined)).toBe("sso_refused");
+  });
+});
+
+describe("a schema's refusal that names its error", () => {
+  it("is told as that error, and one that names none or a code unknown as nothing", () => {
+    const refusal = (params?: unknown) =>
+      Object.assign(new Error("refused"), {
+        issues: [{ code: "custom", message: "", params }],
+      });
+    expect(namedRefusal(refusal({ code: "invalid_filter" }))?.code).toBe(
+      "invalid_filter",
+    );
+    expect(namedRefusal(refusal())).toBeUndefined();
+    expect(namedRefusal(refusal({ code: "no_such_code" }))).toBeUndefined();
+    expect(namedRefusal("invalid_filter")).toBeUndefined();
   });
 });

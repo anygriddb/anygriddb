@@ -1,6 +1,7 @@
 import { declaredRoute } from "./access/routes.js";
 import {
   AppError,
+  namedRefusal,
   type ErrorCode,
   publicError,
   type PublicError,
@@ -49,7 +50,7 @@ function failure(error: unknown): { status: number; body: PublicError } {
   }
   // What a schema refuses is what the caller sent, wherever it was read.
   if (error instanceof z.ZodError) {
-    const refused = new AppError("invalid_input");
+    const refused = namedRefusal(error) ?? new AppError("invalid_input");
     return { status: refused.status, body: publicError(refused) };
   }
   return { status: 500, body: publicError(error) };

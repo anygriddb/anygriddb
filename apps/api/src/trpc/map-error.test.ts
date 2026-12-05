@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError, filterInputSchema } from "@anygriddb/core";
 import { createDb, DatabaseUnreachable } from "@anygriddb/db";
 import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
@@ -22,6 +22,7 @@ const router = t.router({
     throw new AppError("database_full");
   }),
   fine: procedure.mutation(() => "kept"),
+  filtered: procedure.input(filterInputSchema).query(() => "read"),
   held: procedure.mutation(() => {
     throw new AppError("row_locked");
   }),
@@ -105,6 +106,28 @@ describe("tRPC errors", () => {
     expect((await sent("full,faulty", true)).status).toBe(207);
     expect((await sent("full,held", true)).status).toBe(207);
     expect((await sent("fine")).status).toBe(200);
+  });
+
+  it("says the error a schema's refusal names, and invalid input otherwise", async () => {
+    const range = (value: unknown) =>
+      failure(() =>
+        caller.filtered({
+          conjunction: "and",
+          conditions: [{ column: "amount", op: "is_between", value }],
+        }),
+      );
+    expect(describeTRPCError(await range("10")).code).toBe("invalid_filter");
+    expect(
+      describeTRPCError(
+        await failure(() => caller.filtered({ conjunction: "xor" })),
+      ).code,
+    ).toBe("invalid_input");
+    await expect(
+      caller.filtered({
+        conjunction: "and",
+        conditions: [{ column: "amount", op: "is_between", value: ["1", ""] }],
+      }),
+    ).resolves.toBe("read");
   });
 
   it("tells nothing of an internal error", async () => {

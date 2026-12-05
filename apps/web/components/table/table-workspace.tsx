@@ -255,8 +255,11 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     loading: rows.loading,
     grouped: groupBy.length > 0,
     searched: search.trim() !== "",
+    // A filter the view cannot apply keeps every row out: the table is
+    // not empty for that.
     filtered:
-      !config.filtersDisabled && (config.filter?.conditions.length ?? 0) > 0,
+      rows.viewFilterBroken !== undefined ||
+      (!config.filtersDisabled && (config.filter?.conditions.length ?? 0) > 0),
     canAdd,
     canImport: rights.import,
     copyPending:
@@ -457,8 +460,30 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
             className="flex flex-wrap items-center gap-2 border-b border-warning/40 bg-warning-surface px-3 py-2 text-sm"
           >
             <span className="min-w-0 flex-1">
-              {t`A field this view filters on changed type: the view shows no rows until its filter is corrected.`}
+              {rows.viewFilterBroken === "gone"
+                ? t`This view filters on a field that was deleted: it shows no rows until its filter is saved without it.`
+                : rows.viewFilterBroken === "unreadable"
+                  ? t`This view's filter can no longer be read: it shows no rows until a filter is saved again.`
+                  : t`A field this view filters on no longer takes what the filter compares: the view shows no rows until its filter is corrected.`}
             </span>
+            {settings.editable && rows.viewFilterBroken !== "changed" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                // What the page shows of the filter is what reads: saved,
+                // it replaces the one that does not. The page asks for the
+                // same rows as before, so they are read again.
+                onClick={() =>
+                  void patchView({ filter: config.filter ?? null }).then(
+                    rows.refresh,
+                  )
+                }
+              >
+                {rows.viewFilterBroken === "gone"
+                  ? t`Save the filter without it`
+                  : t`Remove the filter`}
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               size="sm"
@@ -466,6 +491,15 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
             >
               {t`Correct the filter`}
             </Button>
+          </div>
+        ) : null}
+        {settings.editable &&
+        activeView?.config.unreadable?.some((key) => key !== "filter") ? (
+          <div
+            role="status"
+            className="border-b border-warning/40 bg-warning-surface px-3 py-2 text-sm"
+          >
+            {t`Which fields this view shows or its form asks can no longer be read: its public link stays closed until they are saved again.`}
           </div>
         ) : null}
         {isGrid && rows.total > 0 ? <GridTips canEdit={writable} /> : null}

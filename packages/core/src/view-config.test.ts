@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { FilterGroup } from "./filter";
 import {
   applyViewConfigPatch,
+  filterNamesGone,
+  forgetColumnInConfig,
+  keepUnreadable,
+  REMOVED_FIELD,
+  storedFilter,
+  unreadableKeys,
+  viewConfigShown,
+  viewConfigToRead,
+  viewFilter,
   formWindow,
   formWindowNeverOpens,
   keepHiddenParts,
@@ -84,10 +94,9 @@ describe("normalizeViewConfig", () => {
   });
 });
 
-describe("stripColumnFromConfig", () => {
-  it("drops every reference to a deleted column and keeps the rest", async () => {
-    const { stripColumnFromConfig } = await import("./view-config");
-    const next = stripColumnFromConfig(
+describe("forgetColumnInConfig", () => {
+  it("drops every reference to a deleted field, but marks its conditions", () => {
+    const next = forgetColumnInConfig(
       {
         filter: {
           conjunction: "and",
@@ -107,12 +116,150 @@ describe("stripColumnFromConfig", () => {
       "gone",
     );
     expect(next).toEqual({
+      // Dropped from an "and", a condition would let through what it held
+      // back: the view shows no row until its filter is saved without it.
       filter: {
         conjunction: "and",
-        conditions: [{ column: "kept", op: "is_empty" }],
+        conditions: [
+          { column: REMOVED_FIELD, op: "is_empty" },
+          {
+            conjunction: "or",
+            conditions: [{ column: REMOVED_FIELD, op: "is_not_empty" }],
+          },
+          { column: "kept", op: "is_empty" },
+        ],
       },
       sort: [],
       hiddenFields: ["kept"],
+    });
+    expect(filterNamesGone(next.filter, new Set(["kept"]))).toBe(true);
+  });
+});
+
+describe("a narrowing setting that no longer reads", () => {
+  const broken = {
+    conjunction: "and",
+    conditions: [{ column: "region", op: "is_like", value: "north" }],
+  };
+
+  it("is kept apart, never dropped, and an arranging one is dropped", () => {
+    const config = normalizeViewConfig({
+      filter: broken,
+      hiddenFields: "salary",
+      form: { fields: "all" },
+      rowHeight: "giant",
+      search: 42,
+    });
+    expect(config).toEqual({
+      unreadable: {
+        filter: broken,
+        hiddenFields: "salary",
+        form: { fields: "all" },
+      },
+    });
+    expect(unreadableKeys(config)).toEqual(["filter", "hiddenFields", "form"]);
+    // Stored so, it reads the same again.
+    expect(normalizeViewConfig(JSON.parse(JSON.stringify(config)))).toEqual(
+      config,
+    );
+    // An older filter that no longer reads is kept apart as well.
+    expect(
+      normalizeViewConfig({ filters: [{ column: "a", op: "near" }] })
+        .unreadable,
+    ).toEqual({ filter: [{ column: "a", op: "near" }] });
+  });
+
+  it("is a filter refused, never no filter, unless the view sets its filters aside", () => {
+    const config = normalizeViewConfig({ filter: broken });
+    expect(() => storedFilter(config)).toThrow(
+      expect.objectContaining({ code: "invalid_filter" }),
+    );
+    expect(() => viewFilter(config)).toThrow(
+      expect.objectContaining({ code: "invalid_filter" }),
+    );
+    expect(viewFilter({ ...config, filtersDisabled: true })).toBeUndefined();
+    expect(() => storedFilter({ ...config, filtersDisabled: true })).toThrow(
+      expect.objectContaining({ code: "invalid_filter" }),
+    );
+  });
+
+  it("goes once the setting is saved again, and stays through other saves", () => {
+    const stored = normalizeViewConfig({ filter: broken, hiddenFields: 3 });
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [{ column: "region", op: "is", value: "north" }],
+    };
+    expect(applyViewConfigPatch(stored, { filter }).unreadable).toEqual({
+      hiddenFields: 3,
+    });
+    expect(
+      applyViewConfigPatch(stored, { filter: null, hiddenFields: null })
+        .unreadable,
+    ).toBeUndefined();
+    expect(
+      applyViewConfigPatch(stored, { rowHeight: "tall" }).unreadable,
+    ).toEqual(stored.unreadable);
+    // A whole configuration saved without the setting keeps it apart: the
+    // person saving could not see it. Named, it replaces it.
+    expect(
+      keepUnreadable(stored, { rowHeight: "tall" }, ["rowHeight"]).unreadable,
+    ).toEqual(stored.unreadable);
+    expect(keepUnreadable(stored, { filter }, ["filter", "rowHeight"])).toEqual(
+      { filter, unreadable: { hiddenFields: 3 } },
+    );
+  });
+
+  it("is applied whole by a read, even naming a field in the trash", () => {
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [
+        { column: "notes", op: "is_empty" },
+        { column: "status", op: "is", value: "Open" },
+      ],
+    };
+    const read = viewConfigToRead(
+      { filter, sort: [{ column: "notes", direction: "asc" }] },
+      new Set(["status"]),
+    );
+    expect(read).toEqual({ filter, sort: [] });
+  });
+
+  it("is named to whoever reads the view, its value told to no one", () => {
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [
+        { column: "notes", op: "is_empty" },
+        { column: "status", op: "is", value: "Open" },
+      ],
+    };
+    const known = new Set(["status"]);
+    expect(viewConfigShown({ filter }, known, new Set())).toEqual({
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "status", op: "is", value: "Open" }],
+      },
+      unreadable: ["filter"],
+    });
+    const shown = viewConfigShown(
+      normalizeViewConfig({ filter: broken, hiddenFields: ["status"] }),
+      known,
+      new Set(),
+    );
+    expect(shown).toEqual({ hiddenFields: ["status"], unreadable: ["filter"] });
+    expect(viewConfigShown({ filter }, undefined, new Set())).toEqual({
+      filter,
+    });
+  });
+
+  it("is set aside by a page that holds its own choice of rows", () => {
+    const stored = normalizeViewConfig({ filter: broken, hiddenFields: 3 });
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [{ column: "region", op: "is", value: "north" }],
+    };
+    expect(withPageSettings(stored, { rows: { filter } })).toEqual({
+      filter,
+      unreadable: { hiddenFields: 3 },
     });
   });
 });
@@ -262,16 +409,10 @@ describe("keepTrashedParts", () => {
       { column: "notes", direction: "desc" },
       { column: "status", direction: "asc" },
     ]);
-    expect(kept.filter).toEqual({
-      conjunction: "and",
-      conditions: [
-        {
-          conjunction: "or",
-          conditions: [{ column: "status", op: "is", value: "To do" }],
-        },
-        { column: "notes", op: "is_not_empty" },
-      ],
-    });
+    // A filter is saved as it was seen: a condition on a field in the
+    // trash keeps the view from showing any row, and saving the filter
+    // without it is how a person lets the view show rows again.
+    expect(kept.filter).toEqual(saved.filter);
     expect(kept.form).toEqual({
       title: "Ask again",
       fields: [{ column: "notes", required: true }, { column: "status" }],

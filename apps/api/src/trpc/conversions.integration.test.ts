@@ -695,7 +695,7 @@ describe("a field converted", () => {
         .call()
         .rows.read({ tableId: id, viewId: view.id, limit: 100 });
       expect(read.rows).toEqual([]);
-      expect(read.viewFilterBroken).toBe(true);
+      expect(read.viewFilterBroken).toBe("changed");
       const other = await owner
         .call()
         .rows.read({ tableId: id, viewId: plain.id, limit: 100 });

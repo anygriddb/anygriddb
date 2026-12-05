@@ -1,4 +1,9 @@
-import { AppError, publicError, type ErrorCode } from "@anygriddb/core";
+import {
+  AppError,
+  namedRefusal,
+  publicError,
+  type ErrorCode,
+} from "@anygriddb/core";
 import { TRPCError } from "@trpc/server";
 import { databaseFailure, uniqueViolation } from "../data/pg-error.js";
 
@@ -72,6 +77,8 @@ export function procedureStatus({
  */
 export function describeTRPCError(error: TRPCError) {
   if (error.cause instanceof AppError) return publicError(error.cause);
+  const named = namedRefusal(error.cause);
+  if (named) return publicError(named);
   const code: ErrorCode =
     error.code === "INTERNAL_SERVER_ERROR"
       ? "internal_error"
