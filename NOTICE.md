@@ -53,6 +53,13 @@ The main ones:
 CLDR file `windowsZones.xml`, Copyright © 1991-2013 Unicode, Inc., under
 the Unicode License v3 (OSI-approved).
 
+`apps/api/src/auth/common-passwords.ts`, the passwords a new one may not
+be, is taken from SecLists' `xato-net-10-million-passwords-1000000.txt`,
+Copyright (c) 2018 Daniel Miessler, under the MIT License
+(OSI-approved), whose text the file and the built application carry. The
+passwords themselves are the most frequent of Mark Burnett's ten million
+passwords, which he released to the public domain.
+
 ## Copyright
 
 Copyright notices appearing in source files remain those of their respective

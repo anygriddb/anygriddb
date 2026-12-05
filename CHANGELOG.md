@@ -8,6 +8,19 @@ first.
 
 ## Unreleased
 
+### Security
+
+- **A new password is refused when it is one of the 10,000 passwords
+  people choose most among those of 12 characters or more, the account's
+  email address or the part before its @, or the instance's name**,
+  whatever its case (OWASP ASVS V6.2.4, V6.2.11, V6.2.12). It holds
+  wherever a password is set: at sign-up, the first administrator's
+  included, when a sign-up's link is opened, on a change, and through a
+  reset link, which also sets the first password of an account made in
+  Administration or from the command line. The list ships with the
+  application: nothing is sent outside the instance. A password set
+  before keeps working, until its holder changes it. The refusal reads
+  `password_too_common`.
 ### Fixed
 
 - A division in a formula, and a mean a rollup or a formula computes,

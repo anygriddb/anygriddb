@@ -88,7 +88,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
             onChange={(event) => setAgain(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            {t`At least ${{ minLength }} characters.`}
+            {t`At least ${{ minLength }} characters, and not a common password.`}
           </p>
           <Button type="submit" disabled={busy}>
             {t`Set the password`}

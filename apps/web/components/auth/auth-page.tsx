@@ -545,7 +545,7 @@ export function AuthPage({
               />
               {mode === "signup" ? (
                 <p className="text-xs text-muted-foreground">
-                  {t`At least ${{ minLength }} characters.`}
+                  {t`At least ${{ minLength }} characters, and not a common password.`}
                 </p>
               ) : null}
               {mode === "signup" && firstAccount ? (

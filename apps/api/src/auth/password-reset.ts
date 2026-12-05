@@ -15,6 +15,7 @@ import { AppError, type InstanceSettings, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { hashPassword } from "./argon2.js";
+import { assertPasswordPolicy } from "./password-policy.js";
 import { clearFailures } from "./lockout.js";
 
 /** Asked by the person: an hour. Sent by an administrator: a day. */
@@ -27,16 +28,6 @@ const RESET_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 function hashResetToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
-}
-
-/** The policy's minimum length; the schemas already hold 12 to 128. */
-export function assertPasswordPolicy(
-  password: string,
-  policy: Pick<InstanceSettings, "passwordMinLength">,
-): void {
-  if (password.length < policy.passwordMinLength) {
-    throw new AppError("password_too_short", String(policy.passwordMinLength));
-  }
 }
 
 /** Whether the account has a password: one that signs in only by SSO has none. */
@@ -118,19 +109,29 @@ export async function createResetLink(
 export async function findResetLink(
   db: Database,
   token: string,
-): Promise<{ id: string; userId: string; byAdmin: boolean } | null> {
+): Promise<{
+  id: string;
+  userId: string;
+  email: string;
+  byAdmin: boolean;
+} | null> {
   if (!RESET_TOKEN.test(token)) return null;
   const row = await db
     .selectFrom("passwordResets as r")
     .innerJoin("users as u", "u.id", "r.userId")
-    .select(["r.id", "r.userId", "r.createdBy"])
+    .select(["r.id", "r.userId", "r.createdBy", "u.email"])
     .where("r.tokenHash", "=", hashResetToken(token))
     .where("r.usedAt", "is", null)
     .where("r.expiresAt", ">", new Date())
     .where("u.disabledAt", "is", null)
     .executeTakeFirst();
   return row
-    ? { id: row.id, userId: row.userId, byAdmin: row.createdBy !== null }
+    ? {
+        id: row.id,
+        userId: row.userId,
+        email: row.email,
+        byAdmin: row.createdBy !== null,
+      }
     : null;
 }
 
@@ -144,11 +145,11 @@ export async function resetPassword(
   db: Database,
   token: string,
   password: string,
-  policy: Pick<InstanceSettings, "passwordMinLength">,
+  policy: Pick<InstanceSettings, "passwordMinLength" | "instanceName">,
 ): Promise<{ userId: string; byAdmin: boolean }> {
   const link = await findResetLink(db, token);
   if (!link) throw new AppError("invalid_reset_link");
-  assertPasswordPolicy(password, policy);
+  assertPasswordPolicy(password, policy, link.email);
   // Bound to a provider since the link was made: it keeps no password.
   if ((await passwordState(db, link.userId)) === "provider") {
     throw new AppError("sso_account");

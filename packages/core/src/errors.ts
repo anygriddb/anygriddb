@@ -35,6 +35,8 @@ export const ERRORS = {
   signup_needs_mail: [403, "Signup needs email"],
   invalid_signup_link: [BAD, "Invalid signup link"],
   password_too_short: [BAD, "Password too short"],
+  /** One of the most common passwords, or the account's address or the instance's name. */
+  password_too_common: [BAD, "Password too common"],
   invalid_reset_link: [BAD, "Invalid reset link"],
   password_reset_disabled: [403, "Password reset disabled"],
   sso_account: [BAD, "Account signs in through single sign-on"],

@@ -103,7 +103,7 @@ export function AccountSettings() {
       {user.hasPassword ? (
         <RuledSection
           title={t`Password`}
-          description={t`At least ${{ minLength }} characters. Changing it signs you out everywhere else.`}
+          description={t`At least ${{ minLength }} characters, and not a common password. Changing it signs you out everywhere else.`}
         >
           <form
             className="flex max-w-sm flex-col gap-2"

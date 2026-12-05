@@ -34,6 +34,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   signup_needs_mail: msg`This instance sends no email, so it cannot confirm your address. Ask an administrator for an account, or use the invitation link you were sent.`,
   invalid_signup_link: msg`This link no longer works: create an account again`,
   password_too_short: msg`Password too short. Minimum length`,
+  password_too_common: msg`This password is too easy to guess: it is a common one, your email address, or this instance's name. Choose another.`,
   invalid_reset_link: msg`This link no longer works: ask for a new one`,
   password_reset_disabled: msg`Ask an administrator to reset your password`,
   sso_account: msg`This account signs in through your organization's sign-in: it has no password here`,

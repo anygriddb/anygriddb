@@ -63,10 +63,10 @@ import {
   unknownAddressLocked,
 } from "../auth/lockout.js";
 import { loginInputSchema } from "../auth/login.js";
+import { assertPasswordPolicy } from "../auth/password-policy.js";
 import { profileManaged, renameOwnAccount } from "../auth/profile.js";
 import {
   SELF_RESET_TTL_MS,
-  assertPasswordPolicy,
   changePassword,
   createResetLink,
   findResetLink,
@@ -508,7 +508,7 @@ export const authRouter = t.router({
         ctx.req.log.warn("signup refused by policy");
         throw new AppError(decision.refusal ?? "signup_closed");
       }
-      assertPasswordPolicy(input.password, settings);
+      assertPasswordPolicy(input.password, settings, email);
       const passwordHash = await hashPassword(input.password);
       // The first account administers the instance: it takes the token
       // only its operator can ask for (ADR 0080), once everything else
@@ -602,7 +602,7 @@ export const authRouter = t.router({
       if ("newPassword" in input) {
         // The link proves the mailbox, as a reset link does: its holder
         // sets the password, and none chosen at sign-up is kept.
-        assertPasswordPolicy(input.newPassword, settings);
+        assertPasswordPolicy(input.newPassword, settings, request.email);
         passwordHash = await hashPassword(input.newPassword);
         displayName = input.displayName;
       } else if (
@@ -1070,7 +1070,11 @@ export const authRouter = t.router({
         // none leaves it out.
         if (found === "missing") throw new AppError("sso_account");
         if (found !== "ok") throw new AppError("invalid_credentials");
-        assertPasswordPolicy(input.password, await readSettings(ctx.db));
+        assertPasswordPolicy(
+          input.password,
+          await readSettings(ctx.db),
+          user.email,
+        );
         const token = ctx.req.cookies[SESSION_COOKIE];
         const keepSessionHash = isSessionToken(token)
           ? hashSessionToken(token)
