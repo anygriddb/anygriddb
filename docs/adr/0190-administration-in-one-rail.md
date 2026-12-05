@@ -18,11 +18,13 @@ a setting was found only by knowing in which section it lay.
 
 ## Decision
 
-- **One rail beside the page, from 1024 px:** each section's name over its
+- **One rail beside the page, from 1280 px:** each section's name over its
   pages, a section of one page as a link of its own. Every page is one
   click from any other, and the rail keeps its place while the page
-  scrolls. Under 1024 px the rail is one list to choose from, grouped by
-  section, above the page.
+  scrolls. Under 1280 px the rail is one list to choose from, grouped by
+  section, above the page: at 1024 px, beside the app's navigation, a
+  rail left the page's tables under 500 px, and the list of accounts lost
+  its columns.
 - **"Find a setting"** at the top of the rail keeps the pages whose name,
   section, or keywords hold every word typed, case and accents ignored;
   Enter opens the first. Each page carries its keywords, in the reader's
@@ -44,7 +46,7 @@ a setting was found only by knowing in which section it lay.
 - A link to `/admin/sharing/access` still works; a bookmark to it lands on
   the new address.
 - Adding a page means naming it and its keywords once; the rail, the list
-  under 1024 px, "Find a setting" and the palette follow.
+  under 1280 px, "Find a setting" and the palette follow.
 - An operator who left the release notice undismissed sees it on the
   Overview only.
 

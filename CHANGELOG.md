@@ -36,7 +36,7 @@ first.
   app moves.
 - Administration lists its pages in one rail beside the page, each under
   its section, so that every page is one click from any other; under
-  1024 px they are one list above the page. "Find a setting" narrows the
+  1280 px they are one list above the page. "Find a setting" narrows the
   rail to the pages whose name or keywords hold what is typed (TLS finds
   Relaxed requirements and Mail and sign-on), and the command palette
   finds them by the same words. The notice of a newer release and the

@@ -22,8 +22,10 @@ const LINK =
  * its pages, a section of one page as a link of its own, so that every
  * page is one click from any other. "Find a setting" keeps the pages
  * whose name or keywords hold what is typed, and Enter opens the first
- * of them. Under 1024 px the rail
- * becomes a list to choose from, above the page.
+ * of them. Under 1280 px, where the rail would leave the page's tables
+ * too little room beside the app's navigation, it becomes one list to
+ * choose from, above the page; the command palette finds a page by the
+ * same words.
  */
 export function AdminNav(props: {
   sections: readonly AdminSection[];
@@ -46,7 +48,7 @@ export function AdminNav(props: {
     <>
       <nav
         aria-label={t`Administration`}
-        className="sticky top-4 hidden w-52 shrink-0 flex-col gap-3 lg:flex"
+        className="sticky top-4 hidden w-52 shrink-0 flex-col gap-3 xl:flex"
       >
         <Input
           type="search"
@@ -135,7 +137,7 @@ export function AdminNav(props: {
       </nav>
       <nav
         aria-label={t`Administration`}
-        className="flex flex-col gap-1.5 lg:hidden"
+        className="flex flex-col gap-1.5 sm:max-w-sm xl:hidden"
       >
         <Label htmlFor={pickId}>{t`Page of Administration`}</Label>
         <Select

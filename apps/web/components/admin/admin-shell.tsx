@@ -88,7 +88,7 @@ export function AdminShell() {
           {t`You read Administration as an auditor: every page is open to you, and nothing in it can be changed. What you export is written to the change trail under your name.`}
         </p>
       ) : null}
-      <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div className="mt-6 flex flex-col gap-6 xl:flex-row xl:items-start">
         <AdminNav
           sections={sections}
           pathname={pathname}
