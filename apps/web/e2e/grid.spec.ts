@@ -949,11 +949,12 @@ test.describe("a workbook", () => {
       return [...new Uint8Array(await response.arrayBuffer())];
     }, tableId);
 
-    await page.getByRole("button", { name: "New base" }).first().click();
+    // The first page offers a spreadsheet: the new base's page opens on
+    // a workbook.
+    await page.goto("/welcome");
     const dialog = page.getByRole("main");
-    await dialog
-      .getByRole("button", { name: "from a spreadsheet (.xlsx)" })
-      .click();
+    await dialog.getByRole("button", { name: /^Import a spreadsheet/ }).click();
+    await expect(page).toHaveURL(/from=spreadsheet/);
     // A link read with Enter, the page being one form: refused here,
     // before anything is asked of it, and the page stays on its step.
     await dialog

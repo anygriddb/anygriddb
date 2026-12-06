@@ -2234,6 +2234,10 @@ msgstr "A whole number from {min} to {max}."
 msgid "A word in a message, a path, or a code"
 msgstr "A word in a message, a path, or a code"
 
+#: components/shell/welcome-page.tsx
+msgid "A workbook (.xlsx), or a Google Sheet's link: each sheet becomes a table, its fields typed from every row."
+msgstr "A workbook (.xlsx), or a Google Sheet's link: each sheet becomes a table, its fields typed from every row."
+
 #: components/admin/limits-tab.tsx
 msgid "A workbook sent, not yet imported"
 msgstr "A workbook sent, not yet imported"
@@ -7569,6 +7573,10 @@ msgstr "Import a file"
 #: components/table/table-pages.tsx
 msgid "Import a new table"
 msgstr "Import a new table"
+
+#: components/shell/welcome-page.tsx
+msgid "Import a spreadsheet"
+msgstr "Import a spreadsheet"
 
 #: components/table/import-page.tsx
 msgid "Import another file"
