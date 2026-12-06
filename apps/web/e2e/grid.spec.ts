@@ -523,6 +523,17 @@ test.describe("a number field that refuses negatives, then empties", () => {
     await refs.first().dblclick();
     await expect(page.getByRole("textbox", { name: "Ref" })).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
+
+    // A reason asked for every change is said in the header's name, as a
+    // value required is, and not by its sign alone.
+    await page.getByRole("button", { name: "Code field menu" }).click();
+    await page.getByRole("menuitem", { name: "Edit field" }).click();
+    await dialog.getByLabel("Require a reason for every change").check();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("columnheader", { name: /Code ?, Reason required/ }),
+    ).toBeVisible();
     expect(blocked).toEqual([]);
   });
 });

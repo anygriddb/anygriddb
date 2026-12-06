@@ -11425,7 +11425,7 @@ msgstr "Reason"
 msgid "Reason for the change"
 msgstr "Reason for the change"
 
-#: components/grid/grid-header.tsx
+#: components/grid/field-marks.tsx
 msgid "Reason required"
 msgstr "Reason required"
 
@@ -16932,7 +16932,7 @@ msgstr "Validators"
 msgid "Value"
 msgstr "Value"
 
-#: components/grid/grid-header.tsx
+#: components/grid/field-marks.tsx
 msgid "Value required"
 msgstr "Value required"
 
