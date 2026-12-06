@@ -32,7 +32,7 @@ export type TableContextValue = {
       values: Record<string, CellValue>;
       seen?: Record<string, CellValue>;
     }>,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Sets a link cell's rows. Resolves once the server took them. */
   setLinks: (
     rowId: string,

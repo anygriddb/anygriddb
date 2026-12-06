@@ -21,9 +21,6 @@ import {
 } from "./grid-edits";
 import type { GridSelection, Range } from "./selection";
 
-/** Updates are sent this many rows at a time. */
-const UPDATES_AT_ONCE = 500;
-
 /**
  * What a range of the grid does to its cells: clear them, fill them down
  * or with a series, copy them, and take a paste. Each first reads the rows
@@ -193,11 +190,11 @@ export function useRangeEdits(input: {
           (person) => person.displayName.toLowerCase() === text.toLowerCase(),
         )?.id,
     });
-    for (let index = 0; index < plan.updates.length; index += UPDATES_AT_ONCE) {
-      await table.updateCells(
-        plan.updates.slice(index, index + UPDATES_AT_ONCE),
-      );
-    }
+    // One step, however many rows: undone at once, and asked for one
+    // reason. Refused, or its reason not given, it adds no row below.
+    const saved =
+      plan.updates.length === 0 || (await table.updateCells(plan.updates));
+    if (!saved) return;
     if (plan.inserts.length > 0) {
       await input.onInsertRows(plan.inserts);
     }

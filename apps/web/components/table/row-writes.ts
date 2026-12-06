@@ -157,3 +157,31 @@ export function lastInOrder(
     (a, b) => (order.get(a) ?? -1) - (order.get(b) ?? -1),
   )[rowIds.length - 1];
 }
+
+/** What a change written in several requests came to. */
+export type PartsWritten =
+  | { written: number; refused: false }
+  | { written: number; refused: true; cause: unknown };
+
+/**
+ * Writes `items` in parts of `size`, one request after the other, and
+ * says how many were written: all of them, or those before the part that
+ * was refused, which stay written, and why it was.
+ */
+export async function writeInParts<T>(
+  items: readonly T[],
+  size: number,
+  write: (part: T[]) => Promise<unknown>,
+): Promise<PartsWritten> {
+  let written = 0;
+  try {
+    for (let index = 0; index < items.length; index += size) {
+      const part = items.slice(index, index + size);
+      await write(part);
+      written += part.length;
+    }
+    return { written, refused: false };
+  } catch (cause) {
+    return { written, refused: true, cause };
+  }
+}

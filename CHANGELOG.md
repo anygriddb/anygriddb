@@ -8,6 +8,20 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A paste of more than 500 rows is one step: one undo takes it all
+  back, a table that asks for a reason asks once, and leaving the page
+  asks first until its last row is sent. It was a step for every 500
+  rows, asked as many reasons, and a page left between two of them lost
+  the rest without a word.
+- A change of more than 500 rows (a paste, a fill, a range cleared) that
+  the server refuses after its first request stops there, keeps on the
+  page the rows saved before the refusal, says how many, and undo takes
+  them back. A paste went on with the rows after the one refused and
+  added the rows it needed below; a fill or a range cleared showed every
+  row as it was before, and undo passed over it.
+
 ## 0.22.2 - 2026-12-06
 
 **Nothing to do before upgrading.**
