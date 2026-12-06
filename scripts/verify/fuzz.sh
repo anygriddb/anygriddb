@@ -12,8 +12,9 @@
 #   VERIFY_FUZZ_SECONDS=10800 scripts/verify/fuzz.sh
 #   VERIFY_SEED=42 scripts/verify/fuzz.sh     # another seed (20261204)
 #
-# Prints counts, the seed and the version: the same run, on a local
-# stack, shows each case (`schemathesis.log` beside its reports).
+# Prints counts, the seed and the version, and on a failure each failed
+# case and what the server logged of its errors; the same run, on a local
+# stack, shows every case (`schemathesis.log` beside its reports).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -87,6 +88,16 @@ fuzz public "$VERIFY_URL/api/v1" "$VERIFY_API_TOKEN" "$((seconds * 2 / 3))"
 sleep 61
 fuzz admin "$VERIFY_URL/api/v1/admin" "$VERIFY_ADMIN_TOKEN" "$((seconds / 3))"
 
+# What a failure needs to be played again where it was found: each failed
+# case as Schemathesis tells it (the request, the answer, and the command
+# that sends it again, the token filtered out), at most `lines` of them.
+# The stack holds made-up data only.
+cases() { # name, lines
+  awk -v most="$2" '/^=+ FAILURES =+$/ { on = 1 }
+    on && shown < most { print; shown++ }
+    /^=+ SUMMARY =+$/ { on = 0 }' "$out/$1/schemathesis.log"
+}
+
 echo "Schemathesis 4.34.4, seed $seed, ${seconds} s against $VERIFY_URL"
 status=0
 for name in public admin; do
@@ -97,8 +108,17 @@ for name in public admin; do
     status=1
     continue
   fi
-  node "$here/verdicts.mjs" fuzz "${report[0]}" || status=1
+  if ! node "$here/verdicts.mjs" fuzz "${report[0]}"; then
+    status=1
+    cases "$name" 400
+  fi
 done
-# The server's own count of what it answered with an error of its own.
-NODE_EXTRA_CA_CERTS="$VERIFY_CA" node "$here/client.mjs" server-errors || status=1
+# The server's own count of what it answered with an error of its own,
+# and, when there is one, what it logged of each: the error's kind, code
+# and frames, never its message or a value it carried.
+if ! NODE_EXTRA_CA_CERTS="$VERIFY_CA" node "$here/client.mjs" server-errors; then
+  status=1
+  "$here/stack.sh" compose logs --no-color --no-log-prefix app 2>/dev/null |
+    grep -E '"level":(50|60)' | tail -n 40 || true
+fi
 exit "$status"
