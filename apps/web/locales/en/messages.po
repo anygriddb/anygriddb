@@ -503,6 +503,11 @@ msgstr "{0, plural, one {# row deleted from the client's database} other {# rows
 msgid "{0, plural, one {# row deleted} other {# rows deleted}}"
 msgstr "{0, plural, one {# row deleted} other {# rows deleted}}"
 
+#. placeholder {0}: links.unlinked
+#: components/record/record-panel.tsx
+msgid "{0, plural, one {# row no longer linked} other {# rows no longer linked}}"
+msgstr "{0, plural, one {# row no longer linked} other {# rows no longer linked}}"
+
 #. placeholder {0}: picked.size
 #: components/table/row-trash-dialog.tsx
 msgid "{0, plural, one {# row restored} other {# rows restored}}"
