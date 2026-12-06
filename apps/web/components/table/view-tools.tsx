@@ -12,10 +12,11 @@ import {
   PopoverContent,
   PopoverTrigger,
   Select,
+  Tooltip,
 } from "@anygriddb/ui";
 import { msg, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { EyeOff, Filter, Palette, Plus, Rows3, X } from "lucide-react";
+import { EyeOff, Filter, Palette, Pencil, Plus, Rows3, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { raw } from "../../lib/known-text";
@@ -63,6 +64,11 @@ export function FieldsControl(props: {
   onHidden: (names: string[] | null) => void;
   /** Where a phone, which draws no header to the grid, adds a field. */
   onAddField?: (() => void) | undefined;
+  /**
+   * Where a field's settings open in a view with no header to its
+   * columns: a board, cards, a calendar, and the grid on a phone.
+   */
+  onEditField?: ((column: CatalogColumn) => void) | undefined;
 }) {
   const { t } = useLingui();
   const { columns, hidden } = props;
@@ -85,10 +91,10 @@ export function FieldsControl(props: {
       <PopoverContent className="w-72">
         <ul className="flex flex-col gap-0.5">
           {columns.map((column) => (
-            <li key={column.name}>
+            <li key={column.name} className="flex items-center gap-1">
               <label
                 className={cn(
-                  "flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted",
+                  "flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted",
                   column.isPrimary && "opacity-70",
                 )}
               >
@@ -106,6 +112,19 @@ export function FieldsControl(props: {
                 <FieldIcon fieldType={column.fieldType} />
                 <span className="truncate">{column.label}</span>
               </label>
+              {props.onEditField ? (
+                <Tooltip content={t`Edit field`}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6 shrink-0"
+                    aria-label={t`Edit the field ${{ name: column.label }}`}
+                    onClick={() => props.onEditField?.(column)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                </Tooltip>
+              ) : null}
             </li>
           ))}
         </ul>

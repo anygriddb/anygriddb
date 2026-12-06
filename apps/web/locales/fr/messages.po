@@ -5830,6 +5830,7 @@ msgstr "Modifier les règles de couleur"
 
 #: components/fields/field-editor.tsx
 #: components/grid/grid-header.tsx
+#: components/table/view-tools.tsx
 msgid "Edit field"
 msgstr "Modifier le champ"
 
@@ -5845,6 +5846,10 @@ msgstr "Modifier les lignes"
 #: components/shell/shortcut-list.ts
 msgid "Edit the cell (or F2); typing replaces the value"
 msgstr "Modifier la cellule (ou F2) ; taper du texte remplace la valeur"
+
+#: components/table/view-tools.tsx
+msgid "Edit the field {name}"
+msgstr "Modifier le champ {name}"
 
 #: components/admin/sources-tab.tsx
 msgid "Edit the source"

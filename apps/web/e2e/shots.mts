@@ -1154,6 +1154,21 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
           .click();
       }),
     },
+    // The list of fields, where a field's settings open in every view and
+    // on a phone; under 1280 px it waits behind the view's settings.
+    {
+      id: "fields-list",
+      who: "admin",
+      open: openFrom(table("grid"), async (page, locale) => {
+        const folded = page.getByRole("button", {
+          name: named(locale, "View settings"),
+        });
+        if (await folded.isVisible()) await folded.click();
+        await page
+          .getByRole("button", { name: named(locale, "Fields") })
+          .click();
+      }),
+    },
     {
       id: "share",
       who: "admin",

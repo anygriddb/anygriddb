@@ -73,6 +73,8 @@ export function ViewToolbar(props: {
   onCircuit?: (() => void) | undefined;
   /** Opens the dialog that adds a field; unset when the person may not. */
   onAddField?: (() => void) | undefined;
+  /** Opens a field's settings; given when the reader may change them. */
+  onEditField?: ((column: CatalogColumn) => void) | undefined;
   /** Shown to those who may add rows. */
   onNewRow?: () => void;
   /**
@@ -137,6 +139,7 @@ export function ViewToolbar(props: {
       hidden={hidden}
       onHidden={(names) => onPatch({ hiddenFields: names })}
       onAddField={props.onAddField}
+      onEditField={props.onEditField}
     />
   );
   const filterControl = (
