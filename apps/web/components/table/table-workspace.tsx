@@ -1,5 +1,5 @@
 import { isCopySourceEngine } from "@anygriddb/core";
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -345,9 +345,10 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       );
     }
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
+      <Loading className="flex flex-1 flex-col gap-3 overflow-hidden p-3">
+        <Skeleton className="h-6 w-48" />
+        <SkeletonRows rows={12} columns={6} />
+      </Loading>
     );
   }
   if (!base || !table) {
@@ -522,7 +523,14 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           data-tour-anchor="rows"
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {isGrid && narrow ? (
+            {isGrid && narrow && rows.loading ? (
+              // A phone draws the grid's rows as cards: their shape waits.
+              <Loading className="flex flex-col gap-3 overflow-hidden p-3">
+                {[0, 1, 2, 3].map((card) => (
+                  <Skeleton key={card} className="h-24 rounded-md" />
+                ))}
+              </Loading>
+            ) : isGrid && narrow ? (
               <RowCards {...viewProps} groupBy={groupBy} canAdd={canAdd} />
             ) : isGrid ? (
               <GridView

@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -61,7 +61,11 @@ export function InvitationsPanel() {
         title={t`Pending invitations`}
         description={t`A base's owners invite people. You can withdraw an invitation sent by mistake, or send the link again.`}
       >
-        {invitations.isLoading ? <Spinner /> : null}
+        {invitations.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
         {invitations.data?.invitations.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t`No invitation is waiting. One shows here from the moment someone is invited to a base until they answer it or it expires.`}

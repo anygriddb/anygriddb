@@ -3,8 +3,10 @@ import {
   Checkbox,
   Input,
   Label,
+  Loading,
   Select,
-  Spinner,
+  SkeletonSections,
+  SkeletonText,
   Textarea,
 } from "@anygriddb/ui";
 import type { InstanceSettingsPatch } from "@anygriddb/core";
@@ -46,7 +48,12 @@ export function SettingsTab() {
       />
     );
   }
-  if (!settings.data) return <Spinner />;
+  if (!settings.data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const bannerText = banner ?? settings.data.banner ?? "";
   const savedDomains = settings.data.signupDomains.join(", ");
   const domainsText = domains ?? savedDomains;
@@ -348,7 +355,9 @@ export function SettingsTab() {
             onRetry={() => void operator.refetch()}
           />
         ) : !operator.data ? (
-          <Spinner />
+          <Loading>
+            <SkeletonText lines={3} />
+          </Loading>
         ) : (
           <dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
             <dt className="text-muted-foreground">{t`Public address`}</dt>

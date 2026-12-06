@@ -1,5 +1,5 @@
 import { MAX_RESTORE_POINTS, type RestorePoint } from "@anygriddb/core";
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -156,7 +156,11 @@ export function RestorePoints({
           {t`A base keeps ${{ count: MAX_RESTORE_POINTS }} restore points at most: delete one to make another.`}
         </p>
       ) : null}
-      {listed.isLoading ? <Spinner /> : null}
+      {listed.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {listed.data && points.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t`No restore point yet.`}

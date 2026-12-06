@@ -6,7 +6,7 @@ import type {
   LimitValues,
   SettableLimitId,
 } from "@anygriddb/core";
-import { Button, Input, Spinner } from "@anygriddb/ui";
+import { Button, Input, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -419,7 +419,12 @@ export function LimitsTab() {
       />
     );
   }
-  if (!limits.data || !settings.data) return <Spinner />;
+  if (!limits.data || !settings.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   const set = settings.data.limits;
   const number = new Intl.NumberFormat(intlLocale(i18n.locale));
   const amount = (row: LimitRow, value: number) =>

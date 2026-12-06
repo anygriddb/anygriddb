@@ -10,7 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Spinner,
+  Loading,
+  Skeleton,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -270,9 +271,11 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
   if (!base) return null;
   if (board.isLoading) {
     return (
-      <div className="flex h-40 items-center justify-center">
-        <Spinner />
-      </div>
+      <Loading className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((widget) => (
+          <Skeleton key={widget} className="h-64 rounded-md" />
+        ))}
+      </Loading>
     );
   }
   // A dashboard that is not there, or no longer: said so, where trying
@@ -718,9 +721,9 @@ function WidgetCard(props: {
         </header>
         <div className="min-h-0 flex-1 p-3">
           {data.isLoading ? (
-            <div className="flex h-full items-center justify-center">
-              <Spinner />
-            </div>
+            <Loading className="h-full">
+              <Skeleton className="h-full" />
+            </Loading>
           ) : shown?.kind === "metric" ? (
             <p className="flex h-full items-center justify-center text-display font-semibold tabular-nums">
               {shown.fn === "last"
@@ -730,9 +733,9 @@ function WidgetCard(props: {
           ) : shown?.kind === "chart" ? (
             <Suspense
               fallback={
-                <div className="flex h-full items-center justify-center">
-                  <Spinner />
-                </div>
+                <Loading className="h-full">
+                  <Skeleton className="h-full" />
+                </Loading>
               }
             >
               <ChartView

@@ -7,6 +7,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Kbd,
+  Loading,
+  SkeletonText,
 } from "@anygriddb/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Earlier } from "../history/earlier";
@@ -606,6 +608,11 @@ export function Sidebar({
             )}
           </div>
         </div>
+        {catalog.isPending ? (
+          <Loading className="px-1 py-2">
+            <SkeletonText lines={4} />
+          </Loading>
+        ) : null}
         {bases.length === 0 && catalog.isSuccess ? (
           <div className="px-1 py-2 text-sm">
             <p className="text-muted-foreground">{t`No bases yet.`}</p>

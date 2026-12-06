@@ -63,6 +63,13 @@ first.
   a connection), and what changes something elsewhere (sessions ended,
   tables added to another base); "Done" after an account's action now
   says which, for whom.
+- A page, a list or a panel that waits draws nothing for its first
+  150 ms, then the shape of what is coming, at its size, so that nothing
+  moves when it arrives: Administration's pages and lists, the home page,
+  a table, the navigation, the row's comments and history, dashboards and
+  their widgets, the dialogs' lists. The shapes pulse, and hold still when
+  the system asks for reduced motion. A spinner is left only in a button
+  at work and for the app's first load.
 
 ## 0.21.10 - 2026-12-05
 

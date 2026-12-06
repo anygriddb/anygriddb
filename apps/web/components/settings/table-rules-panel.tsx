@@ -1,5 +1,11 @@
 import { filterGap, type FilterGroup } from "@anygriddb/core";
-import { Button, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  Loading,
+  Select,
+  SkeletonRows,
+  SkeletonText,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -243,7 +249,11 @@ export function TableRulesPanel(props: {
           </Button>
         )}
       </div>
-      {rules.isLoading ? <Spinner /> : null}
+      {rules.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
 
       {narrowable(subject) ? (
         <>
@@ -519,7 +529,11 @@ function MemberPreview(props: {
           {t`Close`}
         </Button>
       </div>
-      {props.loading ? <Spinner /> : null}
+      {props.loading ? (
+        <Loading>
+          <SkeletonText />
+        </Loading>
+      ) : null}
       {props.failure ? (
         <p role="alert" className="text-sm text-danger">
           {props.failure}

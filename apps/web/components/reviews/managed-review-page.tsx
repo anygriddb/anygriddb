@@ -1,4 +1,9 @@
-import { getLocalTimeZone, Spinner } from "@anygriddb/ui";
+import {
+  getLocalTimeZone,
+  Loading,
+  SkeletonRows,
+  SkeletonText,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,9 +54,10 @@ export function ManagedReviewPage({ reviewId }: { reviewId: string }) {
   }
   if (!review.data) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
+      <Loading className="flex-1 overflow-hidden p-6 md:p-10">
+        <SkeletonText lines={2} className="max-w-xl" />
+        <SkeletonRows rows={6} className="mt-8" />
+      </Loading>
     );
   }
   const data = review.data;

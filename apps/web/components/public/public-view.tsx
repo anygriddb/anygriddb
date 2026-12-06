@@ -5,7 +5,15 @@ import {
   rowHidden,
   visibleFormFields,
 } from "@anygriddb/core";
-import { Button, cn, Input, Label, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  cn,
+  Input,
+  Label,
+  Loading,
+  SkeletonRows,
+  Spinner,
+} from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Lock, Search } from "lucide-react";
 import { useEffect, useState, type SubmitEvent } from "react";
@@ -514,9 +522,9 @@ export function PublicRows({
           </table>
         )}
         {rows.isLoading ? (
-          <div className="flex justify-center p-6">
-            <Spinner />
-          </div>
+          <Loading className="p-3">
+            <SkeletonRows rows={8} columns={5} />
+          </Loading>
         ) : null}
         {rows.data && list.length < rows.data.total ? (
           <div className="flex justify-center p-4">

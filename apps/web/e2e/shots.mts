@@ -959,6 +959,8 @@ type Screen = {
   full?: boolean;
   /** The narrowest window the screen is offered at, when it has one. */
   minWidth?: number;
+  /** Taken while the page still waits: nothing settles first. */
+  waiting?: boolean;
   open: (page: Page, locale: Locale) => Promise<void>;
 };
 
@@ -972,6 +974,36 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
   const go = (path: string) => async (page: Page) => {
     await page.goto(path);
   };
+  // A page whose calls to the procedures named are never answered, taken
+  // once it draws, in the shell's main, the shape it waits with (`shape`,
+  // what the page's own `Loading` holds: rows by default), not the one
+  // of its code still loading. With `from`,
+  // that page is opened and settled first, and the app then moves to the
+  // page itself on its own, as a click would: what the shell read stays.
+  const held =
+    (path: string, procedures: string[], from?: string, shape = ".h-10") =>
+    async (page: Page) => {
+      if (from) {
+        await page.goto(from);
+        await settle(page);
+      }
+      await page.route("**/trpc/**", async (route) => {
+        const called = new URL(route.request().url()).pathname
+          .replace(/^\/trpc\//, "")
+          .split(",");
+        if (called.some((name) => procedures.includes(name))) return;
+        await route.fallback();
+      });
+      if (from) {
+        await page.evaluate((to) => {
+          window.history.pushState({}, "", to);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }, path);
+      } else {
+        await page.goto(path);
+      }
+      await page.locator(`main [aria-busy="true"] ${shape}`).first().waitFor();
+    };
   const openFrom =
     (path: string, steps: (page: Page, locale: Locale) => Promise<void>) =>
     async (page: Page, locale: Locale) => {
@@ -1362,6 +1394,48 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
         await page.goto(`${base}/dashboards/${seeded.dashboard}`);
       },
     },
+    // What a page draws while it waits: the procedures named never answer.
+    {
+      id: "waiting-home",
+      who: "admin",
+      waiting: true,
+      open: held("/", ["catalog.list"]),
+    },
+    {
+      id: "waiting-table",
+      who: "admin",
+      waiting: true,
+      // The grid draws its own rows' shape (`grid-skeleton.tsx`), a phone its cards'.
+      open: held(table("grid"), ["rows.read"], base, ":is(.h-9.w-10, .h-24)"),
+    },
+    {
+      id: "waiting-dashboard",
+      who: "admin",
+      waiting: true,
+      open: held(
+        `${base}/dashboards/${seeded.dashboard}`,
+        ["dashboards.widgetData"],
+        base,
+        ".animate-pulse.h-full",
+      ),
+    },
+    {
+      id: "waiting-admin-accounts",
+      who: "admin",
+      waiting: true,
+      open: held("/admin/people/accounts", ["admin.users"], "/admin"),
+    },
+    {
+      id: "waiting-admin-settings",
+      who: "admin",
+      waiting: true,
+      open: held(
+        "/admin/instance",
+        ["admin.settings", "admin.operatorSettings"],
+        "/admin",
+        ".py-7",
+      ),
+    },
   ];
   void made;
   return list;
@@ -1567,7 +1641,9 @@ async function main(): Promise<void> {
         const name = screen.name;
         try {
           await screen.open(page, locale);
-          await settle(page);
+          await (screen.waiting
+            ? page.evaluate(() => document.fonts.ready.then(() => undefined))
+            : settle(page));
         } catch (error) {
           failures.push(
             `${variant} ${screen.id}: ${String(error).split("\n")[0] ?? ""}`,

@@ -1,4 +1,11 @@
-import { Button, Input, Label, Spinner, Textarea } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonRows,
+  Textarea,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +41,12 @@ export function GroupsTab() {
       <LoadFailed error={groups.error} onRetry={() => void groups.refetch()} />
     );
   }
-  if (!groups.data) return <Spinner />;
+  if (!groups.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
 
   async function create() {
     const displayName = name.trim();

@@ -1,4 +1,10 @@
-import { Button, ListPicker, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  ListPicker,
+  Loading,
+  Select,
+  SkeletonText,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -252,9 +258,9 @@ export function BaseAdminMembers({
               className="max-h-48"
               empty={
                 choices.loading ? (
-                  <span className="flex justify-center">
-                    <Spinner />
-                  </span>
+                  <Loading>
+                    <SkeletonText lines={2} />
+                  </Loading>
                 ) : (
                   t`No account by that name`
                 )

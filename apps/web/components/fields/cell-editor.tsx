@@ -13,8 +13,10 @@ import {
   DatePicker,
   type DateValue,
   ListPicker,
+  Loading,
   OptionBadge,
   type PickerOption,
+  SkeletonText,
   Spinner,
   Tooltip,
 } from "@anygriddb/ui";
@@ -896,9 +898,9 @@ function LinkEditor({ column, row, onDone }: EditorProps) {
         }}
         empty={
           candidates.isLoading ? (
-            <span className="flex justify-center">
-              <Spinner />
-            </span>
+            <Loading>
+              <SkeletonText lines={2} />
+            </Loading>
           ) : (
             t`No matching row`
           )

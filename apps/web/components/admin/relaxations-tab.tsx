@@ -1,5 +1,5 @@
 import type { RelaxationKey } from "@anygriddb/core";
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -61,7 +61,9 @@ export function RelaxationsPage() {
       description={t`What an administrator relaxed on this instance, each after confirming what it exposes. Everything not listed here is strict. Going back to strict holds from the next connection or call.`}
     >
       {list.isPending ? (
-        <Spinner />
+        <Loading>
+          <SkeletonRows rows={3} />
+        </Loading>
       ) : list.isError ? (
         <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
       ) : list.data.length === 0 ? (

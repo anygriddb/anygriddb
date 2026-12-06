@@ -182,7 +182,9 @@ so they are not checked.
 - **Screens**: what the app says goes where the reader looks (`docs/brand.md`):
   a save beside the setting (`SavedHere`), a toast only for what the page
   cannot show. `apps/web/lib/quiet-toasts.test.ts` refuses a toast that says
-  only "Saved" or "Done".
+  only "Saved" or "Done". A page that waits draws the shape of what is
+  coming (`Loading`, `Skeleton`); a spinner is for a control at work and the
+  app's first load, which `apps/web/lib/loading-shapes.test.ts` holds to.
 - **TypeScript**: `strict`, `noUncheckedIndexedAccess`; no `any` or `as any`.
 - **Dependencies**: exact versions (`pnpm add` pins them); a release younger
   than seven days is not installed. OSI licenses only, which `pnpm check`

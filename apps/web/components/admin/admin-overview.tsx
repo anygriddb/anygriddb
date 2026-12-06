@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonText } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -241,7 +241,12 @@ export function AdminOverview() {
     );
   }
 
-  if (queries.some((query) => query.isLoading)) return <Spinner />;
+  if (queries.some((query) => query.isLoading))
+    return (
+      <Loading>
+        <SkeletonText lines={4} />
+      </Loading>
+    );
   // A read that failed is no count of zero: nothing below may then say
   // that all is well.
   const failed = queries.find((query) => query.isError);

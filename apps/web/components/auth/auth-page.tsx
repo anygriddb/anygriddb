@@ -1,5 +1,5 @@
 import type { SignOnRefusal } from "@anygriddb/core";
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, Skeleton } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Mail } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -493,7 +493,13 @@ export function AuthPage({
             </p>
           ) : null}
           {view === "wait" ? (
-            <Spinner />
+            <Loading className="flex flex-col gap-3">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-9" />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-9" />
+              <Skeleton className="h-9" />
+            </Loading>
           ) : view !== "form" ? (
             <p
               role="status"

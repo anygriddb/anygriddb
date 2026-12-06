@@ -4,7 +4,8 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  Spinner,
+  Loading,
+  SkeletonRows,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -82,7 +83,11 @@ export function RowTrashDialog({
             : t`Deleted rows come back as drafts, with their original number.`
         }
       >
-        {trash.isLoading ? <Spinner /> : null}
+        {trash.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
         {trash.error ? (
           <p role="alert" className="text-sm text-danger">
             {errorText(trash.error)}

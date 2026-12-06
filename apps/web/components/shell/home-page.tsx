@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows, SkeletonText } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Table2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -213,9 +213,10 @@ export function HomePage() {
       );
     }
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
+      <Loading className="flex-1 overflow-hidden p-6 md:p-10">
+        <SkeletonText lines={2} className="max-w-xl" />
+        <SkeletonRows rows={4} columns={3} className="mt-10 max-w-4xl" />
+      </Loading>
     );
   }
   return (

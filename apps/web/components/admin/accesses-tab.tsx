@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -87,7 +87,11 @@ export function AccessesTab() {
       <p className="text-sm text-muted-foreground">
         {t`Everything that reaches the instance without someone signed in: API tokens and the applications people let in, the tokens of the administration API and of provisioning, calendar feeds, public links, and automations' addresses. Each acts with its author's rights, never more; revoking one stops it at once.`}
       </p>
-      {listed.isLoading ? <Spinner /> : null}
+      {listed.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {listed.error ? (
         <p role="alert" className="text-sm text-danger">
           {errorText(listed.error)}

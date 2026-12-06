@@ -104,6 +104,13 @@ at" and the time, or what was refused (`SavedHere`,
 undone, what ends out of sight (a job, a mail, the clipboard), and what
 changes something elsewhere; a change the page shows needs no word.
 
+A page, a list or a panel that waits draws nothing for its first 150 ms,
+then the shape of what is coming, at its size (`Loading` and the
+`Skeleton` shapes of `packages/ui`): rows for a list, ruled sections for a
+page of settings, lines for text. The shapes pulse in the muted ink, and
+hold still with reduced motion. A spinner is for a control at work and for
+the app's first load.
+
 ## Rules
 
 - Use `BrandMark` for the product in the app's chrome, not a generic grid

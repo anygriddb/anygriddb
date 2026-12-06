@@ -3,7 +3,7 @@
  * state and its last delivery: changed, switched, tested or removed
  * from its line, and its deliveries read below.
  */
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -253,7 +253,12 @@ function DeliveryHistory({
   const { t } = useLingui();
   const when = useWhen();
   const errorText = useErrorText();
-  if (loading) return <Spinner />;
+  if (loading)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   if (error)
     return <p className="mt-3 text-sm text-danger">{errorText(error)}</p>;
   if (!rows || rows.length === 0) {

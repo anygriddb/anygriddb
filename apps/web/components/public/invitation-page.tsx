@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonText } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -52,7 +52,11 @@ export function InvitationPage({ token }: { token: string }) {
           : t`Invitation`}
       </h1>
       <div className="flex flex-col gap-4">
-        {preview.isLoading ? <Spinner /> : null}
+        {preview.isLoading ? (
+          <Loading>
+            <SkeletonText />
+          </Loading>
+        ) : null}
         {preview.isError ? (
           refusedAs(preview.error, "invalid_invitation") ? (
             <>

@@ -10,6 +10,9 @@ import {
   Input,
   Label,
   ListPicker,
+  Loading,
+  SkeletonRows,
+  SkeletonText,
   Spinner,
   toCalendarDate,
 } from "@anygriddb/ui";
@@ -79,7 +82,12 @@ export function ReviewsTab() {
       />
     );
   }
-  if (!reviews.data) return <Spinner />;
+  if (!reviews.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   const zone = getLocalTimeZone();
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-sm">
@@ -292,9 +300,9 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
                     className="max-h-48"
                     empty={
                       bases.loading ? (
-                        <span className="flex justify-center">
-                          <Spinner />
-                        </span>
+                        <Loading>
+                          <SkeletonText lines={2} />
+                        </Loading>
                       ) : (
                         t`No base by that name`
                       )

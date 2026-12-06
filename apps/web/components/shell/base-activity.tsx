@@ -1,5 +1,5 @@
 import type { ActivityEvent } from "@anygriddb/core";
-import { Avatar, Button, Spinner } from "@anygriddb/ui";
+import { Avatar, Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -99,7 +99,11 @@ export function BaseActivity({ baseId }: { baseId: string }) {
           : undefined
       }
     >
-      {activity.isLoading ? <Spinner /> : null}
+      {activity.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {activity.isError ? (
         <LoadFailed
           error={activity.error}
