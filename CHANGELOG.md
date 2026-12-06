@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.22.2 - 2026-12-06
+
+**Nothing to do before upgrading.**
+
 ### Changed
 
 - A SAML provider signs people in whether it signs the assertion or the
