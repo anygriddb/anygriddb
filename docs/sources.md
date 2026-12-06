@@ -148,8 +148,9 @@ cluster, `cluster_composite_ops_ro` and `cluster:monitor/main` (the check
 reads the cluster's version), and on the indices `indices:data/read/*`,
 `indices:admin/mappings/get` and `indices:admin/get`; a permission missing
 is refused as `source_permission_missing`, naming it. No redirect following.
-Index → table; mapping types; object/multi → JSON. Same name/field/index
-caps as above.
+Index → table; mapping types; object/multi → JSON, an object's fields
+written with dotted keys (`"ship.city"`) gathered into it, as the index
+maps them. Same name/field/index caps as above.
 
 ## Statuses and signatures
 

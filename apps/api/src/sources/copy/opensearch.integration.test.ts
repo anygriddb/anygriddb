@@ -168,6 +168,9 @@ describe("opensearch against the server", () => {
       JSON.stringify({ sku: "B-2", qty: 1, paid: false, note: "x" }),
       JSON.stringify({ index: { _id: "c" } }),
       JSON.stringify({ sku: "C-3", qty: 4, paid: true, note: "y" }),
+      // An object written with dotted keys, as logs often come.
+      JSON.stringify({ index: { _id: "d" } }),
+      JSON.stringify({ sku: "D-4", "ship.city": "Paris", "ship.zip": "75001" }),
       "",
     ].join("\n");
     const response = await fetch(
@@ -219,7 +222,14 @@ describe("opensearch against the server", () => {
         expect(first.values.paid).toBe(true);
         expect(first.values.ship).toBe(JSON.stringify({ city: "Lyon" }));
       }
+      const dotted = page.find((row) => row.id === "d");
+      if (dotted) {
+        expect(JSON.parse(String(dotted.values.ship))).toEqual({
+          city: "Paris",
+          zip: "75001",
+        });
+      }
     }
-    expect(pages.sort()).toEqual(["a", "b", "c"]);
+    expect(pages.sort()).toEqual(["a", "b", "c", "d"]);
   });
 });

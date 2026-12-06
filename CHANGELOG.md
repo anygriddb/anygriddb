@@ -30,6 +30,10 @@ first.
   column named in brackets, such as `[code]`, took the rights of the one
   named `code` beside it: shown as one that may be changed, it was then
   refused by the server.
+- An OpenSearch source copies an object's fields that its documents
+  write with dotted keys (`"ship.city": "Lyon"`, as logs often come):
+  they are gathered into the object, as the index maps them. The copy
+  showed that object empty for those documents.
 
 ## 0.22.2 - 2026-12-06
 
