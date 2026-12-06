@@ -72,7 +72,9 @@ describe("realtime connection", () => {
     const { connection, links, message, resync } = setup();
     connection.subscribe("t1", { message, resync });
     current(links).accept();
-    expect(current(links).sent).toEqual([{ type: "subscribe", channel: "t1" }]);
+    expect(current(links).sent).toEqual([
+      { type: "subscribe", channel: "t1", since: 0 },
+    ]);
     current(links).receive({ type: "subscribed", channel: "t1" });
     current(links).receive({
       type: "rows",
@@ -93,7 +95,9 @@ describe("realtime connection", () => {
     vi.advanceTimersByTime(500);
     expect(links).toHaveLength(2);
     current(links).accept();
-    expect(current(links).sent).toEqual([{ type: "subscribe", channel: "t1" }]);
+    expect(current(links).sent).toEqual([
+      { type: "subscribe", channel: "t1", since: 500 },
+    ]);
     expect(resync).not.toHaveBeenCalled();
     current(links).receive({ type: "subscribed", channel: "t1" });
     current(links).receive({ type: "subscribed", channel: "t1" });
@@ -109,6 +113,33 @@ describe("realtime connection", () => {
     current(links).accept();
     current(links).receive({ type: "subscribed", channel: "t2" });
     expect(resync).toHaveBeenCalledOnce();
+  });
+
+  it("re-reads at a first subscribe the server says came after a change", () => {
+    const { connection, links, message, resync } = setup();
+    connection.subscribe("t1", { message, resync });
+    current(links).accept();
+    current(links).receive({ type: "subscribed", channel: "t1", missed: true });
+    expect(resync).toHaveBeenCalledOnce();
+    expect(message).not.toHaveBeenCalled();
+  });
+
+  it("says how long the page has been reading a channel when it subscribes", () => {
+    const { connection, links, message, resync } = setup();
+    connection.subscribe("t1", { message, resync });
+    vi.advanceTimersByTime(300);
+    current(links).accept();
+    connection.subscribe("t2", { message, resync });
+    expect(current(links).sent).toEqual([
+      { type: "subscribe", channel: "t1", since: 300 },
+      { type: "subscribe", channel: "t2", since: 0 },
+    ]);
+    current(links).receive({
+      type: "subscribed",
+      channel: "t1",
+      missed: false,
+    });
+    expect(resync).not.toHaveBeenCalled();
   });
 
   it("re-reads when the server says it lost messages", () => {
