@@ -10,6 +10,7 @@ import { whileUnsent } from "../../lib/unsent-changes";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
 import { useUndo } from "../grid/use-undo";
+import { CellSaves } from "./cell-saves";
 import {
   lastInOrder,
   linkChange,
@@ -65,6 +66,8 @@ export function useRowWrites(input: {
   const { t } = useLingui();
   const errorText = useErrorText();
   const { push, undo, redo, canUndo, canRedo } = useUndo();
+  // The saves of cells in flight: what a failed one puts back.
+  const [cellSaves] = useState(() => new CellSaves());
   // When the last write reached the database: the toolbar says so.
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [saveStatus, setSaveStatus] = useState<
@@ -87,6 +90,7 @@ export function useRowWrites(input: {
       seen: ReadonlyArray<Record<string, CellValue>>,
     ): Promise<number> => {
       const rowIds = updates.map((update) => update.rowId);
+      const settle = cellSaves.begin(updates, previous);
       for (const update of updates)
         rows.patchLocal(update.rowId, update.values);
       // Until the save answers, a read made elsewhere may still hold the
@@ -109,6 +113,7 @@ export function useRowWrites(input: {
         ? whileUnsent(writeAll)
         : writeAll());
       if (!outcome.refused) {
+        settle(updates.length);
         release();
         // A card moved to another stack moves where every stack starts.
         if (stacked) rows.refresh();
@@ -118,7 +123,7 @@ export function useRowWrites(input: {
         return updates.length;
       }
       const { written, cause } = outcome;
-      for (const update of previous.slice(written))
+      for (const update of settle(written))
         rows.patchLocal(update.rowId, update.values);
       release();
       // What the rows hold now, which may not be what was shown.
@@ -137,7 +142,7 @@ export function useRowWrites(input: {
       );
       return written;
     },
-    [rows, tableId, errorText, stacked],
+    [rows, tableId, errorText, stacked, cellSaves],
   );
 
   /**
