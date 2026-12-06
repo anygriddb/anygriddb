@@ -136,8 +136,8 @@ async function readSchema(
     connection,
     `select c.object_id, c.name, ${TYPE_SQL} as type, c.is_nullable as nullable,
             c.is_computed as computed, c.is_identity as is_identity, cast(ep.value as nvarchar(4000)) as comment,
-            has_perms_by_name(quotename(s.name) + '.' + quotename(o.name), 'OBJECT', 'SELECT', c.name, 'COLUMN') as can_select,
-            has_perms_by_name(quotename(s.name) + '.' + quotename(o.name), 'OBJECT', 'UPDATE', c.name, 'COLUMN') as can_update
+            has_perms_by_name(quotename(s.name) + '.' + quotename(o.name), 'OBJECT', 'SELECT', quotename(c.name), 'COLUMN') as can_select,
+            has_perms_by_name(quotename(s.name) + '.' + quotename(o.name), 'OBJECT', 'UPDATE', quotename(c.name), 'COLUMN') as can_update
        from sys.columns c
        join sys.objects o on o.object_id = c.object_id
        join sys.schemas s on s.schema_id = o.schema_id
