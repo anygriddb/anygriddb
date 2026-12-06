@@ -129,6 +129,9 @@ first.
   waited for the page's next task before it was sent, and a page left in
   between lost it, one time in a few; a change sent is now finished by
   the browser after its page is gone, as long as it is small.
+- The total a large table shows from its statistics is never below the
+  rows a page has already reached: statistics taken before an import or
+  a copy said fewer rows than the last page held until they caught up.
 
 ## 0.21.10 - 2026-12-05
 

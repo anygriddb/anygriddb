@@ -434,7 +434,9 @@ async function nativeTotal(
     ? await estimateNativeRows(db, engine)
     : null;
   if (!options.exact && estimate !== null && estimate >= ESTIMATE_FROM) {
-    return { total: estimate, estimated: true };
+    // Statistics taken before the table grew may say fewer rows than the
+    // page has passed: never fewer than those.
+    return { total: Math.max(estimate, options.seen), estimated: true };
   }
   try {
     const [row] = await readTransaction(db, engine, (run) =>
@@ -578,8 +580,15 @@ async function readExternalPage(
   const estimate = readsEveryRow(engine, clientSpec)
     ? await estimateRows(db, engine)
     : null;
+  // At least the rows already seen, whatever the estimate says.
+  const seen = (clientSpec.offset ?? 0) + merged.length;
   if (!options.exact && estimate !== null && estimate >= ESTIMATE_FROM) {
-    return { rows: merged, total: estimate, totalEstimated: true, groups };
+    return {
+      rows: merged,
+      total: Math.max(estimate, seen),
+      totalEstimated: true,
+      groups,
+    };
   }
   try {
     const [row] = await readTransaction(db, engine, (run) =>
@@ -595,8 +604,6 @@ async function readExternalPage(
     if (!(error instanceof AppError) || error.code !== "source_timeout") {
       throw error;
     }
-    // At least the rows already seen.
-    const seen = (clientSpec.offset ?? 0) + merged.length;
     return {
       rows: merged,
       total: Math.max(estimate ?? 0, seen),
