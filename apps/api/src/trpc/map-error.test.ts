@@ -120,8 +120,8 @@ describe("tRPC errors", () => {
     expect(
       describeTRPCError(
         await failure(() => caller.filtered({ conjunction: "xor" })),
-      ).code,
-    ).toBe("invalid_input");
+      ),
+    ).toMatchObject({ code: "invalid_input", detail: "conjunction" });
     await expect(
       caller.filtered({
         conjunction: "and",

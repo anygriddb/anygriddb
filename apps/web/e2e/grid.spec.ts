@@ -1858,3 +1858,24 @@ test("a table takes another status circuit, and a row moves along it", async ({
   await expect(states.first()).toContainText("Approved");
   expect(blocked).toEqual([]);
 });
+
+test("a value typed is kept when the page is left at once", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Quick Leaver");
+  const table = page.url();
+  const names = page.locator('[role="gridcell"][data-column="name"]');
+  // The save went out a task later, behind the drawing of the value: an
+  // address typed at once never sent it, one time in a few. Three tries.
+  for (const name of ["Alpha", "Bravo", "Charlie"]) {
+    const before = await names.count();
+    await page.getByRole("button", { name: "Add a row", exact: true }).click();
+    await names.nth(before).click();
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+    await names.nth(before).getByText(name, { exact: true }).waitFor();
+    await page.goto("/");
+    await page.goto(table);
+    await expect(names.nth(before)).toHaveText(name);
+  }
+});

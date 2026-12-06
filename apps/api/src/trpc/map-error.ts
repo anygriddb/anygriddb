@@ -1,5 +1,6 @@
 import {
   AppError,
+  invalidInputFromZod,
   namedRefusal,
   publicError,
   type ErrorCode,
@@ -79,16 +80,17 @@ export function describeTRPCError(error: TRPCError) {
   if (error.cause instanceof AppError) return publicError(error.cause);
   const named = namedRefusal(error.cause);
   if (named) return publicError(named);
+  if (error.code === "BAD_REQUEST") {
+    return publicError(invalidInputFromZod(error.cause));
+  }
   const code: ErrorCode =
     error.code === "INTERNAL_SERVER_ERROR"
       ? "internal_error"
-      : error.code === "BAD_REQUEST"
-        ? "invalid_input"
-        : error.code === "UNAUTHORIZED"
-          ? "unauthenticated"
-          : error.code === "NOT_FOUND"
-            ? "not_found"
-            : "request_rejected";
+      : error.code === "UNAUTHORIZED"
+        ? "unauthenticated"
+        : error.code === "NOT_FOUND"
+          ? "not_found"
+          : "request_rejected";
   return publicError(new AppError(code));
 }
 

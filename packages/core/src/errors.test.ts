@@ -3,6 +3,7 @@ import {
   AppError,
   ERROR_CODES,
   ERRORS,
+  invalidInputFromZod,
   isErrorCode,
   namedRefusal,
   publicError,
@@ -81,5 +82,40 @@ describe("a schema's refusal that names its error", () => {
     expect(namedRefusal(refusal())).toBeUndefined();
     expect(namedRefusal(refusal({ code: "no_such_code" }))).toBeUndefined();
     expect(namedRefusal("invalid_filter")).toBeUndefined();
+  });
+});
+
+describe("invalidInputFromZod", () => {
+  it("names the first issue's path, and stays bare without one", () => {
+    const withPath = Object.assign(new Error("refused"), {
+      issues: [{ path: ["items", 0, "fn"], message: "too big" }],
+    });
+    expect(invalidInputFromZod(withPath)).toMatchObject({
+      code: "invalid_input",
+      detail: "items.0.fn",
+    });
+    expect(invalidInputFromZod(withPath).message).toBe(
+      "Invalid input: items.0.fn",
+    );
+    expect(invalidInputFromZod(new Error("plain"))).toMatchObject({
+      code: "invalid_input",
+      detail: undefined,
+    });
+    expect(
+      invalidInputFromZod(
+        Object.assign(new Error("refused"), { issues: [{ path: [] }] }),
+      ).detail,
+    ).toBeUndefined();
+  });
+
+  it("stops before a step that is the caller's own text", () => {
+    const refused = (path: unknown[]) =>
+      invalidInputFromZod(
+        Object.assign(new Error("refused"), { issues: [{ path }] }),
+      ).detail;
+    expect(refused(["values", "line\nforged", "x"])).toBe("values");
+    expect(refused(["values", "a".repeat(65)])).toBe("values");
+    expect(refused(["<script>"])).toBeUndefined();
+    expect(refused(["values", "amount_2", 3])).toBe("values.amount_2.3");
   });
 });
