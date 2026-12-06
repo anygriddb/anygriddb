@@ -10654,6 +10654,7 @@ msgid "Orange"
 msgstr "Orange"
 
 #: components/dashboards/widget-form.tsx
+#: components/public/public-view.tsx
 #: components/table/view-tools.tsx
 msgid "Order"
 msgstr "Ordre"
@@ -13700,6 +13701,7 @@ msgstr "Cette étape doit être franchie par une autre personne que celle de l�
 msgid "Someone who stays becomes an owner of the bases {name} alone owns, and the author of the automations and webhooks {name} made, where they may manage them. {name}'s account and roles are left as they are."
 msgstr "Une personne qui reste devient propriétaire des bases dont {name} est seul propriétaire, et l’auteur des automatisations et des webhooks créés par {name}, là où elle peut les gérer. Le compte et les rôles de {name} restent tels quels."
 
+#: components/public/public-view.tsx
 #: components/table/view-toolbar.tsx
 msgid "Sort"
 msgstr "Trier"
@@ -15390,6 +15392,10 @@ msgstr "Les valeurs utilisables dans les textes, par clé."
 #: components/table/view-tabs.tsx
 msgid "The view goes to the base's trash for {days} days. The data is not touched."
 msgstr "La vue va dans la corbeille de la base pendant {days} jours. Les données ne sont pas touchées."
+
+#: components/public/public-view.tsx
+msgid "The view's order"
+msgstr "L’ordre de la vue"
 
 #: components/admin/alerts-section.tsx
 msgid "The volume the files are on is {percent}% full."
