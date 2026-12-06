@@ -10,6 +10,7 @@ import {
 import {
   accessibilityViolations,
   pickFieldType,
+  savedHere,
   signUpWithTable,
   watchPolicy,
 } from "./setup.ts";
@@ -308,11 +309,14 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   // A base made from a template: its tables, their rows and links, a
   // calendar and a form; the tips, hidden once, stay hidden on its grids.
   const dialog = page.getByRole("dialog");
+  const main = page.getByRole("main");
   await page.getByRole("button", { name: "New base" }).first().click();
-  await dialog.getByRole("radio", { name: /^Events/ }).click();
-  await expect(dialog.getByLabel("Base name")).toHaveValue("Events");
+  await main.getByRole("radio", { name: /^Events/ }).click();
   expect(await accessibilityViolations(page)).toEqual([]);
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await main.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(main.getByLabel("Base name")).toHaveValue("Events");
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await main.getByRole("button", { name: "Create", exact: true }).click();
   const tables = page.getByRole("region", { name: "Tables" });
   await expect(tables.getByRole("link")).toHaveText([
     /Sessions/,
@@ -535,7 +539,9 @@ test.describe("a file of more rows than one batch", () => {
     await signUpWithTable(page, "Ida Importer");
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name: "Import a file" }).click();
-    const dialog = page.getByRole("dialog", { name: "Import rows" });
+    // The import is a page of steps: the file, its fields, a preview, the
+    // result.
+    const dialog = page.getByRole("main");
     const lines = Array.from(
       { length: 1_200 },
       (_, index) => `Item ${index + 1},first`,
@@ -549,6 +555,7 @@ test.describe("a file of more rows than one batch", () => {
     await expect(
       dialog.getByText(/items\.csv: 1,?201 rows found\./),
     ).toBeVisible();
+    await dialog.getByRole("button", { name: "See the preview" }).click();
     await dialog
       .getByLabel("Existing rows")
       .selectOption({ label: "Update when “Name” matches" });
@@ -563,12 +570,7 @@ test.describe("a file of more rows than one batch", () => {
       ),
     ).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
-    // The button under the report, not the dialog's cross.
-    await dialog
-      .getByRole("button", { name: "Close" })
-      .filter({ hasText: "Close" })
-      .click();
-    await expect(dialog).toBeHidden();
+    await dialog.getByRole("button", { name: "Open the table" }).click();
     await page.getByLabel("Search this view").fill("Item 3");
     const notes = page.locator('[role="gridcell"][data-column="notes"]');
     await expect(notes.first()).toContainText("again");
@@ -580,18 +582,17 @@ test.describe("a file of more rows than one batch", () => {
     const openImport = async () => {
       await page.getByRole("button", { name: "More actions" }).click();
       await page.getByRole("menuitem", { name: "Import a file" }).click();
-      return page.getByRole("dialog", { name: "Import rows" });
+      return page.getByRole("main");
     };
+    const preview = (dialog: Locator) =>
+      dialog.getByRole("button", { name: "See the preview" }).click();
     const finish = async (dialog: Locator) => {
       await dialog.getByRole("button", { name: /^Import 1 row/ }).click();
       await expect(
         dialog.getByText("1 row added, 0 updated, 0 rejected."),
       ).toBeVisible({ timeout: 30_000 });
-      await dialog
-        .getByRole("button", { name: "Close" })
-        .filter({ hasText: "Close" })
-        .click();
-      await expect(dialog).toBeHidden();
+      await dialog.getByRole("button", { name: "Open the table" }).click();
+      await expect(page.getByRole("grid")).toBeVisible();
     };
     const names = page.locator('[role="gridcell"][data-column="name"]');
 
@@ -611,6 +612,7 @@ test.describe("a file of more rows than one batch", () => {
       .fill("Name\nDupont, Jean");
     await dialog.getByRole("button", { name: "Use the pasted data" }).click();
     await expect(dialog.getByText(/1 row found\./)).toBeVisible();
+    await preview(dialog);
     await finish(dialog);
     await expect(names.filter({ hasText: "Dupont, Jean" })).toHaveCount(1);
 
@@ -621,6 +623,7 @@ test.describe("a file of more rows than one batch", () => {
       mimeType: "text/csv",
       buffer: Buffer.from("Name\nH\xe9l\xe8ne\n", "latin1"),
     });
+    await preview(dialog);
     await expect(dialog.getByText(/read as Windows-1252/)).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
     await finish(dialog);
@@ -633,6 +636,7 @@ test.describe("a file of more rows than one batch", () => {
       mimeType: "text/csv",
       buffer: Buffer.from("Name\n'-reste\n"),
     });
+    await preview(dialog);
     const strip = dialog.getByRole("checkbox", {
       name: /Remove the apostrophe before/,
     });
@@ -661,19 +665,17 @@ test.describe("a file of more rows than one batch", () => {
     }
     await page.reload();
     const closeReport = (dialog: Locator) =>
-      dialog
-        .getByRole("button", { name: "Close" })
-        .filter({ hasText: "Close" })
-        .click();
+      dialog.getByRole("button", { name: "Open the table" }).click();
     const open = async (lines: string) => {
       await page.getByRole("button", { name: "More actions" }).click();
       await page.getByRole("menuitem", { name: "Import a file" }).click();
-      const dialog = page.getByRole("dialog", { name: "Import rows" });
+      const dialog = page.getByRole("main");
       await dialog.locator('input[type="file"]').setInputFiles({
         name: "figures.csv",
         mimeType: "text/csv",
         buffer: Buffer.from(`Name,Qty,Due\n${lines}`),
       });
+      await dialog.getByRole("button", { name: "See the preview" }).click();
       const decimals = dialog.getByLabel(
         "What separates the decimals in this file?",
       );
@@ -884,31 +886,30 @@ test.describe("a base kept for later", () => {
 
     await page.goto("/");
     await page.getByRole("button", { name: "New base" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "New base" });
-    await dialog.getByRole("button", { name: "from a backup file" }).click();
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: "from a backup file" }).click();
     const chooser = page.waitForEvent("filechooser");
-    await dialog.getByRole("button", { name: "Choose a file" }).click();
+    await main.getByRole("button", { name: "Choose a file" }).click();
     await (await chooser).setFiles(file);
     // What the file holds is said before anything is made of it.
-    await expect(dialog).toContainText(
+    await expect(main).toContainText(
       "File ready: 1 table, 1 dashboard, 1 row, 0 files.",
     );
     // The file names one member, the person importing it, who owns the
     // base they make: no role to give back, so nothing is asked.
-    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    await expect(main.getByRole("checkbox")).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
-    await dialog.getByLabel("Base name").fill("Lab from its file");
-    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    await main.getByLabel("Base name").fill("Lab from its file");
+    await main.getByRole("button", { name: "Import", exact: true }).click();
     await expect(page.getByText("Base created")).toBeVisible({
       timeout: 60_000,
     });
-    await page.getByRole("button", { name: "Open", exact: true }).click();
+    // The page opens the base once it is in.
     await expect(
       page.getByRole("heading", { name: "Lab from its file" }),
     ).toBeVisible();
     await expectDashboardCounts(page, "Follow-up", "1");
-    await page.goBack();
-    await page.goBack();
+    await page.goto(base);
     await page
       .getByRole("region", { name: "Tables" })
       .getByRole("link", { name: /Samples/ })
@@ -938,7 +939,7 @@ test.describe("a workbook", () => {
     }, tableId);
 
     await page.getByRole("button", { name: "New base" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "New base" });
+    const dialog = page.getByRole("main");
     await dialog
       .getByRole("button", { name: "from a spreadsheet (.xlsx)" })
       .click();
@@ -1798,7 +1799,9 @@ test("a table takes another status circuit, and a row moves along it", async ({
 
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Status circuit" }).click();
-  const editor = page.getByRole("dialog", { name: "Status circuit" });
+  // The circuit is a page under the table's address.
+  const editor = page.getByRole("main");
+  await expect(page).toHaveURL(/\/circuit$/);
   await editor.getByLabel("Start from").selectOption("simple_review");
   await expect(editor.getByLabel("Name of state 2")).toHaveValue("In review");
   await editor
@@ -1806,8 +1809,7 @@ test("a table takes another status circuit, and a row moves along it", async ({
     .fill("Reviews");
   expect(await accessibilityViolations(page)).toEqual([]);
   await editor.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Circuit saved", { exact: true })).toBeVisible();
-  await expect(editor).toBeHidden();
+  await expect(savedHere(editor)).toBeVisible();
 
   await page.goto(`${base}/t/${tableId}`);
   await page.getByRole("button", { name: "Add a row and open it" }).click();

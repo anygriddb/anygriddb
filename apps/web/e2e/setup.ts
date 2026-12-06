@@ -275,11 +275,14 @@ export async function signUpWithTable(
 
   await enableTotp(page);
 
+  // A new base is a page of two steps: where it starts, then its name.
+  const main = page.getByRole("main");
+  await page.getByRole("button", { name: "New base" }).first().click();
+  await main.getByRole("button", { name: "Next", exact: true }).click();
+  await main.getByLabel("Base name").fill(options.base ?? "Lab");
+  await main.getByRole("button", { name: "Create", exact: true }).click();
   // A modal leaves the page behind it inert: actions are looked up in it.
   const dialog = page.getByRole("dialog");
-  await page.getByRole("button", { name: "New base" }).first().click();
-  await dialog.getByLabel("Base name").fill(options.base ?? "Lab");
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Bases" })
     .getByRole("button", { name: "Add a table" })

@@ -19,9 +19,7 @@ import { useColumnSort } from "../sort-header";
 import {
   Button,
   Checkbox,
-  Dialog,
-  DialogContent,
-  DialogFooter,
+  cn,
   Input,
   Label,
   Loading,
@@ -32,7 +30,8 @@ import {
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, History, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, Copy, Play, Plus, Trash2, X } from "lucide-react";
 import {
   createContext,
   lazy,
@@ -46,10 +45,13 @@ import { toast } from "sonner";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
 import { FilterBuilder } from "./filter-builder";
-import { useTable } from "./table-context";
+import { useTableFrame } from "./table-page";
 import { useLingui } from "@lingui/react/macro";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
+import { EmptyState } from "../shell/notebook-page";
+import { SaveState } from "../shell/save-state";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import {
@@ -514,7 +516,7 @@ function ActionEditor(props: {
   onChange: (action: AutomationAction) => void;
 }) {
   const { t } = useLingui();
-  const table = useTable();
+  const table = useTableFrame();
   const { action, at } = props;
   const columns = props.columns ?? table.columns;
   const to = usePart(at, "to");
@@ -1050,7 +1052,7 @@ function TriggerEditor(props: {
 }) {
   const { t, i18n } = useLingui();
   const api = useTRPC();
-  const table = useTable();
+  const table = useTableFrame();
   const views = useQuery(
     api.catalog.views.queryOptions({ tableId: table.table.id }),
   );
@@ -1297,11 +1299,15 @@ function FieldsGoneNotice(props: { automation: Automation }) {
 
 function AutomationEditor(props: {
   initial: Automation | null;
-  onDone: () => void;
+  /** Once it is saved: what it is now called by. */
+  onSaved: (automationId: string) => Promise<void>;
+  /** Once an earlier version of it was put back. */
+  onReverted: () => void;
+  onCancel: () => void;
 }) {
   const { t } = useLingui();
   const refusal = useRefusal();
-  const table = useTable();
+  const table = useTableFrame();
   const labels = useLabels();
   const [name, setName] = useState(props.initial?.name ?? "");
   const [trigger, setTrigger] = useState<AutomationTrigger>(
@@ -1321,8 +1327,16 @@ function AutomationEditor(props: {
     })),
   );
   const [busy, setBusy] = useState(false);
-  /** A webhook's new address: shown once, here. */
-  const [address, setAddress] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /** A webhook's new address: shown once, here, with what it was saved as. */
+  const [address, setAddress] = useState<{
+    url: string;
+    automationId: string;
+  } | null>(null);
+  // What the page holds that was not saved: leaving it asks first.
+  const draft = JSON.stringify({ name, trigger, actions, secrets });
+  const [kept, setKept] = useState(draft);
+  const leave = useLeaveGuard(draft !== kept);
   const hasButton = table.columns.some(
     (column) => column.fieldType === "button",
   );
@@ -1374,11 +1388,14 @@ function AutomationEditor(props: {
             tableId: table.table.id,
             ...body,
           });
+      setKept(draft);
+      setSavedAt(new Date());
       if (saved.webhookUrl) {
-        setAddress(saved.webhookUrl);
+        setAddress({ url: saved.webhookUrl, automationId: saved.id });
         return;
       }
-      props.onDone();
+      if (!props.initial) leave.release();
+      await props.onSaved(saved.id);
     } catch (cause) {
       refusal.say(cause);
     } finally {
@@ -1392,7 +1409,7 @@ function AutomationEditor(props: {
       const renewed = await trpc.automations.renewWebhook.mutate({
         automationId: props.initial.id,
       });
-      setAddress(renewed.webhookUrl);
+      setAddress({ url: renewed.webhookUrl, automationId: props.initial.id });
     } catch (cause) {
       refusal.say(cause);
     }
@@ -1406,7 +1423,7 @@ function AutomationEditor(props: {
           <Input
             readOnly
             aria-label={t`Webhook address`}
-            value={address}
+            value={address.url}
             onFocus={(event) => event.target.select()}
           />
           <Button
@@ -1415,23 +1432,32 @@ function AutomationEditor(props: {
             aria-label={t`Copy the address`}
             onClick={() => {
               void navigator.clipboard
-                .writeText(address)
+                .writeText(address.url)
                 .then(() => toast.success(t`Address copied`));
             }}
           >
             <Copy className="h-4 w-4" aria-hidden />
           </Button>
         </div>
-        <DialogFooter>
-          <Button onClick={props.onDone}>{t`Done`}</Button>
-        </DialogFooter>
+        <div className="flex justify-end">
+          <Button
+            onClick={() => {
+              if (!props.initial) leave.release();
+              void props.onSaved(address.automationId);
+              setAddress(null);
+            }}
+          >
+            {t`Done`}
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
     <Problems value={problems}>
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1 text-sm">
+      {leave.guard}
+      <div className="flex flex-col gap-3 text-sm">
         <NameField name={name} onChange={setName} />
         {props.initial ? <FieldsGoneNotice automation={props.initial} /> : null}
         {props.initial ? (
@@ -1444,7 +1470,7 @@ function AutomationEditor(props: {
               trigger: props.initial?.trigger,
               actions: props.initial?.actions,
             })}
-            onReverted={props.onDone}
+            onReverted={props.onReverted}
           />
         ) : null}
         <section className="flex flex-col gap-2 rounded-sm border border-border p-3">
@@ -1584,15 +1610,26 @@ function AutomationEditor(props: {
           {t`The automation acts with your access; every write is recorded in the audit trail.`}
         </p>
         <Refusal text={refusal.text} />
-        <DialogFooter>
-          <Button variant="ghost" onClick={props.onDone}>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <SaveState
+            status={busy ? "saving" : savedAt ? "saved" : "idle"}
+            savedAt={savedAt}
+          />
+          <Button
+            variant="ghost"
+            onClick={() => {
+              // Cancel leaves what was changed on purpose: nothing to ask.
+              leave.release();
+              props.onCancel();
+            }}
+          >
             {t`Cancel`}
           </Button>
           <Button onClick={trySave} disabled={busy}>
             {busy ? <Spinner /> : null}
             {t`Save`}
           </Button>
-        </DialogFooter>
+        </div>
       </div>
     </Problems>
   );
@@ -1644,7 +1681,7 @@ function RunsList({ automationId }: { automationId: string }) {
         ? t`Failed`
         : t`Skipped`;
   return (
-    <div className="max-h-[50vh] overflow-auto">
+    <div className="overflow-x-auto">
       {runs.isLoading ? (
         <Loading>
           <SkeletonRows />
@@ -1706,29 +1743,43 @@ function ScriptLog({ steps }: { steps: unknown }) {
   );
 }
 
-/** Automations of the current table: list, switch, run log, and editor. */
-export function AutomationsDialog({ onClose }: { onClose: () => void }) {
+/**
+ * A table's automations, as a page under the table's address: the list on
+ * the left, the automation open on the right with its own address (its
+ * settings, or its runs), so that a link to one can be shared and the
+ * browser's back goes back.
+ */
+export function AutomationsPage(props: {
+  /** The automation open: its id, `new` for one being made, or none. */
+  automationId?: string;
+  /** Its runs rather than its settings. */
+  runs: boolean;
+}) {
   const { t } = useLingui();
   const when = useWhen();
   const errorText = useErrorText();
   const refusal = useRefusal();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const table = useTable();
+  const navigate = useNavigate();
+  const table = useTableFrame();
   const labels = useLabels();
   const options = api.automations.list.queryOptions({
     tableId: table.table.id,
   });
   const list = useQuery(options);
-  const [mode, setMode] = useState<
-    | { kind: "list" }
-    | { kind: "edit"; automation: Automation | null }
-    | { kind: "runs"; automation: Automation }
-  >({ kind: "list" });
   // The automation about to be deleted, once that is confirmed.
   const [removing, setRemoving] = useState<Automation | null>(null);
+  // Bumped when an earlier version is put back: the editor reads it anew.
+  const [version, setVersion] = useState(0);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: options.queryKey });
+  const at = (automationId?: string, runs = false) =>
+    navigate({
+      to: "/b/$baseId/t/$tableId/automations/{-$automationId}",
+      params: { baseId: table.baseId, tableId: table.table.id, automationId },
+      search: runs ? { runs: true } : {},
+    });
   async function act(action: () => Promise<unknown>) {
     refusal.clear();
     try {
@@ -1738,166 +1789,231 @@ export function AutomationsDialog({ onClose }: { onClose: () => void }) {
       refusal.say(cause);
     }
   }
-  const title =
-    mode.kind === "edit"
-      ? mode.automation
-        ? t`Edit automation`
-        : t`New automation`
-      : mode.kind === "runs"
-        ? t`Runs of “${{ name: mode.automation.name }}”`
-        : t`Automations of ${{ table: table.table.name }}`;
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title={title} wide>
-        {mode.kind === "edit" ? (
-          <AutomationEditor
-            initial={mode.automation}
-            onDone={() => {
-              setMode({ kind: "list" });
-              void refresh();
-            }}
-          />
-        ) : mode.kind === "runs" ? (
-          <>
-            <RunsList automationId={mode.automation.id} />
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setMode({ kind: "list" })}>
-                {t`Back`}
-              </Button>
-            </DialogFooter>
-          </>
+  const automations = list.data?.automations ?? [];
+  const opened =
+    props.automationId && props.automationId !== "new"
+      ? automations.find((automation) => automation.id === props.automationId)
+      : undefined;
+  const linkTo = (automationId: string, runs: boolean) => ({
+    to: "/b/$baseId/t/$tableId/automations/{-$automationId}" as const,
+    params: { baseId: table.baseId, tableId: table.table.id, automationId },
+    search: runs ? { runs: true } : {},
+  });
+  const pane =
+    props.automationId === "new" ? (
+      <>
+        <h2 className="text-base font-semibold">{t`New automation`}</h2>
+        <AutomationEditor
+          key="new"
+          initial={null}
+          onSaved={async (automationId) => {
+            await refresh();
+            await at(automationId);
+          }}
+          onReverted={() => undefined}
+          onCancel={() => void at()}
+        />
+      </>
+    ) : opened ? (
+      <>
+        <h2 className="truncate text-base font-semibold">{opened.name}</h2>
+        <nav
+          aria-label={t`What to show of the automation`}
+          className="flex gap-1 border-b border-rule"
+        >
+          {[
+            { runs: false, label: t`Settings` },
+            { runs: true, label: t`Runs` },
+          ].map((tab) => (
+            <Link
+              key={tab.label}
+              {...linkTo(opened.id, tab.runs)}
+              aria-current={props.runs === tab.runs ? "page" : undefined}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
+                props.runs === tab.runs
+                  ? "border-primary font-medium text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+        {props.runs ? (
+          <RunsList automationId={opened.id} />
         ) : (
-          <div className="flex min-h-0 flex-col gap-2">
-            {list.isLoading ? (
-              <Loading>
-                <SkeletonRows />
-              </Loading>
-            ) : null}
-            <ul className="divide-y divide-border overflow-y-auto text-sm">
-              {(list.data?.automations ?? []).map((automation) => (
-                <li
-                  key={automation.id}
-                  className="flex items-center gap-2 py-2"
-                >
-                  <Checkbox
-                    aria-label={t`Active`}
-                    checked={automation.enabled}
-                    onChange={(event) =>
-                      void act(() =>
-                        trpc.automations.setEnabled.mutate({
-                          automationId: automation.id,
-                          enabled: event.target.checked,
-                        }),
-                      )
-                    }
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{automation.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {labels.trigger(automation.trigger.type)} →{" "}
-                      {automation.actions
-                        .map((action) => labels.action(action.type))
-                        .join(", ")}
-                      {automation.lastRunAt
-                        ? ` · ${t`last run ${{ date: when.instant(automation.lastRunAt) }}`}`
-                        : ""}
-                    </p>
-                    <FieldsGoneNotice automation={automation} />
-                  </div>
-                  {RUN_BY_HAND.has(automation.trigger.type) ? (
-                    <Tooltip content={t`Run now`}>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={t`Run now`}
-                        onClick={() =>
-                          void act(async () => {
-                            const result = await trpc.automations.runNow.mutate(
-                              {
-                                automationId: automation.id,
-                              },
-                            );
-                            if (result.status === "success")
-                              toast.success(t`The automation ran`);
-                            else
-                              refusal.show(
-                                t`Failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,
-                              );
-                          })
-                        }
-                      >
-                        <Play className="h-4 w-4" aria-hidden />
-                      </Button>
-                    </Tooltip>
-                  ) : null}
-                  <Tooltip content={t`Runs`}>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={t`Runs`}
-                      onClick={() => setMode({ kind: "runs", automation })}
-                    >
-                      <History className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </Tooltip>
-                  <Tooltip content={t`Edit`}>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={t`Edit`}
-                      onClick={() => setMode({ kind: "edit", automation })}
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </Tooltip>
-                  <Tooltip content={t`Delete`}>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={t`Delete`}
-                      onClick={() => setRemoving(automation)}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </Tooltip>
-                </li>
-              ))}
-            </ul>
-            {list.data?.automations.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                {t`No automations on this table.`}
-              </p>
-            ) : null}
-            <Refusal text={refusal.text} />
-            <DialogFooter>
-              <Button variant="ghost" onClick={onClose}>
-                {t`Close`}
-              </Button>
-              <Button
-                onClick={() => setMode({ kind: "edit", automation: null })}
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                {t`New automation`}
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-        {removing ? (
-          <ConfirmDialog
-            open
-            danger
-            onOpenChange={(open) => !open && setRemoving(null)}
-            title={t`Delete the automation “${{ name: removing.name }}”?`}
-            description={t`It stops at once. Its steps, the secrets it keeps, and the record of its runs go with it: a deleted automation cannot be brought back.`}
-            confirmLabel={t`Delete`}
-            onConfirm={() =>
-              act(() =>
-                trpc.automations.delete.mutate({ automationId: removing.id }),
-              )
+          <AutomationEditor
+            key={`${opened.id}:${version}`}
+            initial={opened}
+            onSaved={() => refresh()}
+            onReverted={() =>
+              void refresh().then(() => setVersion((count) => count + 1))
             }
+            onCancel={() => void at()}
           />
+        )}
+      </>
+    ) : props.automationId && list.isSuccess ? (
+      <EmptyState
+        title={t`This automation is not there any more.`}
+        description={t`It was deleted, or it belongs to another table.`}
+      />
+    ) : list.isSuccess ? (
+      <EmptyState
+        title={
+          automations.length > 0
+            ? t`Choose an automation to read or change it.`
+            : t`No automations on this table.`
+        }
+        description={t`An automation does something when a row is added, changed or deleted, on a schedule, or when a webhook calls it.`}
+      />
+    ) : null;
+  return (
+    <div className="grid gap-6 md:grid-cols-[18rem_minmax(0,1fr)] md:items-start">
+      <section
+        aria-label={t`Automations of ${{ table: table.table.name }}`}
+        className={cn(
+          "flex flex-col gap-2",
+          props.automationId !== undefined && "max-md:hidden",
+        )}
+      >
+        <Button
+          className="self-start"
+          onClick={() => void at("new")}
+          disabled={props.automationId === "new"}
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+          {t`New automation`}
+        </Button>
+        {list.isLoading ? (
+          <Loading>
+            <SkeletonRows rows={3} columns={1} />
+          </Loading>
         ) : null}
-      </DialogContent>
-    </Dialog>
+        {automations.length > 0 ? (
+          <ul className="divide-y divide-border rounded-md border border-border text-sm">
+            {automations.map((automation) => (
+              <li
+                key={automation.id}
+                className={cn(
+                  "flex items-start gap-2 px-2 py-2",
+                  automation.id === props.automationId && "bg-accent",
+                )}
+              >
+                <Checkbox
+                  className="mt-0.5"
+                  aria-label={t`Active: ${{ name: automation.name }}`}
+                  checked={automation.enabled}
+                  onChange={(event) =>
+                    void act(() =>
+                      trpc.automations.setEnabled.mutate({
+                        automationId: automation.id,
+                        enabled: event.target.checked,
+                      }),
+                    )
+                  }
+                />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    {...linkTo(automation.id, false)}
+                    aria-current={
+                      automation.id === props.automationId ? "page" : undefined
+                    }
+                    className="block truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {automation.name}
+                  </Link>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {labels.trigger(automation.trigger.type)} →{" "}
+                    {automation.actions
+                      .map((action) => labels.action(action.type))
+                      .join(", ")}
+                    {automation.lastRunAt
+                      ? ` · ${t`last run ${{ date: when.instant(automation.lastRunAt) }}`}`
+                      : ""}
+                  </p>
+                  <FieldsGoneNotice automation={automation} />
+                </div>
+                {RUN_BY_HAND.has(automation.trigger.type) ? (
+                  <Tooltip content={t`Run now`}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7"
+                      aria-label={t`Run now: ${{ name: automation.name }}`}
+                      onClick={() =>
+                        void act(async () => {
+                          const result = await trpc.automations.runNow.mutate({
+                            automationId: automation.id,
+                          });
+                          if (result.status === "success")
+                            toast.success(t`The automation ran`);
+                          else
+                            refusal.show(
+                              t`Failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,
+                            );
+                        })
+                      }
+                    >
+                      <Play className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </Tooltip>
+                ) : null}
+                <Tooltip content={t`Delete`}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    aria-label={t`Delete: ${{ name: automation.name }}`}
+                    onClick={() => setRemoving(automation)}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </Button>
+                </Tooltip>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <Refusal text={refusal.text} />
+      </section>
+      <section
+        aria-label={t`The automation open`}
+        className={cn(
+          "flex min-w-0 flex-col gap-3",
+          props.automationId === undefined && "max-md:hidden",
+        )}
+      >
+        {props.automationId !== undefined ? (
+          <Link
+            to="/b/$baseId/t/$tableId/automations/{-$automationId}"
+            params={{ baseId: table.baseId, tableId: table.table.id }}
+            className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            {t`Every automation`}
+          </Link>
+        ) : null}
+        {pane}
+      </section>
+      {removing ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRemoving(null)}
+          title={t`Delete the automation “${{ name: removing.name }}”?`}
+          description={t`It stops at once. Its steps, the secrets it keeps, and the record of its runs go with it: a deleted automation cannot be brought back.`}
+          confirmLabel={t`Delete`}
+          onConfirm={() =>
+            act(async () => {
+              await trpc.automations.delete.mutate({
+                automationId: removing.id,
+              });
+              if (removing.id === props.automationId) await at();
+            })
+          }
+        />
+      ) : null}
+    </div>
   );
 }

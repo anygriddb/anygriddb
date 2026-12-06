@@ -11,6 +11,7 @@ export {
 } from "./command";
 export { Checkbox, Input, Label, Select, Textarea } from "./input";
 export { ReadOnly, useReadOnly } from "./read-only";
+export { Steps } from "./steps";
 export {
   Loading,
   Skeleton,

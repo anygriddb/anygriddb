@@ -55,14 +55,14 @@ components/settings/base-settings.tsx BaseSettings
 components/settings/restore-points.tsx RestorePoints
 components/settings/webhooks-panel.tsx NewWebhookForm
 components/settings/webhooks-panel.tsx WebhooksPanel
-components/shell/new-base-dialog.tsx NewBaseForm
+components/shell/new-base-page.tsx NewBaseForm
 components/shell/notebook-page.tsx NotebookPage
 components/shell/pending-invitations.tsx PendingInvitations
 components/shell/trashed-bases.tsx TrashedBases
 components/sort-header.tsx SortHeader
-components/table/automations-dialog.tsx AutomationEditor
+components/table/automations-page.tsx AutomationEditor
 components/table/filter-builder.tsx FilterBuilder
-components/table/import-dialog.tsx ImportDialog
+components/table/import-page.tsx ImportPage
 components/table/new-row-dialog.tsx NewRowDialog
 components/table/script-code-editor.tsx ScriptCodeEditor
 components/table/share-dialog.tsx ShareDialog

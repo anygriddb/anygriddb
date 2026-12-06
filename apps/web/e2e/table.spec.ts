@@ -71,11 +71,15 @@ test.describe("a field's menu", () => {
 
     // An empty table says where to start, and offers to bring a file.
     await expect(page.getByText("No rows yet.")).toBeVisible();
+    // The import is a page under the table's address: the browser's back
+    // returns to the table.
     await page.getByRole("button", { name: "Import a file" }).click();
-    const importing = page.getByRole("dialog", { name: "Import rows" });
-    await expect(importing).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(importing).toBeHidden();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Import rows" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/t\/[^/]+\/import$/);
+    await page.goBack();
+    await expect(page.getByText("No rows yet.")).toBeVisible();
 
     await threeRows(page);
     const names = cells(page, "name");

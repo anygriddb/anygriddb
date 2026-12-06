@@ -281,8 +281,20 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const [dialog, setDialog] = useState<TableDialog | null>(null);
   const editField = (target: FieldEditorTarget) =>
     setDialog({ kind: "field", target });
-  const openDialog = (kind: "circuit" | "automations" | "import" | "trash") =>
-    setDialog({ kind });
+  const openDialog = (kind: "trash") => setDialog({ kind });
+  // The automations, the status circuit and an import are pages of their
+  // own under the table's address.
+  const openPage = (page: "automations" | "circuit" | "import") => {
+    const params = { baseId, tableId };
+    void (page === "automations"
+      ? navigate({
+          to: "/b/$baseId/t/$tableId/automations/{-$automationId}",
+          params,
+        })
+      : page === "circuit"
+        ? navigate({ to: "/b/$baseId/t/$tableId/circuit", params })
+        : navigate({ to: "/b/$baseId/t/$tableId/import", params }));
+  };
   const [filterOpen, setFilterOpen] = useState(false);
   const fields = useFieldChanges({ tableId, refreshRows: rows.refresh });
   // A print and a file hold what the page shows.
@@ -438,14 +450,14 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               ? () => void viewPrint.printView()
               : undefined
           }
-          onImport={rights.import ? () => openDialog("import") : undefined}
+          onImport={rights.import ? () => openPage("import") : undefined}
           onTrash={rights.trash ? () => openDialog("trash") : undefined}
           onAutomations={
-            rights.automations ? () => openDialog("automations") : undefined
+            rights.automations ? () => openPage("automations") : undefined
           }
           // A client's rows have states when a key names them (ADR 0137);
           // without one, the editor says why.
-          onCircuit={rights.manage ? () => openDialog("circuit") : undefined}
+          onCircuit={rights.manage ? () => openPage("circuit") : undefined}
           onAddField={
             rights.manage ? () => editField({ mode: "create" }) : undefined
           }
@@ -558,7 +570,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                     <EmptyTableHint
                       hint={hint}
                       canImport={rights.import}
-                      onImport={() => openDialog("import")}
+                      onImport={() => openPage("import")}
                       hasSearch={search.trim() !== ""}
                       hasFilters={
                         !config.filtersDisabled &&
@@ -633,9 +645,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         onClose={() => setDialog(null)}
         table={table}
         tables={base.tables}
-        canManage={rights.manage}
         removeField={fields.remove}
-        readCatalog={fields.readCatalog}
         refreshRows={rows.refresh}
         askReason={() => reason.ask(reason.everyField)}
       />

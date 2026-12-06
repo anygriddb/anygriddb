@@ -309,7 +309,7 @@ msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# commentaire} other {# commentaires}}"
 
 #. placeholder {0}: preview.ambiguousDates
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{0, plural, one {# date can be read in two ways, such as 03/04/2026. A field with its own date format follows it.} other {# dates can be read in two ways, such as 03/04/2026. A field with its own date format follows it.}}"
 msgstr "{0, plural, one {# date peut se lire de deux façons, comme 03/04/2026. Un champ qui a son propre format de date le suit.} other {# dates peuvent se lire de deux façons, comme 03/04/2026. Un champ qui a son propre format de date le suit.}}"
 
@@ -353,7 +353,7 @@ msgstr "{0, plural, one {# champ mis à jour} other {# champs mis à jour}}"
 #. placeholder {0}: sheet.fields
 #. placeholder {0}: table.columns.length
 #: components/shell/base-home.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{0, plural, one {# field} other {# fields}}"
 msgstr "{0, plural, one {# champ} other {# champs}}"
 
@@ -368,22 +368,22 @@ msgid "{0, plural, one {# file of a type this instance refuses, left out} other 
 msgstr "{0, plural, one {# fichier d’un type que cette instance refuse, laissé de côté} other {# fichiers d’un type que cette instance refuse, laissés de côté}}"
 
 #. placeholder {0}: staged.files
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{0, plural, one {# file} other {# files}}"
 msgstr "{0, plural, one {# fichier} other {# fichiers}}"
 
 #. placeholder {0}: preview.emptyFormulas
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{0, plural, one {# formula has no stored value: its cell will stay empty.} other {# formulas have no stored value: their cells will stay empty.}}"
 msgstr "{0, plural, one {# formule n’a pas de valeur enregistrée : sa cellule restera vide.} other {# formules n’ont pas de valeur enregistrée : leurs cellules resteront vides.}}"
 
 #. placeholder {0}: sheet.emptyFormulas
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{0, plural, one {# formula with no stored value, left empty} other {# formulas with no stored value, left empty}}"
 msgstr "{0, plural, one {# formule sans valeur enregistrée, laissée vide} other {# formules sans valeur enregistrée, laissées vides}}"
 
 #. placeholder {0}: sheet.formulas
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{0, plural, one {# formula, imported as its value} other {# formulas, imported as their values}}"
 msgstr "{0, plural, one {# formule, importée par sa valeur} other {# formules, importées par leurs valeurs}}"
 
@@ -539,7 +539,7 @@ msgstr "{0, plural, one {# ligne, fichier disponible 24 h} other {# lignes, fich
 #: components/grid/grid-footer.tsx
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 #: components/table/view-print.tsx
 #: components/views/list-view.tsx
 msgid "{0, plural, one {# row} other {# rows}}"
@@ -589,12 +589,12 @@ msgstr "{0, plural, one {# table ne peut pas joindre la base du client tant que 
 #. placeholder {0}: staged.tables
 #: components/shell/base-home.tsx
 #: components/shell/home-page.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{0, plural, one {# table} other {# tables}}"
 msgstr "{0, plural, one {# table} other {# tables}}"
 
 #. placeholder {0}: preview.ambiguousNumbers
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{0, plural, one {# value can be read in two ways, such as 1,234.} other {# values can be read in two ways, such as 1,234.}}"
 msgstr "{0, plural, one {# valeur peut se lire de deux façons, comme 1,234.} other {# valeurs peuvent se lire de deux façons, comme 1,234.}}"
 
@@ -619,7 +619,7 @@ msgid "{0, plural, one {≈ # row} other {≈ # rows}}"
 msgstr "{0, plural, one {≈ # ligne} other {≈ # lignes}}"
 
 #. placeholder {0}: staged.members
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{0, plural, one {Give the member their role back, if they have an account here} other {Give their role back to the # members who have an account here}}"
 msgstr "{0, plural, one {Redonner son rôle au membre, s’il a un compte ici} other {Redonner leur rôle aux # membres qui ont un compte ici}}"
 
@@ -634,7 +634,7 @@ msgid "{0, plural, one {Revoke their API token too: a token is never handed over
 msgstr "{0, plural, one {Révoquer aussi son jeton d’API : un jeton n’est jamais transmis} other {Révoquer aussi ses # jetons d’API : un jeton n’est jamais transmis}}"
 
 #. placeholder {0}: preview.ambiguousPoints
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{0, plural, one {With a comma for decimals, # value such as 1.234 reads two ways and will be refused: write it 1234 or 1,234.} other {With a comma for decimals, # values such as 1.234 read two ways and will be refused: write them 1234 or 1,234.}}"
 msgstr "{0, plural, one {Avec la virgule décimale, # valeur comme 1.234 se lit de deux façons et sera refusée : écrivez-la 1234 ou 1,234.} other {Avec la virgule décimale, # valeurs comme 1.234 se lisent de deux façons et seront refusées : écrivez-les 1234 ou 1,234.}}"
 
@@ -791,7 +791,7 @@ msgstr "{count, plural, one {Exposer # table} other {Exposer # tables}}"
 msgid "{count, plural, one {One field needs correcting, marked above.} other {# fields need correcting, marked above.}}"
 msgstr "{count, plural, one {Un champ est à corriger, signalé plus haut.} other {# champs sont à corriger, signalés plus haut.}}"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{dashboards, plural, one {# dashboard} other {# dashboards}}"
 msgstr "{dashboards, plural, one {# tableau de bord} other {# tableaux de bord}}"
 
@@ -807,7 +807,7 @@ msgstr "{disabled} désactivés ; {refused} n’ont pas pu l’être : relisez
 msgid "{elsewhere, plural, one {# field in a table you cannot read will stop computing.} other {# fields in tables you cannot read will stop computing.}}"
 msgstr "{elsewhere, plural, one {# champ d’une table que vous ne pouvez pas lire cessera d’être calculé.} other {# champs de tables que vous ne pouvez pas lire cesseront d’être calculés.}}"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{emptyFormulas, plural, one {# formula had no stored value: its cell stayed empty.} other {# formulas had no stored value: their cells stayed empty.}}"
 msgstr "{emptyFormulas, plural, one {# formule n’avait pas de valeur enregistrée : sa cellule est restée vide.} other {# formules n’avaient pas de valeur enregistrée : leurs cellules sont restées vides.}}"
 
@@ -835,7 +835,7 @@ msgstr "{events, plural, one {# événement supprimé : le journal est conserv�
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# événement d’avant le {before} supprimé : le journal est conservé un temps} other {# événements d’avant le {before} supprimés : le journal est conservé un temps}}"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "{failed, plural, one {# row did not fit its field and was left out} other {# rows did not fit their fields and were left out}}"
 msgstr "{failed, plural, one {# ligne ne correspondait pas à son champ et a été laissée de côté} other {# lignes ne correspondaient pas à leurs champs et ont été laissées de côté}}"
 
@@ -861,7 +861,7 @@ msgid "{field}: {value}"
 msgstr "{field} : {value}"
 
 #. placeholder {0}: preview.total
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{file}: {0, plural, one {# row found} other {# rows found}}."
 msgstr "{file} : {0, plural, one {# ligne détectée} other {# lignes détectées}}."
 
@@ -873,7 +873,7 @@ msgstr "{filterCount, plural, one {# filtre} other {# filtres}}"
 msgid "{from}–{to} of {total}"
 msgstr "{from}–{to} sur {total}"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{guardedInText, plural, one {Remove the apostrophe before =, +, - or @ in # text value (a CSV export adds it)} other {Remove the apostrophe before =, +, - or @ in # text values (a CSV export adds it)}}"
 msgstr "{guardedInText, plural, one {Retirer l’apostrophe devant =, +, - ou @ dans # valeur de texte (un export CSV l’ajoute)} other {Retirer l’apostrophe devant =, +, - ou @ dans # valeurs de texte (un export CSV l’ajoute)}}"
 
@@ -882,7 +882,7 @@ msgid "{hours} h"
 msgstr "{hours} h"
 
 #: components/shell/jobs-menu.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{inserted, plural, one {# row added, {updated} updated, {failed} rejected.} other {# rows added, {updated} updated, {failed} rejected.}}"
 msgstr "{inserted, plural, one {# ligne ajoutée, {updated} mises à jour, {failed} rejetées.} other {# lignes ajoutées, {updated} mises à jour, {failed} rejetées.}}"
 
@@ -898,7 +898,7 @@ msgstr "{kept, plural, one {# gardé} other {# gardés}}"
 msgid "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
 msgstr "{kept, plural, one {# ligne a été gardée avant l’arrêt.} other {# lignes ont été gardées avant l’arrêt.}}"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{kept, plural, one {The # row already written is kept.} other {The # rows already written are kept.}}"
 msgstr "{kept, plural, one {La # ligne déjà écrite est conservée.} other {Les # lignes déjà écrites sont conservées.}}"
 
@@ -1148,7 +1148,7 @@ msgstr "{removingLabel} est votre seul second facteur. Vos codes de secours ne f
 msgid "{removingLabel} will no longer sign you in."
 msgstr "{removingLabel} ne vous connectera plus."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "{replaced, plural, one {# line was replaced by a later line with the same key.} other {# lines were replaced by a later line with the same key.}}"
 msgstr "{replaced, plural, one {# ligne a été remplacée par une ligne suivante de même clé.} other {# lignes ont été remplacées par une ligne suivante de même clé.}}"
 
@@ -1280,7 +1280,7 @@ msgstr "% non cochés"
 msgid "% unique"
 msgstr "% distincts"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "+ Field to fill"
 msgstr "+ Champ à remplir"
 
@@ -1478,7 +1478,7 @@ msgstr "Lot de lignes d’un fichier"
 msgid "A blank value."
 msgstr "Une valeur vide."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A button is clicked"
 msgstr "Clic sur un bouton"
 
@@ -1498,11 +1498,11 @@ msgstr "Appel MCP"
 msgid "A call out of the instance"
 msgstr "Appel sortant de l’instance"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A call to a public HTTPS address, made by the instance: 10 calls a script, 1 MiB an answer. It answers status, ok, headers.get(name), text(), and json()."
 msgstr "Un appel à une adresse HTTPS publique, fait par l’instance : 10 appels par script, 1 Mio par réponse. Il répond status, ok, headers.get(name), text() et json()."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A call to its address (incoming webhook)"
 msgstr "Appel de son adresse (webhook entrant)"
 
@@ -1563,7 +1563,7 @@ msgstr "Un code a été envoyé à votre adresse. Il sert une fois, pendant dix 
 msgid "A colour, shown with its swatch"
 msgstr "Une couleur, affichée avec sa pastille"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "A comma: 1,234 is one point two three four"
 msgstr "Une virgule : 1,234 vaut un virgule deux cent trente-quatre"
 
@@ -1613,7 +1613,7 @@ msgstr "Un envoi d’un webhook ou d’un canal"
 msgid "A field already has this name"
 msgstr "Un champ porte déjà ce nom"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A field it names was deleted or is in the trash: it does not run until it is set again."
 msgstr "Un champ qu’elle nomme a été supprimé ou est dans la corbeille : elle ne s’exécute plus tant qu’elle n’est pas reconfigurée."
 
@@ -1693,7 +1693,7 @@ msgstr "Une première connexion crée alors un compte, ou atteint celui qui a la
 msgid "A folder already has this name"
 msgstr "Un dossier porte déjà ce nom"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A form is submitted"
 msgstr "Un formulaire est envoyé"
 
@@ -1846,7 +1846,7 @@ msgstr "Une image PNG, JPEG ou WebP de 256 Kio au plus. Elle est dessinée en p
 msgid "A point on the globe, which a map shows"
 msgstr "Un point du globe, qu’une carte affiche"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "A point: 1,234 is one thousand two hundred and thirty-four"
 msgstr "Un point : 1,234 vaut mille deux cent trente-quatre"
 
@@ -1862,7 +1862,7 @@ msgstr "Jeton de déconnexion d’un fournisseur"
 msgid "A provider's logout token, its age"
 msgstr "Âge d’un jeton de déconnexion"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "A public HTTPS address that downloads the file. It is read once: the table does not follow it."
 msgstr "Une adresse HTTPS publique qui télécharge le fichier. Il est lu une fois : la table ne le suit pas."
 
@@ -1922,19 +1922,19 @@ msgstr "Un rôle qui prend fin dans la semaine"
 msgid "A row cannot be placed next to itself"
 msgstr "Une ligne ne peut pas être placée à côté d’elle-même"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A row is created"
 msgstr "Une ligne est créée"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A row is deleted"
 msgstr "Une ligne est supprimée"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A row is updated"
 msgstr "Une ligne est modifiée"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A row meets a condition"
 msgstr "Une ligne remplit une condition"
 
@@ -1942,7 +1942,7 @@ msgstr "Une ligne remplit une condition"
 msgid "A row outside this selection cannot be linked; links already in place stay."
 msgstr "Une ligne hors de cette sélection ne peut pas être liée ; les liens déjà en place restent."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A row takes a step of its circuit"
 msgstr "Une ligne franchit une étape de son circuit"
 
@@ -1994,7 +1994,7 @@ msgstr "Un script n’appelle que des adresses https:// publiques, avec ses prop
 msgid "A script is code a table's manager writes. It runs apart from the instance, opens no file and no connection of its own, and is stopped after 10 seconds or at 64 MiB of memory. It reads and writes rows with its author's access, and calls public HTTPS addresses through the instance, as a webhook does. Turning scripts off stops those already written at once."
 msgstr "Un script est du code écrit par le gestionnaire d’une table. Il s’exécute à l’écart de l’instance, n’ouvre lui-même ni fichier ni connexion, et est arrêté après 10 secondes ou à 64 Mio de mémoire. Il lit et écrit des lignes avec les droits de son auteur, et appelle des adresses HTTPS publiques par l’intermédiaire de l’instance, comme un webhook. Désactiver les scripts arrête aussitôt ceux qui sont déjà écrits."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A script is stopped after 10 seconds, at 64 MiB of memory, or after 100 reads and writes; the scripts of one run share a minute."
 msgstr "Un script est arrêté après 10 secondes, à 64 Mio de mémoire, ou après 100 lectures et écritures ; les scripts d’une même exécution se partagent une minute."
 
@@ -2042,12 +2042,12 @@ msgstr "Un second facteur est demandé à chaque connexion après votre mot de p
 msgid "A second factor's challenge"
 msgstr "Défi d’un second facteur"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A secret address is created when you save. A JSON POST (64 KiB at most) triggers it; each field of the body becomes a variable, listed below."
 msgstr "Une adresse secrète est créée à l’enregistrement. Un POST JSON (64 Kio au plus) la déclenche ; chaque champ du corps devient une variable, listée plus bas."
 
 #. placeholder {0}: "{{secret.NAME}}"
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A secret is kept sealed and never shown again. A script writes {0} in a call's address, headers, or body: the instance puts the secret there, and only in a call to its own host."
 msgstr "Un secret est conservé chiffré et n’est plus jamais affiché. Un script écrit {0} dans l’adresse, les en-têtes ou le corps d’un appel : l’instance y met le secret, et seulement dans un appel vers son propre hôte."
 
@@ -2055,7 +2055,7 @@ msgstr "Un secret est conservé chiffré et n’est plus jamais affiché. Un scr
 msgid "A secret is sent only to the host it is kept for"
 msgstr "Un secret n’est envoyé qu’à l’hôte pour lequel il est conservé"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "A secret's name starts with a letter, holds only letters, digits and _, and is given once."
 msgstr "Le nom d’un secret commence par une lettre, ne contient que des lettres, des chiffres et _, et n’est donné qu’une fois."
 
@@ -2447,7 +2447,7 @@ msgstr "Agir en tant que cette personne ne vous donne aucun rôle à vous : arr
 
 #: components/admin/trails.tsx
 #: components/fields/field-settings.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Action"
 msgstr "Action"
 
@@ -2491,13 +2491,16 @@ msgstr "Actions dans une condition ou une boucle"
 #: components/admin/accounts-tab.tsx
 #: components/history/earlier.tsx
 #: components/settings/webhooks-panel.tsx
-#: components/table/automations-dialog.tsx
 msgid "Active"
 msgstr "Active"
 
 #: components/table/view-tools.tsx
 msgid "Active filters"
 msgstr "Filtres actifs"
+
+#: components/table/automations-page.tsx
+msgid "Active: {name}"
+msgstr "Active : {name}"
 
 #: components/shell/base-activity.tsx
 #: components/shell/base-home.tsx
@@ -2531,15 +2534,15 @@ msgstr "Ajoutez une condition sur les lignes que voit {name}, ou choisissez Tout
 msgid "Add a condition on the rows where {field} is given, or choose On every row."
 msgstr "Ajoutez une condition sur les lignes où {field} est donné, ou choisissez Sur toutes les lignes."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Add a condition, or choose another trigger."
 msgstr "Ajoutez une condition, ou choisissez un autre déclencheur."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Add a condition, or remove this action."
 msgstr "Ajoutez une condition, ou retirez cette action."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Add a condition."
 msgstr "Ajoutez une condition."
 
@@ -2613,7 +2616,7 @@ msgstr "Ajouter une ligne"
 msgid "Add a row and open it"
 msgstr "Ajouter une ligne et l’ouvrir"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Add a secret"
 msgstr "Ajouter un secret"
 
@@ -2650,7 +2653,7 @@ msgstr "Ajoutez une table pour commencer à tenir des lignes, ou connectez une b
 msgid "Add a widget"
 msgstr "Ajouter un widget"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Add an action"
 msgstr "Ajouter une action"
 
@@ -2682,7 +2685,7 @@ msgstr "Ajoutez au moins une table avant de créer un point de restauration."
 msgid "Add bases"
 msgstr "Ajouter des bases"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Add every row"
 msgstr "Ajouter toutes les lignes"
 
@@ -2695,7 +2698,7 @@ msgstr "Ajouter depuis un fichier"
 msgid "Add integration"
 msgstr "Ajouter une intégration"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Add missing select options"
 msgstr "Ajouter les options de choix manquantes"
 
@@ -2754,7 +2757,7 @@ msgstr "Adresse (Streamable HTTP)"
 
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/views/calendar-feed.tsx
 msgid "Address copied"
 msgstr "Adresse copiée"
@@ -2857,7 +2860,7 @@ msgstr "Après l’authentification unique (SSO)"
 msgid "Aggregation"
 msgstr "Agrégation"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Airtable base (address or app… id)"
 msgstr "Base Airtable (adresse ou identifiant app…)"
 
@@ -3131,6 +3134,10 @@ msgstr "Code d’une application d’authentification"
 msgid "An automation"
 msgstr "Une automatisation"
 
+#: components/table/automations-page.tsx
+msgid "An automation does something when a row is added, changed or deleted, on a schedule, or when a webhook calls it."
+msgstr "Une automatisation agit quand une ligne est ajoutée, modifiée ou supprimée, à heure fixe, ou quand un webhook l’appelle."
+
 #: components/admin/limits-tab.tsx
 msgid "An automation's run"
 msgstr "Une exécution d’automatisation"
@@ -3250,11 +3257,11 @@ msgstr "Revus"
 msgid "Any address"
 msgstr "Toute adresse"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Any form of the table"
 msgstr "Tous les formulaires de la table"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Any step"
 msgstr "N’importe quelle étape"
 
@@ -3263,7 +3270,7 @@ msgid "Any true"
 msgstr "Au moins une vraie"
 
 #: components/admin/limits-tab.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "AnyGridDB"
 msgstr "AnyGridDB"
 
@@ -3475,7 +3482,7 @@ msgstr "Au moins {minLength} caractères, et pas un mot de passe courant. Le cha
 msgid "At least one passkey is registered."
 msgstr "Au moins une clé d’accès est enregistrée."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "at most"
 msgstr "au plus"
 
@@ -3573,11 +3580,12 @@ msgstr "Une automatisation dont vous êtes l’auteur a échoué"
 #: components/admin/permission-labels.ts
 #: components/admin/security-tab.tsx
 #: components/admin/webhooks-tab.tsx
+#: components/table/table-pages.tsx
 #: components/table/view-actions.tsx
 msgid "Automations"
 msgstr "Automatisations"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Automations of {table}"
 msgstr "Automatisations de {table}"
 
@@ -3602,8 +3610,8 @@ msgstr "ms moy."
 
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/product-tour.tsx
-#: components/table/automations-dialog.tsx
 msgid "Back"
 msgstr "Retour"
 
@@ -3619,7 +3627,11 @@ msgstr "Retour à l’accueil"
 msgid "Back to sign-in"
 msgstr "Retour à la connexion"
 
-#: components/shell/new-base-dialog.tsx
+#: components/table/import-page.tsx
+msgid "Back to the fields"
+msgstr "Revenir aux champs"
+
+#: components/shell/new-base-page.tsx
 msgid "Back to the starting points"
 msgstr "Revenir aux points de départ"
 
@@ -3704,7 +3716,7 @@ msgid "Base copy"
 msgstr "Copie d’une base"
 
 #: components/shell/jobs-menu.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Base created"
 msgstr "Base créée"
 
@@ -3732,11 +3744,11 @@ msgstr "Export de la base"
 
 #: components/admin/support-tab.tsx
 #: components/shell/jobs-menu.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Base import"
 msgstr "Import d’une base"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Base imported from Airtable"
 msgstr "Base importée depuis Airtable"
 
@@ -3744,7 +3756,7 @@ msgstr "Base importée depuis Airtable"
 msgid "Base moved to the trash"
 msgstr "Base placée dans la corbeille"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/sidebar.tsx
 msgid "Base name"
 msgstr "Nom de la base"
@@ -3886,7 +3898,7 @@ msgid "built {date}"
 msgstr "construite le {date}"
 
 #: components/fields/field-meta.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Button"
 msgstr "Bouton"
 
@@ -3899,7 +3911,7 @@ msgid "Button text"
 msgstr "Texte du bouton"
 
 #: components/admin/sign-in-trail.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "By"
 msgstr "Par"
 
@@ -3937,7 +3949,7 @@ msgstr "Adresse du calendrier"
 msgid "Calendar feed"
 msgstr "Flux de calendrier"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Call a URL"
 msgstr "Appeler une URL"
 
@@ -3978,9 +3990,9 @@ msgstr "Appelle l’adresse push d’un moniteur Uptime Kuma, avec l’état up 
 #: components/settings/second-factor.tsx
 #: components/shell/dialogs.tsx
 #: components/shell/jobs-menu.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/new-table-dialog.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/circuit-editor.tsx
 #: components/table/color-rules-editor.tsx
 #: components/table/new-row-dialog.tsx
@@ -3994,7 +4006,7 @@ msgstr "Annuler"
 msgid "Cancel editing, or drop the selection"
 msgstr "Annuler la saisie, ou abandonner la sélection"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Cancel the import"
 msgstr "Annuler l’import"
 
@@ -4238,12 +4250,12 @@ msgstr "Choisir une colonne"
 msgid "Choose a day to come"
 msgstr "Choisissez un jour à venir"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Choose a field to fill."
 msgstr "Choisissez un champ à remplir."
 
 #: components/admin/people-file-dialog.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Choose a file"
 msgstr "Choisir un fichier"
 
@@ -4255,12 +4267,16 @@ msgstr "Choisir un nouveau mot de passe"
 msgid "Choose a password of at least {minLength} characters."
 msgstr "Choisissez un mot de passe d’au moins {minLength} caractères."
 
+#: components/table/automations-page.tsx
+msgid "Choose an automation to read or change it."
+msgstr "Choisissez une automatisation pour la lire ou la modifier."
+
 #: components/admin/identity-tab.tsx
 msgid "Choose an image"
 msgstr "Choisir une image"
 
 #: components/admin/people-file-dialog.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Choose another file"
 msgstr "Changer de fichier"
 
@@ -4268,7 +4284,7 @@ msgstr "Changer de fichier"
 msgid "Choose another image"
 msgstr "Choisir une autre image"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Choose at least one person to notify."
 msgstr "Choisissez au moins une personne à notifier."
 
@@ -4311,10 +4327,6 @@ msgstr "Comptes choisis"
 #: components/table/new-row-dialog.tsx
 msgid "Chosen: {label}"
 msgstr "Choisie : {label}"
-
-#: components/table/circuit-editor.tsx
-msgid "Circuit saved"
-msgstr "Circuit enregistré"
 
 #: lib/errors.ts
 msgid "Circular formula: it depends on itself"
@@ -4409,9 +4421,6 @@ msgstr "Secret client copié"
 #: components/settings/table-rules-panel.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/trash-dialog.tsx
-#: components/table/automations-dialog.tsx
-#: components/table/circuit-editor.tsx
-#: components/table/import-dialog.tsx
 #: components/table/row-trash-dialog.tsx
 msgid "Close"
 msgstr "Fermer"
@@ -4537,7 +4546,7 @@ msgid "Coloured badges"
 msgstr "Badges colorés"
 
 #: components/admin/sources-tab.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Column"
 msgstr "Colonne"
 
@@ -4746,7 +4755,7 @@ msgstr "Contenir"
 msgid "contains"
 msgstr "contient"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Continue in the background"
 msgstr "Continuer en arrière-plan"
 
@@ -4825,7 +4834,7 @@ msgstr "Copie de la base du client du {date}, actualisée toutes les {minutes} m
 msgid "Copy row link"
 msgstr "Copier le lien de la ligne"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/views/calendar-feed.tsx
 msgid "Copy the address"
 msgstr "Copier l’adresse"
@@ -4940,7 +4949,7 @@ msgstr "Couverture"
 #: components/admin/roles-tab.tsx
 #: components/dashboards/dashboard-list.tsx
 #: components/settings/account-settings.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/new-table-dialog.tsx
 #: components/table/view-tabs.tsx
 msgid "Create"
@@ -4958,7 +4967,7 @@ msgstr "Créez d’abord une base : les tables exposées s’y affichent."
 msgid "Create a link"
 msgstr "Créer un lien"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Create a row"
 msgstr "Créer une ligne"
 
@@ -4976,7 +4985,7 @@ msgstr "Créer un compte"
 msgid "Create field"
 msgstr "Créer le champ"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Create it in Airtable with data.records:read and schema.bases:read on this base. AnyGridDB uses it, encrypted, for the import only, then forgets it. Attachments, view filters, and rollup calculations do not come over: the report will say so."
 msgstr "Créez-le dans Airtable avec les droits data.records:read et schema.bases:read sur cette base. AnyGridDB l’utilise le temps de l’import, chiffré, puis l’oublie. Les pièces jointes, les filtres des vues et les calculs des cumuls ne passent pas : le rapport le dira."
 
@@ -5060,7 +5069,7 @@ msgstr "Crédit affiché sur les cartes"
 msgid "CRM"
 msgstr "CRM"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "CSV, TSV, JSON, or Excel (.xlsx). The first row names the columns."
 msgstr "CSV, TSV, JSON ou Excel (.xlsx). La première ligne donne les noms de colonnes."
 
@@ -5155,7 +5164,7 @@ msgstr "Taille de la base"
 #: components/auth/auth-frame.tsx
 #: components/fields/field-meta.tsx
 #: components/settings/webhooks-panel.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/filter-builder.tsx
 #: components/views/calendar-view.tsx
 msgid "Date"
@@ -5191,7 +5200,7 @@ msgid "Dates of the lines grouped by"
 msgstr "Dates des lignes regroupées par"
 
 #: components/dashboards/widget-form.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Day"
 msgstr "Jour"
 
@@ -5275,7 +5284,7 @@ msgstr "suppression"
 #: components/settings/restore-points.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/sidebar.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/delete-field-dialog.tsx
 #: components/table/use-row-writes.ts
 #: components/table/view-tabs.tsx
@@ -5331,7 +5340,7 @@ msgid "Delete permanently"
 msgstr "Supprimer définitivement"
 
 #: components/record/record-panel.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Delete row"
 msgstr "Supprimer la ligne"
 
@@ -5353,7 +5362,7 @@ msgstr "Supprimer la règle"
 msgid "Delete table"
 msgstr "Supprimer la table"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Delete the automation “{name}”?"
 msgstr "Supprimer l’automatisation « {name} » ?"
 
@@ -5421,6 +5430,10 @@ msgstr "Supprimer ce point de restauration ?"
 msgid "Delete view"
 msgstr "Supprimer la vue"
 
+#: components/table/automations-page.tsx
+msgid "Delete: {name}"
+msgstr "Supprimer : {name}"
+
 #: components/admin/group-page.tsx
 msgid "Delete…"
 msgstr "Supprimer…"
@@ -5434,7 +5447,7 @@ msgstr "Bases supprimées"
 msgid "Deleted bases, tables, fields, and views wait there with their data, and so do rows deleted from a source's tables, until they are purged for good."
 msgstr "Les bases, tables, champs et vues supprimés y attendent avec leurs données, comme les lignes supprimées des tables d’une source, jusqu’à leur purge définitive."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/filter-builder.tsx
 msgid "Deleted field"
 msgstr "Champ supprimé"
@@ -5534,11 +5547,11 @@ msgstr "Description de {field}"
 msgid "Deselect"
 msgstr "Désélectionner"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Destination"
 msgstr "Destination"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Destination of {name}"
 msgstr "Destination de {name}"
 
@@ -5633,7 +5646,7 @@ msgstr "Domaines : {domains}. Les invitations déjà envoyées à d’autres ad
 #: components/admin/oauth-clients-tab.tsx
 #: components/admin/support-tab.tsx
 #: components/shell/new-table-dialog.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Done"
 msgstr "Terminé"
 
@@ -5670,15 +5683,15 @@ msgstr "Télécharger le dossier de support"
 msgid "Draft"
 msgstr "Brouillon"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Drop a backup (.anygriddb.json or .anygriddb.zip) to import a base."
 msgstr "Déposez une sauvegarde (.anygriddb.json ou .anygriddb.zip) pour importer une base."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Drop a file or click to choose one"
 msgstr "Déposez un fichier ou cliquez pour le choisir"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel."
 msgstr "Déposez un classeur (.xlsx) pour faire une base de ses feuilles. Depuis Google Sheets : Fichier, Télécharger, Microsoft Excel."
 
@@ -5764,7 +5777,7 @@ msgstr "Chaque personne reçoit cet avis en texte brut par email. Le journal des
 msgid "Each row is a real row of your database. Each change is signed, dated, and can be undone."
 msgstr "Chaque ligne est une vraie ligne de votre base de données. Chaque modification est signée, datée, et peut être annulée."
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
 msgstr "Chaque feuille gardée devient une table, et sa première ligne non vide nomme ses champs. Vous pouvez changer le nom ci-dessus."
 
@@ -5795,7 +5808,6 @@ msgstr "Plus ancienne date"
 #: components/dashboards/dashboard-board.tsx
 #: components/record/record-panel.tsx
 #: components/settings/webhooks-panel.tsx
-#: components/table/automations-dialog.tsx
 #: components/table/use-row-writes.ts
 msgid "Edit"
 msgstr "Modifier"
@@ -5811,10 +5823,6 @@ msgstr "Modifier le compte de {name}"
 #: components/grid/grid-tips.tsx
 msgid "Edit a cell, or just type in it; a double-click edits too. Esc cancels."
 msgstr "Modifier une cellule, ou y taper directement ; un double-clic la modifie aussi. Échap annule."
-
-#: components/table/automations-dialog.tsx
-msgid "Edit automation"
-msgstr "Modifier l’automatisation"
 
 #: components/table/view-tools.tsx
 msgid "Edit colour rules"
@@ -5940,7 +5948,7 @@ msgstr "vide"
 msgid "Empty"
 msgstr "Vides"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Empty base"
 msgstr "Base vide"
 
@@ -5960,7 +5968,7 @@ msgstr "Vide : 20 Mio. Entre 1 et 500."
 msgid "Empty, the link takes answers at any time. The people of the base add rows whenever they may."
 msgstr "Vide, le lien prend des réponses à tout moment. Les personnes de la base ajoutent des lignes dès qu’elles en ont le droit."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Empty: the row as JSON"
 msgstr "Vide : la ligne au format JSON"
 
@@ -5977,7 +5985,7 @@ msgstr "Réactiver le compte de {name} ?"
 msgid "Enable a second factor"
 msgstr "Activer un second facteur"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Enable a second factor in your settings before creating a base."
 msgstr "Activez un second facteur dans vos réglages avant de créer une base."
 
@@ -6175,6 +6183,10 @@ msgstr "Les valeurs de chaque compte partent avec lui, et une règle qui le nomm
 msgid "Every active account"
 msgstr "Tous les comptes actifs"
 
+#: components/table/automations-page.tsx
+msgid "Every automation"
+msgstr "Toutes les automatisations"
+
 #: components/admin/reviews-tab.tsx
 msgid "Every base"
 msgstr "Toutes les bases"
@@ -6183,12 +6195,12 @@ msgstr "Toutes les bases"
 msgid "Every base of its author"
 msgstr "Toutes les bases de son auteur"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Every day"
 msgstr "Tous les jours"
 
 #: components/admin/notify-common.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Every hour"
 msgstr "Toutes les heures"
 
@@ -6241,7 +6253,7 @@ msgstr "Tous les jetons de tous les comptes cessent de fonctionner maintenant, l
 msgid "Every token of the instance"
 msgstr "Tous les jetons de l’instance"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Every week"
 msgstr "Toutes les semaines"
 
@@ -6294,7 +6306,7 @@ msgstr "Exemple"
 msgid "Example:"
 msgstr "Exemple :"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Existing rows"
 msgstr "Lignes existantes"
 
@@ -6420,7 +6432,7 @@ msgstr "Très haute"
 
 #: components/admin/alerts-section.tsx
 #: components/admin/support-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Failed"
 msgstr "Échec"
 
@@ -6457,7 +6469,7 @@ msgid "Failed sign-ins"
 msgstr "Connexions manquées"
 
 #: components/fields/button-cell.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Failed: {error}"
 msgstr "Échec : {error}"
 
@@ -6481,7 +6493,7 @@ msgstr "Échecs qui s’accumulent"
 msgid "Fatal"
 msgstr "Fatal"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "field"
 msgstr "champ"
 
@@ -6492,7 +6504,7 @@ msgstr "champ"
 msgid "Field"
 msgstr "Champ"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Field {position}"
 msgstr "Champ {position}"
 
@@ -6514,7 +6526,7 @@ msgstr "Champ placé dans la corbeille"
 
 #: components/fields/field-editor.tsx
 #: components/fields/field-formula-settings.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Field name"
 msgstr "Nom du champ"
 
@@ -6522,7 +6534,7 @@ msgstr "Nom du champ"
 msgid "Field of {table}"
 msgstr "Champ de {table}"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Field to fill"
 msgstr "Champ à remplir"
 
@@ -6545,6 +6557,7 @@ msgstr "nom_du_champ"
 #: components/admin/trails.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/shell/new-table-dialog.tsx
+#: components/table/import-page.tsx
 #: components/table/view-tools.tsx
 msgid "Fields"
 msgstr "Champs"
@@ -6577,11 +6590,15 @@ msgstr "Champs lus d’une collection ou d’un index"
 msgid "Figures follow the copy of {date}"
 msgstr "Les chiffres suivent la copie du {date}"
 
+#: components/table/import-page.tsx
+msgid "File"
+msgstr "Fichier"
+
 #: components/shell/jobs-menu.tsx
 msgid "File available for 24 h"
 msgstr "Fichier disponible 24 h"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "File column"
 msgstr "Colonne du fichier"
 
@@ -6593,7 +6610,7 @@ msgstr "Fichier expiré"
 msgid "File line"
 msgstr "Ligne"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "File ready: {summary}. You can change the name above."
 msgstr "Fichier prêt : {summary}. Vous pouvez changer le nom ci-dessus."
 
@@ -6615,11 +6632,11 @@ msgstr "Fichier trop volumineux"
 msgid "File too large (2 GiB at most)"
 msgstr "Fichier trop volumineux (2 Gio au maximum)"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."
 msgstr "Fichier trop volumineux (256 Mo, 64 Mo pour Excel, 20 Mo pour JSON)."
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "File too large: a spreadsheet takes 64 MB at most."
 msgstr "Fichier trop volumineux : un classeur fait 64 Mo au plus."
 
@@ -6812,11 +6829,11 @@ msgstr "Pour un fournisseur qui ne dit pas si une adresse est vérifiée : sans
 msgid "For an upgrade or a restore. Turning it on signs everyone else out; their API tokens stop working until it is off."
 msgstr "Pour une mise à jour ou une restauration. L’activer déconnecte tous les autres ; leurs jetons d’API ne fonctionnent plus jusqu’à sa désactivation."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "For each one:"
 msgstr "Pour chacune :"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "For each row of…"
 msgstr "Pour chaque ligne de…"
 
@@ -6844,7 +6861,7 @@ msgstr "Pour vous"
 msgid "Forgot your password?"
 msgstr "Mot de passe oublié ?"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/view-tabs.tsx
 msgid "Form"
 msgstr "Formulaire"
@@ -6906,11 +6923,11 @@ msgstr "Quatrième trimestre"
 msgid "Freeze up to here"
 msgstr "Figer jusqu’ici"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Frequency"
 msgstr "Fréquence"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Friday"
 msgstr "Vendredi"
 
@@ -6928,11 +6945,11 @@ msgstr "De {floor} à {top} ; livrée avec {shipped}."
 msgid "From 1 to 4,000, or leave it empty."
 msgstr "De 1 à 4 000, ou laissez vide."
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "from a backup file"
 msgstr "depuis un fichier de sauvegarde"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "from a spreadsheet (.xlsx)"
 msgstr "depuis un classeur (.xlsx)"
 
@@ -6940,7 +6957,7 @@ msgstr "depuis un classeur (.xlsx)"
 msgid "From address"
 msgstr "Adresse d’expéditeur"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "from Airtable"
 msgstr "depuis Airtable"
 
@@ -7005,15 +7022,15 @@ msgstr "Donner un rôle sur une base"
 msgid "Give a role to someone"
 msgstr "Donner un rôle à quelqu’un"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Give a subject."
 msgstr "Indiquez un objet."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Give an address that starts with https://."
 msgstr "Indiquez une adresse qui commence par https://."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Give at least one recipient."
 msgstr "Indiquez au moins un destinataire."
 
@@ -7057,7 +7074,7 @@ msgstr "Donnez un nom à l’attribut."
 msgid "Give the auditor role"
 msgstr "Donner le rôle d’auditeur"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Give the automation a name."
 msgstr "Donnez un nom à l’automatisation."
 
@@ -7074,7 +7091,7 @@ msgstr "Indiquez sa durée en jours, un nombre entier de 1 à 365."
 msgid "Give the group a name."
 msgstr "Donnez un nom au groupe."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Give the host alone, such as api.example.com."
 msgstr "Indiquez l’hôte seul, par exemple api.example.com."
 
@@ -7096,7 +7113,7 @@ msgstr "Donnez un nom au rôle."
 msgid "Give the role table by table"
 msgstr "Donner le rôle table par table"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Give the secret's value."
 msgstr "Indiquez la valeur du secret."
 
@@ -7151,7 +7168,7 @@ msgid "Given the support role"
 msgstr "Rôle de support donné"
 
 #. placeholder {0}: "{{script_total}}"
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Gives {0} to the actions after this one."
 msgstr "Donne {0} aux actions qui suivent celle-ci."
 
@@ -7309,7 +7326,7 @@ msgstr "Bonjour {name}"
 msgid "Hello {name}. First, protect your account."
 msgstr "Bonjour {name}. D’abord, protégez votre compte."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Here is this webhook's address. Copy it now: it will not be shown again."
 msgstr "Voici l’adresse de ce webhook. Copiez-la maintenant : elle ne sera plus affichée."
 
@@ -7320,7 +7337,7 @@ msgstr "Voici l’adresse de ce webhook. Copiez-la maintenant : elle ne sera pl
 msgid "Hidden"
 msgstr "Masqué"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "hidden in the workbook"
 msgstr "masquée dans le classeur"
 
@@ -7400,7 +7417,7 @@ msgstr "Hôte"
 msgid "Host not allowed"
 msgstr "Hôte non autorisé"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Host the secret is sent to"
 msgstr "Hôte auquel le secret est envoyé"
 
@@ -7492,31 +7509,31 @@ msgstr "Si un compte utilise cette adresse, un lien pour choisir un nouveau mot 
 msgid "If the instance uses its own certificate authority, tell the client about it: download it, then start the client with NODE_EXTRA_CA_CERTS pointing at that file."
 msgstr "Si l’instance utilise sa propre autorité de certification, faites-la connaître au client : téléchargez-la, puis lancez-le avec NODE_EXTRA_CA_CERTS pointant vers ce fichier."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "If the row matches"
 msgstr "Si la ligne remplit"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "If the row matches:"
 msgstr "Si la ligne remplit :"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "If… then… otherwise…"
 msgstr "Si… alors… sinon…"
 
 #: components/admin/permission-labels.ts
 #: components/admin/support-tab.tsx
 #: components/settings/webhooks-panel.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Import"
 msgstr "Importer"
 
 #. placeholder {0}: preview.total
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Import {0, plural, one {# row} other {# rows}}"
 msgstr "Importer {0, plural, one {# ligne} other {# lignes}}"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Import {name}"
 msgstr "Importer {name}"
 
@@ -7526,12 +7543,17 @@ msgstr "Importer {name}"
 msgid "Import a file"
 msgstr "Importer un fichier"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
+#: components/table/table-pages.tsx
 msgid "Import a new table"
 msgstr "Importer une nouvelle table"
 
+#: components/table/import-page.tsx
+msgid "Import another file"
+msgstr "Importer un autre fichier"
+
 #. placeholder {0}: job.done
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Import cancelled: {0, plural, one {the # row already written is kept} other {the # rows already written are kept}}."
 msgstr "Import annulé : {0, plural, one {# ligne déjà écrite est conservée} other {# lignes déjà écrites sont conservées}}."
 
@@ -7541,7 +7563,7 @@ msgstr "Import expiré : déposez le fichier à nouveau"
 
 #: components/admin/support-tab.tsx
 #: components/shell/jobs-menu.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Import from Airtable"
 msgstr "Import depuis Airtable"
 
@@ -7549,25 +7571,30 @@ msgstr "Import depuis Airtable"
 msgid "Import into {table}"
 msgstr "Import dans {table}"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Import progress"
 msgstr "Progression de l’import"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Import queued…"
 msgstr "Import en file d’attente…"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
+#: components/table/table-pages.tsx
 msgid "Import rows"
 msgstr "Importer des lignes"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Importing: {done} of {total} rows."
 msgstr "Import en cours : {done} lignes sur {total}."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Importing…"
 msgstr "Import en cours…"
+
+#: components/shell/new-base-page.tsx
+msgid "Importing… You can leave this page: the import goes on in the jobs menu, and the base opens here once it is in."
+msgstr "Import en cours… Vous pouvez quitter cette page : l’import continue dans le menu des tâches, et la base s’ouvre ici une fois importée."
 
 #: components/admin/limits-tab.tsx
 msgid "Imports, exports, copies and files"
@@ -7880,7 +7907,7 @@ msgstr "Valeur invalide pour"
 msgid "Invalid value for {field}"
 msgstr "Valeur invalide pour {field}"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Invalid value for this type"
 msgstr "Valeur invalide pour ce type"
 
@@ -8036,7 +8063,7 @@ msgstr "Il reste {days} jours dans la corbeille."
 msgid "It stops at once, and its delivery log goes with it. A deleted webhook cannot be brought back."
 msgstr "Il s’arrête aussitôt, et son journal des envois disparaît avec lui. Un webhook supprimé ne peut pas être rétabli."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "It stops at once. Its steps, the secrets it keeps, and the record of its runs go with it: a deleted automation cannot be brought back."
 msgstr "Elle s’arrête aussitôt. Ses étapes, les secrets qu’elle garde et l’historique de ses exécutions disparaissent avec elle : une automatisation supprimée ne peut pas être rétablie."
 
@@ -8055,6 +8082,10 @@ msgstr "Il s’arrête tout de suite et garde ses réglages : une personne qui 
 #: components/admin/accesses-tab.tsx
 msgid "It stops working now, for whoever holds it. What it reaches stays as it is; its author can make a new one."
 msgstr "Il cesse de fonctionner dès maintenant, pour qui le détient. Ce qu’il atteint reste tel quel ; son auteur peut en créer un nouveau."
+
+#: components/table/automations-page.tsx
+msgid "It was deleted, or it belongs to another table."
+msgstr "Elle a été supprimée, ou elle appartient à une autre table."
 
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
@@ -8119,7 +8150,7 @@ msgstr "Ses requêtes sont décrites, au format OpenAPI 3.1, à l’adresse :"
 msgid "Its rows are counted in equal bins, from the least value to the greatest."
 msgstr "Ses lignes sont comptées dans des classes égales, de la plus petite valeur à la plus grande."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Its script may read a field that was deleted ({fields}): it does not run until it is read and saved again."
 msgstr "Son script peut lire un champ qui a été supprimé ({fields}) : elle ne s’exécute plus tant qu’il n’a pas été relu et enregistré à nouveau."
 
@@ -8131,7 +8162,7 @@ msgstr "Ses tables restent dans la base, à la racine. Le dossier lui-même est 
 msgid "Its widgets go with it. A deleted dashboard cannot be brought back: the tables it reads keep their rows."
 msgstr "Ses widgets disparaissent avec lui. Un tableau de bord supprimé ne peut pas être rétabli : les tables qu’il lit gardent leurs lignes."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "JavaScript, run apart from the instance, with your access to this base and nothing else: it opens no file and no connection of its own."
 msgstr "Du JavaScript, exécuté à l’écart de l’instance, avec vos droits sur cette base et rien d’autre : il n’ouvre lui-même ni fichier ni connexion."
 
@@ -8232,16 +8263,16 @@ msgstr "Gardé par {by} le {day}"
 msgid "kept until {date}"
 msgstr "gardé jusqu’au {date}"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Kept: type to replace it"
 msgstr "Conservé : saisir pour le remplacer"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "key"
 msgstr "clé"
 
 #: components/settings/api-docs.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Key"
 msgstr "Clé"
 
@@ -8340,7 +8371,7 @@ msgstr "Lue pour la dernière fois le {date}."
 msgid "Last run"
 msgstr "Dernière exécution"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "last run {date}"
 msgstr "dernière exécution {date}"
 
@@ -8393,6 +8424,10 @@ msgstr "Plus récente date"
 msgid "Latitude"
 msgstr "Latitude"
 
+#: components/shell/leave-guard.tsx
+msgid "Leave"
+msgstr "Quitter"
+
 #: components/admin/integrations-tab.tsx
 msgid "Leave blank to keep the current certificate"
 msgstr "Laisser vide pour conserver le certificat actuel"
@@ -8412,6 +8447,10 @@ msgstr "Laisser vide pour conserver la valeur actuelle"
 #: components/admin/sources-tab.tsx
 msgid "Leave blank to keep the stored password"
 msgstr "Laisser vide pour garder le mot de passe enregistré"
+
+#: components/shell/leave-guard.tsx
+msgid "Leave without saving?"
+msgstr "Quitter sans enregistrer ?"
 
 #: components/admin/logs-tab.tsx
 msgid "Level"
@@ -8490,7 +8529,7 @@ msgstr "Lignes de chaque liste des données d’un compte"
 msgid "Lines of the log Administration shows"
 msgstr "Lignes du journal que montre l’administration"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Lines replaced by a later line"
 msgstr "Lignes remplacées par une ligne suivante"
 
@@ -8938,7 +8977,7 @@ msgstr "Mention dans un commentaire"
 
 #: components/admin/logs-tab.tsx
 #: components/admin/support-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Message"
 msgstr "Message"
 
@@ -9012,7 +9051,7 @@ msgstr "Parenthèse fermante manquante"
 msgid "mode"
 msgstr "mode"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Monday"
 msgstr "Lundi"
 
@@ -9217,10 +9256,14 @@ msgstr "il y a N jours"
 #: components/history/earlier.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/new-table-dialog.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/circuit-editor.tsx
 msgid "Name"
 msgstr "Nom"
+
+#: components/shell/new-base-page.tsx
+msgid "Name and contents"
+msgstr "Nom et contenu"
 
 #: components/admin/admin-sections.ts
 msgid "Name and logo"
@@ -9292,7 +9335,7 @@ msgstr "Jamais utilisé"
 msgid "New address"
 msgstr "Nouvelle adresse"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "New address (the old one stops working)"
 msgstr "Nouvelle adresse (l’ancienne cesse de marcher)"
 
@@ -9304,12 +9347,12 @@ msgstr "Les nouveaux mots de passe et ceux qui changent la suivent ; les mots d
 msgid "New attribute"
 msgstr "Nouvel attribut"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "New automation"
 msgstr "Nouvelle automatisation"
 
 #: components/shell/home-page.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/sidebar.tsx
 #: components/shell/welcome-page.tsx
 msgid "New base"
@@ -9320,7 +9363,7 @@ msgid "New dashboard"
 msgstr "Nouveau tableau de bord"
 
 #: components/fields/field-editor.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "New field"
 msgstr "Nouveau champ"
 
@@ -9402,6 +9445,7 @@ msgstr "Version plus récente"
 
 #: components/admin/admin-list.tsx
 #: components/reviews/review-lines.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/product-tour.tsx
 msgid "Next"
 msgstr "Suivant"
@@ -9517,7 +9561,7 @@ msgstr "Aucun attribut pour l’instant."
 msgid "No automation."
 msgstr "Aucune automatisation."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "No automations on this table."
 msgstr "Aucune automatisation sur cette table."
 
@@ -9815,7 +9859,7 @@ msgstr "Aucune ligne pour l’instant."
 msgid "No running tasks"
 msgstr "Aucune tâche en cours"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "No runs yet."
 msgstr "Aucune exécution pour l’instant."
 
@@ -9982,11 +10026,11 @@ msgstr "Non exécutée : un champ qu’elle nomme a été supprimé ou est dans
 msgid "Not run: its script may read a field that was deleted, until it is saved again"
 msgstr "Non exécutée : son script peut lire un champ supprimé, tant qu’il n’est pas enregistré à nouveau"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Not said: refuse 1,234, and read 1.234 with a decimal point"
 msgstr "Non précisé : refuser 1,234, et lire 1.234 avec un point décimal"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Not said: refuse these dates"
 msgstr "Non précisé : refuser ces dates"
 
@@ -10128,7 +10172,7 @@ msgstr "Notifications"
 msgid "Notifications, {count} unread"
 msgstr "Notifications, {count} non lues"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Notify collaborators"
 msgstr "Notifier des collaborateurs"
 
@@ -10153,7 +10197,7 @@ msgstr "Nombre"
 msgid "Number field"
 msgstr "Champ numérique"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Number of rows at most"
 msgstr "Nombre de lignes au plus"
 
@@ -10197,7 +10241,7 @@ msgstr "Plus anciens"
 msgid "On"
 msgstr "Actif"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "On a schedule"
 msgstr "À heure fixe"
 
@@ -10282,7 +10326,7 @@ msgstr "Une option d’une liste"
 msgid "One per line (for example .exe). Empty: every extension is taken. Checked with the file name."
 msgstr "Une par ligne (par exemple .exe). Vide : toutes les extensions sont acceptées. Vérifié avec le nom du fichier."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "One row read, created, changed, or deleted."
 msgstr "Une ligne lue, créée, modifiée ou supprimée."
 
@@ -10369,7 +10413,7 @@ msgstr "Elle n’est visible que par vous. Les autres gardent les vues partagée
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/base-activity.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/sidebar.tsx
 msgid "Open"
 msgstr "Ouvrir"
@@ -10443,6 +10487,7 @@ msgid "Open the row, with its comments and history. A right-click shows a cell's
 msgstr "Ouvrir la fiche de la ligne, avec ses commentaires et son historique. Un clic droit montre les actions d’une cellule."
 
 #: components/shell/jobs-menu.tsx
+#: components/table/import-page.tsx
 msgid "Open the table"
 msgstr "Ouvrir la table"
 
@@ -10545,15 +10590,15 @@ msgstr "ou"
 msgid "Or a code of your authenticator"
 msgstr "Ou un code de votre application d’authentification"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Or import a base:"
 msgstr "Ou importez une base :"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Or import from a link"
 msgstr "Ou importez depuis un lien"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Or paste rows copied from a spreadsheet"
 msgstr "Ou collez des lignes copiées d’un tableur"
 
@@ -10579,7 +10624,7 @@ msgstr "Origine"
 msgid "Others see this name in comments, history, and signatures."
 msgstr "Les autres voient ce nom dans les commentaires, l’historique et les signatures."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Otherwise:"
 msgstr "Sinon :"
 
@@ -10745,7 +10790,7 @@ msgstr "Au-delà de dix verrouillages en une heure, une dernière alerte le sign
 msgid "Paste the identity provider certificate"
 msgstr "Collez le certificat du fournisseur d’identité"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Pasted data"
 msgstr "Données collées"
 
@@ -10803,7 +10848,7 @@ msgstr "Personnes qu’un commentaire mentionne"
 msgid "People to mention"
 msgstr "Personnes à mentionner"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "People to notify"
 msgstr "Personnes à notifier"
 
@@ -10865,7 +10910,7 @@ msgstr "Personne"
 msgid "Person notification defaults"
 msgstr "Défauts des notifications personnelles"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Personal access token"
 msgstr "Jeton d’accès personnel"
 
@@ -10963,7 +11008,7 @@ msgstr "Envoie le message à un webhook entrant. L’adresse est un secret."
 msgid "Posts to an Apprise API. The destination URLs are a secret and are sent in the body."
 msgstr "Envoie vers une API Apprise. Les adresses de destination sont un secret et partent dans le corps."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Preparing the import…"
 msgstr "Préparation de l’import…"
 
@@ -10974,6 +11019,10 @@ msgstr "Préparation de l’impression…"
 #: components/shell/product-tour.tsx
 msgid "Press Space, or open a row, for its fields, comments, and history."
 msgstr "Appuyez sur Espace, ou ouvrez une ligne, pour ses champs, ses commentaires et son historique."
+
+#: components/table/import-page.tsx
+msgid "Preview"
+msgstr "Aperçu"
 
 #: components/fields/cell-editor.tsx
 #: components/fields/cell-value.tsx
@@ -11026,7 +11075,7 @@ msgstr "Imprimé par {name} le {when}"
 msgid "Private networks"
 msgstr "Réseaux privés"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Problem"
 msgstr "Problème"
 
@@ -11273,7 +11322,7 @@ msgstr "Hôte de la réplique en lecture (optionnel)"
 msgid "Read rows"
 msgstr "Lire des lignes"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Read the link"
 msgstr "Lire le lien"
 
@@ -11342,7 +11391,7 @@ msgstr "Temps réel"
 msgid "Reason"
 msgstr "Motif"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 #: components/table/reason-dialog.tsx
 msgid "Reason for the change"
 msgstr "Motif de la modification"
@@ -11369,7 +11418,7 @@ msgstr "Ouvertes récemment"
 
 #: components/admin/notify-common.tsx
 #: components/admin/support-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Recipients"
 msgstr "Destinataires"
 
@@ -11381,7 +11430,7 @@ msgstr "Destinataires d’un avis aux comptes"
 msgid "Recipients of an automation's mail"
 msgstr "Destinataires du courriel d’une automatisation"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Recipients, separated by commas"
 msgstr "Destinataires, séparés par des virgules"
 
@@ -11537,7 +11586,7 @@ msgstr "Recharger la page"
 #: components/reviews/review-lines.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/notification-preferences.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/view-tools.tsx
 msgid "Remove"
 msgstr "Retirer"
@@ -11584,7 +11633,7 @@ msgstr "Retirer le rôle de gestionnaire des sources de {name} ?"
 msgid "Remove {name}'s support role?"
 msgstr "Retirer le rôle de support de {name} ?"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Remove action"
 msgstr "Retirer l’action"
 
@@ -11609,7 +11658,7 @@ msgstr "Retirer de {base}"
 msgid "Remove passkey {place}, added on {day}"
 msgstr "Retirer la clé d’accès {place}, ajoutée le {day}"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Remove secret"
 msgstr "Retirer le secret"
 
@@ -11759,7 +11808,7 @@ msgstr "Remplacer et confirmer"
 msgid "Replace the authenticator app"
 msgstr "Remplacer l’application d’authentification"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Replaced by row"
 msgstr "Remplacée par la ligne"
 
@@ -11811,7 +11860,7 @@ msgstr "Réponse à votre commentaire"
 msgid "Request"
 msgstr "Requête"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Request body"
 msgstr "Corps de la requête"
 
@@ -11948,7 +11997,8 @@ msgid "Restoring the base as it was on {date}…"
 msgstr "Restauration de la base telle qu’elle était le {date}…"
 
 #: components/settings/webhooks-panel.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
+#: components/table/import-page.tsx
 msgid "Result"
 msgstr "Résultat"
 
@@ -12180,7 +12230,7 @@ msgid "Rounds toward zero, cutting the decimals."
 msgstr "Arrondit vers zéro, en coupant les décimales."
 
 #: components/fields/formula-docs.ts
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Row"
 msgstr "Ligne"
 
@@ -12253,7 +12303,7 @@ msgid "Row values"
 msgstr "Valeurs de la ligne"
 
 #: components/admin/limits-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "rows"
 msgstr "lignes"
 
@@ -12402,7 +12452,7 @@ msgstr "Les lignes, leur historique et leurs commentaires, et ses propres vues. 
 msgid "Run {label}"
 msgstr "Exécuter {label}"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Run a script"
 msgstr "Exécuter un script"
 
@@ -12410,29 +12460,29 @@ msgstr "Exécuter un script"
 msgid "Run an automation"
 msgstr "Lancer une automatisation"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Run by hand"
 msgstr "Lancée à la main"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Run now"
 msgstr "Exécuter maintenant"
+
+#: components/table/automations-page.tsx
+msgid "Run now: {name}"
+msgstr "Exécuter maintenant : {name}"
 
 #: components/admin/support-tab.tsx
 msgid "Running"
 msgstr "En cours"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Runs"
 msgstr "Exécutions"
 
 #: components/admin/limits-tab.tsx
 msgid "runs a minute"
 msgstr "exécutions par minute"
-
-#: components/table/automations-dialog.tsx
-msgid "Runs of “{name}”"
-msgstr "Exécutions de « {name} »"
 
 #: components/admin/sources-tab.tsx
 msgid "s"
@@ -12447,7 +12497,7 @@ msgstr "Identique au primaire si vide"
 msgid "SAML"
 msgstr "SAML"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Saturday"
 msgstr "Samedi"
 
@@ -12465,7 +12515,7 @@ msgstr "Samedi"
 #: components/settings/role-end.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/shell/dialogs.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/circuit-editor.tsx
 #: components/table/color-rules-editor.tsx
 msgid "Save"
@@ -12593,7 +12643,7 @@ msgstr "Provisionnement SCIM 2.0"
 msgid "SCIM address"
 msgstr "Adresse SCIM"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Script"
 msgstr "Script"
 
@@ -12605,11 +12655,11 @@ msgstr "Les scripts et les clients d’IA qui en utilisent un s’arrêtent auss
 msgid "Scripts and tools using these tokens stop working at once."
 msgstr "Les scripts et outils qui utilisent ces jetons cessent aussitôt de fonctionner."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Scripts are turned off on this instance: an administrator turns them on in Administration, under Security."
 msgstr "Les scripts sont désactivés sur cette instance : un administrateur les active dans l’Administration, sous Sécurité."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Scripts are turned off on this instance: choose another action."
 msgstr "Les scripts sont désactivés sur cette instance : choisissez une autre action."
 
@@ -12728,11 +12778,11 @@ msgstr "Doubles facteurs retirés pour {name}"
 msgid "seconds"
 msgstr "secondes"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Secret name"
 msgstr "Nom du secret"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Secret value"
 msgstr "Valeur du secret"
 
@@ -12740,7 +12790,7 @@ msgstr "Valeur du secret"
 msgid "secrets"
 msgstr "secrets"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Secrets for scripts"
 msgstr "Secrets pour les scripts"
 
@@ -12772,6 +12822,10 @@ msgstr "Voir les invitations"
 #: components/admin/admin-overview.tsx
 msgid "See the locked accounts"
 msgstr "Voir les comptes verrouillés"
+
+#: components/table/import-page.tsx
+msgid "See the preview"
+msgstr "Voir l’aperçu"
 
 #: components/admin/admin-overview.tsx
 msgid "See usage and load"
@@ -12861,7 +12915,7 @@ msgstr "Envoyer un test"
 msgid "Send again"
 msgstr "Renvoyer"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Send an email"
 msgstr "Envoyer un email"
 
@@ -12904,11 +12958,11 @@ msgstr "Envoyer le lien"
 msgid "Send to {recipientCount, plural, one {# account} other {# accounts}}?"
 msgstr "Envoyer à {recipientCount, plural, one {# compte} other {# comptes}} ?"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Send to Slack"
 msgstr "Envoyer vers Slack"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Send to Teams"
 msgstr "Envoyer vers Teams"
 
@@ -13080,6 +13134,7 @@ msgstr "Réglage modifié"
 #: components/admin/admin-sections.ts
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/limits-tab.tsx
+#: components/table/automations-page.tsx
 msgid "Settings"
 msgstr "Réglages"
 
@@ -13128,7 +13183,7 @@ msgstr "Parts du total"
 msgid "Sharing"
 msgstr "Partage"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Sheets to keep"
 msgstr "Feuilles à garder"
 
@@ -13505,7 +13560,7 @@ msgid "Sites that may embed it (optional)"
 msgstr "Sites qui peuvent l’intégrer (facultatif)"
 
 #: components/shell/product-tour.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Skip"
 msgstr "Ignorer"
 
@@ -13517,7 +13572,7 @@ msgstr "Passer pour l’instant"
 msgid "Skip to the content"
 msgstr "Aller au contenu"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Skipped"
 msgstr "Ignorée"
 
@@ -13554,7 +13609,7 @@ msgstr "Certaines tables seulement"
 msgid "Some text"
 msgstr "Du texte"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Some values are longer than their field holds (4,000 characters for a text, 20,000 for a long text): their rows will be refused and listed, nothing is cut."
 msgstr "Certaines valeurs dépassent ce que leur champ contient (4 000 caractères pour un texte, 20 000 pour un texte long) : leurs lignes seront refusées et listées, rien n’est coupé."
 
@@ -13671,7 +13726,7 @@ msgstr "Découpe le texte en une liste."
 
 #: components/admin/support-tab.tsx
 #: components/shell/jobs-menu.tsx
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Spreadsheet import"
 msgstr "Import d’un classeur"
 
@@ -13735,7 +13790,7 @@ msgstr "Commencez le nom par une lettre de A à Z."
 msgid "Start the review"
 msgstr "Lancer la revue"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Start with no table, or import a file."
 msgstr "Commencez sans table, ou importez un fichier."
 
@@ -13751,7 +13806,7 @@ msgstr "A commencé à agir en tant que cette personne"
 msgid "Starter fields"
 msgstr "Champs de départ"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Starting point"
 msgstr "Point de départ"
 
@@ -13785,12 +13840,12 @@ msgstr "Changement de statut"
 msgid "Status change refused"
 msgstr "Changement de statut refusé"
 
-#: components/table/circuit-editor.tsx
+#: components/table/table-pages.tsx
 #: components/table/view-actions.tsx
 msgid "Status circuit"
 msgstr "Circuit d’état"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Step"
 msgstr "Étape"
 
@@ -13802,6 +13857,14 @@ msgstr "Étapes"
 #: components/admin/limits-tab.tsx
 msgid "Steps of a path into JSON"
 msgstr "Étapes d’un chemin dans du JSON"
+
+#: components/table/import-page.tsx
+msgid "Steps of the import"
+msgstr "Étapes de l’import"
+
+#: components/shell/new-base-page.tsx
+msgid "Steps of the new base"
+msgstr "Étapes de la nouvelle base"
 
 #: components/shell/notices.tsx
 msgid "Stop"
@@ -13862,7 +13925,7 @@ msgid "Style"
 msgstr "Style"
 
 #: components/admin/support-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Subject"
 msgstr "Objet"
 
@@ -13909,7 +13972,7 @@ msgid "Subscribe to this calendar"
 msgstr "S’abonner à ce calendrier"
 
 #: components/admin/alerts-section.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Succeeded"
 msgstr "Réussie"
 
@@ -13943,7 +14006,7 @@ msgstr "Résumé"
 msgid "Summary of {field}"
 msgstr "Résumé de {field}"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Sunday"
 msgstr "Dimanche"
 
@@ -14043,7 +14106,7 @@ msgstr "table"
 #: components/dashboards/widget-form.tsx
 #: components/settings/api-docs.tsx
 #: components/shell/trash-dialog.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Table"
 msgstr "Table"
 
@@ -14069,7 +14132,7 @@ msgstr "Table placée dans la corbeille"
 
 #: components/shell/new-table-dialog.tsx
 #: components/shell/sidebar.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Table name"
 msgstr "Nom de la table"
 
@@ -14081,7 +14144,7 @@ msgstr "Table introuvable"
 msgid "Table rows"
 msgstr "Lignes de la table"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Table to go through"
 msgstr "Table parcourue"
 
@@ -14122,11 +14185,11 @@ msgstr "Tables d’un instantané"
 msgid "Tables of this source are in a base, or in its trash: delete them first"
 msgstr "Des tables de cette source sont dans une base, ou dans sa corbeille : supprimez-les d’abord"
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Tables stay in AnyGridDB. A source without SQL is not listed: it is read from a copy and cannot hold a new base."
 msgstr "Les tables restent dans AnyGridDB. Une source sans SQL n’est pas proposée : elle est lue depuis une copie et ne peut pas contenir une nouvelle base."
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in AnyGridDB."
 msgstr "Les tables que vous créez, et les colonnes que vous y ajoutez, sont écrites dans un schéma de cette source. Les membres, les vues, les tableaux de bord, les fichiers et l’historique restent dans AnyGridDB."
 
@@ -14248,7 +14311,7 @@ msgstr "Texte qu’une formule répète"
 msgid "Text too long for the client's database column"
 msgstr "Texte trop long pour la colonne de la base du client"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Texts read the row's id and, for an AnyGridDB table, its values from before the deletion."
 msgstr "Les textes lisent l’identifiant de la ligne et, pour une table d’AnyGridDB, ses valeurs d’avant la suppression."
 
@@ -14269,11 +14332,11 @@ msgstr "Ce dossier n’est pas dans cette base"
 msgid "That is not the schema's name, so the base was not deleted."
 msgstr "Ce n’est pas le nom du schéma, donc la base n’a pas été supprimée."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "That match"
 msgstr "Qui remplissent"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "That match (optional):"
 msgstr "Qui remplissent (facultatif) :"
 
@@ -14301,11 +14364,11 @@ msgstr "Le compte ne peut lire aucune table : accordez-lui SELECT sur les table
 msgid "The ACS URL is derived from PUBLIC_URL after you save."
 msgstr "L’URL ACS est dérivée de PUBLIC_URL après l’enregistrement."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The address of a Teams workflow that posts to a channel when it receives a webhook request."
 msgstr "L’adresse d’un flux de travail Teams qui publie dans un canal lorsqu’il reçoit une requête de webhook."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The address of an incoming webhook made in your Slack workspace."
 msgstr "L’adresse d’un webhook entrant créé dans votre espace de travail Slack."
 
@@ -14329,11 +14392,15 @@ msgstr "L’API, MCP et les applications autorisées agissent ici avec ce rôle.
 msgid "The application can no longer get new tokens. Tokens it already holds stop working."
 msgstr "L’application ne peut plus obtenir de nouveaux jetons. Ceux qu’elle détient déjà cessent de fonctionner."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The automation acts with your access; every write is recorded in the audit trail."
 msgstr "L’automatisation agit avec vos droits ; chaque écriture est tracée dans l’audit."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
+msgid "The automation open"
+msgstr "L’automatisation ouverte"
+
+#: components/table/automations-page.tsx
 msgid "The automation ran"
 msgstr "L’automatisation s’est exécutée"
 
@@ -14481,12 +14548,12 @@ msgstr "Les collecteurs du journal des connexions (Connexions externes) reçoive
 msgid "The comment by {name} is replaced by “Comment deleted” for everyone, and cannot be put back."
 msgstr "Le commentaire écrit par {name} est remplacé par « Commentaire supprimé » pour tout le monde et ne peut pas être rétabli."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The condition a row meets"
 msgstr "La condition que remplit une ligne"
 
 #: components/settings/table-rules-panel.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The condition on {field} has no value yet: give it one, or remove it."
 msgstr "La condition sur {field} n’a pas encore de valeur : donnez-lui une valeur, ou retirez-la."
 
@@ -14528,7 +14595,7 @@ msgstr "Le jour du mois."
 msgid "The day of the week, from 0 (Sunday) to 6 (Saturday)."
 msgstr "Le jour de la semaine, de 0 (dimanche) à 6 (samedi)."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "The day: 03/04/2026 is 3 April"
 msgstr "Le jour : 03/04/2026 est le 3 avril"
 
@@ -14572,6 +14639,10 @@ msgstr "Le fichier à cette adresse est trop volumineux pour être importé (256
 msgid "The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any"
 msgstr "Le fichier de cet import n’est plus conservé. Déposez-le à nouveau, sans les lignes que cet import avait déjà ajoutées, s’il y en a"
 
+#: components/table/import-page.tsx
+msgid "The file's first rows, each value as the file holds it, under the field it goes to."
+msgstr "Les premières lignes du fichier, chaque valeur telle que le fichier la contient, sous le champ où elle va."
+
 #: components/fields/field-editor.tsx
 msgid "The filter of these views will no longer apply, and they will show no rows until it is corrected: {views}."
 msgstr "Le filtre de ces vues ne s’appliquera plus, et elles n’afficheront aucune ligne tant qu’il n’est pas corrigé : {views}."
@@ -14604,7 +14675,7 @@ msgstr "Les premiers caractères."
 msgid "The first line names the columns: email, name, and bases to give roles from the start, written \"Base name:role; Other base:role\" (owner, editor, commenter, viewer)."
 msgstr "La première ligne nomme les colonnes : email, nom, et bases pour donner des rôles dès le départ, écrites « Nom de la base:rôle; Autre base:rôle » (propriétaire, éditeur, commentateur, lecteur)."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "The first line names the columns."
 msgstr "La première ligne donne les noms de colonnes."
 
@@ -14631,6 +14702,10 @@ msgstr "Le premier passage du texte qui suit l’expression régulière."
 #: components/settings/table-rules-panel.tsx
 msgid "The first rows as {name} reads them"
 msgstr "Les premières lignes telles que {name} les lit"
+
+#: components/table/import-page.tsx
+msgid "The first rows of the file"
+msgstr "Les premières lignes du fichier"
 
 #: components/views/form-view.tsx
 msgid "The form closes before it opens: its link takes no answer."
@@ -14845,7 +14920,7 @@ msgstr "Le moniteur n’est interrogé que quand une planification sélectionné
 msgid "The month, from 1 to 12."
 msgstr "Le mois, de 1 à 12."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "The month: 03/04/2026 is 4 March"
 msgstr "Le mois : 03/04/2026 est le 4 mars"
 
@@ -14977,7 +15052,7 @@ msgstr "Le rôle propriétaire des tables d’AnyGridDB dans PostgreSQL est supe
 msgid "The roles of Administration too: support, auditors, account and source managers"
 msgstr "Les rôles de l’Administration aussi : support, auditeurs, gestionnaires des comptes et des sources"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The row can still be restored from the deleted rows; the history keeps the automation's name."
 msgstr "La ligne reste restaurable depuis les lignes supprimées ; l’historique garde le nom de l’automatisation."
 
@@ -14997,7 +15072,7 @@ msgstr "La ligne a disparu de la base du client."
 msgid "The row is added in the client's database, which checks the values. A field left empty takes the database's default."
 msgstr "La ligne s’ajoute dans la base du client, qui vérifie les valeurs. Un champ laissé vide prend la valeur par défaut de la base."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The row the run is about, with its id and its fields; none when the trigger has no row."
 msgstr "La ligne concernée par l’exécution, avec son identifiant et ses champs ; aucune quand le déclencheur n’a pas de ligne."
 
@@ -15029,7 +15104,7 @@ msgstr "Les lignes n’ont pas pu être lues : {reason}"
 msgid "The rows of a shared view"
 msgstr "Les lignes d’une vue partagée"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The rows of a table of this base, named as it is here: 100 at a time, 1,000 at most."
 msgstr "Les lignes d’une table de cette base, nommée comme ici : 100 à la fois, 1 000 au plus."
 
@@ -15141,7 +15216,7 @@ msgstr "Certificat de la source non reconnu, ou qui ne nomme pas cet hôte : co
 msgid "The start is after the end."
 msgstr "Le début est après la fin."
 
-#: components/table/circuit-editor.tsx
+#: components/table/table-pages.tsx
 msgid "The states a row goes through and the steps between them: what each step asks, and who takes it."
 msgstr "Les états par lesquels passe une ligne et les étapes entre eux : ce que demande chaque étape, et qui la franchit."
 
@@ -15243,7 +15318,7 @@ msgstr "La valeur si c’est un texte, sinon un texte vide."
 msgid "The values of every list, one after the other."
 msgstr "Les valeurs de toutes les listes, l’une après l’autre."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "The values texts can use, by key."
 msgstr "Les valeurs utilisables dans les textes, par clé."
 
@@ -15316,7 +15391,7 @@ msgstr "Ses sessions se terminent et ses jetons d’API cessent de fonctionner. 
 msgid "Theme"
 msgstr "Thème"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Then ({index})"
 msgstr "Alors ({index})"
 
@@ -15324,7 +15399,7 @@ msgstr "Alors ({index})"
 msgid "Then create an automation triggered by this button, from the view menu."
 msgstr "Créez ensuite une automatisation déclenchée par ce bouton, depuis le menu de la vue."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Then:"
 msgstr "Alors :"
 
@@ -15486,6 +15561,10 @@ msgstr "Cette application est inconnue ou n’est plus autorisée."
 msgid "This attribute is not one the instance knows"
 msgstr "Cet attribut n’est pas connu de l’instance"
 
+#: components/table/automations-page.tsx
+msgid "This automation is not there any more."
+msgstr "Cette automatisation n’existe plus."
+
 #: lib/errors.ts
 msgid "This automation keeps no secret of that name"
 msgstr "Cette automatisation ne conserve aucun secret de ce nom"
@@ -15646,7 +15725,7 @@ msgstr "Ce chiffre est trop grand pour que la base du client le calcule"
 msgid "This file has more rows than this instance imports at once: split it first"
 msgstr "Ce fichier a plus de lignes que l’instance n’en importe d’un coup : découpez-le d’abord"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "This file is not in UTF-8: it is read as Windows-1252. Check its accents in the examples above."
 msgstr "Ce fichier n’est pas en UTF-8 : il est lu en Windows-1252. Vérifiez ses accents dans les exemples ci-dessus."
 
@@ -15843,6 +15922,12 @@ msgstr "Cette page contient trop de données pour être lue d’un seul coup. Af
 msgid "This page is for instance administrators."
 msgstr "Cette page est réservée aux administrateurs de l’instance."
 
+#: components/shell/new-base-page.tsx
+#: components/table/table-page.tsx
+#: components/table/table-pages.tsx
+msgid "This page is not open to you."
+msgstr "Cette page ne vous est pas ouverte."
+
 #: components/shell/page-crashed.tsx
 msgid "This page stopped working"
 msgstr "Cette page a cessé de fonctionner"
@@ -15935,6 +16020,7 @@ msgstr "L’hôte de cette source n’est pas autorisé : lecture de la copie d
 msgid "This source's host is not allowed: the operator must allow it. Rows cannot be read or written in the client's database."
 msgstr "L’hôte de cette source n’est pas autorisé : l’opérateur doit l’autoriser. Les lignes ne peuvent être lues ni écrites dans la base du client."
 
+#: components/table/table-page.tsx
 #: components/table/table-workspace.tsx
 msgid "This table does not exist or is not shared with you."
 msgstr "Cette table n’existe pas ou ne vous est pas partagée."
@@ -15987,6 +16073,7 @@ msgstr "Cette table est une copie synchronisée : seules les formules, recherch
 msgid "This table is large: it is converted in the background, and stays read-only until that ends."
 msgstr "Cette table est volumineuse : elle est convertie en arrière-plan et reste en lecture seule jusqu’à la fin."
 
+#: components/table/table-page.tsx
 #: components/table/table-workspace.tsx
 msgid "This table is not available."
 msgstr "Cette table n’est pas disponible."
@@ -16091,7 +16178,7 @@ msgstr "Par le fournisseur d’identité seulement"
 msgid "Thumb"
 msgstr "Pouce"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Thursday"
 msgstr "Jeudi"
 
@@ -16112,7 +16199,7 @@ msgid "Tickets with severity, assignee, and a report form."
 msgstr "Tickets avec gravité, responsable et formulaire de signalement."
 
 #: components/admin/logs-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Time"
 msgstr "Heure"
 
@@ -16142,11 +16229,11 @@ msgstr "Délais dépassés"
 
 #: components/dashboards/widget-form.tsx
 #: components/history/earlier.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Title"
 msgstr "Titre"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Title (optional)"
 msgstr "Titre (facultatif)"
 
@@ -16361,7 +16448,7 @@ msgid "Tries at a second factor"
 msgstr "Essais d’un second facteur"
 
 #: components/history/earlier.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Trigger"
 msgstr "Déclencheur"
 
@@ -16434,7 +16521,7 @@ msgstr "Essayez un autre nom de table ou de base, ou ouvrez-en une récente depu
 msgid "Try it"
 msgstr "Essayer"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Tuesday"
 msgstr "Mardi"
 
@@ -16490,7 +16577,7 @@ msgstr "Deux lignes de cette table se lisent sous le même identifiant, même av
 #: components/dashboards/widget-form.tsx
 #: components/fields/field-editor.tsx
 #: components/settings/api-docs.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Type"
 msgstr "Type"
 
@@ -16506,7 +16593,7 @@ msgstr "Saisissez un nom ou une adresse"
 msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 msgstr "Saisissez-le à nouveau : un mot de passe enregistré ne va qu’à l’adresse, au moteur et au chiffrement pour lesquels il a été donné."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Type of {name}"
 msgstr "Type de {name}"
 
@@ -16718,11 +16805,11 @@ msgstr "modification"
 msgid "Update rows (PATCH)"
 msgstr "Modifier des lignes (PATCH)"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Update the row"
 msgstr "Modifier la ligne"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Update when “{name}” matches"
 msgstr "Mettre à jour quand « {name} » correspond"
 
@@ -16732,7 +16819,7 @@ msgstr "Envoi refusé"
 
 #: components/fields/field-meta.tsx
 #: components/fields/field-settings.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "URL"
 msgstr "URL"
 
@@ -16764,7 +16851,7 @@ msgstr "Utilisez l’un des codes à usage unique que vous avez enregistrés lor
 msgid "Use the backup code"
 msgstr "Utiliser le code de secours"
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Use the pasted data"
 msgstr "Utiliser les données collées"
 
@@ -16795,9 +16882,9 @@ msgid "Validators"
 msgstr "Valideurs"
 
 #: components/admin/limits-tab.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 #: components/table/filter-builder.tsx
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "Value"
 msgstr "Valeur"
 
@@ -16813,7 +16900,7 @@ msgstr "Valeurs"
 msgid "Values of one attribute an account holds"
 msgstr "Valeurs d’un attribut qu’un compte détient"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Values you can use in texts:"
 msgstr "Valeurs utilisables dans les textes :"
 
@@ -16930,7 +17017,7 @@ msgstr "Champs surveillés"
 msgid "Watched fields (none checked: all)"
 msgstr "Modifications surveillées (aucune case : toutes)"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Watched fields (none: all)"
 msgstr "Champs surveillés (aucun : tous)"
 
@@ -16959,7 +17046,7 @@ msgstr "Le webhook {name} de {table} a été désactivé après des échecs rép
 #: components/admin/base-admin-page.tsx
 #: components/admin/notify-common.tsx
 #: components/admin/trails.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Webhook address"
 msgstr "Adresse du webhook"
 
@@ -16987,7 +17074,7 @@ msgstr "Webhooks"
 msgid "Webhooks and automations"
 msgstr "Webhooks et automatisations"
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Wednesday"
 msgstr "Mercredi"
 
@@ -17051,7 +17138,7 @@ msgstr "Ce qui suit le premier délimiteur ; vide s’il n’y est pas."
 msgid "What comes before the first delimiter; blank when it is not there."
 msgstr "Ce qui précède le premier délimiteur ; vide s’il n’y est pas."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "What comes first in this file's dates?"
 msgstr "Qu’est-ce qui vient en premier dans les dates de ce fichier ?"
 
@@ -17075,7 +17162,7 @@ msgstr "Ce qui vous attend, et ce qui a changé dans vos tables."
 msgid "What it gave then is no longer on the trail."
 msgstr "Ce qu’il donnait alors n’est plus sur la piste des changements."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "What its scripts logged"
 msgstr "Ce que ses scripts ont écrit au journal"
 
@@ -17095,7 +17182,7 @@ msgstr "Ce que chacun ajoute, modifie et supprime dans les tables de cette base 
 msgid "What people may open to scripts and to anyone with a link."
 msgstr "Ce que chacun peut ouvrir aux scripts et à quiconque a un lien."
 
-#: components/table/import-dialog.tsx
+#: components/table/import-page.tsx
 msgid "What separates the decimals in this file?"
 msgstr "Quel signe sépare les décimales dans ce fichier ?"
 
@@ -17114,6 +17201,10 @@ msgstr "Ce que l’opérateur a fixé dans l’environnement de l’instance : 
 #: components/admin/sources-tab.tsx
 msgid "What the source's account may read, and how each column will show. Tick the tables to show in a base: their rows stay with the client."
 msgstr "Ce que le compte de la source peut lire, et comment chaque colonne s’affichera. Cochez les tables à afficher dans une base : leurs lignes restent chez le client."
+
+#: components/table/table-pages.tsx
+msgid "What the table does by itself: when a row is added, changed or deleted, on a schedule, or when a webhook calls it."
+msgstr "Ce que la table fait d’elle-même : quand une ligne est ajoutée, modifiée ou supprimée, à heure fixe, ou quand un webhook l’appelle."
 
 #: components/admin/settings-tab.tsx
 msgid "What the tile server's terms ask you to show, such as the name of who made the map."
@@ -17139,6 +17230,10 @@ msgstr "À quoi sert cette vue"
 msgid "What this view is for (empty: no description)"
 msgstr "À quoi sert cette vue (vide : aucune description)"
 
+#: components/table/automations-page.tsx
+msgid "What to show of the automation"
+msgstr "Ce qu’il faut montrer de l’automatisation"
+
 #: components/admin/limits-tab.tsx
 msgid "What waits for a slow connection"
 msgstr "Ce qui attend une connexion lente"
@@ -17146,6 +17241,10 @@ msgstr "Ce qui attend une connexion lente"
 #: components/shell/base-activity.tsx
 msgid "What was done in {base}, newest first: in the tables and fields you see, without their values. A row's values are in its history."
 msgstr "Ce qui a été fait dans {base}, du plus récent au plus ancien : dans les tables et les champs que vous voyez, sans leurs valeurs. Les valeurs d’une ligne sont dans son historique."
+
+#: components/shell/leave-guard.tsx
+msgid "What you changed on this page is not saved, and is lost if you leave it."
+msgstr "Ce que vous avez modifié sur cette page n’est pas enregistré, et sera perdu si vous la quittez."
 
 #: components/shell/page-crashed.tsx
 msgid "What you saved is kept. Reload the page to carry on."
@@ -17160,7 +17259,7 @@ msgid "Whatever uses this token is refused from now on. A token is not made agai
 msgstr "Tout ce qui utilise ce jeton est refusé désormais. Un jeton ne se recrée pas : vous pouvez en créer un autre."
 
 #: components/admin/notify-channels.tsx
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "When"
 msgstr "Quand"
 
@@ -17224,7 +17323,7 @@ msgstr "Où en est la ligne dans le circuit de sa table"
 msgid "Where the sought text starts, case included; 0 when it is not there."
 msgstr "La position du texte cherché, majuscules comprises ; 0 s’il n’y est pas."
 
-#: components/shell/new-base-dialog.tsx
+#: components/shell/new-base-page.tsx
 msgid "Where the tables live"
 msgstr "Où vivent les tables"
 
@@ -17402,11 +17501,11 @@ msgstr "Écrire un commentaire… (@ pour mentionner)"
 msgid "Write a number, or leave it empty."
 msgstr "Écrivez un nombre, ou laissez vide."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Write the message."
 msgstr "Écrivez le message."
 
-#: components/table/automations-dialog.tsx
+#: components/table/automations-page.tsx
 msgid "Writes a line to the run's log."
 msgstr "Écrit une ligne dans le journal de l’exécution."
 
@@ -17499,10 +17598,6 @@ msgstr "Vous êtes invité sur {base} en tant que {role}"
 msgid "You become its {role} at once, and no longer manage it: its members, its settings, its tables and their fields. Only another owner can make you an owner again."
 msgstr "Votre rôle devient aussitôt {role}, et vous ne gérez plus cette base : ses membres, ses réglages, ses tables et leurs champs. Seul un autre propriétaire peut vous rendre ce rôle."
 
-#: components/table/import-dialog.tsx
-msgid "You can close this window: the import goes on and stays in the jobs menu."
-msgstr "Vous pouvez fermer cette fenêtre : l’import continue et reste suivi dans le menu des tâches."
-
 #: components/shell/welcome-page.tsx
 msgid "You can enable it later from your account settings."
 msgstr "Vous pourrez l’activer plus tard depuis les réglages de votre compte."
@@ -17510,6 +17605,10 @@ msgstr "Vous pourrez l’activer plus tard depuis les réglages de votre compte.
 #: lib/errors.ts
 msgid "You can give only a role that gives no more than yours"
 msgstr "Vous ne pouvez donner qu’un rôle qui ne donne pas plus que le vôtre"
+
+#: components/table/import-page.tsx
+msgid "You can leave this page: the import goes on and stays in the jobs menu."
+msgstr "Vous pouvez quitter cette page : l’import continue et reste dans le menu des tâches."
 
 #: lib/errors.ts
 msgid "You cannot act as this person"
@@ -17546,6 +17645,10 @@ msgstr "Votre compte lié à un fournisseur d’identité"
 #: components/settings/person-event-labels.ts
 msgid "Your account locked"
 msgstr "Votre compte verrouillé"
+
+#: components/shell/new-base-page.tsx
+msgid "Your account may not create bases. An administrator can change that."
+msgstr "Votre compte ne peut pas créer de base. Un administrateur peut changer cela."
 
 #: components/settings/person-event-labels.ts
 msgid "Your account was disabled for inactivity"
@@ -17630,6 +17733,14 @@ msgstr "Votre rôle {role} dure jusqu’au {day}"
 #: components/shell/notification-items.ts
 msgid "Your role on {where} ({role}) lasts until {day}"
 msgstr "Votre rôle sur {where} ({role}) dure jusqu’au {day}"
+
+#: components/table/table-pages.tsx
+msgid "Your role on this base does not let you add a table to it. Its owner or an administrator can change that."
+msgstr "Votre rôle sur cette base ne vous permet pas d’y ajouter une table. Son propriétaire ou un administrateur peut changer cela."
+
+#: components/table/table-page.tsx
+msgid "Your role on this table does not let you use it. Its owner or an administrator can change that."
+msgstr "Votre rôle sur cette table ne vous permet pas de l’utiliser. Son propriétaire ou un administrateur peut changer cela."
 
 #: components/settings/base-settings.tsx
 msgid "Your role: {role}"

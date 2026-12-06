@@ -384,13 +384,15 @@ test("an administrator keeps a new base's tables in a client's database", async 
     // A new base whose tables live in that source: no starting point.
     await page.goto("/");
     await page.getByRole("button", { name: "New base" }).first().click();
-    await dialog.getByLabel("Base name").fill("Held");
-    await dialog
+    const main = page.getByRole("main");
+    await main
       .getByLabel("Where the tables live")
       .selectOption({ label: `Home ${stamp}` });
-    await expect(dialog.getByText("Starting point")).toHaveCount(0);
+    await expect(main.getByRole("radio")).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await main.getByRole("button", { name: "Next", exact: true }).click();
+    await main.getByLabel("Base name").fill("Held");
+    await main.getByRole("button", { name: "Create", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Held", level: 1 }),
     ).toBeVisible();

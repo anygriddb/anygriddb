@@ -1,8 +1,8 @@
 import { Button, Loading, SkeletonRows, SkeletonText } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Table2 } from "lucide-react";
-import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { type ReactNode } from "react";
 import { formatAgo, formatDate } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useCatalog, useSession } from "../../lib/session";
@@ -11,7 +11,6 @@ import { useShortcuts } from "../../lib/shortcuts";
 import { useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
 import { LoadFailed } from "./load-failed";
-import { NewBaseDialog } from "./new-base-dialog";
 import { EmptyState, NotebookPage } from "./notebook-page";
 import {
   NOTIFICATION_ICONS,
@@ -191,10 +190,10 @@ function PickUp({ recent }: { recent: readonly Recent[] }) {
  */
 export function HomePage() {
   const { t } = useLingui();
+  const navigate = useNavigate();
   const session = useSession();
   const catalog = useCatalog();
   const roleLabel = useRoleLabel();
-  const [creating, setCreating] = useState(false);
   const bases = catalog.data ?? [];
   const shortcuts = useShortcuts();
   const { recent } = resolveShortcuts(bases, shortcuts.data);
@@ -233,7 +232,7 @@ export function HomePage() {
           session.data?.canCreateBases === false ||
           bases.length === 0 ||
           needsMfaForBases ? null : (
-            <Button onClick={() => setCreating(true)}>
+            <Button onClick={() => void navigate({ to: "/bases/new" })}>
               <Plus className="h-4 w-4" aria-hidden />
               {t`New base`}
             </Button>
@@ -277,7 +276,7 @@ export function HomePage() {
                 </Button>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => setCreating(true)}>
+                  <Button onClick={() => void navigate({ to: "/bases/new" })}>
                     <Plus className="h-4 w-4" aria-hidden />
                     {t`New base`}
                   </Button>
@@ -330,14 +329,6 @@ export function HomePage() {
         ) : null}
         <TrashedBases />
       </NotebookPage>
-      <NewBaseDialog
-        open={creating}
-        onOpenChange={setCreating}
-        mfaEnrolled={
-          (session.data?.mfaEnrolled ?? false) ||
-          session.data?.mfaForBases === false
-        }
-      />
     </div>
   );
 }

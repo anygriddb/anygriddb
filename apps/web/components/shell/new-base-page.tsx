@@ -1,20 +1,24 @@
 import {
   Button,
   cn,
-  Dialog,
-  DialogContent,
-  DialogFooter,
   Input,
   Label,
   Loading,
   Select,
   SkeletonText,
   Spinner,
+  Steps,
 } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState, type DragEvent, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type SubmitEvent,
+} from "react";
 import { toast } from "sonner";
 import { useTrackJob } from "../../lib/jobs";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -25,6 +29,10 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { known } from "../../lib/known-text";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
+import { useSession } from "../../lib/session";
+import { useLeaveGuard } from "./leave-guard";
+import { EmptyState, NotebookPage } from "./notebook-page";
+import { stepShown } from "./steps-model";
 
 type Staged = {
   snapshotId: string;
@@ -51,7 +59,16 @@ type Workbook = {
   }>;
 };
 
-type Source = "start" | "backup" | "spreadsheet" | "airtable";
+export const NEW_BASE_SOURCES = [
+  "start",
+  "backup",
+  "spreadsheet",
+  "airtable",
+] as const;
+type Source = (typeof NEW_BASE_SOURCES)[number];
+
+export const NEW_BASE_STEPS = ["start", "name"] as const;
+export type NewBaseStep = (typeof NEW_BASE_STEPS)[number];
 
 const ACCEPT: Partial<Record<Source, string>> = {
   backup: ".json,.zip,application/json,application/zip",
@@ -60,31 +77,44 @@ const ACCEPT: Partial<Record<Source, string>> = {
 };
 
 /**
- * Creates a base, empty or from a built-in template, then opens it. A user
- * without a second factor is sent to the settings first, as the API would
- * refuse. A snapshot (`.anygriddb.json`, its schema alone or an older
- * file, or `.anygriddb.zip` with its rows and files) can also be imported
- * as a new base, and so can a workbook (`.xlsx`), each sheet kept a table.
+ * A new base, at `/bases/new`, in two steps each at its own address: where
+ * it starts (empty, a built-in template, a backup, a workbook, an Airtable
+ * base), then its name and what it keeps. A snapshot (`.anygriddb.json`,
+ * its schema alone or an older file, or `.anygriddb.zip` with its rows and
+ * files) becomes a base, and so does a workbook (`.xlsx`), each sheet kept
+ * a table. A user without a second factor is sent to the settings first,
+ * as the API would refuse.
  */
-type NewBaseProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  mfaEnrolled: boolean;
-};
-
-export function NewBaseDialog(props: NewBaseProps) {
+export function NewBasePage(props: { step?: NewBaseStep; from?: Source }) {
   const { t } = useLingui();
+  const session = useSession();
+  const user = session.data;
+  if (!user) return null;
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent title={t`New base`} wide>
-        {/* Mounted while open only: each opening starts empty. */}
-        <NewBaseForm {...props} />
-      </DialogContent>
-    </Dialog>
+    <div className="flex-1 overflow-y-auto">
+      <NotebookPage title={t`New base`}>
+        {user.canCreateBases ? (
+          <NewBaseForm
+            step={props.step}
+            from={props.from ?? "start"}
+            mfaEnrolled={user.mfaEnrolled || !user.mfaForBases}
+          />
+        ) : (
+          <EmptyState
+            title={t`This page is not open to you.`}
+            description={t`Your account may not create bases. An administrator can change that.`}
+          />
+        )}
+      </NotebookPage>
+    </div>
   );
 }
 
-function NewBaseForm(props: NewBaseProps) {
+function NewBaseForm(props: {
+  step: NewBaseStep | undefined;
+  from: Source;
+  mfaEnrolled: boolean;
+}) {
   const { t } = useLingui();
   const errorText = useErrorText();
   const refusal = useRefusal();
@@ -94,10 +124,10 @@ function NewBaseForm(props: NewBaseProps) {
   const track = useTrackJob();
   const snapshotGaps = useSnapshotGaps();
   const fileRef = useRef<HTMLInputElement>(null);
-  // Where the base comes from: a starting point (empty or a template), a
-  // backup file, a workbook, or an Airtable base read with a token the
-  // person gives.
-  const [source, setSource] = useState<Source>("start");
+  // Where the base comes from, as the address says: a starting point
+  // (empty or a template), a backup file, a workbook, or an Airtable base
+  // read with a token the person gives.
+  const source = props.from;
   const airtable = source === "airtable";
   const [airtableBase, setAirtableBase] = useState("");
   const [airtableToken, setAirtableToken] = useState("");
@@ -116,6 +146,29 @@ function NewBaseForm(props: NewBaseProps) {
   const [restoreMembers, setRestoreMembers] = useState(false);
   const [workbook, setWorkbook] = useState<Workbook | null>(null);
   const [sheets, setSheets] = useState<ReadonlySet<number>>(new Set());
+  /** An import queued: the jobs menu follows it from there. */
+  const [queued, setQueued] = useState(false);
+  const leave = useLeaveGuard(
+    !queued &&
+      (name.trim() !== "" ||
+        staged !== null ||
+        workbook !== null ||
+        airtableToken !== ""),
+  );
+  // Once its base exists the page opens it, unless it was left meanwhile.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const go = (step: NewBaseStep, from: Source = source) =>
+    void navigate({ to: "/bases/new", search: { step, from } });
+  const open = (baseId: string | undefined) => {
+    if (baseId && here.current)
+      void navigate({ to: "/b/$baseId", params: { baseId } });
+  };
 
   function pick(id: string, label: string) {
     setStaged(null);
@@ -162,7 +215,6 @@ function NewBaseForm(props: NewBaseProps) {
         return;
       }
       const parsed = json as Workbook;
-      setSource("spreadsheet");
       setStaged(null);
       setWorkbook(parsed);
       setSheets(
@@ -174,6 +226,7 @@ function NewBaseForm(props: NewBaseProps) {
       );
       setTemplate("");
       setName(parsed.filename.replace(/\.xlsx$/i, "").slice(0, 100));
+      go("name", "spreadsheet");
     } catch (cause) {
       refusal.say(cause);
     } finally {
@@ -213,11 +266,11 @@ function NewBaseForm(props: NewBaseProps) {
         return;
       }
       const parsed = json as Staged;
-      setSource("backup");
       setWorkbook(null);
       setStaged(parsed);
       setTemplate("");
       setName(parsed.name);
+      go("name", "backup");
     } catch (cause) {
       refusal.say(cause);
     } finally {
@@ -238,7 +291,8 @@ function NewBaseForm(props: NewBaseProps) {
           token: airtableToken.trim(),
           name: name.trim(),
         });
-        props.onOpenChange(false);
+        leave.release();
+        setQueued(true);
         const job = await track(jobId, {
           label: t`Import from Airtable`,
           onDone: () => ({ message: t`Base imported from Airtable` }),
@@ -248,8 +302,7 @@ function NewBaseForm(props: NewBaseProps) {
             ? job.result.baseId
             : undefined;
         await invalidate();
-        if (baseId)
-          void navigate({ to: "/b/$baseId", params: { baseId: baseId } });
+        open(baseId);
         return;
       }
       if (source === "spreadsheet" && workbook) {
@@ -258,7 +311,8 @@ function NewBaseForm(props: NewBaseProps) {
           name: name.trim(),
           sheets: [...sheets].sort((a, b) => a - b),
         });
-        props.onOpenChange(false);
+        leave.release();
+        setQueued(true);
         const job = await track(jobId, {
           label: t`Spreadsheet import`,
           onDone: (finished) => {
@@ -279,8 +333,7 @@ function NewBaseForm(props: NewBaseProps) {
             ? job.result.baseId
             : undefined;
         await invalidate();
-        if (baseId)
-          void navigate({ to: "/b/$baseId", params: { baseId: baseId } });
+        open(baseId);
         return;
       }
       if (staged) {
@@ -289,7 +342,8 @@ function NewBaseForm(props: NewBaseProps) {
           name: name.trim(),
           restoreMembers,
         });
-        props.onOpenChange(false);
+        leave.release();
+        setQueued(true);
         const job = await track(jobId, {
           label: t`Base import`,
           onDone: (finished) => {
@@ -324,8 +378,7 @@ function NewBaseForm(props: NewBaseProps) {
             ? job.result.baseId
             : undefined;
         await invalidate();
-        if (baseId)
-          void navigate({ to: "/b/$baseId", params: { baseId: baseId } });
+        open(baseId);
         return;
       }
       const created = await trpc.catalog.createBase.mutate({
@@ -334,7 +387,7 @@ function NewBaseForm(props: NewBaseProps) {
         sourceId: home || undefined,
       });
       await invalidate();
-      props.onOpenChange(false);
+      leave.release();
       void navigate({ to: "/b/$baseId", params: { baseId: created.id } });
     } catch (cause) {
       refusal.say(cause);
@@ -359,9 +412,9 @@ function NewBaseForm(props: NewBaseProps) {
   ];
 
   function choose(next: Source) {
-    setSource(next);
     if (next !== "backup") setStaged(null);
     if (next !== "spreadsheet") setWorkbook(null);
+    go("start", next);
   }
 
   const dropFile = {
@@ -388,19 +441,63 @@ function NewBaseForm(props: NewBaseProps) {
     </button>
   );
 
+  const reachable = (step: NewBaseStep) =>
+    !queued &&
+    (step === "start" ||
+      source === "start" ||
+      (source === "backup" && staged !== null) ||
+      (source === "spreadsheet" && workbook !== null) ||
+      (airtable && airtableBase.trim() !== "" && airtableToken.trim() !== ""));
+  const current = stepShown(NEW_BASE_STEPS, props.step, reachable);
+  const chosen = choices.find((choice) => choice.id === template);
+
   return (
-    <form onSubmit={submit} className="flex min-h-0 flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="new-base-name">{t`Base name`}</Label>
-        <Input
-          id="new-base-name"
-          autoFocus
-          value={name}
-          maxLength={100}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
-      {source === "start" && (homes.data?.length ?? 0) > 0 ? (
+    <form
+      onSubmit={(event) => {
+        // Enter on the first step goes on to the name; only the last one
+        // makes the base.
+        if (current === "name") {
+          void submit(event);
+          return;
+        }
+        event.preventDefault();
+        if (reachable("name")) go("name");
+      }}
+      className="flex flex-col gap-6"
+    >
+      {leave.guard}
+      <Steps
+        label={t`Steps of the new base`}
+        steps={[
+          { id: "start", label: t`Starting point` },
+          { id: "name", label: t`Name and contents` },
+        ]}
+        current={current}
+        reachable={reachable}
+        onStep={(step) => go(step)}
+      />
+      {current === "name" ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="new-base-name">{t`Base name`}</Label>
+          <Input
+            id="new-base-name"
+            autoFocus
+            value={name}
+            maxLength={100}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+      ) : null}
+      {current === "name" && source === "start" ? (
+        <p className="text-sm text-muted-foreground">
+          {home
+            ? homes.data?.find((item) => item.id === home)?.name
+            : [chosen?.name, ...(chosen?.tables ?? [])].join(" · ")}
+        </p>
+      ) : null}
+      {current === "start" &&
+      source === "start" &&
+      (homes.data?.length ?? 0) > 0 ? (
         <div className="flex flex-col gap-1">
           <Label htmlFor="new-base-home">{t`Where the tables live`}</Label>
           <Select
@@ -427,7 +524,7 @@ function NewBaseForm(props: NewBaseProps) {
           </p>
         </div>
       ) : null}
-      {source === "start" ? (
+      {current === "start" && source === "start" ? (
         <>
           {!home ? (
             <fieldset className="flex min-h-0 flex-col gap-1">
@@ -441,7 +538,7 @@ function NewBaseForm(props: NewBaseProps) {
               ) : null}
               <div
                 role="radiogroup"
-                className="grid max-h-[46vh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
               >
                 {choices.map((choice) => (
                   <button
@@ -507,7 +604,7 @@ function NewBaseForm(props: NewBaseProps) {
           </div>
         </>
       ) : null}
-      {source === "backup" ? (
+      {source === "backup" && current === "start" ? (
         <div className="flex flex-col gap-2">
           <div
             className={cn(
@@ -520,45 +617,8 @@ function NewBaseForm(props: NewBaseProps) {
           >
             <FileUp className="h-4 w-4" aria-hidden />
             <p>
-              {staged
-                ? t`File ready: ${{
-                    summary: [
-                      plural(staged.tables, {
-                        one: `# table`,
-                        other: `# tables`,
-                      }),
-                      // Named when the file holds some: one written
-                      // before they were kept has none to count.
-                      ...(dashboards > 0
-                        ? [
-                            plural(dashboards, {
-                              one: `# dashboard`,
-                              other: `# dashboards`,
-                            }),
-                          ]
-                        : []),
-                      plural(staged.rows, { one: `# row`, other: `# rows` }),
-                      plural(staged.files, {
-                        one: `# file`,
-                        other: `# files`,
-                      }),
-                    ].join(", "),
-                  }}. You can change the name above.`
-                : t`Drop a backup (.anygriddb.json or .anygriddb.zip) to import a base.`}
+              {t`Drop a backup (.anygriddb.json or .anygriddb.zip) to import a base.`}
             </p>
-            {staged && staged.members > 0 ? (
-              <label className="flex items-center gap-2 text-left text-xs text-foreground">
-                <input
-                  type="checkbox"
-                  checked={restoreMembers}
-                  onChange={(event) => setRestoreMembers(event.target.checked)}
-                />
-                {plural(staged.members, {
-                  one: "Give the member their role back, if they have an account here",
-                  other: `Give their role back to the # members who have an account here`,
-                })}
-              </label>
-            ) : null}
             <Button
               type="button"
               size="sm"
@@ -566,13 +626,56 @@ function NewBaseForm(props: NewBaseProps) {
               disabled={busy}
               onClick={() => fileRef.current?.click()}
             >
+              {busy ? <Spinner /> : null}
               {t`Choose a file`}
             </Button>
           </div>
           {backToStart}
         </div>
       ) : null}
-      {source === "spreadsheet" ? (
+      {source === "backup" && current === "name" && staged ? (
+        <div className="flex flex-col gap-2 text-sm">
+          <p>
+            {t`File ready: ${{
+              summary: [
+                plural(staged.tables, {
+                  one: `# table`,
+                  other: `# tables`,
+                }),
+                // Named when the file holds some: one written
+                // before they were kept has none to count.
+                ...(dashboards > 0
+                  ? [
+                      plural(dashboards, {
+                        one: `# dashboard`,
+                        other: `# dashboards`,
+                      }),
+                    ]
+                  : []),
+                plural(staged.rows, { one: `# row`, other: `# rows` }),
+                plural(staged.files, {
+                  one: `# file`,
+                  other: `# files`,
+                }),
+              ].join(", "),
+            }}. You can change the name above.`}
+          </p>
+          {staged.members > 0 ? (
+            <label className="flex items-center gap-2 text-left text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={restoreMembers}
+                onChange={(event) => setRestoreMembers(event.target.checked)}
+              />
+              {plural(staged.members, {
+                one: "Give the member their role back, if they have an account here",
+                other: `Give their role back to the # members who have an account here`,
+              })}
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+      {source === "spreadsheet" && current === "start" ? (
         <div className="flex flex-col gap-2">
           <div
             className={cn(
@@ -585,9 +688,7 @@ function NewBaseForm(props: NewBaseProps) {
           >
             <FileUp className="h-4 w-4" aria-hidden />
             <p>
-              {workbook
-                ? t`Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above.`
-                : t`Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel.`}
+              {t`Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel.`}
             </p>
             <Button
               type="button"
@@ -596,69 +697,75 @@ function NewBaseForm(props: NewBaseProps) {
               disabled={busy}
               onClick={() => fileRef.current?.click()}
             >
+              {busy ? <Spinner /> : null}
               {t`Choose a file`}
             </Button>
           </div>
-          {workbook ? (
-            <fieldset className="flex flex-col gap-1 text-sm">
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">
-                {t`Sheets to keep`}
-              </legend>
-              <ul className="flex max-h-[40vh] flex-col gap-1 overflow-y-auto">
-                {workbook.sheets.map((sheet) => (
-                  <li key={sheet.sheet}>
-                    <label // NOSONAR: name is the sheet's title in the span
-                      className="flex items-start gap-2"
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={sheets.has(sheet.sheet)}
-                        onChange={(event) => {
-                          const next = new Set(sheets);
-                          if (event.target.checked) next.add(sheet.sheet);
-                          else next.delete(sheet.sheet);
-                          setSheets(next);
-                        }}
-                      />
-                      <span className="min-w-0">
-                        <span className="font-medium">{sheet.name}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {[
-                            plural(sheet.rows, {
-                              one: "# row",
-                              other: "# rows",
-                            }),
-                            plural(sheet.fields, {
-                              one: "# field",
-                              other: "# fields",
-                            }),
-                            sheet.hidden ? t`hidden in the workbook` : null,
-                            sheet.formulas > 0
-                              ? plural(sheet.formulas, {
-                                  one: "# formula, imported as its value",
-                                  other: "# formulas, imported as their values",
-                                })
-                              : null,
-                            sheet.emptyFormulas > 0
-                              ? plural(sheet.emptyFormulas, {
-                                  one: "# formula with no stored value, left empty",
-                                  other:
-                                    "# formulas with no stored value, left empty",
-                                })
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </fieldset>
-          ) : null}
           {backToStart}
+        </div>
+      ) : null}
+      {source === "spreadsheet" && current === "name" && workbook ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm">
+            {t`Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above.`}
+          </p>
+          <fieldset className="flex flex-col gap-1 text-sm">
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">
+              {t`Sheets to keep`}
+            </legend>
+            <ul className="flex flex-col gap-1">
+              {workbook.sheets.map((sheet) => (
+                <li key={sheet.sheet}>
+                  <label // NOSONAR: name is the sheet's title in the span
+                    className="flex items-start gap-2"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={sheets.has(sheet.sheet)}
+                      onChange={(event) => {
+                        const next = new Set(sheets);
+                        if (event.target.checked) next.add(sheet.sheet);
+                        else next.delete(sheet.sheet);
+                        setSheets(next);
+                      }}
+                    />
+                    <span className="min-w-0">
+                      <span className="font-medium">{sheet.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {[
+                          plural(sheet.rows, {
+                            one: "# row",
+                            other: "# rows",
+                          }),
+                          plural(sheet.fields, {
+                            one: "# field",
+                            other: "# fields",
+                          }),
+                          sheet.hidden ? t`hidden in the workbook` : null,
+                          sheet.formulas > 0
+                            ? plural(sheet.formulas, {
+                                one: "# formula, imported as its value",
+                                other: "# formulas, imported as their values",
+                              })
+                            : null,
+                          sheet.emptyFormulas > 0
+                            ? plural(sheet.emptyFormulas, {
+                                one: "# formula with no stored value, left empty",
+                                other:
+                                  "# formulas with no stored value, left empty",
+                              })
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
         </div>
       ) : null}
       <input
@@ -672,7 +779,7 @@ function NewBaseForm(props: NewBaseProps) {
           if (file) take(file);
         }}
       />
-      {airtable ? (
+      {airtable && current === "start" ? (
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex flex-col gap-1">
             <Label htmlFor="airtable-base">{t`Airtable base (address or app… id)`}</Label>
@@ -701,24 +808,58 @@ function NewBaseForm(props: NewBaseProps) {
         </div>
       ) : null}
       <Refusal text={refusal.text} />
-      <DialogFooter>
-        <Button variant="ghost" onClick={() => props.onOpenChange(false)}>
-          {t`Cancel`}
-        </Button>
-        <Button
-          type="submit"
-          disabled={
-            busy ||
-            !name.trim() ||
-            (source === "backup" && !staged) ||
-            (source === "spreadsheet" && (!workbook || sheets.size === 0)) ||
-            (airtable && (!airtableBase.trim() || !airtableToken.trim()))
-          }
-        >
-          {busy ? <Spinner /> : null}
-          {source === "start" ? t`Create` : t`Import`}
-        </Button>
-      </DialogFooter>
+      {queued ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t`Importing… You can leave this page: the import goes on in the jobs menu, and the base opens here once it is in.`}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        {current === "start" ? (
+          <>
+            <Button
+              key="cancel"
+              variant="ghost"
+              onClick={() => void navigate({ to: "/" })}
+            >
+              {t`Cancel`}
+            </Button>
+            {/* Keyed apart from the step's submit, which takes its place:
+                a button that became one during its click would send the
+                form. */}
+            <Button
+              key="next"
+              onClick={() => go("name")}
+              disabled={!reachable("name")}
+            >
+              {t`Next`}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              key="back"
+              variant="ghost"
+              onClick={() => go("start")}
+              disabled={busy || queued}
+            >
+              {t`Back`}
+            </Button>
+            <Button
+              key="submit"
+              type="submit"
+              disabled={
+                busy ||
+                queued ||
+                !name.trim() ||
+                (source === "spreadsheet" && sheets.size === 0)
+              }
+            >
+              {busy ? <Spinner /> : null}
+              {source === "start" ? t`Create` : t`Import`}
+            </Button>
+          </>
+        )}
+      </div>
     </form>
   );
 }

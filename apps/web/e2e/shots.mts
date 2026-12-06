@@ -1018,6 +1018,23 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
         .click();
       await page.getByRole("menuitem", { name: named(locale, item) }).click();
     });
+  // A file read into the import's page: its fields' step.
+  const importFields = async (page: Page, locale: Locale) => {
+    await moreActions("Import a file")(page, locale);
+    await page
+      .getByRole("main")
+      .locator('input[type="file"]')
+      .setInputFiles({
+        name: "tasks.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Task,Status,Due date,Estimate (h)\nBook the venue,Done,2026-12-01,3\nPrint badges,To do,2026-12-09,5\nBrief the speakers,In progress,2026-12-11,2\n",
+        ),
+      });
+    await page
+      .getByRole("button", { name: named(locale, "See the preview") })
+      .waitFor({ timeout: 90_000 });
+  };
   const list: Screen[] = [
     // The controls' gallery (/dev/ui): every state of every shared
     // control, a hover and a focus forced where the page asks for them.
@@ -1148,30 +1165,32 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
           .click();
       }),
     },
+    // An import is a page of steps: the file, its fields, the preview.
     { id: "import-1-file", who: "admin", open: moreActions("Import a file") },
     {
       id: "import-2-fields",
       who: "admin",
+      full: true,
       open: async (page, locale) => {
-        await moreActions("Import a file")(page, locale);
+        await importFields(page, locale);
+      },
+    },
+    {
+      id: "import-3-preview",
+      who: "admin",
+      full: true,
+      open: async (page, locale) => {
+        await importFields(page, locale);
         await page
-          .getByRole("dialog")
-          .locator('input[type="file"]')
-          .setInputFiles({
-            name: "tasks.csv",
-            mimeType: "text/csv",
-            buffer: Buffer.from(
-              "Task,Status,Due date,Estimate (h)\nBook the venue,Done,2026-12-01,3\nPrint badges,To do,2026-12-09,5\nBrief the speakers,In progress,2026-12-11,2\n",
-            ),
-          });
+          .getByRole("button", { name: named(locale, "See the preview") })
+          .click();
         await page
           .getByRole("button", {
             name: new RegExp(
               `^${say(locale, "Import {0, plural, one {# row} other {# rows}}").split("{")[0] ?? ""}\\d`,
             ),
           })
-          .last()
-          .waitFor({ timeout: 90_000 });
+          .waitFor();
       },
     },
     {
@@ -1187,14 +1206,32 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       open: moreActions("Status circuit"),
     },
     { id: "row-trash", who: "admin", open: moreActions("Row trash") },
+    // A new base: where it starts, then its name and what it keeps.
     {
       id: "new-base",
+      who: "admin",
+      full: true,
+      open: openFrom("/", async (page, locale) => {
+        await page
+          .getByRole("main")
+          .getByRole("button", { name: named(locale, "New base") })
+          .click();
+      }),
+    },
+    {
+      id: "new-base-2-name",
       who: "admin",
       open: openFrom("/", async (page, locale) => {
         await page
           .getByRole("main")
           .getByRole("button", { name: named(locale, "New base") })
           .click();
+        await page
+          .getByRole("main")
+          .getByRole("radio", { name: new RegExp(`^${say(locale, "Events")}`) })
+          .click();
+        await page.getByRole("button", { name: named(locale, "Next") }).click();
+        await page.getByLabel(named(locale, "Base name")).waitFor();
       }),
     },
     {

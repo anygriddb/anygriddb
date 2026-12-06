@@ -13,6 +13,7 @@ export function NotebookPage({
   title,
   description,
   action,
+  back,
   children,
   className,
   width = "page",
@@ -20,6 +21,8 @@ export function NotebookPage({
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
+  /** The link back to where the page belongs, over its title. */
+  back?: ReactNode;
   children: ReactNode;
   className?: string;
   width?: "page" | "wide";
@@ -33,6 +36,7 @@ export function NotebookPage({
         className,
       )}
     >
+      {back ? <div className="mb-4">{back}</div> : null}
       <header className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-display leading-tight font-semibold">{title}</h1>
