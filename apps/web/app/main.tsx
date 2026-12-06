@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { activateLocale, initialLocale } from "../lib/i18n";
 import { afterFailedLoad, showLoadFailure } from "../lib/load-failure";
 import { reportFailure, reportUncaught } from "../lib/report-failure";
+import { hasUnsentChanges } from "../lib/unsent-changes";
 import { Providers } from "./providers";
 import { router } from "./router";
 import "./globals.css";
@@ -13,7 +14,12 @@ import "./globals.css";
 // (`afterFailedLoad`).
 let waitingForNetwork = false;
 let leavingAt = 0;
-window.addEventListener("beforeunload", () => {
+window.addEventListener("beforeunload", (event) => {
+  // A change the page would lose asks first, and the page may stay.
+  if (hasUnsentChanges()) {
+    event.preventDefault();
+    return;
+  }
   leavingAt = Date.now();
 });
 window.addEventListener("vite:preloadError", (event) => {

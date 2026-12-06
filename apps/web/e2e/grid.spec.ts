@@ -1901,4 +1901,20 @@ test("a value typed is kept when the page is left at once", async ({
     await page.goto(table);
     await expect(names.nth(before)).toHaveText(name);
   }
+  // A value still being typed has not gone: closing the tab asks first,
+  // and the page stays to send it.
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.type());
+    void dialog.dismiss();
+  });
+  await names.nth(0).click();
+  await page.keyboard.type("Delta");
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked).toEqual(["beforeunload"]);
+  expect(page.isClosed()).toBe(false);
+  await page.keyboard.press("Enter");
+  await expect(names.nth(0)).toHaveText("Delta");
+  await page.reload();
+  await expect(names.nth(0)).toHaveText("Delta");
 });

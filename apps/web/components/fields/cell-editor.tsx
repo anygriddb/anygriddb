@@ -54,6 +54,7 @@ import {
 } from "../../lib/send-file";
 import { readTypedDate, shownDate } from "../../lib/typed-date";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { holdUntilSent } from "../../lib/unsent-changes";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { useTable, type CellValue } from "../table/table-context";
 import { optionsOf } from "./cell-value";
@@ -151,6 +152,11 @@ function InlineEditor({
     initialText ?? editableText(current, column.fieldType, locale),
   );
   const committed = useRef(false);
+  // A value typed and not yet sent is lost with the page (a tab closed
+  // ends no edit): leaving it asks first, until the value goes or the
+  // edit is cancelled.
+  const typed = text !== editableText(current, column.fieldType, locale);
+  useEffect(() => (typed ? holdUntilSent() : undefined), [typed]);
   const multiline = typing.lines === "many";
   const invalid =
     text.trim() !== "" &&

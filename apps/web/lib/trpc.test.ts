@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { goesAlone, outlivingFetch } from "./trpc";
+import { hasUnsentChanges } from "./unsent-changes";
 
 describe("calls that leave the batch", () => {
   it("sends the reads that may take seconds on their own", () => {
@@ -59,6 +60,25 @@ describe("a change that outlives its page", () => {
     ]);
     for (const answer of answers) answer();
     await Promise.all([large, read]);
+  });
+
+  it("asks before the page is left while a change it would cut is sent", async () => {
+    const { answers, send } = held();
+    const fetchOut = outlivingFetch(send);
+    const small = fetchOut("/trpc/rows.updateMany", {
+      method: "POST",
+      body: JSON.stringify({ name: "Alpha" }),
+    });
+    const read = fetchOut("/trpc/rows.read?input=%7B%7D", { method: "GET" });
+    expect(hasUnsentChanges()).toBe(false);
+    const large = fetchOut("/trpc/rows.insertMany", {
+      method: "POST",
+      body: "x".repeat(48_001),
+    });
+    expect(hasUnsentChanges()).toBe(true);
+    for (const answer of answers) answer();
+    await Promise.all([small, read, large]);
+    expect(hasUnsentChanges()).toBe(false);
   });
 
   it("keeps no more than the browser allows in flight, then frees it", async () => {

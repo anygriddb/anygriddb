@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import type { RowPlace } from "../../lib/row-place";
 import { trpc } from "../../lib/trpc";
+import { whileUnsent } from "../../lib/unsent-changes";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
 import { useUndo } from "../grid/use-undo";
@@ -94,7 +95,7 @@ export function useRowWrites(input: {
         ...update,
         expected: seen[index] ?? {},
       }));
-      try {
+      const writeAll = async () => {
         for (let index = 0; index < sent.length; index += WRITE_BATCH) {
           await trpc.rows.updateMany.mutate({
             tableId,
@@ -102,6 +103,11 @@ export function useRowWrites(input: {
             reason,
           });
         }
+      };
+      try {
+        // Written in several requests, one after the other: a page left
+        // meanwhile would send none of the rest, and asks first.
+        await (sent.length > WRITE_BATCH ? whileUnsent(writeAll) : writeAll());
         release();
         // A card moved to another stack moves where every stack starts.
         if (stacked) rows.refresh();
