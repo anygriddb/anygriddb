@@ -1557,6 +1557,9 @@ async function forceStates(page: Page): Promise<void> {
       } else {
         control.setAttribute("data-focused", "true");
         control.setAttribute("data-focus-visible", "true");
+        // What holds the focus within: the cell's own control, and the
+        // group a date's parts sit in, which draws the ring for them.
+        control.setAttribute("data-focus-within", "true");
         cell.firstElementChild?.setAttribute("data-focus-within", "true");
       }
     }
