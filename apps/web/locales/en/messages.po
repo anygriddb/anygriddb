@@ -2279,6 +2279,7 @@ msgstr "Access without sign-in"
 #: components/admin/base-admin-members.tsx
 #: components/admin/sessions-tab.tsx
 #: components/admin/sign-in-trail.tsx
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 msgid "Account"
 msgstr "Account"
@@ -2622,6 +2623,7 @@ msgstr "Add a single select field to arrange cards in columns."
 msgid "Add a sort"
 msgstr "Add a sort"
 
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 msgid "Add a source"
 msgstr "Add a source"
@@ -2934,7 +2936,7 @@ msgstr "Allow"
 msgid "Allow access"
 msgstr "Allow access"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Allow an unencrypted connection"
 msgstr "Allow an unencrypted connection"
 
@@ -3019,7 +3021,7 @@ msgstr "An access review, as {format}"
 msgid "An account"
 msgstr "An account"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default."
 msgstr "An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default."
 
@@ -3293,7 +3295,7 @@ msgstr "AnyGridDB is free software: you may use it, study it, share it, and chan
 msgid "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 msgstr "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more."
 msgstr "AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more."
 
@@ -3973,7 +3975,7 @@ msgstr "Calls the push address of an Uptime Kuma monitor, with status up or down
 #: components/admin/people-file-dialog.tsx
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/step-up.tsx
 #: components/admin/support-tab.tsx
 #: components/fields/field-editor.tsx
@@ -4044,7 +4046,7 @@ msgid "Category"
 msgstr "Category"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Certificate (optional)"
 msgstr "Certificate (optional)"
 
@@ -4702,19 +4704,19 @@ msgstr "Connect a database"
 msgid "Connect an AI (MCP)"
 msgstr "Connect an AI (MCP)"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connect without encryption"
 msgstr "Connect without encryption"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connect without encryption?"
 msgstr "Connect without encryption?"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connected (primary {version}, replica {replica})"
 msgstr "Connected (primary {version}, replica {replica})"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connected (version {version})"
 msgstr "Connected (version {version})"
 
@@ -4734,7 +4736,7 @@ msgstr "connections"
 msgid "Connections"
 msgstr "Connections"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connections at most"
 msgstr "Connections at most"
 
@@ -5146,7 +5148,7 @@ msgid "Data"
 msgstr "Data"
 
 #: components/admin/health-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Database"
 msgstr "Database"
 
@@ -5851,10 +5853,6 @@ msgstr "Edit the cell (or F2); typing replaces the value"
 msgid "Edit the field {name}"
 msgstr "Edit the field {name}"
 
-#: components/admin/sources-tab.tsx
-msgid "Edit the source"
-msgstr "Edit the source"
-
 #: components/dashboards/dashboard-board.tsx
 msgid "Edit the widget"
 msgstr "Edit the widget"
@@ -6068,7 +6066,7 @@ msgstr "Ends at the latest"
 msgid "ends with"
 msgstr "ends with"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Engine"
 msgstr "Engine"
 
@@ -6589,7 +6587,7 @@ msgstr "Fields it needs filled"
 msgid "Fields marked with an asterisk need a value before the row is added."
 msgstr "Fields marked with an asterisk need a value before the row is added."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 msgstr "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 
@@ -7211,7 +7209,7 @@ msgstr "Grey"
 msgid "Grid"
 msgstr "Grid"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary."
 msgstr "Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary."
 
@@ -7428,7 +7426,7 @@ msgid "Horizontal bars"
 msgstr "Horizontal bars"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Host"
 msgstr "Host"
 
@@ -7689,7 +7687,7 @@ msgstr "Incremental"
 msgid "Incremental upserts rows that moved since the last pass; a full reconcile (deletes included) runs every {count} refreshes."
 msgstr "Incremental upserts rows that moved since the last pass; a full reconcile (deletes included) runs every {count} refreshes."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Indices"
 msgstr "Indices"
 
@@ -8465,7 +8463,7 @@ msgstr "Leave blank to keep the current secret"
 msgid "Leave blank to keep the current value"
 msgstr "Leave blank to keep the current value"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Leave blank to keep the stored password"
 msgstr "Leave blank to keep the stored password"
 
@@ -9270,6 +9268,7 @@ msgstr "N days ago"
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/scim-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 #: components/admin/webhooks-tab.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -10394,7 +10393,7 @@ msgstr "Only administrators can sign in and work"
 msgid "Only an administrator"
 msgstr "Only an administrator"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Only an administrator of the instance can allow it."
 msgstr "Only an administrator of the instance can allow it."
 
@@ -10426,7 +10425,7 @@ msgstr "Only the rows that match"
 msgid "Only these tables: {tables}"
 msgstr "Only these tables: {tables}"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
 msgstr "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
 
@@ -10749,7 +10748,7 @@ msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an
 #: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/step-up.tsx
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
@@ -11004,7 +11003,7 @@ msgid "Policy"
 msgstr "Policy"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Port"
 msgstr "Port"
 
@@ -11342,7 +11341,7 @@ msgstr "read only"
 msgid "Read only"
 msgstr "Read only"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Read replica host (optional)"
 msgstr "Read replica host (optional)"
 
@@ -11857,7 +11856,7 @@ msgstr "Replaces every part that matches the regular expression."
 msgid "Replica"
 msgstr "Replica"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica database"
 msgstr "Replica database"
 
@@ -11865,15 +11864,15 @@ msgstr "Replica database"
 msgid "Replica host not allowed"
 msgstr "Replica host not allowed"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica password"
 msgstr "Replica password"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica port"
 msgstr "Replica port"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica username"
 msgstr "Replica username"
 
@@ -12523,7 +12522,7 @@ msgstr "runs a minute"
 msgid "s"
 msgstr "s"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Same as primary when empty"
 msgstr "Same as primary when empty"
 
@@ -12541,7 +12540,7 @@ msgstr "Saturday"
 #: components/admin/limits-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/settings-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/dashboards/widget-form.tsx
 #: components/fields/field-editor.tsx
 #: components/record/record-panel.tsx
@@ -12658,7 +12657,7 @@ msgstr "Scheduled automations"
 msgid "Schedules"
 msgstr "Schedules"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Schema kept for AnyGridDB (optional)"
 msgstr "Schema kept for AnyGridDB (optional)"
 
@@ -13070,7 +13069,7 @@ msgstr "Series of a chart"
 msgid "Server"
 msgstr "Server"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Service name"
 msgstr "Service name"
 
@@ -13758,6 +13757,7 @@ msgid "Source unreachable: check the host, the port, and the firewall"
 msgstr "Source unreachable: check the host, the port, and the firewall"
 
 #: components/admin/admin-sections.ts
+#: components/admin/source-page.tsx
 #: components/shell/sidebar-sources.tsx
 msgid "Sources"
 msgstr "Sources"
@@ -14337,7 +14337,7 @@ msgstr "Test sent ({status})"
 msgid "Test sent. {status} {detail}"
 msgstr "Test sent. {status} {detail}"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Test the connection"
 msgstr "Test the connection"
 
@@ -15208,7 +15208,7 @@ msgstr "The server has no time zone tables: ask its administrator to load them (
 msgid "The server is not of the chosen engine: MySQL and MariaDB differ"
 msgstr "The server is not of the chosen engine: MySQL and MariaDB differ"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
 msgstr "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
 
@@ -15415,7 +15415,7 @@ msgstr "The working days between two dates, both counted."
 msgid "The year."
 msgstr "The year."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "The zone of the dates and times the database stores without one."
 msgstr "The zone of the dates and times the database stores without one."
 
@@ -16048,7 +16048,11 @@ msgstr "This source has no side schema: the field is kept in AnyGridDB. A view f
 msgid "This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica"
 msgstr "This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
+msgid "This source no longer exists."
+msgstr "This source no longer exists."
+
+#: components/admin/source-page.tsx
 msgid "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
 msgstr "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
 
@@ -16251,11 +16255,11 @@ msgstr "Time"
 msgid "Time is up: start again"
 msgstr "Time is up: start again"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Time limit per query (seconds)"
 msgstr "Time limit per query (seconds)"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Time zone"
 msgstr "Time zone"
 
@@ -16633,7 +16637,7 @@ msgstr "Type {email} to confirm"
 msgid "Type a name or an address"
 msgstr "Type a name or an address"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 msgstr "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 
@@ -16661,7 +16665,7 @@ msgstr "Type the value of a new secret, and of one sent to another host"
 msgid "type without an equivalent carried over as text"
 msgstr "type without an equivalent carried over as text"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Unchanged"
 msgstr "Unchanged"
 
@@ -16905,7 +16909,7 @@ msgstr "Used {when}"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Username"
 msgstr "Username"
 

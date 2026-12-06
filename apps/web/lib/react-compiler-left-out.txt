@@ -21,7 +21,6 @@ components/admin/people-file-dialog.tsx PeopleFileDialog
 components/admin/refresh-fields.tsx RefreshFields
 components/admin/rights-at.tsx RightsAt
 components/admin/sign-in-trail.tsx SignInTrail
-components/admin/sources-tab.tsx SourceForm
 components/admin/sources-tab.tsx SourceTables
 components/admin/sources-tab.tsx SourcesTab
 components/admin/sources-tab.tsx TableSync

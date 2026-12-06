@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A source's connection is set on a page of its own, no longer in a
+  dialog that ran past the screen with its buttons at the bottom:
+  "Add a source" opens `/admin/sources/new`, a source's "Edit" opens
+  `/admin/sources/<id>`, with a link back to the sources over the
+  title. Leaving the page with something typed and not saved asks
+  first; Cancel and Save go back to the list.
+
 ### Fixed
 
 - A field that asks a reason for every change says so in its column's

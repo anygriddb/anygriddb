@@ -148,6 +148,9 @@ const NotificationsTab = page(() =>
 const SourcesTab = page(() =>
   import("../components/admin/sources-tab").then((module) => module.SourcesTab),
 );
+const SourcePage = page(() =>
+  import("../components/admin/source-page").then((module) => module.SourcePage),
+);
 const BasesTab = page(() =>
   import("../components/admin/bases-tab").then((module) => module.BasesTab),
 );
@@ -484,6 +487,24 @@ const adminAccountRoute = createRoute({
   },
 });
 
+/** A source's connection: a page, since it holds more than a screen. */
+const adminNewSourceRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "sources/new",
+  component: function NewSource() {
+    return <SourcePage sourceId={null} />;
+  },
+});
+
+const adminSourceRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "sources/$sourceId",
+  component: function Source() {
+    const { sourceId } = adminSourceRoute.useParams();
+    return <SourcePage key={sourceId} sourceId={sourceId} />;
+  },
+});
+
 const adminGroupRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "people/groups/$groupId",
@@ -621,6 +642,8 @@ const adminRoutes = [
   adminPage("connections/api", ApiTokensTab),
   adminPage("connections/applications", OauthClientsTab),
   adminPage("sources", SourcesTab),
+  adminNewSourceRoute,
+  adminSourceRoute,
   adminPage("bases", BasesTab),
   adminBaseRoute,
   adminPage("sharing", AccessesTab),

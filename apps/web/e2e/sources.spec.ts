@@ -54,36 +54,43 @@ test("an administrator shows a client's tables in a base, read where they live",
     await control.query(MAKE_ADMINISTRATOR, [email]);
 
     await page.goto("/admin/sources");
-    await page.getByRole("button", { name: "Add a source" }).click();
+    await page.getByRole("link", { name: "Add a source" }).click();
+    // A source's connection is a page of its own (ADR 0191).
+    await expect(page).toHaveURL(/\/admin\/sources\/new$/);
+    const connection = page.getByRole("main");
     const dialog = page.getByRole("dialog");
     // A store that speaks no SQL is read from a copy (ADR 0088): its form
     // says so, and asks for nothing a copy has no use for.
-    const engine = dialog.getByRole("group", { name: "Engine" });
+    const engine = connection.getByRole("group", { name: "Engine" });
     await engine.getByText("MongoDB", { exact: true }).click();
     await expect(engine.getByRole("radio", { name: "MongoDB" })).toBeChecked();
-    await expect(dialog.getByLabel("Port", { exact: true })).toHaveValue(
+    await expect(connection.getByLabel("Port", { exact: true })).toHaveValue(
       "27017",
     );
     await expect(
-      dialog.getByText(/AnyGridDB reads this source from a copy/),
+      connection.getByText(/AnyGridDB reads this source from a copy/),
     ).toBeVisible();
-    await expect(dialog.getByLabel("Time zone", { exact: true })).toHaveCount(
-      0,
-    );
-    await expect(dialog.getByLabel(/Schema kept for AnyGridDB/)).toHaveCount(0);
-    await expect(dialog.getByLabel(/Read replica host/)).toHaveCount(0);
+    await expect(
+      connection.getByLabel("Time zone", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      connection.getByLabel(/Schema kept for AnyGridDB/),
+    ).toHaveCount(0);
+    await expect(connection.getByLabel(/Read replica host/)).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
     // A SQL engine's form has them back.
     await engine.getByText("PostgreSQL", { exact: true }).click();
     await expect(
       engine.getByRole("radio", { name: "PostgreSQL" }),
     ).toBeChecked();
-    await expect(dialog.getByLabel(/Schema kept for AnyGridDB/)).toBeVisible();
-    await expect(dialog.getByLabel("Port", { exact: true })).toHaveValue(
+    await expect(
+      connection.getByLabel(/Schema kept for AnyGridDB/),
+    ).toBeVisible();
+    await expect(connection.getByLabel("Port", { exact: true })).toHaveValue(
       "5432",
     );
     // A clear connection is asked first, and saying no leaves TLS on.
-    const plaintext = dialog.getByRole("checkbox", {
+    const plaintext = connection.getByRole("checkbox", {
       name: /Allow an unencrypted connection/,
     });
     // It stays unticked until the risk is confirmed.
@@ -98,7 +105,7 @@ test("an administrator shows a client's tables in a base, read where they live",
     await risk.getByRole("button", { name: "Cancel" }).click();
     await expect(risk).toBeHidden();
     await expect(plaintext).not.toBeChecked();
-    const certificate = dialog.getByLabel("Certificate (optional)", {
+    const certificate = connection.getByLabel("Certificate (optional)", {
       exact: true,
     });
     await expect(certificate).toBeVisible();
@@ -113,18 +120,30 @@ test("an administrator shows a client's tables in a base, read where they live",
     await plaintext.click();
     await expect(plaintext).not.toBeChecked();
     await expect(certificate).toBeVisible();
-    await dialog.getByLabel("Name", { exact: true }).fill(`ERP ${stamp}`);
+    await connection.getByLabel("Name", { exact: true }).fill(`ERP ${stamp}`);
+    // What was typed is not lost by a page of the rail opened by mistake.
+    await page
+      .getByRole("navigation", { name: "Administration" })
+      .getByRole("link", { name: "Sources" })
+      .click();
+    const leaving = page.getByRole("dialog", { name: "Leave without saving?" });
+    await leaving.getByRole("button", { name: "Cancel" }).click();
+    await expect(leaving).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/sources\/new$/);
+    await expect(connection.getByLabel("Name", { exact: true })).toHaveValue(
+      `ERP ${stamp}`,
+    );
     // Exact names: the read replica's fields are named after these.
-    await dialog.getByLabel("Database", { exact: true }).fill(database);
-    await dialog.getByLabel("Host", { exact: true }).fill(server.hostname);
-    await dialog.getByLabel("Port", { exact: true }).fill(server.port);
-    await dialog.getByLabel("Account", { exact: true }).fill(account);
-    await dialog.getByLabel("Password", { exact: true }).fill(password);
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await connection.getByLabel("Database", { exact: true }).fill(database);
+    await connection.getByLabel("Host", { exact: true }).fill(server.hostname);
+    await connection.getByLabel("Port", { exact: true }).fill(server.port);
+    await connection.getByLabel("Account", { exact: true }).fill(account);
+    await connection.getByLabel("Password", { exact: true }).fill(password);
+    await connection.getByRole("button", { name: "Save" }).click();
     // A change made in Administration asks for the proof (ADR 0073): the
     // source is saved once it is given.
     await proveItIsYou(page);
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/sources$/);
     await expect(
       page.getByRole("cell", { name: `ERP ${stamp}`, exact: true }),
     ).toBeVisible();
@@ -368,21 +387,22 @@ test("an administrator keeps a new base's tables in a client's database", async 
     await control.query(MAKE_ADMINISTRATOR, [email]);
 
     await page.goto("/admin/sources");
-    await page.getByRole("button", { name: "Add a source" }).click();
+    await page.getByRole("link", { name: "Add a source" }).click();
+    const connection = page.getByRole("main");
     const dialog = page.getByRole("dialog");
-    await dialog
+    await connection
       .getByRole("group", { name: "Engine" })
       .getByText("PostgreSQL", { exact: true })
       .click();
-    await dialog.getByLabel("Name", { exact: true }).fill(`Home ${stamp}`);
-    await dialog.getByLabel("Database", { exact: true }).fill(database);
-    await dialog.getByLabel("Host", { exact: true }).fill(server.hostname);
-    await dialog.getByLabel("Port", { exact: true }).fill(server.port);
-    await dialog.getByLabel("Account", { exact: true }).fill(account);
-    await dialog.getByLabel("Password", { exact: true }).fill(password);
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await connection.getByLabel("Name", { exact: true }).fill(`Home ${stamp}`);
+    await connection.getByLabel("Database", { exact: true }).fill(database);
+    await connection.getByLabel("Host", { exact: true }).fill(server.hostname);
+    await connection.getByLabel("Port", { exact: true }).fill(server.port);
+    await connection.getByLabel("Account", { exact: true }).fill(account);
+    await connection.getByLabel("Password", { exact: true }).fill(password);
+    await connection.getByRole("button", { name: "Save" }).click();
     await proveItIsYou(page);
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/sources$/);
 
     // A new base whose tables live in that source: no starting point.
     await page.goto("/");

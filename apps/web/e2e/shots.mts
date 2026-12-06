@@ -1290,6 +1290,21 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       open: go(`${base}/dashboards/${seeded.dashboard}`),
     },
     {
+      id: "dashboard-widget-add",
+      who: "admin",
+      open: openFrom(
+        `${base}/dashboards/${seeded.dashboard}`,
+        async (page, locale) => {
+          await page
+            .getByRole("button", { name: named(locale, "Edit") })
+            .click();
+          await page
+            .getByRole("button", { name: named(locale, "Add a widget") })
+            .click();
+        },
+      ),
+    },
+    {
       id: "base-settings",
       who: "admin",
       full: true,
@@ -1346,6 +1361,24 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
           .getByRole("navigation", { name: named(locale, "Administration") })
           .getByLabel(say(locale, "Find a setting"))
           .fill("TLS");
+      }),
+    },
+    // A source's connection, on its page, and the tables it offers.
+    {
+      id: "admin-source-new",
+      who: "admin",
+      full: true,
+      open: go("/admin/sources/new"),
+    },
+    {
+      id: "admin-source-tables",
+      who: "admin",
+      open: openFrom("/admin/sources", async (page, locale) => {
+        await page
+          .getByRole("button", { name: named(locale, "Tables") })
+          .first()
+          .click();
+        await page.getByRole("dialog").getByRole("checkbox").first().waitFor();
       }),
     },
     ...(seeded.memberId
