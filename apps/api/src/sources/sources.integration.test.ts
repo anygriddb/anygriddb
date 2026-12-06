@@ -595,6 +595,33 @@ describe("PostgreSQL sources", () => {
       { total: false },
     );
     expect(later).toMatchObject({ total: null, totalEstimated: false });
+
+    // Statistics taken before the table grew: the first page says them,
+    // a page past them says at least the rows it has reached.
+    const erp = (statement: string) =>
+      server?.exec(["psql", "-U", "postgres", "-d", "erp", "-c", statement]);
+    await erp("alter table events set (autovacuum_enabled = false)");
+    await erp(
+      "insert into events select g, 'late' from generate_series(20001, 22000) g",
+    );
+    try {
+      expect(await readPage(db, engine, spec, { total: true })).toMatchObject({
+        total: 20_000,
+        totalEstimated: true,
+      });
+      const past = await readPage(
+        db,
+        engine,
+        { ...spec, offset: 21_900 },
+        { total: true },
+      );
+      expect(past.rows).toHaveLength(100);
+      expect(past).toMatchObject({ total: 22_000, totalEstimated: true });
+    } finally {
+      await erp("delete from events where id > 20000");
+      await erp("alter table events reset (autovacuum_enabled)");
+      await erp("analyze events");
+    }
   });
 
   it("follows a table its DBA changed: new columns, a list of values, a dropped column", async () => {

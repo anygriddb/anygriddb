@@ -24,6 +24,7 @@ const suffix = randomBytes(6).toString("hex");
 
 describe("a table past the ceiling of a whole read", () => {
   let db: Database;
+  let asOwner: Database;
   let close: (() => Promise<void>) | undefined;
   let folder = "";
   let owner = "";
@@ -73,6 +74,8 @@ describe("a table past the ceiling of a whole read", () => {
   beforeAll(async () => {
     const created = await createTestDatabase("read_all_ceiling");
     db = created.db;
+    // ANALYZE asks the table's owner: the application's role is skipped.
+    asOwner = created.owner.db;
     close = created.close;
     folder = await mkdtemp(join(tmpdir(), "read-all-ceiling-"));
     owner = (
@@ -101,7 +104,7 @@ describe("a table past the ceiling of a whole read", () => {
   it("refuses an export, a copy and an import by key that its statistics would let through", async () => {
     // Analyzed at the ceiling, then grown by less than autovacuum waits for.
     const grown = await table("Grown", MAX_COPY_ROWS);
-    await sql.raw(`analyze "${grown.physicalName}"`).execute(db);
+    await sql.raw(`analyze "${grown.physicalName}"`).execute(asOwner);
     await grow(
       grown.id,
       grown.physicalName,
