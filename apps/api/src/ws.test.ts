@@ -348,12 +348,15 @@ describe("GridHub fan-out and silent sockets", () => {
     const { EventEmitter } = await import("node:events");
     const { GridHub } = await import("./ws.js");
     let deliver: (channel: string, message: string) => void = () => undefined;
+    let reconnected: () => void = () => undefined;
     const bus = {
       publish: async () => undefined,
       onMessage: (handler: typeof deliver) => {
         deliver = handler;
       },
-      onReconnect: () => undefined,
+      onReconnect: (handler: () => void) => {
+        reconnected = handler;
+      },
       listening: () => true,
       close: async () => undefined,
     };
@@ -394,6 +397,7 @@ describe("GridHub fan-out and silent sockets", () => {
       open,
       asked,
       deliver: (c: string, m: string) => deliver(c, m),
+      reconnect: () => reconnected(),
     };
   }
   const table = "00000000-0000-4000-8000-0000000000a1";
@@ -475,6 +479,98 @@ describe("GridHub fan-out and silent sockets", () => {
     open();
     expect(await grid.endExpiredSessions()).toBe(0);
     expect(asked).toEqual([]);
+  });
+
+  describe("a first subscription (ADR 0193)", () => {
+    let clock = 0;
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    async function reading() {
+      clock = 100_000;
+      vi.spyOn(performance, "now").mockImplementation(() => clock);
+      return hub();
+    }
+    const rows = JSON.stringify({
+      type: "rows",
+      channel: table,
+      op: "update",
+      rowIds: ["r1"],
+    });
+    /** A page subscribes, having read the channel `since` ms; its answer. */
+    async function subscribe(
+      open: () => {
+        socket: { emit: (event: string, data: string) => boolean };
+        sent: string[];
+      },
+      since?: number,
+    ) {
+      const page = open();
+      page.socket.emit(
+        "message",
+        JSON.stringify({ type: "subscribe", channel: table, since }),
+      );
+      await settle();
+      return page.sent
+        .map((data) => JSON.parse(data) as Record<string, unknown>)
+        .find((message) => message.type === "subscribed");
+    }
+
+    it("says the channel changed while the page was reading it", async () => {
+      const { open, deliver } = await reading();
+      deliver(`grid:${table}`, rows);
+      clock += 1_500;
+      expect(await subscribe(open, 1_000)).toEqual({
+        type: "subscribed",
+        channel: table,
+        missed: true,
+      });
+    });
+
+    it("says nothing of a change made before the page began reading", async () => {
+      const { open, deliver } = await reading();
+      deliver(`grid:${table}`, rows);
+      clock += 10_000;
+      expect(await subscribe(open, 1_000)).toEqual({
+        type: "subscribed",
+        channel: table,
+      });
+    });
+
+    it("does not count who is where", async () => {
+      const { open, deliver } = await reading();
+      deliver(
+        `grid:${table}`,
+        JSON.stringify({
+          type: "presence",
+          channel: table,
+          userId: "u2",
+          name: "Bea",
+        }),
+      );
+      clock += 100;
+      expect(await subscribe(open, 1_000)).toEqual({
+        type: "subscribed",
+        channel: table,
+      });
+    });
+
+    it("counts what the bus lost while it was down", async () => {
+      const { open, reconnect } = await reading();
+      reconnect();
+      clock += 100;
+      expect((await subscribe(open, 1_000))?.missed).toBe(true);
+    });
+
+    it("says nothing to a page that does not say since when it reads", async () => {
+      const { open, deliver } = await reading();
+      deliver(`grid:${table}`, rows);
+      clock += 100;
+      expect(await subscribe(open)).toEqual({
+        type: "subscribed",
+        channel: table,
+      });
+    });
   });
 });
 

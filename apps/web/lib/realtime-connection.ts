@@ -7,6 +7,9 @@
  * - when a channel is subscribed again on a new connection, at the
  *   server's `subscribed` and not before, or a change made in between
  *   would be missed;
+ * - at a first `subscribed` that says the channel changed while the page
+ *   was reading what it shows (`missed`, ADR 0193): each subscribe says
+ *   how long the page has been reading it;
  * - when the server says it lost messages itself (`stale`).
  *
  * "Open" means something: the server beats every 25 s, and a link silent
@@ -58,16 +61,10 @@ export type ServerMessage =
       column?: string;
       gone?: boolean;
     }
+  | { type: "subscribed"; channel: string; missed?: boolean }
   | {
       type:
-        | "patch"
-        | "refresh"
-        | "delete"
-        | "lock"
-        | "hello"
-        | "beat"
-        | "subscribed"
-        | "error";
+        "patch" | "refresh" | "delete" | "lock" | "hello" | "beat" | "error";
       channel?: string;
     };
 
@@ -89,6 +86,15 @@ type ConnectionSettings = {
 };
 
 const OPEN = 1;
+
+/** A subscribe, with how long the page has been reading the channel. */
+function subscribeMessage(name: string, channel: Channel) {
+  return {
+    type: "subscribe",
+    channel: name,
+    since: Math.max(0, Date.now() - channel.openedAt),
+  };
+}
 const UNAUTHORIZED = 4401;
 const MAX_RETRY_MS = 30_000;
 
@@ -96,6 +102,8 @@ type Channel = {
   subscribers: Set<Subscriber>;
   /** A link was lost while it was wanted: re-read once subscribed again. */
   resyncOnAck: boolean;
+  /** When the page began reading what the channel shows. */
+  openedAt: number;
 };
 
 export class Connection {
@@ -194,9 +202,10 @@ export class Connection {
       channel = {
         subscribers: new Set(),
         resyncOnAck: this.losses > 0 && this.link?.readyState !== OPEN,
+        openedAt: Date.now(),
       };
       this.channels.set(name, channel);
-      this.send({ type: "subscribe", channel: name });
+      this.send(subscribeMessage(name, channel));
     }
     channel.subscribers.add(subscriber);
     return () => {
@@ -221,8 +230,8 @@ export class Connection {
       if (this.downTimer) clearTimeout(this.downTimer);
       this.downTimer = null;
       this.setDown(false);
-      for (const name of this.channels.keys()) {
-        this.send({ type: "subscribe", channel: name });
+      for (const [name, channel] of this.channels) {
+        this.send(subscribeMessage(name, channel));
       }
     };
     link.onmessage = (event) => {
@@ -270,9 +279,10 @@ export class Connection {
     const channel = this.channels.get(name);
     if (!channel) return;
     if (message.type === "subscribed") {
-      // Live again from here: what happened while the link was lost is
-      // read now, not before, or a change made in between would be missed.
-      if (channel.resyncOnAck) {
+      // Live again from here: what happened while the link was lost, or
+      // while the page was reading, is read now, not before, or a change
+      // made in between would be missed.
+      if (channel.resyncOnAck || message.missed === true) {
         channel.resyncOnAck = false;
         for (const subscriber of [...channel.subscribers]) subscriber.resync();
       }

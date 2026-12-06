@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A page opened while something changed now shows it: a table's first
+  copy of a client's database that arrived as the page opened, or another
+  person's change made then, stayed unseen until the page was read again.
+  The page's realtime link says how long the page has been reading, and
+  the server answers whether anything changed meanwhile (ADR 0193).
+
 ## 0.22.1 - 2026-12-06
 
 **Nothing to do before upgrading.** This release holds all of 0.22.0,

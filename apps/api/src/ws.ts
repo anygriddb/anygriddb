@@ -43,6 +43,16 @@ export const MAX_QUEUED_MESSAGES = ceilingOf("sockets.queued_messages");
 /** "I am on this cell", as fast as someone moves, then a few a second. */
 export const PRESENCE_BURST = 20;
 const PRESENCE_PER_SECOND = 5;
+/**
+ * How far back a page's first subscription asks whether its channel
+ * changed (ADR 0193): the time since it began reading what the channel
+ * shows, at most this.
+ */
+const ASKED_BACK_MS = 120_000;
+/** The way from the page to here, and a read begun just before. */
+const HEARD_MARGIN_MS = 2_000;
+/** What a page holds no read of: who is where, a cell taken a moment. */
+const UNREAD_TYPES: ReadonlySet<string> = new Set(["presence", "lock"]);
 const token = z.string().regex(CELL_TOKEN);
 const cellValue = z.union([
   z.string().max(4_000),
@@ -52,7 +62,12 @@ const cellValue = z.union([
 ]);
 
 const clientMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("subscribe"), channel: token }),
+  z.object({
+    type: z.literal("subscribe"),
+    channel: token,
+    /** How long the page has been reading what the channel shows, in ms. */
+    since: z.int().min(0).optional(),
+  }),
   z.object({ type: z.literal("unsubscribe"), channel: token }),
   z.object({
     type: z.literal("presence"),
@@ -281,6 +296,14 @@ export class GridHub {
   private readonly perAccount = new Map<string, number>();
   /** Counts the changes of rights heard, to catch one during a check. */
   private rightsHeard = 0;
+  /**
+   * When each channel last carried a change, on this process's clock, for
+   * as long as a page may ask about it (ADR 0193).
+   */
+  private readonly changedAt = new Map<string, number>();
+  private sweptAt = 0;
+  /** When the bus last came back: what it carried meanwhile is lost. */
+  private lostAt = Number.NEGATIVE_INFINITY;
   /** The last round of checks started. */
   private round = 0;
   private checking: Promise<void> | undefined;
@@ -310,14 +333,15 @@ export class GridHub {
         void this.recheck();
         return;
       }
-      // Only the channel's own sockets: a busy table does not cost the
-      // tabs open on every other one.
-      const sockets = this.subscribers.get(channel);
-      if (!sockets) return;
       const message = relayed(payload);
       if (!message) {
         return;
       }
+      if (!UNREAD_TYPES.has(message.type)) this.changed(channel);
+      // Only the channel's own sockets: a busy table does not cost the
+      // tabs open on every other one.
+      const sockets = this.subscribers.get(channel);
+      if (!sockets) return;
       const whole = JSON.stringify(message);
       const narrowed = withoutRowOrField(message);
       const reduced = narrowed && JSON.stringify(narrowed);
@@ -337,6 +361,7 @@ export class GridHub {
     // Messages sent while the listener was down are lost, a change of
     // rights among them: every open tab re-reads what it shows.
     this.bus.onReconnect(() => {
+      this.lostAt = performance.now();
       for (const [socket, state] of this.sockets) {
         for (const channel of state.channels.keys()) {
           this.transmit(
@@ -351,6 +376,35 @@ export class GridHub {
       this.rightsHeard += 1;
       void this.recheck();
     });
+  }
+
+  /** A change heard on a channel; one quiet past what a page asks leaves. */
+  private changed(channel: string): void {
+    const now = performance.now();
+    this.changedAt.set(channel, now);
+    if (now - this.sweptAt < ASKED_BACK_MS + HEARD_MARGIN_MS) return;
+    this.sweptAt = now;
+    for (const [name, at] of this.changedAt) {
+      if (now - at > ASKED_BACK_MS + HEARD_MARGIN_MS)
+        this.changedAt.delete(name);
+    }
+  }
+
+  /**
+   * Whether a channel may have changed after a page began reading what it
+   * shows and before the page followed it here: a page whose first link
+   * opened reads nothing twice, unless something came in between.
+   */
+  private missed(
+    channel: string,
+    receivedAt: number,
+    since: number | undefined,
+  ): boolean {
+    if (since === undefined) return false;
+    const from = receivedAt - Math.min(since, ASKED_BACK_MS) - HEARD_MARGIN_MS;
+    return (
+      this.lostAt >= from || (this.changedAt.get(channel) ?? -Infinity) >= from
+    );
   }
 
   /**
@@ -437,7 +491,9 @@ export class GridHub {
         return;
       }
       const text = rawText(raw);
-      enqueue(() => this.onDeclared(socket, state, text));
+      // What came in before the session was known is dated from here.
+      const receivedAt = performance.now();
+      enqueue(() => this.onDeclared(socket, state, text, receivedAt));
     };
     for (const raw of early) take(raw);
     socket.on("message", take);
@@ -694,12 +750,13 @@ export class GridHub {
     socket: WebSocket,
     state: SocketState,
     raw: string,
+    receivedAt: number,
   ): Promise<void> {
     const kind = messageKind(raw);
     return runDeclared(
       `ws.${kind ?? "invalid"}`,
       kind ? MESSAGE_ASKS[kind] : { exception: "socket" },
-      () => this.onClient(socket, state, raw),
+      () => this.onClient(socket, state, raw, receivedAt),
       (message) =>
         this.log("warn", new Error(message), "undeclared permission"),
     );
@@ -709,6 +766,7 @@ export class GridHub {
     socket: WebSocket,
     state: SocketState,
     raw: string,
+    receivedAt: number,
   ): Promise<void> {
     if (!this.sockets.has(socket) || socket.readyState !== socket.OPEN) {
       return;
@@ -797,9 +855,15 @@ export class GridHub {
         }
         state.channels.set(channel, { hearing, since: this.round });
         this.follow(channel, socket);
+        // Followed from here: what came in while the page was reading, it
+        // reads again (ADR 0193).
         this.transmit(
           socket,
-          JSON.stringify({ type: "subscribed", channel: parsed.channel }),
+          JSON.stringify(
+            this.missed(channel, receivedAt, parsed.since)
+              ? { type: "subscribed", channel: parsed.channel, missed: true }
+              : { type: "subscribed", channel: parsed.channel },
+          ),
         );
         // Rights changed while this was being answered: ask again now.
         if (heardBefore !== this.rightsHeard) void this.recheck();

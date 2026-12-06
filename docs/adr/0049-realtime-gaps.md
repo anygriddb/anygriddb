@@ -1,6 +1,6 @@
 # 0049 — Realtime gaps: every page re-reads what it may have missed
 
-- Status: Accepted (completes 0009); amended by 0103
+- Status: Accepted (completes 0009); amended by 0103, 0193
 - Date: 2026-11-10
 
 ## Context
