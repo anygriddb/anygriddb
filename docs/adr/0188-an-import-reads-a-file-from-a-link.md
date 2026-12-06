@@ -1,6 +1,6 @@
 # 0188 — An import reads a file from a link
 
-- Status: Accepted
+- Status: Accepted; amended by 0192
 - Date: 2026-12-05
 - Amends: [0125](0125-one-outbound-service.md) (one outbound service: its
   redirects), [0064](0064-imports-read-as-they-are-written.md) (an import's file)

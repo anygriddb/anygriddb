@@ -145,6 +145,7 @@ function NewBaseForm(props: {
   const dashboards = staged?.dashboards ?? 0;
   const [restoreMembers, setRestoreMembers] = useState(false);
   const [workbook, setWorkbook] = useState<Workbook | null>(null);
+  const [link, setLink] = useState("");
   const [sheets, setSheets] = useState<ReadonlySet<number>>(new Set());
   /** An import queued: the jobs menu follows it from there. */
   const [queued, setQueued] = useState(false);
@@ -193,18 +194,19 @@ function NewBaseForm(props: {
     return false;
   }
 
-  /** A workbook's sheets, read for the person to choose: the shown ones kept. */
-  async function uploadWorkbook(file: File) {
+  /**
+   * A workbook's sheets, sent as a file or read from a link, for the
+   * person to choose: the shown ones kept.
+   */
+  async function readWorkbook(
+    path: "/api/import/workbook" | "/api/import/workbook/link",
+    init: RequestInit,
+  ) {
     if (!requireMfa()) return;
     refusal.clear();
     setBusy(true);
     try {
-      const body = new FormData();
-      body.append("file", file, file.name);
-      const response = await fetch(`/api/import/workbook`, {
-        method: "POST",
-        body,
-      });
+      const response = await fetch(path, { method: "POST", ...init });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         refusal.show(
@@ -232,6 +234,21 @@ function NewBaseForm(props: {
     } finally {
       setBusy(false);
     }
+  }
+
+  function uploadWorkbook(file: File) {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    return readWorkbook("/api/import/workbook", { body });
+  }
+
+  /** A Google Sheet's share link reads as its whole workbook (ADR 0192). */
+  async function readWorkbookLink() {
+    if (!link.trim()) return;
+    await readWorkbook("/api/import/workbook/link", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: link.trim() }),
+    });
   }
 
   /** A dropped or chosen file, read as what it says it is. */
@@ -687,9 +704,7 @@ function NewBaseForm(props: {
             {...dropFile}
           >
             <FileUp className="h-4 w-4" aria-hidden />
-            <p>
-              {t`Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel.`}
-            </p>
+            <p>{t`Drop a workbook (.xlsx) to make a base of its sheets.`}</p>
             <Button
               type="button"
               size="sm"
@@ -700,6 +715,42 @@ function NewBaseForm(props: {
               {busy ? <Spinner /> : null}
               {t`Choose a file`}
             </Button>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="workbook-link">{t`Or read it from a link`}</Label>
+            <div className="flex gap-2">
+              <Input
+                id="workbook-link"
+                type="url"
+                inputMode="url"
+                className="min-w-0 flex-1"
+                placeholder="https://"
+                aria-describedby="workbook-link-hint"
+                maxLength={2000}
+                value={link}
+                onChange={(event) => setLink(event.target.value)}
+                onKeyDown={(event) => {
+                  // The page is one form: Enter here reads the link.
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  if (!busy) void readWorkbookLink();
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || !link.trim()}
+                onClick={() => void readWorkbookLink()}
+              >
+                {t`Read the link`}
+              </Button>
+            </div>
+            <span
+              id="workbook-link-hint"
+              className="text-xs text-muted-foreground"
+            >
+              {t`A Google Sheet's share link, or a public HTTPS address that downloads an .xlsx file, from Google Drive, Dropbox, SharePoint, GitHub, or GitLab too. The file must be shared with anyone who has the link. It is read once: the base does not follow it.`}
+            </span>
           </div>
           {backToStart}
         </div>

@@ -1,6 +1,6 @@
 # 0078 — A workbook made a base, each sheet a table
 
-- Status: Accepted
+- Status: Accepted; amended by 0192
 - Date: 2026-11-14
 - Relates to: 0025 (imports read in a worker), 0037 (Airtable bases), 0064
   (imports read as they are written)
