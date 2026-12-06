@@ -356,7 +356,6 @@ export function useAccountActions({
           displayName: edit.displayName,
           email: edit.email.trim(),
         });
-        toast.success(t`Saved`);
         break;
       case "reset": {
         const result = await trpc.admin.sendPasswordReset.mutate({ userId });
@@ -372,30 +371,25 @@ export function useAccountActions({
           userId,
           disabled: !target.disabled,
         });
-        toast.success(target.disabled ? t`Enabled` : t`Disabled`);
         break;
       case "unlock":
         await trpc.admin.unlock.mutate({ userId });
-        toast.success(t`Unlocked`);
         break;
       case "admin":
         // Giving or taking away administration asks for the proof.
         await trpc.admin.setAdmin.mutate({ userId, admin: !target.isAdmin });
-        toast.success(t`Saved`);
         break;
       case "support":
         await trpc.admin.setSupport.mutate({
           userId,
           support: !target.isSupport,
         });
-        toast.success(t`Saved`);
         break;
       case "auditor":
         await trpc.admin.setAuditor.mutate({
           userId,
           auditor: !target.isAuditor,
         });
-        toast.success(t`Saved`);
         break;
       case "accountManager":
       case "sourceManager": {
@@ -406,24 +400,29 @@ export function useAccountActions({
           role,
           granted: !target.instanceRoles.includes(role),
         });
-        toast.success(t`Saved`);
         break;
       }
       case "sessions":
         await trpc.admin.endUserSessions.mutate({ userId });
-        toast.success(t`Done`);
+        toast.success(t`Sessions ended for ${{ name: target.displayName }}`);
         break;
       case "factors":
         await trpc.admin.clearFactors.mutate({ userId });
-        toast.success(t`Done`);
+        toast.success(
+          t`Second factors removed for ${{ name: target.displayName }}`,
+        );
         break;
       case "signOn":
         await trpc.admin.unlinkSignOn.mutate({ userId });
-        toast.success(t`Done`);
+        toast.success(
+          t`Single sign-on unlinked for ${{ name: target.displayName }}`,
+        );
         break;
       case "tokens":
         await trpc.admin.revokeTokens.mutate({ userId });
-        toast.success(t`Done`);
+        toast.success(
+          t`API tokens revoked for ${{ name: target.displayName }}`,
+        );
         break;
       case "delete": {
         if (!erase) return;

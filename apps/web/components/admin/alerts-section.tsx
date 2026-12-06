@@ -1,4 +1,4 @@
-import { Checkbox, Select, Spinner } from "@anygriddb/ui";
+import { Checkbox, Loading, Select, SkeletonText } from "@anygriddb/ui";
 import {
   ALERT_CHOICES,
   type AlertChoice,
@@ -17,6 +17,7 @@ import { useFormatBytes } from "../../lib/format-bytes";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { SavedHere, useSaving } from "../shell/save-state";
 import { NotificationDefaultsSection } from "./notification-defaults-section";
 import { intlLocale } from "../../lib/format";
 
@@ -85,17 +86,14 @@ export function AlertsSection() {
       dateStyle: "medium",
       timeStyle: "short",
     });
-  const save = async (patch: InstanceSettingsPatch) => {
-    try {
+  const saving = useSaving();
+  const save = (patch: InstanceSettingsPatch) =>
+    saving.save("alerts", async () => {
       await trpc.admin.updateSettings.mutate(patch);
       await queryClient.invalidateQueries({
         queryKey: api.admin.settings.queryKey(),
       });
-      toast.success(t`Saved`);
-    } catch (error) {
-      toast.error(errorText(error));
-    }
-  };
+    });
   /**
    * The asker's own choice: told of a kind, or spared it. The box follows
    * the click at once, and the server's answer after it.
@@ -172,11 +170,16 @@ export function AlertsSection() {
   return (
     <>
       <RuledSection
+        status={<SavedHere saving={saving} at="alerts" />}
         title={t`Alerts`}
         description={t`What administrators are told about: here, on the first page of Administration, and by email when it is set up, once a day at most while an alert stays open. An alert closes by itself once its cause is gone.`}
         className="text-sm"
       >
-        {state.isLoading ? <Spinner /> : null}
+        {state.isLoading ? (
+          <Loading>
+            <SkeletonText />
+          </Loading>
+        ) : null}
         {state.data && alerts.length === 0 ? (
           <p className="text-muted-foreground">{t`No alert is open.`}</p>
         ) : null}

@@ -136,13 +136,15 @@ test.describe("a narrow screen", () => {
     const sort = page.getByRole("button", { name: "Sort", exact: true });
     await expect(sort).toHaveCount(0);
     const middle = async (name: string) => {
-      const box = await page.getByRole("button", { name }).boundingBox();
+      const box = await page
+        .getByRole("button", { name, exact: true })
+        .boundingBox();
       return box
         ? { y: box.y + box.height / 2, right: box.x + box.width }
         : null;
     };
     const first = await middle("Add a row and open it");
-    const last = await middle("More actions");
+    const last = await middle("Rules");
     expect(last?.y).toBeCloseTo(first?.y ?? 0, 0);
     expect(last?.right).toBeLessThanOrEqual(390);
     await settings.click();
@@ -153,6 +155,17 @@ test.describe("a narrow screen", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Nor a header to its columns: a field's settings open from the list
+    // of fields.
+    await page.getByRole("button", { name: "Fields", exact: true }).click();
+    await page
+      .getByRole("button", { name: /^Edit the field / })
+      .first()
+      .click();
+    const fieldSettings = page.getByRole("dialog", { name: "Edit field" });
+    await expect(fieldSettings).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(fieldSettings).toBeHidden();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);

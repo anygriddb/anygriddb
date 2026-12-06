@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, Spinner } from "@anygriddb/ui";
+import { Button, Checkbox, Input, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -98,7 +98,6 @@ export function BasesTab() {
       await queryClient.invalidateQueries({
         queryKey: api.admin.baseOverview.pathKey(),
       });
-      toast.success(t`Restored from the trash`);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -128,7 +127,11 @@ export function BasesTab() {
           {t`Without an active owner`}
         </label>
       </div>
-      {bases.isLoading ? <Spinner /> : null}
+      {bases.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {bases.error ? (
         <p role="alert" className="text-sm text-danger">
           {errorText(bases.error)}

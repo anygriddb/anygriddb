@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -20,7 +20,7 @@ type Hook = RouterOutputs["admin"]["access"]["hooks"]["webhooks"][number];
  * #23), which act as their authors: who owns each, whether it is on, how
  * it was last used, and a way to stop it without being in its base.
  */
-export function AccessTab() {
+export function WebhooksTab() {
   const { t } = useLingui();
   const date = useWhen().instant;
   const errorText = useErrorText();
@@ -72,7 +72,6 @@ export function AccessTab() {
       await queryClient.invalidateQueries({
         queryKey: api.admin.access.hooks.queryKey(),
       });
-      toast.success(t`Done`);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -81,7 +80,11 @@ export function AccessTab() {
   const cell = "px-3 py-2 text-xs";
   return (
     <div className="flex flex-col gap-6">
-      {access.isLoading ? <Spinner /> : null}
+      {access.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {access.error ? (
         <p role="alert" className="text-sm text-danger">
           {errorText(access.error)}
@@ -95,7 +98,7 @@ export function AccessTab() {
             webhooks,
             access.data?.webhooksTotal ?? 0,
             webhooksPage,
-            t`No webhook.`,
+            t`No webhook yet. A base's owner adds one in the base's settings, under Webhooks.`,
             webhookSort,
           ],
           [
@@ -104,7 +107,7 @@ export function AccessTab() {
             automations,
             access.data?.automationsTotal ?? 0,
             automationsPage,
-            t`No automation.`,
+            t`No automation yet. One is made on a table, from its bar: Rules, then Automations.`,
             automationSort,
           ],
         ] as const

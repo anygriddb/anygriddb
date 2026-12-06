@@ -10,6 +10,9 @@ import {
   Input,
   Label,
   ListPicker,
+  Loading,
+  SkeletonRows,
+  SkeletonText,
   Spinner,
   toCalendarDate,
 } from "@anygriddb/ui";
@@ -19,7 +22,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useNeeds } from "../../lib/form-needs";
 import { intlLocale } from "../../lib/format";
 import { useWhen } from "../../lib/i18n";
@@ -80,7 +82,12 @@ export function ReviewsTab() {
       />
     );
   }
-  if (!reviews.data) return <Spinner />;
+  if (!reviews.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   const zone = getLocalTimeZone();
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-sm">
@@ -187,13 +194,6 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
       await queryClient.invalidateQueries({
         queryKey: api.admin.reviews.list.queryKey(),
       });
-      const lines = started.lines;
-      toast.success(
-        plural(lines, {
-          one: "Review started: # role to review",
-          other: "Review started: # roles to review",
-        }),
-      );
       onClose();
       void navigate({
         to: "/admin/people/reviews/$reviewId",
@@ -300,9 +300,9 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
                     className="max-h-48"
                     empty={
                       bases.loading ? (
-                        <span className="flex justify-center">
-                          <Spinner />
-                        </span>
+                        <Loading>
+                          <SkeletonText lines={2} />
+                        </Loading>
                       ) : (
                         t`No base by that name`
                       )

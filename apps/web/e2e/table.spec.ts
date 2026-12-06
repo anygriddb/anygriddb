@@ -71,15 +71,54 @@ test.describe("a field's menu", () => {
 
     // An empty table says where to start, and offers to bring a file.
     await expect(page.getByText("No rows yet.")).toBeVisible();
+    // The import is a page under the table's address: the browser's back
+    // returns to the table.
     await page.getByRole("button", { name: "Import a file" }).click();
-    const importing = page.getByRole("dialog", { name: "Import rows" });
-    await expect(importing).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(importing).toBeHidden();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Import rows" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/t\/[^/]+\/import$/);
+    await page.goBack();
+    await expect(page.getByText("No rows yet.")).toBeVisible();
 
     await threeRows(page);
     const names = cells(page, "name");
     await expect(page.getByText("No rows yet.")).toHaveCount(0);
+
+    // Every tool of the bar runs from the command palette, from the
+    // keyboard alone, and a command shows its keys when it has some.
+    const palette = page.getByRole("dialog", { name: "Go to…" });
+    const command = async (name: string) => {
+      await page.keyboard.press("Control+k");
+      await palette.getByRole("combobox").fill(name);
+      await expect(
+        palette.getByRole("option", { name, selected: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(palette).toBeHidden();
+    };
+    await command("Sort the rows");
+    await expect(
+      page.getByRole("button", { name: "Add a sort" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await command("Group the rows");
+    await expect(
+      page.getByRole("button", { name: "Add a level" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await command("Filter the rows");
+    await expect(
+      page.getByRole("button", { name: "Add a condition" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    await palette.getByRole("combobox").fill("Keyboard shortcuts");
+    await expect(
+      palette.getByRole("option", { name: /^Keyboard shortcuts/ }),
+    ).toContainText("?");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.keyboard.press("Escape");
 
     // A search that finds nothing says so, rather than how to start.
     await page.getByLabel("Search this view").fill("zulu");
@@ -301,6 +340,17 @@ test.describe("a field's menu", () => {
     // place: the last ones, their menus and the column that adds a field
     // lay under the others, and nothing scrolled them into view.
     await page.setViewportSize({ width: 1024, height: 720 });
+    // Beside the navigation, the bar keeps one line: the view's settings
+    // fold behind one button.
+    const lineOf = async (name: string) =>
+      (await page.getByRole("button", { name, exact: true }).boundingBox())?.y;
+    await expect(
+      page.getByRole("button", { name: "View settings" }),
+    ).toBeVisible();
+    expect(await lineOf("Rules")).toBeCloseTo(
+      (await lineOf("Add a row and open it")) ?? 0,
+      0,
+    );
     await fieldMenu(page, "Files", "Freeze up to here");
     await expect(header("Name")).toHaveCSS("position", "sticky");
     await expect(header("Files")).not.toHaveCSS("position", "sticky");
@@ -504,7 +554,7 @@ test.describe("a table's rows", () => {
       page.getByText("2 rows deleted", { exact: true }),
     ).toBeVisible();
     await expect(names).toHaveCount(4);
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Row trash" }).click();
     const trash = page.getByRole("dialog", { name: "Row trash" });
     await expect(trash.getByRole("listitem")).toHaveCount(2);
@@ -595,7 +645,7 @@ test.describe("a table's rows", () => {
     await expect(names).toHaveCount(5);
 
     await deleteSecond("Third time");
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Row trash" }).click();
     await trash.getByRole("checkbox").first().check();
     await trash.getByRole("button", { name: "Restore" }).click();

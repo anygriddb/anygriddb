@@ -3,8 +3,9 @@ import {
   Checkbox,
   Input,
   Label,
+  Loading,
   Select,
-  Spinner,
+  SkeletonRows,
   Textarea,
   useReadOnly,
 } from "@anygriddb/ui";
@@ -275,7 +276,11 @@ export function SupportTab() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
-              {accounts.isLoading ? <Spinner /> : null}
+              {accounts.isLoading ? (
+                <Loading>
+                  <SkeletonRows />
+                </Loading>
+              ) : null}
               <div className="max-h-48 overflow-y-auto rounded-sm border border-border">
                 <ul className="divide-y divide-border text-sm">
                   {(accounts.data?.users ?? []).map((user) => {
@@ -348,7 +353,11 @@ export function SupportTab() {
             </Select>
           </div>
         </div>
-        {jobs.isLoading ? <Spinner /> : null}
+        {jobs.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
         <AdminTable tableClassName="text-xs">
           <AdminTableHead>
             <tr>
@@ -395,9 +404,8 @@ export function SupportTab() {
                       size="sm"
                       variant="ghost"
                       onClick={() =>
-                        void run(
-                          () => trpc.admin.cancelJob.mutate({ jobId: job.id }),
-                          t`Job cancelled`,
+                        void run(() =>
+                          trpc.admin.cancelJob.mutate({ jobId: job.id }),
                         )
                       }
                     >
@@ -439,7 +447,11 @@ export function SupportTab() {
             <option value="integration">{t`Notification channels`}</option>
           </Select>
         </div>
-        {deliveries.isLoading ? <Spinner /> : null}
+        {deliveries.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
         {deliveries.data?.deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t`No delivery has failed. A webhook's or a notification channel's delivery shows here once it gives up after its retries, with the error it got.`}

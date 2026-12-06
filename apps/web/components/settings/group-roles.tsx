@@ -68,7 +68,7 @@ export function GroupRoles(props: { baseId: string }) {
             key={item.groupId}
             className="flex items-center gap-3 py-2 text-sm"
           >
-            <UsersRound className="h-5 w-5 text-muted-foreground" aria-hidden />
+            <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{item.displayName}</p>
               <p className="text-xs text-muted-foreground">

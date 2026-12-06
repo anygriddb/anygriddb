@@ -4,6 +4,7 @@ import {
   accessibilityViolations,
   clusterUrl,
   MAKE_ADMINISTRATOR,
+  savedHere,
   signUpWithTable,
   uniqueStamp,
   watchPolicy,
@@ -182,9 +183,9 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
       .click();
     await expect(status).toHaveCount(0);
     await page.goto(`/b/${baseId ?? ""}/t/${tableId}`);
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Rules", exact: true }).click();
     await page.getByRole("menuitem", { name: "Status circuit" }).click();
-    const editor = page.getByRole("dialog", { name: "Status circuit" });
+    const editor = page.getByRole("main");
     await expect(
       editor.getByText(/This table lives in a client's database/),
     ).toBeVisible();
@@ -192,9 +193,7 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
     await expect(editor.getByLabel("Name of state 2")).toHaveValue("In review");
     expect(await accessibilityViolations(page)).toEqual([]);
     await editor.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(
-      page.getByText("Circuit saved", { exact: true }),
-    ).toBeVisible();
+    await expect(savedHere(editor)).toBeVisible();
     await page.goto(`/b/${baseId ?? ""}/t/${tableId}?row=2`);
     await submit();
     await expect(status).toContainText("In review");

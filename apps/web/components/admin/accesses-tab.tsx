@@ -1,9 +1,8 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { sortRows } from "../../lib/sort-rows";
@@ -88,7 +87,11 @@ export function AccessesTab() {
       <p className="text-sm text-muted-foreground">
         {t`Everything that reaches the instance without someone signed in: API tokens and the applications people let in, the tokens of the administration API and of provisioning, calendar feeds, public links, and automations' addresses. Each acts with its author's rights, never more; revoking one stops it at once.`}
       </p>
-      {listed.isLoading ? <Spinner /> : null}
+      {listed.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {listed.error ? (
         <p role="alert" className="text-sm text-danger">
           {errorText(listed.error)}
@@ -198,7 +201,6 @@ export function AccessesTab() {
             await queryClient.invalidateQueries({
               queryKey: api.admin.access.list.queryKey(),
             });
-            toast.success(t`Revoked`);
           }}
         />
       ) : null}

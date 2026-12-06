@@ -57,7 +57,7 @@ export function PrintedView(props: {
   const oneLine = oneLineColumns(cells, columns.length);
   // A group named as the grid names it, after the field it is of.
   const heading = (depth: number, shown: string) =>
-    t`${{ field: label(printed.groupBy[depth]?.column ?? "") }}: ${{ value: shown || t`(empty)` }}`;
+    t`${{ field: label(printed.groupBy[depth]?.column ?? "") }}: ${{ value: shown || t`No value` }}`;
   const filter = filterSentence(printed.filter, {
     me: t`Me`,
     checked: t`checked`,
@@ -83,7 +83,7 @@ export function PrintedView(props: {
         <p>
           {props.baseName} › {table.table.name}
         </p>
-        <h1 className="text-lg font-semibold">
+        <h1 className="text-title font-semibold">
           {props.viewName ?? table.table.name}
         </h1>
         <p>
@@ -96,7 +96,7 @@ export function PrintedView(props: {
           <p>{t`Search: ${{ search: printed.search }}`}</p>
         ) : null}
       </header>
-      <table className="w-full border-collapse text-[8pt] leading-snug">
+      <table className="w-full border-collapse text-micro leading-snug">
         <thead>
           <tr className="border-b border-black text-left align-bottom">
             <th

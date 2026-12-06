@@ -21,7 +21,9 @@ import {
   DialogFooter,
   Input,
   Label,
+  Loading,
   Select,
+  SkeletonRows,
   Spinner,
   Textarea,
 } from "@anygriddb/ui";
@@ -248,7 +250,11 @@ export function SourcesTab() {
           {t`Add a source`}
         </Button>
       </div>
-      {list.isLoading ? <Spinner /> : null}
+      {list.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {list.data?.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t`No source yet. Add one to show its tables in a base, read and written where they live.`}
@@ -279,12 +285,12 @@ export function SourcesTab() {
                       <EngineMark engine={source.engine} className="h-4 w-4" />
                       {source.name}
                       {source.allowPlaintext ? (
-                        <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[10px] font-normal text-foreground">
+                        <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
                           {t`Not encrypted`}
                         </span>
                       ) : null}
                       {!source.hostAllowed ? (
-                        <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[10px] font-normal text-foreground">
+                        <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
                           {source.replicaBlocked
                             ? t`Replica host not allowed`
                             : t`Host not allowed`}
@@ -582,7 +588,6 @@ function SourceForm(props: {
       } else {
         await trpc.admin.sources.create.mutate(input());
       }
-      toast.success(t`Source saved`);
       props.onSaved();
       props.onClose();
     });
@@ -933,7 +938,12 @@ function SourceTables(props: { source: Source }) {
   const [baseId, setBaseId] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  if (tables.isLoading) return <Spinner />;
+  if (tables.isLoading)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   if (tables.isError) {
     return (
       <p role="alert" className="text-sm text-danger">

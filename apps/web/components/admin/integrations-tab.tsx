@@ -8,7 +8,8 @@ import {
   Checkbox,
   Input,
   Label,
-  Spinner,
+  Loading,
+  SkeletonSections,
   Textarea,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -21,6 +22,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { SavedHere, useSaving } from "../shell/save-state";
 import { needsTenant, OIDC_PRESETS, TENANT_PLACEHOLDER } from "./oidc-presets";
 
 /**
@@ -103,6 +105,7 @@ function SmtpSection() {
   const [certificate, setCertificate] = useState<string | null>(null);
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useSaving();
 
   async function refresh() {
     await Promise.all(
@@ -117,7 +120,12 @@ function SmtpSection() {
       <LoadFailed error={smtp.error} onRetry={() => void smtp.refetch()} />
     );
   }
-  if (!smtp.data) return <Spinner />;
+  if (!smtp.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const hostValue = host ?? smtp.data.host ?? "";
   const portValue = port ?? String(smtp.data.port ?? 587);
@@ -128,7 +136,7 @@ function SmtpSection() {
   async function save(event: SubmitEvent) {
     event.preventDefault();
     setBusy(true);
-    try {
+    await saving.save("email", async () => {
       await trpc.admin.smtp.update.mutate({
         host: hostValue.trim(),
         port: Number(portValue) || 587,
@@ -144,12 +152,8 @@ function SmtpSection() {
       setUsername(null);
       setFromAddress(null);
       await refresh();
-      toast.success(t`Email settings saved`);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
+    });
+    setBusy(false);
   }
 
   const testMail = (
@@ -189,6 +193,7 @@ function SmtpSection() {
 
   return (
     <RuledSection
+      status={<SavedHere saving={saving} at="email" />}
       title={t`Email (SMTP)`}
       description={sourceLabel(smtp.data.source)}
     >
@@ -307,7 +312,6 @@ function SmtpSection() {
             try {
               await trpc.admin.smtp.clear.mutate();
               await refresh();
-              toast.success(t`Saved email cleared`);
             } catch (cause) {
               toast.error(errorText(cause));
             }
@@ -331,6 +335,7 @@ function OidcSection() {
   const [trustsAddresses, setTrustsAddresses] = useState<boolean | null>(null);
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useSaving();
 
   async function refresh() {
     await Promise.all(
@@ -346,7 +351,12 @@ function OidcSection() {
       <LoadFailed error={oidc.error} onRetry={() => void oidc.refetch()} />
     );
   }
-  if (!oidc.data) return <Spinner />;
+  if (!oidc.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const issuerValue = issuer ?? oidc.data.issuer ?? "";
   const clientIdValue = clientId ?? oidc.data.clientId ?? "";
@@ -367,6 +377,7 @@ function OidcSection() {
 
   return (
     <RuledSection
+      status={<SavedHere saving={saving} at="oidc" />}
       title={t`OpenID Connect`}
       description={sourceLabel(oidc.data.source)}
     >
@@ -393,7 +404,7 @@ function OidcSection() {
             event.preventDefault();
             void (async () => {
               setBusy(true);
-              try {
+              await saving.save("oidc", async () => {
                 await trpc.admin.oidc.update.mutate({
                   issuer: issuerValue.trim(),
                   clientId: clientIdValue.trim(),
@@ -405,12 +416,8 @@ function OidcSection() {
                 setClientId(null);
                 setTrustsAddresses(null);
                 await refresh();
-                toast.success(t`OIDC settings saved`);
-              } catch (cause) {
-                toast.error(errorText(cause));
-              } finally {
-                setBusy(false);
-              }
+              });
+              setBusy(false);
             })();
           }}
         >
@@ -548,7 +555,6 @@ function OidcSection() {
             try {
               await trpc.admin.oidc.clear.mutate();
               await refresh();
-              toast.success(t`Saved OIDC cleared`);
             } catch (cause) {
               toast.error(errorText(cause));
             }
@@ -572,6 +578,7 @@ function SamlSection() {
   const [trustsAddresses, setTrustsAddresses] = useState<boolean | null>(null);
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useSaving();
 
   async function refresh() {
     await Promise.all(
@@ -587,7 +594,12 @@ function SamlSection() {
       <LoadFailed error={saml.error} onRetry={() => void saml.refetch()} />
     );
   }
-  if (!saml.data) return <Spinner />;
+  if (!saml.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const entryValue = entryPoint ?? saml.data.entryPoint ?? "";
   const issuerValue = issuer ?? saml.data.issuer ?? "";
@@ -608,7 +620,11 @@ function SamlSection() {
   ) : null;
 
   return (
-    <RuledSection title={t`SAML`} description={sourceLabel(saml.data.source)}>
+    <RuledSection
+      status={<SavedHere saving={saving} at="saml" />}
+      title={t`SAML`}
+      description={sourceLabel(saml.data.source)}
+    >
       {saml.data.source === "env" ? (
         <HeldByEnvironment
           saved={saml.data.configured}
@@ -631,7 +647,7 @@ function SamlSection() {
             event.preventDefault();
             void (async () => {
               setBusy(true);
-              try {
+              await saving.save("saml", async () => {
                 const cert = certValue.trim();
                 if (!cert && !saml.data.hasIdpCert) {
                   toast.error(t`Paste the identity provider certificate`);
@@ -648,12 +664,8 @@ function SamlSection() {
                 setIssuer(null);
                 setTrustsAddresses(null);
                 await refresh();
-                toast.success(t`SAML settings saved`);
-              } catch (cause) {
-                toast.error(errorText(cause));
-              } finally {
-                setBusy(false);
-              }
+              });
+              setBusy(false);
             })();
           }}
         >
@@ -760,7 +772,6 @@ function SamlSection() {
             try {
               await trpc.admin.saml.clear.mutate();
               await refresh();
-              toast.success(t`Saved SAML cleared`);
             } catch (cause) {
               toast.error(errorText(cause));
             }
@@ -786,13 +797,19 @@ function SyslogSection() {
   const [authority, setAuthority] = useState("");
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useSaving();
 
   if (syslog.isError) {
     return (
       <LoadFailed error={syslog.error} onRetry={() => void syslog.refetch()} />
     );
   }
-  if (!syslog.data) return <Spinner />;
+  if (!syslog.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
   const data = syslog.data;
 
   /** One change at a time; a refusal is said, and the page stays usable. */
@@ -845,6 +862,7 @@ function SyslogSection() {
 
   return (
     <RuledSection
+      status={<SavedHere saving={saving} at="syslog" />}
       title={t`Syslog collector`}
       description={t`The same events, as syslog over TLS, to a collector of your network.`}
     >
@@ -871,16 +889,17 @@ function SyslogSection() {
           onSubmit={(event) => {
             event.preventDefault();
             void run(async () => {
-              await trpc.admin.syslog.update.mutate({
-                host: hostValue.trim(),
-                port: Number(portValue),
-                ...(authority.trim() ? { ca: authority.trim() } : {}),
+              await saving.save("syslog", async () => {
+                await trpc.admin.syslog.update.mutate({
+                  host: hostValue.trim(),
+                  port: Number(portValue),
+                  ...(authority.trim() ? { ca: authority.trim() } : {}),
+                });
+                setHost(null);
+                setPort(null);
+                setAuthority("");
+                await refresh();
               });
-              setHost(null);
-              setPort(null);
-              setAuthority("");
-              await refresh();
-              toast.success(t`Syslog collector saved`);
             });
           }}
         >
@@ -949,7 +968,6 @@ function SyslogSection() {
             setHost(null);
             setPort(null);
             await refresh();
-            toast.success(t`Saved collector removed`);
           })
         }
       />
@@ -967,6 +985,7 @@ function SiemSection() {
   const [secret, setSecret] = useState("");
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useSaving();
 
   async function refresh() {
     await queryClient.invalidateQueries({
@@ -979,12 +998,18 @@ function SiemSection() {
       <LoadFailed error={siem.error} onRetry={() => void siem.refetch()} />
     );
   }
-  if (!siem.data) return <Spinner />;
+  if (!siem.data)
+    return (
+      <Loading>
+        <SkeletonSections sections={1} />
+      </Loading>
+    );
 
   const urlValue = url ?? siem.data.url ?? "";
 
   return (
     <RuledSection
+      status={<SavedHere saving={saving} at="siem" />}
       title={t`SIEM webhook`}
       description={t`Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token. An address of a private network is refused unless private networks are allowed, under Notifications.`}
     >
@@ -994,7 +1019,7 @@ function SiemSection() {
           event.preventDefault();
           void (async () => {
             setBusy(true);
-            try {
+            await saving.save("siem", async () => {
               await trpc.admin.siem.update.mutate({
                 url: urlValue.trim(),
                 ...(secret ? { secret } : {}),
@@ -1002,12 +1027,8 @@ function SiemSection() {
               setSecret("");
               setUrl(null);
               await refresh();
-              toast.success(t`SIEM webhook saved`);
-            } catch (cause) {
-              toast.error(errorText(cause));
-            } finally {
-              setBusy(false);
-            }
+            });
+            setBusy(false);
           })();
         }}
       >
@@ -1091,7 +1112,6 @@ function SiemSection() {
             try {
               await trpc.admin.siem.clear.mutate();
               await refresh();
-              toast.success(t`SIEM webhook cleared`);
             } catch (cause) {
               toast.error(errorText(cause));
             }

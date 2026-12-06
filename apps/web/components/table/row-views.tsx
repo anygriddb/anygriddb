@@ -1,4 +1,4 @@
-import { Spinner } from "@anygriddb/ui";
+import { Loading, SkeletonRows } from "@anygriddb/ui";
 import { RowsError } from "../grid/rows-error";
 import { CalendarView } from "../views/calendar-view";
 import { FormView } from "../views/form-view";
@@ -38,9 +38,9 @@ export function RowViews(props: {
   }
   if (rows.loading) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
+      <Loading className="flex-1 overflow-hidden p-3">
+        <SkeletonRows rows={12} columns={6} />
+      </Loading>
     );
   }
   switch (props.viewType) {

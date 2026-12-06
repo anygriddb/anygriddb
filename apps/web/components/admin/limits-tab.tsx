@@ -6,17 +6,16 @@ import type {
   LimitValues,
   SettableLimitId,
 } from "@anygriddb/core";
-import { Button, Input, Spinner } from "@anygriddb/ui";
+import { Button, Input, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
 import { intlLocale } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { SavedHere, useSaving } from "../shell/save-state";
 import { AdminTable, AdminTableHead } from "./admin-list";
 import {
   FAMILY_OF,
@@ -391,7 +390,6 @@ function useSetByNames(): Record<LimitSetBy, string> {
  */
 export function LimitsTab() {
   const { t, i18n } = useLingui();
-  const errorText = useErrorText();
   const formatBytes = useFormatBytes();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -402,7 +400,8 @@ export function LimitsTab() {
   const settings = useQuery(api.admin.settings.queryOptions());
   const [draft, setDraft] = useState<LimitDraft>({});
   const [invalid, setInvalid] = useState<readonly SettableLimitId[]>([]);
-  const [saving, setSaving] = useState(false);
+  const marks = useSaving();
+  const saving = marks.mark?.status === "saving";
   const names = useLimitNames();
   const families = useFamilyNames();
   const units = useUnitNames();
@@ -420,7 +419,12 @@ export function LimitsTab() {
       />
     );
   }
-  if (!limits.data || !settings.data) return <Spinner />;
+  if (!limits.data || !settings.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   const set = settings.data.limits;
   const number = new Intl.NumberFormat(intlLocale(i18n.locale));
   const amount = (row: LimitRow, value: number) =>
@@ -452,20 +456,16 @@ export function LimitsTab() {
       return;
     }
     setInvalid([]);
-    setSaving(true);
-    const failure = await sendLimits(outcome.limits);
-    setSaving(false);
-    if (failure !== null) {
-      toast.error(errorText(failure.cause));
-      return;
-    }
-    await Promise.all(
-      [api.admin.settings, api.admin.limits].map((procedure) =>
-        queryClient.invalidateQueries({ queryKey: procedure.queryKey() }),
-      ),
-    );
-    setDraft((typed) => splitDraft(typed, family)[1]);
-    toast.success(t`Limits saved`);
+    await marks.save(family, async () => {
+      const failure = await sendLimits(outcome.limits);
+      if (failure !== null) throw failure.cause;
+      await Promise.all(
+        [api.admin.settings, api.admin.limits].map((procedure) =>
+          queryClient.invalidateQueries({ queryKey: procedure.queryKey() }),
+        ),
+      );
+      setDraft((typed) => splitDraft(typed, family)[1]);
+    });
   }
   const rows = (family: LimitFamily) =>
     limits.data.filter((row) => FAMILY_OF[row.id] === family);
@@ -513,7 +513,7 @@ export function LimitsTab() {
           {t`Each limit takes a whole number within its bounds.`}
         </p>
       ) : null}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           onClick={() => void save(family)}
           disabled={!changed(family) || saving}
@@ -530,6 +530,7 @@ export function LimitsTab() {
         >
           {t`Cancel`}
         </Button>
+        <SavedHere saving={marks} at={family} />
       </div>
     </>
   );

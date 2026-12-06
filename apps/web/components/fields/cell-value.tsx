@@ -171,7 +171,7 @@ export function CellValueView({
         aria-label={t`checked`}
         className="inline-flex h-4 w-4 items-center justify-center rounded bg-primary text-primary-foreground"
       >
-        <Check className="h-3 w-3" aria-hidden />
+        <Check className="h-3.5 w-3.5" aria-hidden />
       </span>
     ) : unticked ? (
       <UntickedBox />
@@ -265,7 +265,7 @@ export function CellValueView({
               title={file.filename}
               className="inline-flex max-w-40 items-center gap-1 rounded border border-border bg-muted px-1.5 text-xs leading-5"
             >
-              <Paperclip className="h-3 w-3 shrink-0" aria-hidden />
+              <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="truncate">{file.filename}</span>
             </span>
           );

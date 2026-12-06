@@ -35,6 +35,7 @@ export const PERSON_EVENTS = [
   "account_locked",
   "admin_access",
   "acting_as",
+  "acting_as_bases",
   "password_changed",
   "factors_removed",
   "factor_added",
@@ -71,9 +72,10 @@ export type PersonEventDefinition = {
  *   `inactive_soon`, `inactive_disabled`: the only warning that someone
  *   else is changing the account, or that it will be disabled. Turning
  *   them off would hide a compromise.
- * - `admin_access`, `acting_as`: an administrator used emergency powers
- *   on the person's base or as the person. Accountability requires the
- *   notice; the person may still silence the bell, not the mail.
+ * - `admin_access`, `acting_as`, `acting_as_bases`: an administrator used
+ *   emergency powers on the person's base, as the person, or on the bases
+ *   that person can reach (ADR 0189). Accountability requires the notice;
+ *   the person may still silence the bell, not the mail.
  *
  * Invitations and the administrator's operational broadcast stay outside
  * this catalogue: the former carries the only link to join; the latter
@@ -115,6 +117,7 @@ export const PERSON_EVENT_CATALOG: ReadonlyArray<PersonEventDefinition> = [
   { id: "account_locked", required: [], defaults: AT_ONCE, scoped: false },
   emergency("admin_access", true),
   emergency("acting_as", false),
+  emergency("acting_as_bases", false),
   safety("password_changed"),
   safety("factors_removed"),
   safety("factor_added"),

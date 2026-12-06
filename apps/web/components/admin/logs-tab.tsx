@@ -1,4 +1,12 @@
-import { Button, cn, Input, Label, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  cn,
+  Input,
+  Label,
+  Loading,
+  Select,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -199,7 +207,11 @@ export function LogsTab({
       {logs.isError && !invalid ? (
         <LoadFailed error={logs.error} onRetry={() => void logs.refetch()} />
       ) : null}
-      {logs.isLoading && !invalid ? <Spinner /> : null}
+      {logs.isLoading && !invalid ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {page && !invalid ? (
         <>
           <AdminTable

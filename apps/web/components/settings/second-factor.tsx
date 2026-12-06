@@ -250,7 +250,6 @@ export function SecondFactorSetup({
 
   async function addPasskey() {
     const codes = await registerPasskey(proofOf(passkeyProofKind));
-    toast.success(t`Passkey registered`);
     if (codes.length > 0) setBackupCodes(codes);
     close();
     await refresh();
@@ -331,7 +330,6 @@ export function SecondFactorSetup({
                 id: removing.id,
                 ...proofOf(passkeyProofKind),
               });
-              toast.success(t`Passkey removed`);
               close();
               await refresh();
             });
@@ -577,7 +575,6 @@ export function SecondFactorSetup({
             event.preventDefault();
             void run(async () => {
               const result = await trpc.auth.email.confirm.mutate({ code });
-              toast.success(t`A code by email is set up`);
               if (result.backupCodes.length > 0) {
                 setBackupCodes(result.backupCodes);
               }
@@ -631,7 +628,6 @@ export function SecondFactorSetup({
             event.preventDefault();
             void run(async () => {
               await trpc.auth.email.disable.mutate(proofOf(emailOffProof));
-              toast.success(t`The code by email is off`);
               close();
               await refresh();
             });

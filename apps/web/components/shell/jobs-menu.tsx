@@ -367,9 +367,12 @@ export function JobsMenu() {
                         aria-hidden
                       />
                     ) : job.status === "failed" ? (
-                      <XCircle className="h-3 w-3 text-danger" aria-hidden />
+                      <XCircle
+                        className="h-3.5 w-3.5 text-danger"
+                        aria-hidden
+                      />
                     ) : job.status === "cancelled" ? (
-                      <CircleSlash className="h-3 w-3" aria-hidden />
+                      <CircleSlash className="h-3.5 w-3.5" aria-hidden />
                     ) : null}
                     <span className="min-w-0 flex-1">{summary(job)}</span>
                   </div>
@@ -424,7 +427,7 @@ export function JobsMenu() {
                         className="inline-flex items-center gap-1 text-primary hover:underline"
                         onClick={() => downloadJobFile(job.id)}
                       >
-                        <Download className="h-3 w-3" aria-hidden />
+                        <Download className="h-3.5 w-3.5" aria-hidden />
                         {t`Download`}
                       </button>
                     ) : null}

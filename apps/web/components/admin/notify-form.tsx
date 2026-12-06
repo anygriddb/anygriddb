@@ -68,7 +68,6 @@ export function IntegrationForm(props: {
         await queryClient.invalidateQueries({
           queryKey: api.admin.notify.list.queryKey(),
         });
-        toast.success(editing ? t`Integration updated` : t`Integration saved`);
       })
       .catch((error: unknown) => toast.error(errorText(error)))
       .finally(() => setBusy(false));

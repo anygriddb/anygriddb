@@ -15,7 +15,7 @@ export function CheckedRowsBar(props: {
 }) {
   const { t } = useLingui();
   return (
-    <div className="absolute top-1 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-border bg-card px-3 py-1.5 text-sm shadow-lg">
+    <div className="absolute top-1 left-1/2 z-panel flex -translate-x-1/2 items-center gap-2 rounded-sm border border-border bg-card px-3 py-1.5 text-sm shadow-lg">
       <span>
         {plural(props.count, {
           one: "# row selected",

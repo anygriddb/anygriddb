@@ -139,6 +139,7 @@ export type NotificationKind =
   | "access_review"
   | "account_locked"
   | "acting_as"
+  | "acting_as_bases"
   | "admin_access"
   | "assigned"
   | "automation"

@@ -13,9 +13,11 @@ import {
   Input,
   Label,
   ListPicker,
+  Loading,
   ReadOnly,
   Select,
-  Spinner,
+  SkeletonRows,
+  SkeletonText,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -189,16 +191,10 @@ export function AccountsTab({
       setTicked(new Set());
       setDisabling(false);
       await list.refetch();
+      // The list says which are disabled; only what was refused is told.
       if (refused > 0) {
         toast.warning(
           t`${disabled} disabled; ${refused} could not be: read the list again.`,
-        );
-      } else {
-        toast.success(
-          plural(disabled, {
-            one: "# account disabled",
-            other: "# accounts disabled",
-          }),
         );
       }
     } catch (cause) {
@@ -355,7 +351,11 @@ export function AccountsTab({
           </Select>
         </div>
       </div>
-      {list.isLoading ? <Spinner /> : null}
+      {list.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {list.error ? (
         <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
       ) : null}
@@ -558,7 +558,7 @@ function StatusText({
       )}
       {user.lock ? (
         <span className="flex items-start gap-1 text-warning">
-          <LockKeyhole className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+          <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           {user.lock.until
             ? t`Locked until ${{ date: date(user.lock.until) }}`
             : t`Locked until unlocked`}
@@ -677,8 +677,6 @@ function AddPersonDialog({
           toast.warning(
             t`${{ name: displayName }} added, but their link did not go by mail: ${errorText({ code: result.reason })}`,
           );
-        } else {
-          toast.success(t`${{ name: displayName }} added`);
         }
         onHanded(displayName, result.link);
       }
@@ -794,9 +792,9 @@ function AddPersonDialog({
                       className="max-h-48"
                       empty={
                         bases.loading ? (
-                          <span className="flex justify-center">
-                            <Spinner />
-                          </span>
+                          <Loading>
+                            <SkeletonText lines={2} />
+                          </Loading>
                         ) : (
                           t`No base by that name`
                         )

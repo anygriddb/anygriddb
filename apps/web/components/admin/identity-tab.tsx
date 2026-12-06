@@ -2,6 +2,8 @@ import {
   Button,
   Input,
   Label,
+  Loading,
+  SkeletonSections,
   Spinner,
   Textarea,
   useReadOnly,
@@ -21,7 +23,9 @@ import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { BrandMark } from "../brand/brand-mark";
 import { instanceLogoUrl } from "../brand/instance-mark";
+import { Refused } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
+import { SavedHere, useSaving, type Saving } from "../shell/save-state";
 
 /** A file's bytes as base64, the form the logo travels in. */
 function readBase64(file: File): Promise<string> {
@@ -42,7 +46,6 @@ function readBase64(file: File): Promise<string> {
  */
 export function IdentityTab() {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const settings = useQuery(api.admin.settings.queryOptions());
@@ -54,14 +57,13 @@ export function IdentityTab() {
       ),
     );
   }
-  async function save(patch: InstanceSettingsPatch) {
-    try {
+  const saving = useSaving();
+  /** Saves one form's change, said beside its button. */
+  function save(at: string, patch: InstanceSettingsPatch) {
+    return saving.save(at, async () => {
       await trpc.admin.updateSettings.mutate(patch);
       await refresh();
-      toast.success(t`Settings saved`);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
+    });
   }
 
   if (settings.isError) {
@@ -72,7 +74,12 @@ export function IdentityTab() {
       />
     );
   }
-  if (!settings.data) return <Spinner />;
+  if (!settings.data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const saved = settings.data;
   return (
     <div className="flex max-w-lg flex-col gap-8">
@@ -87,9 +94,10 @@ export function IdentityTab() {
           key={`${saved.instanceName ?? ""}\n${saved.signInMessage ?? ""}`}
           name={saved.instanceName}
           message={saved.signInMessage}
-          onSave={save}
+          onSave={(patch) => save("screens", patch)}
+          status={<SavedHere saving={saving} at="screens" />}
         />
-        <LogoSetting logo={saved.logo} onChanged={refresh} />
+        <LogoSetting logo={saved.logo} onChanged={refresh} saving={saving} />
       </section>
       <section className="flex flex-col gap-4" aria-labelledby="identity-mail">
         <h2 id="identity-mail" className="text-sm font-semibold">
@@ -104,7 +112,8 @@ export function IdentityTab() {
             saved.mailInvitationFr,
           ].join("\n")}
           saved={saved}
-          onSave={save}
+          onSave={(patch) => save("mail", patch)}
+          status={<SavedHere saving={saving} at="mail" />}
         />
       </section>
     </div>
@@ -134,7 +143,8 @@ function Field(props: {
 function ScreensForm(props: {
   name: string | null;
   message: string | null;
-  onSave: (patch: InstanceSettingsPatch) => Promise<void>;
+  onSave: (patch: InstanceSettingsPatch) => Promise<boolean>;
+  status: ReactNode;
 }) {
   const { t } = useLingui();
   const [name, setName] = useState(props.name ?? "");
@@ -181,14 +191,12 @@ function ScreensForm(props: {
           onChange={(event) => setMessage(event.target.value)}
         />
       </Field>
-      <Button
-        type="submit"
-        size="sm"
-        className="self-start"
-        disabled={!changed}
-      >
-        {t`Save the name and the note`}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" size="sm" disabled={!changed}>
+          {t`Save the name and the note`}
+        </Button>
+        {props.status}
+      </div>
     </form>
   );
 }
@@ -196,35 +204,34 @@ function ScreensForm(props: {
 function LogoSetting(props: {
   logo: string | null;
   onChanged: () => Promise<void>;
+  saving: Saving;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const readOnly = useReadOnly();
-  const [busy, setBusy] = useState(false);
+  const busy =
+    props.saving.mark?.key === "logo" && props.saving.mark.status === "saving";
   const off = busy || readOnly;
 
-  async function act(change: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
+  /** Changes the logo; how it went is said under its buttons. */
+  function act(change: () => Promise<unknown>) {
+    return props.saving.save("logo", async () => {
       await change();
       await props.onChanged();
-      toast.success(done);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
-  async function upload(file: File) {
-    const known = (INSTANCE_LOGO_TYPES as readonly string[]).includes(
-      file.type,
-    );
-    if (!known || file.size < 1 || file.size > INSTANCE_LOGO_MAX_BYTES) {
-      toast.error(t`A logo is a PNG, JPEG, or WebP image of 256 KiB at most`);
-      return;
-    }
-    const data = await readBase64(file);
-    await act(() => trpc.admin.setLogo.mutate({ data }), t`Logo saved`);
+  function upload(file: File) {
+    return act(async () => {
+      const known = (INSTANCE_LOGO_TYPES as readonly string[]).includes(
+        file.type,
+      );
+      if (!known || file.size < 1 || file.size > INSTANCE_LOGO_MAX_BYTES) {
+        throw new Refused(
+          t`A logo is a PNG, JPEG, or WebP image of 256 KiB at most`,
+        );
+      }
+      const data = await readBase64(file);
+      await trpc.admin.setLogo.mutate({ data });
+    });
   }
 
   return (
@@ -270,9 +277,7 @@ function LogoSetting(props: {
           size="sm"
           variant="ghost"
           disabled={!props.logo || busy}
-          onClick={() =>
-            void act(() => trpc.admin.removeLogo.mutate(), t`Logo removed`)
-          }
+          onClick={() => void act(() => trpc.admin.removeLogo.mutate())}
         >
           {t`Remove the logo`}
         </Button>
@@ -280,6 +285,7 @@ function LogoSetting(props: {
       <p id="identity-logo-hint" className="text-xs text-muted-foreground">
         {t`A PNG, JPEG, or WebP image of 256 KiB at most. It is drawn small, in a square, wherever the mark above is: a symbol reads better than a name written out.`}
       </p>
+      <SavedHere saving={props.saving} at="logo" />
     </div>
   );
 }
@@ -294,7 +300,8 @@ function MailForm(props: {
     mailInvitationFr: string | null;
     smtpReady: boolean;
   };
-  onSave: (patch: InstanceSettingsPatch) => Promise<void>;
+  onSave: (patch: InstanceSettingsPatch) => Promise<boolean>;
+  status: ReactNode;
 }) {
   const { t } = useLingui();
   const errorText = useErrorText();
@@ -417,6 +424,7 @@ function MailForm(props: {
         >
           {t`Send me a test email`}
         </Button>
+        {props.status}
       </div>
       {saved.smtpReady ? null : (
         <p className="text-xs text-muted-foreground">

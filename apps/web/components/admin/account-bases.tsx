@@ -1,4 +1,10 @@
-import { Button, ListPicker, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  ListPicker,
+  Loading,
+  Select,
+  SkeletonText,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
@@ -138,9 +144,7 @@ export function AccountBases({
                         disabled={busy}
                         onChange={(event) => {
                           const next = event.target.value;
-                          void setOn(base.id, next).then((done) => {
-                            if (done) toast.success(t`Role changed`);
-                          });
+                          void setOn(base.id, next);
                         }}
                       >
                         <RoleOptions />
@@ -231,9 +235,9 @@ export function AccountBases({
               className="max-h-48"
               empty={
                 choices.loading ? (
-                  <span className="flex justify-center">
-                    <Spinner />
-                  </span>
+                  <Loading>
+                    <SkeletonText lines={2} />
+                  </Loading>
                 ) : (
                   t`No base by that name`
                 )
@@ -251,7 +255,6 @@ export function AccountBases({
                 onClick={() =>
                   void setOn(chosen.id, role).then((done) => {
                     if (!done) return;
-                    toast.success(t`Role given on ${{ base: chosen.name }}`);
                     closePicker();
                   })
                 }
@@ -277,7 +280,6 @@ export function AccountBases({
               baseId: removing.id,
             });
             await refresh();
-            toast.success(t`Removed from ${{ base: removing.name }}`);
           }}
         />
       ) : null}

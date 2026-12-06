@@ -2,11 +2,10 @@ import { Button, Label, Textarea } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { PromptDialog } from "../shell/dialogs";
+import { SavedHere, useSaving } from "../shell/save-state";
 import { useScimFieldLabel } from "./attributes";
 
 /** Values as typed: one a line, blank lines and repeats left out. */
@@ -35,7 +34,6 @@ export function AccountAttributes(props: {
   canChange: boolean;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const scimLabel = useScimFieldLabel();
@@ -45,7 +43,8 @@ export function AccountAttributes(props: {
   );
   const session = useSession();
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  const saving = useSaving();
+  const busy = saving.mark?.status === "saving";
   const [asking, setAsking] = useState<{
     answer: (reason: string | null) => void;
   } | null>(null);
@@ -72,8 +71,7 @@ export function AccountAttributes(props: {
       ),
       ...(reason ? { reason } : {}),
     };
-    setBusy(true);
-    try {
+    await saving.save("attributes", async () => {
       await trpc.admin.attributes.setForAccount.mutate(request);
       setDraft({});
       await queryClient.invalidateQueries({
@@ -81,11 +79,7 @@ export function AccountAttributes(props: {
           userId: props.userId,
         }),
       });
-      toast.success(t`Attributes saved`);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-    setBusy(false);
+    });
   }
 
   return (
@@ -154,6 +148,7 @@ export function AccountAttributes(props: {
           </Button>
         </div>
       ) : null}
+      <SavedHere saving={saving} at="attributes" />
       <PromptDialog
         open={asking !== null}
         onOpenChange={(open) => {

@@ -275,11 +275,14 @@ export async function signUpWithTable(
 
   await enableTotp(page);
 
+  // A new base is a page of two steps: where it starts, then its name.
+  const main = page.getByRole("main");
+  await page.getByRole("button", { name: "New base" }).first().click();
+  await main.getByRole("button", { name: "Next", exact: true }).click();
+  await main.getByLabel("Base name").fill(options.base ?? "Lab");
+  await main.getByRole("button", { name: "Create", exact: true }).click();
   // A modal leaves the page behind it inert: actions are looked up in it.
   const dialog = page.getByRole("dialog");
-  await page.getByRole("button", { name: "New base" }).first().click();
-  await dialog.getByLabel("Base name").fill(options.base ?? "Lab");
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Bases" })
     .getByRole("button", { name: "Add a table" })
@@ -353,6 +356,30 @@ async function setReferences(page: Page, present: boolean): Promise<void> {
 }
 
 /**
+ * A settings page's save, said beside what was saved (`SavedHere`):
+ * "Saved at" and the time, where a toast once said "Saved".
+ */
+export function savedHere(scope: Page | Locator): Locator {
+  return scope.getByRole("status").filter({ hasText: /^Saved at / });
+}
+
+/**
+ * The server's answer to one procedure, awaited after the gesture that
+ * calls it and set up before: what a change the page shows in place,
+ * with no word of its own, is waited on.
+ */
+export function answered(page: Page, procedure: string): Promise<unknown> {
+  return page.waitForResponse(
+    (response) =>
+      response.ok() &&
+      new URL(response.url()).pathname
+        .replace(/^\/trpc\//, "")
+        .split(",")
+        .includes(procedure),
+  );
+}
+
+/**
  * Checks the page against WCAG 2.2 A and AA with axe: a journey asserts
  * the list of violations is empty, each named with the nodes it found.
  */
@@ -401,15 +428,17 @@ export async function openAdmin(
   section: string,
   subpage?: string,
 ): Promise<void> {
-  await page
-    .getByRole("navigation", { name: "Administration" })
-    .getByRole("link", { name: section, exact: true })
-    .click();
+  // One rail (ADR 0190): a section of several pages is a group named
+  // after it, one of a single page a link of its own.
+  const rail = page.getByRole("navigation", { name: "Administration" });
+  const group = rail.getByRole("group", { name: section, exact: true });
+  await expect(rail.getByRole("link").first()).toBeVisible();
   if (subpage) {
-    await page
-      .getByRole("navigation", { name: section })
-      .getByRole("link", { name: subpage, exact: true })
-      .click();
+    await group.getByRole("link", { name: subpage, exact: true }).click();
+  } else if ((await group.count()) > 0) {
+    await group.getByRole("link").first().click();
+  } else {
+    await rail.getByRole("link", { name: section, exact: true }).click();
   }
 }
 

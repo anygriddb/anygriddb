@@ -1,4 +1,10 @@
-import { Button, ListPicker, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  ListPicker,
+  Loading,
+  Select,
+  SkeletonText,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -148,9 +154,7 @@ export function BaseAdminMembers({
                       disabled={busy}
                       onChange={(event) => {
                         const next = event.target.value;
-                        void setOn(member.userId, next).then((done) => {
-                          if (done) toast.success(t`Role changed`);
-                        });
+                        void setOn(member.userId, next);
                       }}
                     >
                       {member.tablesOnly ? (
@@ -254,9 +258,9 @@ export function BaseAdminMembers({
               className="max-h-48"
               empty={
                 choices.loading ? (
-                  <span className="flex justify-center">
-                    <Spinner />
-                  </span>
+                  <Loading>
+                    <SkeletonText lines={2} />
+                  </Loading>
                 ) : (
                   t`No account by that name`
                 )
@@ -274,9 +278,6 @@ export function BaseAdminMembers({
                 onClick={() =>
                   void setOn(chosen.id, role).then((done) => {
                     if (!done) return;
-                    toast.success(
-                      t`Role given to ${{ name: chosen.displayName }}`,
-                    );
                     closePicker();
                   })
                 }
@@ -302,9 +303,6 @@ export function BaseAdminMembers({
               baseId,
             });
             await refresh();
-            toast.success(
-              t`Removed ${{ name: removing.displayName }} from the base`,
-            );
           }}
         />
       ) : null}

@@ -80,7 +80,7 @@ export function ButtonCell({
         );
       else if (results.every((result) => result.status === "skipped")) {
         toast.info(t`Already running`);
-      } else toast.success(t`Done`);
+      } else toast.success(t`The button's automations ran`);
     } catch (cause) {
       toast.error(errorText(cause));
     }

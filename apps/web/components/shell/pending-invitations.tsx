@@ -39,11 +39,9 @@ export function PendingInvitations() {
         invitationId: invitation.id,
         accept,
       });
-      toast.success(
-        accept
-          ? t`You joined ${{ base: invitation.baseName }}`
-          : t`Invitation declined`,
-      );
+      // Joined, the base is in the navigation: said, since it is not
+      // where the reader looks. Declined, the invitation is gone here.
+      if (accept) toast.success(t`You joined ${{ base: invitation.baseName }}`);
       await queryClient.invalidateQueries({
         queryKey: api.auth.pendingInvitations.queryKey(),
       });

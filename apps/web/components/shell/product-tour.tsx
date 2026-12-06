@@ -138,7 +138,7 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
         <button
           type="button"
           data-tour-ring
-          className="pointer-events-none fixed z-50 rounded-md ring-2 ring-primary ring-offset-2 ring-offset-background"
+          className="pointer-events-none fixed z-menu rounded-md ring-2 ring-primary ring-offset-2 ring-offset-background"
           style={
             ring ?? {
               top: 12,

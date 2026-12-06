@@ -1,4 +1,12 @@
-import { Button, Input, Label, Spinner, Tooltip } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonRows,
+  Spinner,
+  Tooltip,
+} from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -121,7 +129,11 @@ export function DashboardList({ baseId }: { baseId: string }) {
           <Refusal text={needs.said} className="mt-0 basis-full" />
         </form>
       ) : null}
-      {list.isLoading ? <Spinner className="mt-6" /> : null}
+      {list.isLoading ? (
+        <Loading className="mt-6">
+          <SkeletonRows rows={3} columns={2} />
+        </Loading>
+      ) : null}
       {list.isError ? (
         <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
       ) : null}
@@ -211,7 +223,6 @@ export function DashboardList({ baseId }: { baseId: string }) {
             await trpc.dashboards.delete.mutate({
               dashboardId: removing.id,
             });
-            toast.success(t`Dashboard deleted`);
             await queryClient.invalidateQueries({
               queryKey: api.dashboards.list.queryKey({ baseId }),
             });

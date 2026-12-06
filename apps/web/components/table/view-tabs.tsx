@@ -8,6 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@anygriddb/ui";
 import {
   AlignLeft,
@@ -20,6 +23,7 @@ import {
   GanttChart,
   History,
   Images,
+  Info,
   Kanban,
   ListTree,
   Lock,
@@ -42,6 +46,7 @@ import { trpc } from "../../lib/trpc";
 import { grants, type Grant, type ViewItem } from "../../lib/types";
 import { ConfirmDialog, PromptDialog } from "../shell/dialogs";
 import { ShareDialog } from "./share-dialog";
+import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
 import { useTrashActions, useTrashDays } from "../../lib/trash";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
@@ -105,6 +110,7 @@ export function ViewTabs(props: {
     type: ViewType;
     personal: boolean;
   } | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
   const collaborative = grants(props.role, "views.manage");
   // A link is offered to whom the server lets make it: a view's shows its
   // rows, an export; a form's takes answers in.
@@ -140,6 +146,27 @@ export function ViewTabs(props: {
       trpc.catalog.reorderViews.mutate({ tableId: props.tableId, order }),
     );
   }
+
+  // A new view and the open one's link, offered by the command palette
+  // too, to whom the tabs offer them.
+  const shown = props.views.find((view) => view.id === props.activeId);
+  const actions: ScreenAction[] = [
+    {
+      id: "view.new",
+      label: t`New view`,
+      icon: Plus,
+      run: () => setNewOpen(true),
+    },
+  ];
+  if (shown && collaborative && !shown.personal && mayLink(shown)) {
+    actions.push({
+      id: "view.share",
+      label: t`Share view`,
+      icon: Share2,
+      run: () => setSharing(shown),
+    });
+  }
+  useScreenActions(actions);
 
   return (
     // Each view is a page of its own: links, the open one marked current.
@@ -190,6 +217,29 @@ export function ViewTabs(props: {
                 />
               ) : null}
             </Link>
+            {active &&
+            typeof view.config.description === "string" &&
+            view.config.description ? (
+              // What the view is for, on its name rather than in a band
+              // over its rows.
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t`What this view is for`}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <Info className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  aria-label={t`What this view is for`}
+                  className="max-w-sm text-sm whitespace-pre-line"
+                >
+                  {view.config.description}
+                </PopoverContent>
+              </Popover>
+            ) : null}
             {active ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -293,7 +343,7 @@ export function ViewTabs(props: {
           </div>
         );
       })}
-      <DropdownMenu>
+      <DropdownMenu open={newOpen} onOpenChange={setNewOpen}>
         <DropdownMenuTrigger
           aria-label={t`New view`}
           className="flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"

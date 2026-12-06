@@ -13,8 +13,10 @@ import {
   DatePicker,
   type DateValue,
   ListPicker,
+  Loading,
   OptionBadge,
   type PickerOption,
+  SkeletonText,
   Spinner,
   Tooltip,
 } from "@anygriddb/ui";
@@ -127,7 +129,7 @@ function endingKey(
 }
 
 const INLINE_EDITOR_CLASS =
-  "absolute inset-0 z-20 w-full min-w-full rounded-none border-2 border-primary bg-card px-2 text-sm text-foreground shadow-lg outline-none";
+  "absolute inset-0 z-handle w-full min-w-full rounded-none border-2 border-primary bg-card px-2 text-sm text-foreground shadow-lg outline-none";
 
 function InlineEditor({
   column,
@@ -270,7 +272,7 @@ function InlineEditor({
           ref={pickerRef}
           type="color"
           aria-label={t`Pick a colour`}
-          className="absolute top-1/2 right-1.5 z-30 h-5 w-7 -translate-y-1/2 cursor-pointer rounded-sm border border-border bg-card p-0"
+          className="absolute top-1/2 right-1.5 z-panel h-5 w-7 -translate-y-1/2 cursor-pointer rounded-sm border border-border bg-card p-0"
           value={parseColor(text) ?? "#000000"}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
@@ -412,7 +414,7 @@ function DateEditor({
   return (
     <div
       ref={box}
-      className="absolute top-0 left-0 z-20 h-full min-w-full"
+      className="absolute top-0 left-0 z-handle h-full min-w-full"
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDownCapture={(event) => {
         // The calendar takes its own keys while it is open.
@@ -571,7 +573,7 @@ function ListPanel({
       ref={ref}
       {...{ [LIST_PANEL_ATTRIBUTE]: "" }}
       className={cn(
-        "absolute z-50 flex max-h-80 w-72 flex-col rounded-sm border border-border bg-card shadow-lg",
+        "absolute z-menu flex max-h-80 w-72 flex-col rounded-sm border border-border bg-card shadow-lg",
         placement.x === "end" ? "right-0" : "left-0",
         placement.y === "above" ? "bottom-0" : "top-0",
       )}
@@ -896,9 +898,9 @@ function LinkEditor({ column, row, onDone }: EditorProps) {
         }}
         empty={
           candidates.isLoading ? (
-            <span className="flex justify-center">
-              <Spinner />
-            </span>
+            <Loading>
+              <SkeletonText lines={2} />
+            </Loading>
           ) : (
             t`No matching row`
           )

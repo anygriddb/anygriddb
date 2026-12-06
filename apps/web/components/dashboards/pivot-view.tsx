@@ -41,7 +41,7 @@ export function figureOrder(value: unknown): SortValue {
 const HEAD = "px-2 py-1 font-medium";
 const FIGURE = "px-2 py-1 text-right";
 /** The lines' names stay in sight while the columns scroll past. */
-const PINNED = "sticky left-0 z-[1] bg-card";
+const PINNED = "sticky left-0 z-lifted bg-card";
 
 export function PivotView(props: {
   data: PivotData;
@@ -111,7 +111,7 @@ export function PivotView(props: {
         ) : data.rows.length === 0 ? null : (
           <table className="w-full border-collapse whitespace-nowrap text-left tabular-nums">
             <caption className="sr-only">{props.title}</caption>
-            <thead className="sticky top-0 z-10 bg-card">
+            <thead className="sticky top-0 z-mark bg-card">
               {across ? (
                 <tr>
                   <td className={`${PINNED} px-2 py-1 text-muted-foreground`}>

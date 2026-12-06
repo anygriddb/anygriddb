@@ -1,4 +1,11 @@
-import { Button, Checkbox, cn, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  Checkbox,
+  cn,
+  Loading,
+  SkeletonRows,
+  SkeletonText,
+} from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
 import { useState } from "react";
@@ -68,9 +75,6 @@ export function HealthTab() {
       await queryClient.invalidateQueries({
         queryKey: api.admin.releaseStatus.queryKey(),
       });
-      toast.success(
-        releaseCheck ? t`Release check is on` : t`Release check is off`,
-      );
     } catch (error) {
       toast.error(errorText(error));
     }
@@ -104,7 +108,11 @@ export function HealthTab() {
           {t`Refresh`}
         </Button>
       </div>
-      {health.isLoading ? <Spinner /> : null}
+      {health.isLoading ? (
+        <Loading>
+          <SkeletonText />
+        </Loading>
+      ) : null}
       <ul className="grid gap-2 sm:grid-cols-3">
         {checks.map(([name, check]) => (
           <li
@@ -112,9 +120,9 @@ export function HealthTab() {
             className="flex items-center gap-2 rounded-sm border border-border p-3 text-sm"
           >
             {check.ok ? (
-              <CheckCircle2 className="h-5 w-5 text-primary" aria-hidden />
+              <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden />
             ) : (
-              <XCircle className="h-5 w-5 text-danger" aria-hidden />
+              <XCircle className="h-4 w-4 text-danger" aria-hidden />
             )}
             <span className="flex-1">{name}</span>
             <span className="text-xs text-muted-foreground">
@@ -337,7 +345,12 @@ function UsageSection({
   locale: string;
 }) {
   const { t } = useLingui();
-  if (loading && !usage) return <Spinner />;
+  if (loading && !usage)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
   if (!usage) return null;
   const { current, trend } = usage;
   const last = trend.slice(-14);
@@ -462,7 +475,11 @@ function SourceLoadSection({
           </Button>
         ))}
       </div>
-      {loading && !load ? <Spinner /> : null}
+      {loading && !load ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {load && load.sources.length === 0 ? (
         <p className="text-muted-foreground">
           {t`No source operations recorded in this period.`}

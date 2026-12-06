@@ -45,7 +45,7 @@ export function AdminTableHead({
   return (
     <thead
       className={cn(
-        "sticky top-0 z-10 bg-muted text-left text-xs [&_th]:shadow-[inset_0_-1px_0_0_var(--color-border)]",
+        "sticky top-0 z-mark bg-muted text-left text-xs [&_th]:shadow-[inset_0_-1px_0_0_var(--color-border)]",
         className,
       )}
     >

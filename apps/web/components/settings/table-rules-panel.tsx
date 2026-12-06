@@ -1,23 +1,28 @@
 import { filterGap, type FilterGroup } from "@anygriddb/core";
-import { Button, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  Loading,
+  Select,
+  SkeletonRows,
+  SkeletonText,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Shield } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
-import { ConfirmDialog } from "../shell/dialogs";
+import { ConfirmDialog, Refused } from "../shell/dialogs";
+import { SavedHere, useSaving } from "../shell/save-state";
 import { FilterBuilder } from "../table/filter-builder";
 import { useRoleLabel } from "./role-label";
 import {
   narrowable,
-  restricts,
   ruleSubjects,
   ruleToSave,
   storedAccess,
@@ -62,6 +67,7 @@ export function TableRulesPanel(props: {
 }) {
   const { t } = useLingui();
   const errorText = useErrorText();
+  const saving = useSaving();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const rules = useQuery(
@@ -88,13 +94,9 @@ export function TableRulesPanel(props: {
     enabled: viewing && userId !== "",
   });
 
-  if (!subject) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t`A rule narrows only a role given on this table. Give someone or a group a role here, and none on the base (which gives them the whole table), to set which rows and fields they see.`}
-      </p>
-    );
-  }
+  // Nobody to narrow here yet: the section's own words say how one comes
+  // to be, once for every table.
+  if (!subject) return null;
 
   const groups = subjects.filter((item) => item.kind === "group");
   const stored = rules.data?.rules.find((rule) => subjectKey(rule) === key);
@@ -130,46 +132,38 @@ export function TableRulesPanel(props: {
     props.columns.find((column) => column.name === name)?.label ?? name;
 
   async function save(target: RuleSubject) {
-    const gap = rowFilter ? filterGap(rowFilter) : null;
-    if (gap) {
-      const field = gap.kind === "blank" ? labelOf(gap.column) : "";
-      toast.error(
-        gap.kind === "empty"
-          ? t`Add a condition on the rows ${{ name: target.displayName }} sees, or choose Every row.`
-          : t`The condition on ${{ field }} has no value yet: give it one, or remove it.`,
-      );
-      return;
-    }
-    // A field's own rows hold to the same: each condition whole.
-    for (const [column, rows] of Object.entries(fieldRows)) {
-      const fieldGap =
-        rows && access[column] !== "hide" ? filterGap(rows) : null;
-      if (!fieldGap) continue;
-      const field = labelOf(column);
-      const on = fieldGap.kind === "blank" ? labelOf(fieldGap.column) : "";
-      toast.error(
-        fieldGap.kind === "empty"
-          ? t`Add a condition on the rows where ${{ field }} is given, or choose On every row.`
-          : t`The condition on ${{ field: on }} has no value yet: give it one, or remove it.`,
-      );
-      return;
-    }
-    const rule = ruleToSave(access, rowFilter, fieldRows);
-    try {
+    await saving.save("rule", async () => {
+      const gap = rowFilter ? filterGap(rowFilter) : null;
+      if (gap) {
+        const field = gap.kind === "blank" ? labelOf(gap.column) : "";
+        throw new Refused(
+          gap.kind === "empty"
+            ? t`Add a condition on the rows ${{ name: target.displayName }} sees, or choose Every row.`
+            : t`The condition on ${{ field }} has no value yet: give it one, or remove it.`,
+        );
+      }
+      // A field's own rows hold to the same: each condition whole.
+      for (const [column, rows] of Object.entries(fieldRows)) {
+        const fieldGap =
+          rows && access[column] !== "hide" ? filterGap(rows) : null;
+        if (!fieldGap) continue;
+        const field = labelOf(column);
+        const on = fieldGap.kind === "blank" ? labelOf(fieldGap.column) : "";
+        throw new Refused(
+          fieldGap.kind === "empty"
+            ? t`Add a condition on the rows where ${{ field }} is given, or choose On every row.`
+            : t`The condition on ${{ field: on }} has no value yet: give it one, or remove it.`,
+        );
+      }
+      const rule = ruleToSave(access, rowFilter, fieldRows);
       await trpc.catalog.setTableAcl.mutate({
         tableId: props.tableId,
         ...subjectInput(target),
         rowFilter: rule.rowFilter,
         columns: [...rule.columns],
       });
-    } catch (cause) {
-      toast.error(errorText(cause));
-      return;
-    }
-    await refresh();
-    toast.success(
-      restricts(rule) ? t`Permissions saved` : t`Restrictions cleared`,
-    );
+      await refresh();
+    });
   }
 
   /**
@@ -191,21 +185,16 @@ export function TableRulesPanel(props: {
       }),
     ]);
     await refresh();
-    toast.success(t`Role given table by table`);
   }
 
   async function clear(target: RuleSubject) {
-    try {
+    await saving.save("rule", async () => {
       await trpc.catalog.clearTableAcl.mutate({
         tableId: props.tableId,
         ...subjectInput(target),
       });
-    } catch (cause) {
-      toast.error(errorText(cause));
-      return;
-    }
-    await refresh();
-    toast.success(t`Restrictions cleared`);
+      await refresh();
+    });
   }
 
   const choice = (item: RuleSubject) => (
@@ -256,7 +245,11 @@ export function TableRulesPanel(props: {
           </Button>
         )}
       </div>
-      {rules.isLoading ? <Spinner /> : null}
+      {rules.isLoading ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
 
       {narrowable(subject) ? (
         <>
@@ -391,7 +384,7 @@ export function TableRulesPanel(props: {
             </ul>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={() => void save(subject)}>
               {t`Save`}
             </Button>
@@ -402,6 +395,7 @@ export function TableRulesPanel(props: {
             >
               {t`Clear restrictions`}
             </Button>
+            <SavedHere saving={saving} at="rule" />
           </div>
         </>
       ) : (
@@ -531,7 +525,11 @@ function MemberPreview(props: {
           {t`Close`}
         </Button>
       </div>
-      {props.loading ? <Spinner /> : null}
+      {props.loading ? (
+        <Loading>
+          <SkeletonText />
+        </Loading>
+      ) : null}
       {props.failure ? (
         <p role="alert" className="text-sm text-danger">
           {props.failure}

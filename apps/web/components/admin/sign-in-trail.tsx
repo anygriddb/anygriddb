@@ -1,6 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { SIGN_IN_ACTIONS } from "@anygriddb/core";
-import { Button, Label, Select, Spinner } from "@anygriddb/ui";
+import { Button, Label, Loading, Select, SkeletonRows } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { Download } from "lucide-react";
@@ -251,7 +251,11 @@ export function SignInTrail({
           ? t`Events are kept ${{ days: trail.data.retentionDays }} days, then deleted. ${{ total: trail.data.total }} events kept now. An email, a password, or a token is never stored.`
           : null}
       </p>
-      {trail.isLoading && !invalid ? <Spinner /> : null}
+      {trail.isLoading && !invalid ? (
+        <Loading>
+          <SkeletonRows />
+        </Loading>
+      ) : null}
       {invalid ? null : (
         <>
           <AdminTable tableClassName="text-xs">

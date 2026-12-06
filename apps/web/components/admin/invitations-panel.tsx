@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -45,13 +45,12 @@ export function InvitationsPanel() {
     },
     (invitation) => invitation.id,
   );
-  async function run(action: () => Promise<unknown>, done?: string) {
+  async function run(action: () => Promise<unknown>) {
     try {
       await action();
       await queryClient.invalidateQueries({
         queryKey: api.admin.invitations.queryKey(),
       });
-      if (done) toast.success(done);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -62,7 +61,11 @@ export function InvitationsPanel() {
         title={t`Pending invitations`}
         description={t`A base's owners invite people. You can withdraw an invitation sent by mistake, or send the link again.`}
       >
-        {invitations.isLoading ? <Spinner /> : null}
+        {invitations.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
         {invitations.data?.invitations.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t`No invitation is waiting. One shows here from the moment someone is invited to a base until they answer it or it expires.`}
@@ -166,12 +169,10 @@ export function InvitationsPanel() {
           description={t`The link stops working. The base's owners can invite this person again.`}
           confirmLabel={t`Withdraw`}
           onConfirm={() =>
-            run(
-              () =>
-                trpc.admin.withdrawInvitation.mutate({
-                  invitationId: withdraw.id,
-                }),
-              t`Invitation withdrawn`,
+            run(() =>
+              trpc.admin.withdrawInvitation.mutate({
+                invitationId: withdraw.id,
+              }),
             )
           }
         />

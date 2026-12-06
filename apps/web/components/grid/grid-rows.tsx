@@ -83,10 +83,10 @@ export function GridGroupRow(props: {
           )}
           {item.color ? (
             <span className={`opt-${item.color} rounded-full px-2 text-xs`}>
-              {item.label || t`(empty)`}
+              {item.label || t`No value`}
             </span>
           ) : (
-            <span>{item.label || t`(empty)`}</span>
+            <span>{item.label || t`No value`}</span>
           )}
           <span className="text-xs font-normal text-muted-foreground">
             {item.count}
@@ -114,7 +114,7 @@ export function GridLimitRow(props: { line: Line; span: number }) {
   return (
     <div
       role="row"
-      className="absolute left-0 flex items-center border-b border-rule px-3 text-[13px] text-muted-foreground"
+      className="absolute left-0 flex items-center border-b border-rule px-3 text-sm text-muted-foreground"
       style={{
         top: props.line.top,
         height: props.line.height,
@@ -153,7 +153,7 @@ export function GridAddRow(props: {
       <div role="gridcell" aria-colspan={props.span} className="contents">
         <button
           type="button"
-          className="group/add flex h-full items-center border-b border-rule text-[13px] text-muted-foreground hover:text-foreground"
+          className="group/add flex h-full items-center border-b border-rule text-sm text-muted-foreground hover:text-foreground"
           style={{ width: props.sheetWidth }}
           // Stays focusable, so that the keyboard adds the next one from here.
           aria-disabled={props.adding || undefined}
@@ -251,7 +251,7 @@ export function GridDataRow(props: {
         // others can still be put beside it.
         slot={fixed ? undefined : slot}
         className={cn(
-          "sticky left-0 z-[6] flex shrink-0 items-center gap-1.5 border-r border-b border-rule bg-head px-1.5 font-mono text-xs text-muted-foreground",
+          "sticky left-0 z-gutter flex shrink-0 items-center gap-1.5 border-r border-b border-rule bg-head px-1.5 font-mono text-xs text-muted-foreground",
           marginColumn(props.frozenCount) === -1 &&
             "border-r-2 border-r-margin",
           props.tint && `row-tint-${props.tint}`,
@@ -287,14 +287,14 @@ export function GridDataRow(props: {
         {row && comments > 0 && mark === null ? (
           <button
             type="button"
-            className="ml-auto inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-0.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="ml-auto inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-0.5 text-micro text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label={plural(props.comments, {
               one: `# comment`,
               other: `# comments`,
             })}
             onClick={props.onOpen}
           >
-            <MessageSquare className="h-3 w-3" aria-hidden />
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden />
             {comments}
           </button>
         ) : null}
@@ -305,7 +305,7 @@ export function GridDataRow(props: {
             title={rowStateWord(states, row.ag_status, i18n)}
             className="ml-auto inline-flex shrink-0"
           >
-            <Lock className="h-3 w-3" aria-hidden />
+            <Lock className="h-3.5 w-3.5" aria-hidden />
           </span>
         ) : null}
         {mark === "drift" ? (
@@ -371,7 +371,7 @@ function EditingRow(props: {
       ref={ref}
       role="row"
       aria-rowindex={props.rowIndex}
-      className={cn(props.className, editing && "z-40")}
+      className={cn(props.className, editing && "z-editing")}
       style={props.style}
       onContextMenu={props.onContextMenu}
     >
@@ -381,7 +381,7 @@ function EditingRow(props: {
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute right-0 left-0 z-[7] h-0.5 bg-primary",
+            "pointer-events-none absolute right-0 left-0 z-frozen h-0.5 bg-primary",
             side === "before" ? "top-0" : "bottom-0",
           )}
         />

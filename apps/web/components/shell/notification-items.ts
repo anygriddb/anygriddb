@@ -39,6 +39,7 @@ export const NOTIFICATION_ICONS = {
   owner_named: Crown,
   admin_access: DoorOpen,
   acting_as: UserRound,
+  acting_as_bases: UserRound,
   role_given: Users,
   role_ending: CalendarClock,
   access_review: ClipboardCheck,
@@ -95,6 +96,14 @@ export function useDescribeNotification() {
             })
           : "—";
         return t`${actor}, an administrator, is acting as you until ${until}. Their reason: ${item.data?.reason ?? "—"}`;
+      }
+      case "acting_as_bases": {
+        const until = item.data?.until
+          ? formatClock(item.data.until, locale)
+          : "—";
+        const person = item.data?.person ?? "—";
+        const bases = item.data?.bases ?? "—";
+        return t`${actor}, an administrator, is acting as ${person} until ${until} on ${bases}. Their reason: ${item.data?.reason ?? "—"}`;
       }
       case "admin_access": {
         // An administrator let themselves into a base this person owns
