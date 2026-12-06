@@ -188,6 +188,11 @@ so they are not checked.
   A dialog holds one screen; longer work is a page at its own address, its
   steps numbered (`Steps`), that asks before it is left with changes not
   saved (`useLeaveGuard`, `apps/web/components/shell/leave-guard.tsx`).
+  A screen offers its actions to the command palette (`useScreenActions`,
+  `apps/web/components/shell/screen-actions.tsx`), only those the reader
+  may run; a command's keys come from `shortcut-list.ts`, which the
+  keyboard help draws. A control's hint is `Tooltip`, never a native
+  `title`, which `apps/web/lib/native-titles.test.ts` holds to.
 - **TypeScript**: `strict`, `noUncheckedIndexedAccess`; no `any` or `as any`.
 - **Dependencies**: exact versions (`pnpm add` pins them); a release younger
   than seven days is not installed. OSI licenses only, which `pnpm check`

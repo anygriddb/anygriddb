@@ -118,6 +118,12 @@ reached from where it belongs and with a link back to it. A page of steps
 numbers them (`Steps`), each at its own address, and a page left with
 changes not saved asks first (`useLeaveGuard`).
 
+A menu is named by what it holds: a table's bar has "Data" and "Rules", not
+an unnamed "…". What a screen's bar does, the command palette offers too,
+with its keys beside it, from the one list the keyboard help shows. A
+control's hint is the shared `Tooltip`, which the keyboard opens as the
+pointer does.
+
 ## Rules
 
 - Use `BrandMark` for the product in the app's chrome, not a generic grid
