@@ -537,7 +537,7 @@ test.describe("a file of more rows than one batch", () => {
   test("is imported line for line", async ({ page }) => {
     const blocked = watchPolicy(page);
     await signUpWithTable(page, "Ida Importer");
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Import a file" }).click();
     // The import is a page of steps: the file, its fields, a preview, the
     // result.
@@ -580,7 +580,7 @@ test.describe("a file of more rows than one batch", () => {
   test("says how it read a file, and keeps what it holds", async ({ page }) => {
     await signUpWithTable(page, "Elsa Encodings");
     const openImport = async () => {
-      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("button", { name: "Data", exact: true }).click();
       await page.getByRole("menuitem", { name: "Import a file" }).click();
       return page.getByRole("main");
     };
@@ -667,7 +667,7 @@ test.describe("a file of more rows than one batch", () => {
     const closeReport = (dialog: Locator) =>
       dialog.getByRole("button", { name: "Open the table" }).click();
     const open = async (lines: string) => {
-      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("button", { name: "Data", exact: true }).click();
       await page.getByRole("menuitem", { name: "Import a file" }).click();
       const dialog = page.getByRole("main");
       await dialog.locator('input[type="file"]').setInputFiles({
@@ -1028,7 +1028,7 @@ test.describe("a gallery, a timeline, a kanban, and a map past their first page"
     // An export job writes every row to its file as it reads them, then
     // the file downloads.
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Export view as CSV" }).click();
     const exported = await readFile(
       (await (await download).path()) ?? "",
@@ -1045,7 +1045,7 @@ test.describe("a gallery, a timeline, a kanban, and a map past their first page"
         document.body.dataset.printed = "yes";
       };
     });
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Print the view" }).click();
     await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
     const sheet = page.locator("[data-print-root]");
@@ -1797,7 +1797,7 @@ test("a table takes another status circuit, and a row moves along it", async ({
   const [, base = "", tableId = ""] =
     /^(.*\/b\/[^/]+)\/t\/([^/?]+)/.exec(page.url()) ?? [];
 
-  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
   await page.getByRole("menuitem", { name: "Status circuit" }).click();
   // The circuit is a page under the table's address.
   const editor = page.getByRole("main");
