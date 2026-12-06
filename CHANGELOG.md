@@ -30,6 +30,10 @@ first.
 
 ### Changed
 
+- A refused input (`invalid_input`) names, in `detail`, the first field
+  the request got wrong (`rowIds`, `values.amount`), on the REST API and
+  in the app alike. The path stops before any part that is not a plain
+  name or an index: text the request carried is never said back.
 - The interface reads at one scale: cells, values and the grid's headers
   are 14 px (they were 13), small labels 11 px, titles 20 and 28 px, and
   icons 14 or 16 px. A colour rule's band at a row's edge is darker in
@@ -120,6 +124,11 @@ first.
 
 ### Fixed
 
+- A value typed in a cell, or any other change, is saved even when the
+  page is left at once (an address typed, the tab closed). The change
+  waited for the page's next task before it was sent, and a page left in
+  between lost it, one time in a few; a change sent is now finished by
+  the browser after its page is gone, as long as it is small.
 - The total a large table shows from its statistics is never below the
   rows a page has already reached: statistics taken before an import or
   a copy said fewer rows than the last page held until they caught up.
