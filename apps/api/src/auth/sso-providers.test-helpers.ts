@@ -233,6 +233,10 @@ export type AssertionInput = {
   recipient?: string | null;
   sessionNotOnOrAfter?: Date;
   classRef?: string;
+  /** What the provider signs: both, as most can, unless told. */
+  signs?: "both" | "assertion" | "response" | "nothing";
+  /** Another assertion, unsigned, put before the signed one. */
+  forgedBefore?: string;
 };
 
 /** A base64 SAML response whose assertion is signed by the identity. */
@@ -259,25 +263,32 @@ export function samlResponse(input: AssertionInput): string {
     `<saml:AuthnStatement AuthnInstant="${instant}" SessionIndex="_s1"${sessionEnd}><saml:AuthnContext><saml:AuthnContextClassRef>${input.classRef ?? "urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified"}</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>` +
     attribute +
     `</saml:Assertion>`;
-  const signedAssertion = signed(
-    input.identity,
-    assertion,
-    "Assertion",
-    "//*[local-name(.)='Issuer']",
-  );
+  const signs = input.signs ?? "both";
+  const inner =
+    signs === "both" || signs === "assertion"
+      ? signed(
+          input.identity,
+          assertion,
+          "Assertion",
+          "//*[local-name(.)='Issuer']",
+        )
+      : assertion;
   const response =
     `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_r${randomUUID()}" InResponseTo="${input.inResponseTo}" IssueInstant="${instant}" Version="2.0">` +
     `<saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${input.issuer}</saml:Issuer>` +
     `<samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>` +
-    signedAssertion +
+    (input.forgedBefore ?? "") +
+    inner +
     `</samlp:Response>`;
   return Buffer.from(
-    signed(
-      input.identity,
-      response,
-      "Response",
-      "/*/*[local-name(.)='Issuer']",
-    ),
+    signs === "both" || signs === "response"
+      ? signed(
+          input.identity,
+          response,
+          "Response",
+          "/*/*[local-name(.)='Issuer']",
+        )
+      : response,
   ).toString("base64");
 }
 

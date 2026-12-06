@@ -589,6 +589,45 @@ describe("single sign-on, end to end", () => {
     });
   });
 
+  describe("what a SAML provider signs (ADR 0194)", () => {
+    beforeEach(() => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+    });
+    const signIn = (input: Partial<AssertionInput> = {}) =>
+      samlSignIn({
+        nameId: `signs-${randomBytes(4).toString("hex")}`,
+        email: address("signs"),
+        ...input,
+      });
+
+    it("takes the assertion signed, or the response around it", async () => {
+      expect(
+        opened((await signIn({ signs: "assertion" })).back),
+      ).not.toBeNull();
+      expect(opened((await signIn({ signs: "response" })).back)).not.toBeNull();
+    });
+
+    it("refuses a response nothing signs", async () => {
+      const { back } = await signIn({ signs: "nothing" });
+      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(opened(back)).toBeNull();
+    });
+
+    it("refuses an unsigned assertion put before the signed one", async () => {
+      const { back } = await signIn({
+        signs: "assertion",
+        forgedBefore:
+          `<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_forged" IssueInstant="${new Date().toISOString()}" Version="2.0">` +
+          `<saml:Issuer>${SAML_ISSUER}</saml:Issuer>` +
+          `<saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent">someone-else</saml:NameID></saml:Subject>` +
+          `</saml:Assertion>`,
+      });
+      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(opened(back)).toBeNull();
+    });
+  });
+
   describe("a certificate's rotation", () => {
     // Its people are new here: their addresses have to be vouched for.
     beforeEach(() => {
