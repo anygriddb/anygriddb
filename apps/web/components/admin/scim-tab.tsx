@@ -1,4 +1,4 @@
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonSections } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -51,7 +51,12 @@ export function ScimTab() {
       />
     );
   }
-  if (!settings.data) return <Spinner />;
+  if (!settings.data)
+    return (
+      <Loading>
+        <SkeletonSections />
+      </Loading>
+    );
   const { url, tokens: listedTokens, groups } = settings.data;
   const tokens = sortRows(
     listedTokens,

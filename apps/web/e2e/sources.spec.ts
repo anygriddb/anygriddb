@@ -147,9 +147,12 @@ test("an administrator shows a client's tables in a base, read where they live",
     await sources
       .getByRole("button", { name: new RegExp(`ERP ${stamp}`) })
       .click();
-    await expect(
-      sources.getByRole("link", { name: /^invoices/ }),
-    ).toHaveAttribute("title", "public.invoices");
+    // Its name in the database shows on the link's hint, from the
+    // keyboard as from the pointer.
+    await sources.getByRole("link", { name: /^invoices/ }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("tooltip")).toHaveText("public.invoices");
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The base lists them; their rows come from the client's database.
@@ -384,13 +387,15 @@ test("an administrator keeps a new base's tables in a client's database", async 
     // A new base whose tables live in that source: no starting point.
     await page.goto("/");
     await page.getByRole("button", { name: "New base" }).first().click();
-    await dialog.getByLabel("Base name").fill("Held");
-    await dialog
+    const main = page.getByRole("main");
+    await main
       .getByLabel("Where the tables live")
       .selectOption({ label: `Home ${stamp}` });
-    await expect(dialog.getByText("Starting point")).toHaveCount(0);
+    await expect(main.getByRole("radio")).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await main.getByRole("button", { name: "Next", exact: true }).click();
+    await main.getByLabel("Base name").fill("Held");
+    await main.getByRole("button", { name: "Create", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Held", level: 1 }),
     ).toBeVisible();

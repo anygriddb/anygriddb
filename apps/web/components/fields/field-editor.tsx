@@ -7,6 +7,7 @@ import {
 import {
   Button,
   Checkbox,
+  cn,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -247,10 +248,7 @@ export function FieldEditor({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title={isNew ? t`New field` : t`Edit field`}
-        wide={fieldType === "formula"}
-      >
+      <DialogContent title={isNew ? t`New field` : t`Edit field`} wide>
         <div className="flex flex-col gap-3">
           {isNew && external && table.external?.hosted ? (
             <p
@@ -283,130 +281,167 @@ export function FieldEditor({
               {t`This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group.`}
             </p>
           ) : null}
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="field-label">{t`Field name`}</Label>
-            <Input
-              id="field-label"
-              autoFocus
-              value={draft.label}
-              onChange={(event) => set({ label: event.target.value })}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="field-type">{t`Type`}</Label>
-            <FieldTypePicker
-              id="field-type"
-              value={fieldType}
-              types={typesOffered(editing, table)}
-              onChange={(next) => set({ fieldType: next })}
-            />
-          </div>
-
-          {fieldType === "single_select" || fieldType === "multi_select" ? (
-            <OptionsSettings {...settings} />
-          ) : null}
-          {CODE_FIELD_TYPES.has(fieldType) ? (
-            <CodeSettings {...settings} />
-          ) : null}
-          {fieldType === "boolean" ? <CheckboxSettings {...settings} /> : null}
-          {fieldType === "text" ? <TextRulesSettings {...settings} /> : null}
-          {fieldType === "number" ? <NumberSettings {...settings} /> : null}
-          {DATED.has(fieldType) ? <DateSettings {...settings} /> : null}
-          {fieldType === "rating" ? <RatingSettings {...settings} /> : null}
-          {fieldType === "duration" ? <DurationSettings {...settings} /> : null}
-          {fieldType === "user" ? <PeopleSettings {...settings} /> : null}
-          {fieldType === "button" ? <ButtonSettings {...settings} /> : null}
-          {fieldType === "link" && isNew ? (
-            <NewLinkSettings {...settings} table={table} tables={tables} />
-          ) : null}
-          {fieldType === "link" && !isNew && linkTarget ? (
-            <LinkSelectionEditor
-              value={draft.selection}
-              onChange={(selection) => set({ selection })}
-              target={linkTarget}
-              people={NO_PEOPLE}
-            />
-          ) : null}
-          {fieldType === "lookup" || fieldType === "rollup" ? (
-            <LookupSettings
-              {...settings}
-              table={table}
-              tables={tables}
-              isNew={isNew}
-            />
-          ) : null}
-          {fieldType === "formula" ? (
-            <FormulaSettings
-              {...settings}
-              table={table}
-              editing={editing}
-              scope={scope}
-            />
-          ) : null}
-
-          {UNIQUE_TYPES.has(fieldType) && !external ? (
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={draft.unique}
-                onChange={(event) => set({ unique: event.target.checked })}
-              />
-              {t`Unique values`}
-            </label>
-          ) : null}
-          {isPrimaryType(fieldType as FieldType) && !keptApart ? (
-            <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={draft.primary}
-                  disabled={Boolean(editing?.isPrimary)}
-                  onChange={(event) => set({ primary: event.target.checked })}
+          {/* Two columns from a tablet up, so the dialog holds on one
+              screen: the field and its type's settings, then its rules
+              and what it was. A formula keeps the width for its editor. */}
+          <div
+            className={cn(
+              "grid gap-x-6 gap-y-3",
+              fieldType !== "formula" && "md:grid-cols-2",
+            )}
+          >
+            <div className="flex min-w-0 flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="field-label">{t`Field name`}</Label>
+                <Input
+                  id="field-label"
+                  autoFocus
+                  value={draft.label}
+                  onChange={(event) => set({ label: event.target.value })}
                 />
-                {t`Primary field`}
-              </label>
-              {editing?.isPrimary ? (
-                <p className="text-xs text-muted-foreground">
-                  {t`Every table needs a primary field. Choose another field to change it.`}
-                </p>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="field-type">{t`Type`}</Label>
+                <FieldTypePicker
+                  id="field-type"
+                  value={fieldType}
+                  types={typesOffered(editing, table)}
+                  onChange={(next) => set({ fieldType: next })}
+                />
+              </div>
+
+              {fieldType === "single_select" || fieldType === "multi_select" ? (
+                <OptionsSettings {...settings} />
+              ) : null}
+              {CODE_FIELD_TYPES.has(fieldType) ? (
+                <CodeSettings {...settings} />
+              ) : null}
+              {fieldType === "boolean" ? (
+                <CheckboxSettings {...settings} />
+              ) : null}
+              {fieldType === "text" ? (
+                <TextRulesSettings {...settings} />
+              ) : null}
+              {fieldType === "number" ? <NumberSettings {...settings} /> : null}
+              {DATED.has(fieldType) ? <DateSettings {...settings} /> : null}
+              {fieldType === "rating" ? <RatingSettings {...settings} /> : null}
+              {fieldType === "duration" ? (
+                <DurationSettings {...settings} />
+              ) : null}
+              {fieldType === "user" ? <PeopleSettings {...settings} /> : null}
+              {fieldType === "button" ? <ButtonSettings {...settings} /> : null}
+              {fieldType === "link" && isNew ? (
+                <NewLinkSettings {...settings} table={table} tables={tables} />
+              ) : null}
+              {fieldType === "link" && !isNew && linkTarget ? (
+                <LinkSelectionEditor
+                  value={draft.selection}
+                  onChange={(selection) => set({ selection })}
+                  target={linkTarget}
+                  people={NO_PEOPLE}
+                />
+              ) : null}
+              {fieldType === "lookup" || fieldType === "rollup" ? (
+                <LookupSettings
+                  {...settings}
+                  table={table}
+                  tables={tables}
+                  isNew={isNew}
+                />
+              ) : null}
+              {fieldType === "formula" ? (
+                <FormulaSettings
+                  {...settings}
+                  table={table}
+                  editing={editing}
+                  scope={scope}
+                />
               ) : null}
             </div>
-          ) : null}
-          {requirable ? (
-            <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={draft.required}
-                  onChange={(event) => set({ required: event.target.checked })}
+            <div className="flex min-w-0 flex-col gap-3">
+              {UNIQUE_TYPES.has(fieldType) && !external ? (
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={draft.unique}
+                    onChange={(event) => set({ unique: event.target.checked })}
+                  />
+                  {t`Unique values`}
+                </label>
+              ) : null}
+              {isPrimaryType(fieldType as FieldType) && !keptApart ? (
+                <div className="flex flex-col gap-1">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={draft.primary}
+                      disabled={Boolean(editing?.isPrimary)}
+                      onChange={(event) =>
+                        set({ primary: event.target.checked })
+                      }
+                    />
+                    {t`Primary field`}
+                  </label>
+                  {editing?.isPrimary ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t`Every table needs a primary field. Choose another field to change it.`}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {requirable ? (
+                <div className="flex flex-col gap-1">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={draft.required}
+                      onChange={(event) =>
+                        set({ required: event.target.checked })
+                      }
+                    />
+                    {t`Require a value in every row`}
+                  </label>
+                  {draft.required && !editing?.required ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t`Rows already empty here stay so until someone changes this field.`}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {CONVERTIBLE.has(fieldType) ||
+              fieldType === "user" ||
+              fieldType === "attachment" ? (
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={draft.requireReason}
+                    onChange={(event) =>
+                      set({ requireReason: event.target.checked })
+                    }
+                  />
+                  {t`Require a reason for every change`}
+                </label>
+              ) : null}
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="field-description">{t`Description`}</Label>
+                <Textarea
+                  id="field-description"
+                  className="min-h-14"
+                  value={draft.description}
+                  onChange={(event) => set({ description: event.target.value })}
                 />
-                {t`Require a value in every row`}
-              </label>
-              {draft.required && !editing?.required ? (
-                <p className="text-xs text-muted-foreground">
-                  {t`Rows already empty here stay so until someone changes this field.`}
-                </p>
+              </div>
+              {editing ? (
+                <Earlier
+                  kind="column"
+                  id={editing.id}
+                  seen={() => ({
+                    label: editing.label,
+                    description: editing.description,
+                    config: editing.config,
+                    requireReason: editing.requireReason,
+                    required: editing.required,
+                    isUnique: editing.isUnique,
+                  })}
+                />
               ) : null}
             </div>
-          ) : null}
-          {CONVERTIBLE.has(fieldType) ||
-          fieldType === "user" ||
-          fieldType === "attachment" ? (
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={draft.requireReason}
-                onChange={(event) =>
-                  set({ requireReason: event.target.checked })
-                }
-              />
-              {t`Require a reason for every change`}
-            </label>
-          ) : null}
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="field-description">{t`Description`}</Label>
-            <Textarea
-              id="field-description"
-              className="min-h-14"
-              value={draft.description}
-              onChange={(event) => set({ description: event.target.value })}
-            />
           </div>
           {preview ? (
             <div
@@ -473,20 +508,6 @@ export function FieldEditor({
                 </ul>
               ) : null}
             </div>
-          ) : null}
-          {editing ? (
-            <Earlier
-              kind="column"
-              id={editing.id}
-              seen={() => ({
-                label: editing.label,
-                description: editing.description,
-                config: editing.config,
-                requireReason: editing.requireReason,
-                required: editing.required,
-                isUnique: editing.isUnique,
-              })}
-            />
           ) : null}
           <Refusal text={refusal.text} />
           <DialogFooter>

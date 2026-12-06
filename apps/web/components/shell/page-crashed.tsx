@@ -27,7 +27,7 @@ export function PageCrashed({ onReload }: { onReload?: () => void } = {}) {
       <TriangleAlert className="h-6 w-6 text-danger" aria-hidden />
       {/* Announced as it appears; `main` stays the page's landmark. */}
       <div role="alert" className="flex flex-col items-center gap-3">
-        <h1 className="text-lg font-semibold">{t`This page stopped working`}</h1>
+        <h1 className="text-title font-semibold">{t`This page stopped working`}</h1>
         <p className="max-w-md text-sm text-muted-foreground">
           {t`What you saved is kept. Reload the page to carry on.`}
         </p>

@@ -49,6 +49,7 @@ const BELL_SUBJECTS: ReadonlySet<string> = new Set<NotificationKind>([
   "account_locked",
   "admin_access",
   "acting_as",
+  "acting_as_bases",
 ]);
 
 function text(payload: unknown, key: string): string | undefined {

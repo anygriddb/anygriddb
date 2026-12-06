@@ -1,6 +1,7 @@
 /**
  * An administrator acts as someone else (ADR 0091): the session stays
- * theirs, Administration closes, and the sign-in trail names both.
+ * theirs, Administration closes, and the sign-in trail names both. The
+ * owners of every base that person can reach are told (ADR 0189).
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
@@ -11,10 +12,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { SESSION_COOKIE, sessionIdentities } from "../auth/session.js";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "./audit-context.js";
-import { bindRole } from "./members.js";
-import { insertBase } from "./schema-ops.js";
+import { bindRole, setMemberRole } from "./members.js";
+import { insertBase, insertTable } from "./schema-ops.js";
+import { giveOnTableOnly } from "./sharing.test-helpers.js";
 import { registerActingRequests } from "../acting-requests.js";
 import type { Env } from "../env.js";
+import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { registerRestApi } from "../rest-api.js";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
@@ -29,20 +32,28 @@ import {
 const suffix = randomBytes(4).toString("hex");
 const PASSWORD = "correct horse battery staple";
 
+/** A session hub that closes nothing: these callers hold no socket. */
+const quietHub = {
+  closeUser: () => 0,
+  closeAllBut: () => 0,
+  closeSession: () => 0,
+  publish: () => Promise.resolve(),
+};
+
+/** The instance the callers sign in to; it mails from `from` when given. */
+function instanceEnv(from?: string) {
+  return {
+    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
+    PUBLIC_URL: "https://grid.example.org",
+    ...(from === undefined ? {} : { SMTP_FROM: from }),
+  } as unknown as Env & { SMTP_HOST?: string; SMTP_PORT?: number };
+}
+
 describe("acting as another person", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
-  const env = {
-    AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
-    PUBLIC_URL: "https://grid.example.org",
-  } as unknown as Env;
-  const hub = {
-    closeUser: () => 0,
-    closeAllBut: () => 0,
-    closeSession: () => 0,
-    publish: () => Promise.resolve(),
-  };
-  const browser = browserFactory({ db: () => db, env, hub });
+  const env = instanceEnv();
+  const browser = browserFactory({ db: () => db, env, hub: quietHub });
   const admin = browser();
   const member = browser();
   const at = (name: string) => `${name}-${suffix}@example.org`;
@@ -367,5 +378,148 @@ describe("acting as another person", () => {
         (await sessionIdentities(db, [row.tokenHash])).get(row.tokenHash),
       ).toBe(adminId);
     });
+  });
+});
+
+describe("acting as someone tells the bases' owners (ADR 0189)", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let memberId = "";
+  let ownerId = "";
+  let sharedOwnerId = "";
+  let tableOwnerId = "";
+  let aloneBase = "";
+  let sharedBase = "";
+  const env = instanceEnv("grid@example.org");
+  const browser = browserFactory({ db: () => db, env, hub: quietHub });
+  const admin = browser();
+  const member = browser();
+  const owner = browser();
+  const shared = browser();
+  const tableOwner = browser();
+  const at = (name: string) => `${name}-owners-${suffix}@example.org`;
+  const notices = (userId: string) =>
+    db
+      .selectFrom("notifications")
+      .select(["kind", "actorId", "data"])
+      .where("userId", "=", userId)
+      .where("kind", "=", "acting_as_bases")
+      .orderBy("createdAt", "asc")
+      .execute();
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("actingowners");
+    db = created.db;
+    close = created.close;
+    smtp = await fakeSmtp();
+    env.SMTP_HOST = "127.0.0.1";
+    env.SMTP_PORT = smtp.port;
+    await admin.signUpFirst({
+      email: at("admin"),
+      displayName: "Ada Admin",
+      password: PASSWORD,
+    });
+    await enrollTotp(admin);
+    memberId = await signUpProved(member, db, {
+      email: at("member"),
+      displayName: "Sam Member",
+      password: PASSWORD,
+    });
+    ownerId = await signUpProved(owner, db, {
+      email: at("owner"),
+      displayName: "Olive Owner",
+      password: PASSWORD,
+    });
+    sharedOwnerId = await signUpProved(shared, db, {
+      email: at("shared"),
+      displayName: "Cole Owner",
+      password: PASSWORD,
+    });
+    tableOwnerId = await signUpProved(tableOwner, db, {
+      email: at("table"),
+      displayName: "Tia Owner",
+      password: PASSWORD,
+    });
+    // A role on one table reaches its base; the owner's other base is not.
+    const ward = (
+      await insertBase(db, tableOwnerId, { name: `Ward ${suffix}` })
+    ).id;
+    await insertBase(db, tableOwnerId, { name: `Elsewhere ${suffix}` });
+    const patients = await insertTable(db, tableOwnerId, {
+      baseId: ward,
+      name: "Patients",
+      columns: [{ name: "name", label: "Name", fieldType: "text" }],
+    });
+    await giveOnTableOnly(db, tableOwnerId, patients.id, memberId, "editor");
+    aloneBase = (await insertBase(db, ownerId, { name: `Alone ${suffix}` })).id;
+    await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
+      bindRole(tx, memberId, "editor", aloneBase),
+    );
+    sharedBase = (await insertBase(db, ownerId, { name: `Shared ${suffix}` }))
+      .id;
+    await setMemberRole(db, ownerId, {
+      baseId: sharedBase,
+      userId: sharedOwnerId,
+      role: "owner",
+    });
+    await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
+      bindRole(tx, memberId, "viewer", sharedBase),
+    );
+    await admin.call().admin.stepUp({ password: PASSWORD });
+  }, 120_000);
+
+  afterAll(async () => {
+    await smtp.close();
+    await close?.();
+  });
+
+  it("mails each owner once, listing every base they run that the person reaches", async () => {
+    await admin.call().admin.startActing({
+      userId: memberId,
+      reason: "See their home",
+    });
+    try {
+      const forOwner = await notices(ownerId);
+      const forShared = await notices(sharedOwnerId);
+      expect(forOwner).toHaveLength(1);
+      expect(forShared).toHaveLength(1);
+      expect(forOwner[0]?.data).toMatchObject({
+        person: "Sam Member",
+        reason: "See their home",
+      });
+      expect(forOwner[0]?.data?.bases).toContain(`Alone ${suffix}`);
+      expect(forOwner[0]?.data?.bases).toContain(`Shared ${suffix}`);
+      expect(forOwner[0]?.data?.count).toBe("2");
+      expect(forShared[0]?.data?.bases).toBe(`Shared ${suffix}`);
+      expect(forShared[0]?.data?.count).toBe("1");
+      const forTable = await notices(tableOwnerId);
+      expect(forTable).toHaveLength(1);
+      expect(forTable[0]?.data?.bases).toBe(`Ward ${suffix}`);
+      expect(await notices(memberId)).toEqual([]);
+
+      const ownerMail = mailText(
+        await smtp.next(
+          at("owner"),
+          5_000,
+          mailHolding(/acting on your bases/),
+        ),
+      );
+      expect(ownerMail).toContain("Sam Member");
+      expect(ownerMail).toContain(`Alone ${suffix}`);
+      expect(ownerMail).toContain(`Shared ${suffix}`);
+      const sharedMail = mailText(
+        await smtp.next(
+          at("shared"),
+          5_000,
+          mailHolding(/acting on your bases/),
+        ),
+      );
+      expect(sharedMail).toContain("Sam Member");
+      expect(sharedMail).toContain(`Shared ${suffix}`);
+      expect(sharedMail).not.toContain(`Alone ${suffix}`);
+    } finally {
+      await admin.call().admin.stopActing();
+    }
   });
 });

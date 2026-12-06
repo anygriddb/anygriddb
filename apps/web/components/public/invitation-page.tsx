@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonText } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -46,13 +46,17 @@ export function InvitationPage({ token }: { token: string }) {
   // The frame of every page outside the app, as sign-in and reset are.
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold">
+      <h1 className="mb-6 text-display font-semibold">
         {preview.data
           ? t`Invitation to “${{ name: preview.data.baseName }}”`
           : t`Invitation`}
       </h1>
       <div className="flex flex-col gap-4">
-        {preview.isLoading ? <Spinner /> : null}
+        {preview.isLoading ? (
+          <Loading>
+            <SkeletonText />
+          </Loading>
+        ) : null}
         {preview.isError ? (
           refusedAs(preview.error, "invalid_invitation") ? (
             <>

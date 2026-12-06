@@ -2,7 +2,7 @@
  * A probe of the instance (metrics, errors, traces): one of a kind, set
  * on a card of its own, or by its operator where the instance runs.
  */
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
@@ -65,7 +65,6 @@ export function ProbeCard({
         await queryClient.invalidateQueries({
           queryKey: api.admin.notify.list.queryKey(),
         });
-        toast.success(row ? t`Integration updated` : t`Integration saved`);
       })
       .catch((error: unknown) => toast.error(errorText(error)))
       .finally(() => setBusy(false));
@@ -91,7 +90,9 @@ export function ProbeCard({
         </a>
       </p>
       {!ready ? (
-        <Spinner />
+        <Loading>
+          <SkeletonText lines={2} />
+        </Loading>
       ) : held ? (
         <p className="text-xs text-muted-foreground">
           {row

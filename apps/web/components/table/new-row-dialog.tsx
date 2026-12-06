@@ -4,6 +4,8 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  Loading,
+  SkeletonText,
   Spinner,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -111,8 +113,10 @@ function LinkInput(props: {
         aria-label={t`Suggested rows for ${{ field: props.column.label }}`}
       >
         {candidates.isLoading ? (
-          <li className="flex justify-center p-2">
-            <Spinner />
+          <li className="p-2">
+            <Loading>
+              <SkeletonText lines={2} />
+            </Loading>
           </li>
         ) : null}
         {(candidates.data?.rows ?? []).map((item) => (

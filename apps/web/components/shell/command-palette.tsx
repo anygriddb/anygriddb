@@ -7,24 +7,31 @@ import {
   CommandList,
   Dialog,
   DialogContent,
+  Kbd,
 } from "@anygriddb/ui";
 import {
   Database,
+  Keyboard,
   LayoutDashboard,
   Monitor,
   Moon,
   Settings,
   Sun,
   Table2,
-  Users,
 } from "lucide-react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useCatalog } from "../../lib/session";
-import { grants } from "../../lib/types";
 import { useTheme } from "../../lib/theme";
 import { useLingui } from "@lingui/react/macro";
 import { useAdminSections } from "../admin/admin-sections";
+import { useReadScreenActions } from "./screen-actions";
+import {
+  shortcutKeys,
+  useShortcutList,
+  type ShortcutId,
+} from "./shortcut-list";
+import { openShortcuts } from "./shortcuts-dialog";
 
 const OPEN_EVENT = "ag:command-palette";
 
@@ -42,6 +49,20 @@ export function CommandPalette() {
   const base = (catalog.data ?? []).find((item) => item.id === baseId);
   const { setTheme } = useTheme();
   const [open, setOpen] = useState(false);
+  const shortcuts = useShortcutList();
+  // What the screen on view offers, read as the palette opens.
+  const readScreen = useReadScreenActions();
+  const screen = open ? readScreen() : [];
+  const keysOf = (id: ShortcutId | undefined) => {
+    const keys = id ? shortcutKeys(shortcuts, id) : undefined;
+    return keys ? (
+      <span className="ml-auto flex shrink-0 gap-1">
+        {keys.map((key) => (
+          <Kbd key={key}>{key}</Kbd>
+        ))}
+      </span>
+    ) : null;
+  };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -62,6 +83,14 @@ export function CommandPalette() {
     setOpen(false);
     void navigation();
   };
+  /**
+   * Closes the palette, then runs a screen's action once the palette has
+   * given the keyboard back: a menu or a popover it opens takes it next.
+   */
+  const act = (run: () => void) => {
+    setOpen(false);
+    requestAnimationFrame(() => requestAnimationFrame(run));
+  };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent title={t`Go to…`} className="[&>div:last-child]:p-0">
@@ -78,6 +107,21 @@ export function CommandPalette() {
             </span>
           </CommandEmpty>
           <CommandList>
+            {screen.length > 0 ? (
+              <CommandGroup heading={t`On this screen`}>
+                {screen.map((action) => (
+                  <CommandItem
+                    key={action.id}
+                    value={`${action.label} ${action.keywords ?? ""}`}
+                    onSelect={() => act(action.run)}
+                  >
+                    <action.icon className="h-4 w-4 opacity-70" aria-hidden />
+                    <span>{action.label}</span>
+                    {keysOf(action.shortcut)}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
             <CommandGroup heading={t`Tables`}>
               {(catalog.data ?? []).flatMap((base) =>
                 base.tables.map((table) => (
@@ -145,9 +189,10 @@ export function CommandPalette() {
                   {t`Dashboards of ${{ name: base.name }}`}
                 </CommandItem>
               ) : null}
-              {base && grants(base.role, "members.manage") ? (
+              {/* As the navigation's menu of a base, to all its readers. */}
+              {base ? (
                 <CommandItem
-                  value={`members access accès membres ${base.name}`}
+                  value={`settings réglages sharing partage members access accès membres ${base.name}`}
                   onSelect={() =>
                     go(() =>
                       navigate({
@@ -157,10 +202,18 @@ export function CommandPalette() {
                     )
                   }
                 >
-                  <Users className="h-4 w-4 opacity-70" aria-hidden />
-                  {t`Members and access of ${{ name: base.name }}`}
+                  <Settings className="h-4 w-4 opacity-70" aria-hidden />
+                  {t`Settings and sharing of ${{ name: base.name }}`}
                 </CommandItem>
               ) : null}
+              <CommandItem
+                value="keyboard shortcuts help clavier raccourcis aide"
+                onSelect={() => act(openShortcuts)}
+              >
+                <Keyboard className="h-4 w-4 opacity-70" aria-hidden />
+                {t`Keyboard shortcuts`}
+                {keysOf("help")}
+              </CommandItem>
               <CommandItem
                 value="theme dark sombre"
                 onSelect={() => {
@@ -198,7 +251,7 @@ export function CommandPalette() {
                   section.pages.map((page) => (
                     <CommandItem
                       key={page.to}
-                      value={`administration admin ${section.label} ${page.label}`}
+                      value={`administration admin ${section.label} ${page.label} ${page.keywords ?? ""}`}
                       onSelect={() => go(() => navigate({ to: page.to }))}
                     >
                       <section.icon

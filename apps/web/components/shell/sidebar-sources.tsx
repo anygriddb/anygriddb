@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn, Tooltip } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight, Table2 } from "lucide-react";
@@ -66,30 +66,31 @@ export function SidebarSources({ bases }: { bases: readonly CatalogBase[] }) {
                 <ul className="ml-5 flex flex-col gap-0.5 border-l border-border pl-2">
                   {source.tables.map((table) => (
                     <li key={table.tableId}>
-                      <Link
-                        to="/b/$baseId/t/$tableId/{-$viewId}"
-                        params={{
-                          baseId: table.baseId,
-                          tableId: table.tableId,
-                        }}
-                        title={table.stored}
-                        className={cn(
-                          "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm hover:bg-muted",
-                          params.tableId === table.tableId &&
-                            "bg-accent text-accent-foreground",
-                        )}
-                      >
-                        <Table2
-                          className="h-3.5 w-3.5 shrink-0 opacity-70"
-                          aria-hidden
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {table.name}
-                        </span>
-                        <span className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
-                          {table.baseName}
-                        </span>
-                      </Link>
+                      <Tooltip content={table.stored}>
+                        <Link
+                          to="/b/$baseId/t/$tableId/{-$viewId}"
+                          params={{
+                            baseId: table.baseId,
+                            tableId: table.tableId,
+                          }}
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm hover:bg-muted",
+                            params.tableId === table.tableId &&
+                              "bg-accent text-accent-foreground",
+                          )}
+                        >
+                          <Table2
+                            className="h-3.5 w-3.5 shrink-0 opacity-70"
+                            aria-hidden
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {table.name}
+                          </span>
+                          <span className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
+                            {table.baseName}
+                          </span>
+                        </Link>
+                      </Tooltip>
                     </li>
                   ))}
                 </ul>

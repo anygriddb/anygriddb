@@ -8,7 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Loading,
   Sheet,
+  SkeletonText,
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,6 +62,7 @@ import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useTable } from "../table/table-context";
 import { CommentBody, MentionTextarea } from "./mention-input";
+import { linkedTitles } from "./history-links";
 import { usePanelFocus } from "./panel-focus";
 import { panelDrawing } from "./panel-value";
 import { printAlone } from "../../lib/print-alone";
@@ -173,7 +176,7 @@ function FieldRow({
         className={cn(
           "relative -mx-2 min-h-8 rounded-md border border-transparent px-2 py-1",
           asTitle
-            ? "text-xl leading-tight font-semibold break-words"
+            ? "text-title leading-tight font-semibold break-words"
             : "text-sm",
           canEditField && "cursor-text hover:border-border",
           editing && !opensPanel(column.fieldType) && "h-9",
@@ -196,7 +199,7 @@ function FieldRow({
               role="checkbox"
               aria-checked={value === true}
               aria-label={column.label}
-              className="absolute inset-0 z-[1] rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+              className="absolute inset-0 z-lifted rounded-md focus-visible:outline-2 focus-visible:outline-ring"
               onClick={(event) => {
                 event.stopPropagation();
                 toggle();
@@ -208,7 +211,7 @@ function FieldRow({
                 ref={editButton}
                 type="button"
                 aria-label={t`Edit ${{ field: column.label }}`}
-                className="absolute top-1 right-1 z-[1] inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-100 hover:bg-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                className="absolute top-1 right-1 z-lifted inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-100 hover:bg-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
                 onClick={(event) => {
                   event.stopPropagation();
                   setEditing(true);
@@ -412,12 +415,12 @@ function Comments({ rowId }: { rowId: string }) {
               >
                 {comment.resolvedAt ? (
                   <>
-                    <RotateCcw className="inline h-3 w-3" aria-hidden />{" "}
+                    <RotateCcw className="inline h-3.5 w-3.5" aria-hidden />{" "}
                     {t`Reopen`}
                   </>
                 ) : (
                   <>
-                    <Check className="inline h-3 w-3" aria-hidden />{" "}
+                    <Check className="inline h-3.5 w-3.5" aria-hidden />{" "}
                     {t`Resolve`}
                   </>
                 )}
@@ -431,7 +434,7 @@ function Comments({ rowId }: { rowId: string }) {
                   setEditing({ id: comment.id, body: comment.body })
                 }
               >
-                <Pencil className="inline h-3 w-3" aria-hidden /> {t`Edit`}
+                <Pencil className="inline h-3.5 w-3.5" aria-hidden /> {t`Edit`}
               </button>
             ) : null}
             {comment.authorId === session.data?.id ||
@@ -446,7 +449,8 @@ function Comments({ rowId }: { rowId: string }) {
                   })
                 }
               >
-                <Trash2 className="inline h-3 w-3" aria-hidden /> {t`Delete`}
+                <Trash2 className="inline h-3.5 w-3.5" aria-hidden />{" "}
+                {t`Delete`}
               </button>
             ) : null}
           </div>
@@ -466,7 +470,13 @@ function Comments({ rowId }: { rowId: string }) {
               .map((reply) => render(reply, true, resolved)),
           ];
         })}
-        {list.length === 0 ? (
+        {comments.isPending ? (
+          <li>
+            <Loading>
+              <SkeletonText lines={2} />
+            </Loading>
+          </li>
+        ) : list.length === 0 ? (
           <li className="text-sm text-muted-foreground">{t`No comments`}</li>
         ) : null}
       </ul>
@@ -492,7 +502,7 @@ function Comments({ rowId }: { rowId: string }) {
         >
           {replyTo ? (
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <CornerDownRight className="h-3 w-3" aria-hidden />
+              <CornerDownRight className="h-3.5 w-3.5" aria-hidden />
               {t`Reply`}
               <button
                 type="button"
@@ -589,7 +599,6 @@ function History({ row }: { row: RowItem }) {
           recordId: row.id,
         }),
       });
-      toast.success(t`Put back`);
     } catch (cause) {
       toast.error(errorText(cause));
       await audit.refetch();
@@ -598,8 +607,50 @@ function History({ row }: { row: RowItem }) {
   const byName = new Map(
     table.table.columns.map((column) => [column.name, column]),
   );
+  // A value as the history writes it: a link by the titles of the rows
+  // linked now, the others counted, never by their ids.
+  const show = (key: string, value: unknown) => {
+    const column = byName.get(key);
+    if (!column) return JSON.stringify(value ?? null);
+    const links =
+      column.fieldType === "relation_one_to_many" ||
+      column.fieldType === "relation_many_to_many"
+        ? linkedTitles(value, row[key as keyof RowItem])
+        : undefined;
+    const text = links
+      ? [
+          ...links.titles,
+          ...(links.unlinked > 0
+            ? [
+                t`${plural(links.unlinked, { one: "# row no longer linked", other: "# rows no longer linked" })}`,
+              ]
+            : []),
+        ].join(", ") || "∅"
+      : cellDisplay(value, column, locale, table.people) || "∅";
+    return text.length > 280 ? `${text.slice(0, 280)}…` : text;
+  };
+  // Whether one field of a change can be put back alone.
+  const puttable = (key: string) => {
+    const column = byName.get(key);
+    return (
+      grants(table.role, "rows.write") &&
+      column !== undefined &&
+      column.access !== "read" &&
+      column.fieldType !== "formula" &&
+      column.fieldType !== "lookup" &&
+      column.fieldType !== "rollup" &&
+      column.fieldType !== "relation_many_to_many"
+    );
+  };
   return (
     <ul className="flex flex-col gap-3">
+      {audit.isPending ? (
+        <li>
+          <Loading>
+            <SkeletonText lines={3} />
+          </Loading>
+        </li>
+      ) : null}
       {(audit.data?.events ?? []).map((event, index) => {
         const before = (event.oldValue ?? {}) as Record<string, unknown>;
         const after = (event.newValue ?? {}) as Record<string, unknown>;
@@ -618,6 +669,15 @@ function History({ row }: { row: RowItem }) {
           changed.length === 0 &&
           JSON.stringify(before.ag_position ?? null) !==
             JSON.stringify(after.ag_position ?? null);
+        const eventId =
+          "id" in event && typeof event.id === "string" ? event.id : null;
+        // A change of one field that can be put back alone offers that,
+        // and not the whole row besides: the two would do the same.
+        const rowPuttable =
+          eventId !== null &&
+          event.action === "update" &&
+          grants(table.role, "rows.write") &&
+          !(changed.length === 1 && puttable(changed[0] ?? ""));
         return (
           <li key={index} className="flex gap-2 text-sm">
             <Avatar name={event.displayName ?? "AnyGridDB"} />
@@ -653,7 +713,7 @@ function History({ row }: { row: RowItem }) {
               ) : null}
               {event.fingerprint ? (
                 <p
-                  className="font-mono text-[11px] text-muted-foreground"
+                  className="font-mono text-micro text-muted-foreground"
                   title={event.fingerprint}
                 >
                   {t`SHA-256 fingerprint: ${{ short: event.fingerprint.slice(0, 16) }}…`}
@@ -673,29 +733,10 @@ function History({ row }: { row: RowItem }) {
                 <ul className="mt-1 flex flex-col gap-1">
                   {changed.map((key) => {
                     const column = byName.get(key);
-                    const show = (value: unknown) => {
-                      const text = column
-                        ? cellDisplay(value, column, locale, table.people) ||
-                          "∅"
-                        : JSON.stringify(value ?? null);
-                      return text.length > 280
-                        ? `${text.slice(0, 280)}…`
-                        : text;
-                    };
-                    const eventId =
-                      "id" in event && typeof event.id === "string"
-                        ? event.id
-                        : null;
-                    const puttable =
+                    const valuePuttable =
                       eventId !== null &&
                       event.action === "update" &&
-                      grants(table.role, "rows.write") &&
-                      column !== undefined &&
-                      column.access !== "read" &&
-                      column.fieldType !== "formula" &&
-                      column.fieldType !== "lookup" &&
-                      column.fieldType !== "rollup" &&
-                      column.fieldType !== "relation_many_to_many";
+                      puttable(key);
                     return (
                       <li
                         key={key}
@@ -705,11 +746,13 @@ function History({ row }: { row: RowItem }) {
                           {t`${{ field: column?.label ?? key }}:`}
                         </span>{" "}
                         <span className="text-danger line-through">
-                          {show(before[key])}
+                          {show(key, before[key])}
                         </span>{" "}
                         →{" "}
-                        <span className="text-primary">{show(after[key])}</span>
-                        {puttable ? (
+                        <span className="text-primary">
+                          {show(key, after[key])}
+                        </span>
+                        {valuePuttable ? (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -724,18 +767,12 @@ function History({ row }: { row: RowItem }) {
                   })}
                 </ul>
               ) : null}
-              {"id" in event &&
-              typeof event.id === "string" &&
-              event.action === "update" &&
-              grants(table.role, "rows.write") ? (
+              {rowPuttable ? (
                 <Button
                   size="sm"
                   variant="ghost"
                   className="mt-1 h-6 px-1 text-xs"
-                  onClick={() => {
-                    const eventId = event.id;
-                    if (typeof eventId === "string") void putBack(eventId);
-                  }}
+                  onClick={() => void putBack(eventId)}
                 >
                   {t`Put the row back`}
                 </Button>
@@ -876,20 +913,21 @@ export function RecordPanel({
           <ChevronDown className="h-4 w-4" aria-hidden />
         </Button>
         <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t`Copy row link`}
-          title={t`Copy row link`}
-          onClick={() =>
-            copy(
-              `${window.location.origin}${window.location.pathname}?row=${encodeURIComponent(row.id)}`,
-              t`Link copied`,
-            )
-          }
-        >
-          <LinkIcon className="h-4 w-4" aria-hidden />
-        </Button>
+        <Tooltip content={t`Copy row link`}>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t`Copy row link`}
+            onClick={() =>
+              copy(
+                `${window.location.origin}${window.location.pathname}?row=${encodeURIComponent(row.id)}`,
+                t`Link copied`,
+              )
+            }
+          >
+            <LinkIcon className="h-4 w-4" aria-hidden />
+          </Button>
+        </Tooltip>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="ghost" aria-label={t`More actions`}>
@@ -945,7 +983,7 @@ export function RecordPanel({
             asTitle
           />
         ) : (
-          <h2 className="pt-4 pb-3 text-xl leading-tight font-semibold break-words">
+          <h2 className="pt-4 pb-3 text-title leading-tight font-semibold break-words">
             {title || t`Untitled`}
           </h2>
         )}
@@ -1064,7 +1102,7 @@ export function RecordPanel({
                   ? row.id
                   : t`Row ${{ number: cellText(row.ag_seq) }}`}
               </p>
-              <h1 className="mb-4 text-xl font-semibold">
+              <h1 className="mb-4 text-title font-semibold">
                 {title || t`Untitled`}
               </h1>
               <dl className="grid grid-cols-[12rem_1fr] gap-x-4 gap-y-2 text-sm">

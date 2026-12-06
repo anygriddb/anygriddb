@@ -5,7 +5,7 @@
  * them to components as props, so components do not depend on the router.
  */
 import { SIGN_ON_REFUSALS } from "@anygriddb/core";
-import { Spinner } from "@anygriddb/ui";
+import { Loading, SkeletonText } from "@anygriddb/ui";
 import {
   createRootRoute,
   createRoute,
@@ -156,8 +156,10 @@ const BaseAdminPage = page(() =>
     (module) => module.BaseAdminPage,
   ),
 );
-const AccessTab = page(() =>
-  import("../components/admin/access-tab").then((module) => module.AccessTab),
+const WebhooksTab = page(() =>
+  import("../components/admin/webhooks-tab").then(
+    (module) => module.WebhooksTab,
+  ),
 );
 const AccessesTab = page(() =>
   import("../components/admin/accesses-tab").then(
@@ -222,6 +224,29 @@ const DashboardBoard = page(() =>
     (module) => module.DashboardBoard,
   ),
 );
+const NewBasePage = page(() =>
+  import("../components/shell/new-base-page").then(
+    (module) => module.NewBasePage,
+  ),
+);
+const TableAutomations = page(() =>
+  import("../components/table/table-pages").then(
+    (module) => module.TableAutomations,
+  ),
+);
+const TableCircuit = page(() =>
+  import("../components/table/table-pages").then(
+    (module) => module.TableCircuit,
+  ),
+);
+const TableImport = page(() =>
+  import("../components/table/table-pages").then(
+    (module) => module.TableImport,
+  ),
+);
+const BaseImport = page(() =>
+  import("../components/table/table-pages").then((module) => module.BaseImport),
+);
 const TableWorkspace = page(() =>
   import("../components/table/table-workspace").then(
     (module) => module.TableWorkspace,
@@ -260,9 +285,9 @@ const PublicBase = page(() =>
 
 function Pending() {
   return (
-    <div className="flex flex-1 items-center justify-center p-6">
-      <Spinner />
-    </div>
+    <Loading className="flex-1 overflow-hidden p-6 md:p-10">
+      <SkeletonText lines={4} className="max-w-xl" />
+    </Loading>
   );
 }
 
@@ -414,6 +439,15 @@ const adminPeopleRoute = createRoute({
   path: "people",
   component: function People() {
     return <Navigate to="/admin/people/accounts" replace />;
+  },
+});
+
+/** Webhooks and automations' address until 0.22, kept answering. */
+const adminSharingAccessRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "sharing/access",
+  component: function SharingAccess() {
+    return <Navigate to="/admin/sharing/webhooks" replace />;
   },
 });
 
@@ -590,7 +624,8 @@ const adminRoutes = [
   adminPage("bases", BasesTab),
   adminBaseRoute,
   adminPage("sharing", AccessesTab),
-  adminPage("sharing/access", AccessTab),
+  adminPage("sharing/webhooks", WebhooksTab),
+  adminSharingAccessRoute,
   adminChangesRoute,
   adminSignInsRoute,
   adminPage("instance", SettingsTab),
@@ -776,7 +811,120 @@ const tableRoute = createRoute({
   },
 });
 
+/** A new base: where it starts, then its name, each at its own address. */
+const newBaseRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/bases/new",
+  validateSearch: z.object({
+    step: z.enum(["start", "name"]).optional().catch(undefined),
+    from: z
+      .enum(["start", "backup", "spreadsheet", "airtable"])
+      .optional()
+      .catch(undefined),
+  }),
+  component: function NewBase() {
+    const { step, from } = newBaseRoute.useSearch();
+    return <NewBasePage step={step} from={from} />;
+  },
+});
+
+/** The steps of an import, each at its own address. */
+const importSearch = z.object({
+  step: z
+    .enum(["file", "fields", "preview", "result"])
+    .optional()
+    .catch(undefined),
+});
+
+const baseImportRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/b/$baseId/import",
+  validateSearch: importSearch,
+  component: function BaseImportPage() {
+    const { baseId } = baseImportRoute.useParams();
+    const { step } = baseImportRoute.useSearch();
+    return (
+      <InBase baseId={baseId}>
+        <BaseImport baseId={baseId} step={step} />
+      </InBase>
+    );
+  },
+});
+
+const tableImportRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/b/$baseId/t/$tableId/import",
+  validateSearch: importSearch,
+  component: function TableImportPage() {
+    const { baseId, tableId } = tableImportRoute.useParams();
+    const { step } = tableImportRoute.useSearch();
+    return (
+      <InBase baseId={baseId}>
+        <TableImport baseId={baseId} tableId={tableId} step={step} />
+      </InBase>
+    );
+  },
+});
+
+const tableCircuitRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/b/$baseId/t/$tableId/circuit",
+  component: function TableCircuitPage() {
+    const { baseId, tableId } = tableCircuitRoute.useParams();
+    return (
+      <InBase baseId={baseId}>
+        <TableCircuit baseId={baseId} tableId={tableId} />
+      </InBase>
+    );
+  },
+});
+
+const tableAutomationsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/b/$baseId/t/$tableId/automations/{-$automationId}",
+  validateSearch: z.object({
+    /** The automation's runs rather than its settings. */
+    runs: z.boolean().optional().catch(undefined),
+  }),
+  component: function TableAutomationsPage() {
+    const { baseId, tableId, automationId } = tableAutomationsRoute.useParams();
+    const { runs } = tableAutomationsRoute.useSearch();
+    return (
+      <InBase baseId={baseId}>
+        <TableAutomations
+          baseId={baseId}
+          tableId={tableId}
+          automationId={automationId}
+          runs={runs === true}
+        />
+      </InBase>
+    );
+  },
+});
+
+/**
+ * The controls' gallery (components/dev/ui-gallery.tsx): in development,
+ * and in the build the screens' captures make (`VITE_UI_GALLERY`,
+ * scripts/ui-shots.sh). A release is built without either, and holds
+ * neither the page nor its code.
+ */
+const galleryRoutes =
+  import.meta.env.DEV || import.meta.env.VITE_UI_GALLERY === "1"
+    ? [
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/dev/ui",
+          component: page(() =>
+            import("../components/dev/ui-gallery").then(
+              (module) => module.UiGallery,
+            ),
+          ),
+        }),
+      ]
+    : [];
+
 const routeTree = rootRoute.addChildren([
+  ...galleryRoutes,
   loginRoute,
   signupRoute,
   invitationRoute,
@@ -798,6 +946,11 @@ const routeTree = rootRoute.addChildren([
     baseActivityRoute,
     dashboardsRoute,
     dashboardRoute,
+    newBaseRoute,
+    baseImportRoute,
+    tableImportRoute,
+    tableCircuitRoute,
+    tableAutomationsRoute,
     tableRoute,
   ]),
 ]);

@@ -5,7 +5,15 @@ import {
   rowHidden,
   visibleFormFields,
 } from "@anygriddb/core";
-import { Button, cn, Input, Label, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  cn,
+  Input,
+  Label,
+  Loading,
+  SkeletonRows,
+  Spinner,
+} from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Lock, Search } from "lucide-react";
 import { useEffect, useState, type SubmitEvent } from "react";
@@ -426,7 +434,7 @@ export function PublicRows({
                   {drawnFields(row, detailColumns).map(
                     ({ column, value, error }) => (
                       <div key={column.name}>
-                        <dt className="text-[11px] text-muted-foreground">
+                        <dt className="text-micro text-muted-foreground">
                           {column.label}
                         </dt>
                         <dd className="flex min-w-0 text-xs">
@@ -514,9 +522,9 @@ export function PublicRows({
           </table>
         )}
         {rows.isLoading ? (
-          <div className="flex justify-center p-6">
-            <Spinner />
-          </div>
+          <Loading className="p-3">
+            <SkeletonRows rows={8} columns={5} />
+          </Loading>
         ) : null}
         {rows.data && list.length < rows.data.total ? (
           <div className="flex justify-center p-4">
@@ -639,7 +647,7 @@ export function PublicView({ token }: { token: string }) {
       {viewType === "form" ? (
         <div className="flex-1 overflow-y-auto bg-muted/40 p-6">
           <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-6">
-            <h2 className="text-xl font-semibold">
+            <h2 className="text-title font-semibold">
               {config.form?.title || data.view.name}
             </h2>
             {config.form?.description ? (

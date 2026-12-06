@@ -74,7 +74,6 @@ export function NotificationDefaultsSection() {
                                     queryKey:
                                       api.admin.notificationDefaults.get.queryKey(),
                                   });
-                                  toast.success(t`Saved`);
                                 } catch (error) {
                                   toast.error(errorText(error));
                                 }

@@ -122,38 +122,3 @@ export function TableHeader({
     </header>
   );
 }
-
-/**
- * What a view says of itself under its toolbar: its description, and that
- * the person's settings are not stored where they may not change it.
- */
-export function ViewNotes({
-  view,
-  description,
-  editable,
-}: {
-  view: ViewItem | undefined;
-  description: unknown;
-  editable: boolean;
-}) {
-  const { t } = useLingui();
-  return (
-    <>
-      {typeof description === "string" && description ? (
-        <p
-          className="border-b border-border px-4 py-1.5 text-sm whitespace-pre-line text-muted-foreground"
-          aria-label={t`View description`}
-        >
-          {description}
-        </p>
-      ) : null}
-      {!editable && view ? (
-        <p className="border-b border-border bg-accent/40 px-4 py-1 text-xs text-muted-foreground">
-          {view.locked
-            ? t`Locked view: your settings stay local.`
-            : t`Your view settings stay local.`}
-        </p>
-      ) : null}
-    </>
-  );
-}

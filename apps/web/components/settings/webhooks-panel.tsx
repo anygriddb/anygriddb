@@ -7,8 +7,9 @@ import {
   DialogFooter,
   Input,
   Label,
+  Loading,
   Select,
-  Spinner,
+  SkeletonRows,
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -97,7 +98,11 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
         description={t`Deliveries are kept for 30 days. A failed delivery is retried three times.`}
         wide
       >
-        {deliveries.isLoading ? <Spinner /> : null}
+        {deliveries.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
         <div className="max-h-[56vh] overflow-auto">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-muted text-left">

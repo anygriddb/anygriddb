@@ -70,7 +70,7 @@ export function NotificationBell() {
         >
           <Bell className="h-4 w-4" aria-hidden />
           {unread > 0 ? (
-            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 font-semibold text-primary-foreground">
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-micro leading-4 font-semibold text-primary-foreground">
               {shown}
             </span>
           ) : null}

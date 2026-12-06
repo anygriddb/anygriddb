@@ -866,7 +866,7 @@ test.describe("a dashboard", () => {
       .getByRole("button", { name: "Delete the dashboard Board" })
       .click();
     await asking.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page.getByText("Dashboard deleted")).toBeVisible();
+    await expect(asking).toBeHidden();
     await expect(listed).toHaveCount(0);
     // The navigation forgets it too.
     await expect(

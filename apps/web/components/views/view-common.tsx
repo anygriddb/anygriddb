@@ -200,7 +200,7 @@ export function CardFields({
     <dl className="mt-1 flex flex-col gap-1 [&_a]:relative [&_a]:py-1">
       {drawnFields(row, columns).map(({ column, value, error }) => (
         <div key={column.name} className="min-w-0">
-          <dt className="text-[11px] text-muted-foreground">{column.label}</dt>
+          <dt className="text-micro text-muted-foreground">{column.label}</dt>
           <dd className="flex min-w-0 text-xs">
             <CellValueView
               value={value}

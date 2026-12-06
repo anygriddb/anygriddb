@@ -1,5 +1,5 @@
 import { isCopySourceEngine } from "@anygriddb/core";
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -36,7 +36,7 @@ import { resolveRowTint } from "./row-tint";
 import { RowViews } from "./row-views";
 import { TableContext, type TableContextValue } from "./table-context";
 import { type TableDialog, TableDialogs } from "./table-dialogs";
-import { CopyNote, TableHeader, ViewNotes } from "./table-header";
+import { CopyNote, TableHeader } from "./table-header";
 import { tableRights } from "./table-rights";
 import { useAggregates } from "./use-aggregates";
 import { useFieldChanges } from "./use-field-changes";
@@ -281,8 +281,20 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const [dialog, setDialog] = useState<TableDialog | null>(null);
   const editField = (target: FieldEditorTarget) =>
     setDialog({ kind: "field", target });
-  const openDialog = (kind: "circuit" | "automations" | "import" | "trash") =>
-    setDialog({ kind });
+  const openDialog = (kind: "trash") => setDialog({ kind });
+  // The automations, the status circuit and an import are pages of their
+  // own under the table's address.
+  const openPage = (page: "automations" | "circuit" | "import") => {
+    const params = { baseId, tableId };
+    void (page === "automations"
+      ? navigate({
+          to: "/b/$baseId/t/$tableId/automations/{-$automationId}",
+          params,
+        })
+      : page === "circuit"
+        ? navigate({ to: "/b/$baseId/t/$tableId/circuit", params })
+        : navigate({ to: "/b/$baseId/t/$tableId/import", params }));
+  };
   const [filterOpen, setFilterOpen] = useState(false);
   const fields = useFieldChanges({ tableId, refreshRows: rows.refresh });
   // A print and a file hold what the page shows.
@@ -345,9 +357,10 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       );
     }
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
+      <Loading className="flex flex-1 flex-col gap-3 overflow-hidden p-3">
+        <Skeleton className="h-6 w-48" />
+        <SkeletonRows rows={12} columns={6} />
+      </Loading>
     );
   }
   if (!base || !table) {
@@ -437,16 +450,21 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               ? () => void viewPrint.printView()
               : undefined
           }
-          onImport={rights.import ? () => openDialog("import") : undefined}
+          onImport={rights.import ? () => openPage("import") : undefined}
           onTrash={rights.trash ? () => openDialog("trash") : undefined}
           onAutomations={
-            rights.automations ? () => openDialog("automations") : undefined
+            rights.automations ? () => openPage("automations") : undefined
           }
           // A client's rows have states when a key names them (ADR 0137);
           // without one, the editor says why.
-          onCircuit={rights.manage ? () => openDialog("circuit") : undefined}
+          onCircuit={rights.manage ? () => openPage("circuit") : undefined}
           onAddField={
             rights.manage ? () => editField({ mode: "create" }) : undefined
+          }
+          onEditField={
+            rights.manage
+              ? (column) => editField({ mode: "edit", column })
+              : undefined
           }
           // A form adds its own rows, and draws none.
           onNewRow={
@@ -455,13 +473,13 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           shape={isGrid ? "grid" : viewType === "form" ? "form" : "rows"}
           filterOpen={filterOpen}
           onFilterOpen={setFilterOpen}
+          localSettings={
+            !settings.editable && activeView
+              ? { locked: activeView.locked }
+              : undefined
+          }
           savedAt={writes.savedAt}
           saveStatus={writes.saveStatus}
-        />
-        <ViewNotes
-          view={activeView}
-          description={config.description}
-          editable={settings.editable}
         />
         {rows.viewFilterBroken ? (
           <div
@@ -522,7 +540,14 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           data-tour-anchor="rows"
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {isGrid && narrow ? (
+            {isGrid && narrow && rows.loading ? (
+              // A phone draws the grid's rows as cards: their shape waits.
+              <Loading className="flex flex-col gap-3 overflow-hidden p-3">
+                {[0, 1, 2, 3].map((card) => (
+                  <Skeleton key={card} className="h-24 rounded-md" />
+                ))}
+              </Loading>
+            ) : isGrid && narrow ? (
               <RowCards {...viewProps} groupBy={groupBy} canAdd={canAdd} />
             ) : isGrid ? (
               <GridView
@@ -550,7 +575,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                     <EmptyTableHint
                       hint={hint}
                       canImport={rights.import}
-                      onImport={() => openDialog("import")}
+                      onImport={() => openPage("import")}
                       hasSearch={search.trim() !== ""}
                       hasFilters={
                         !config.filtersDisabled &&
@@ -625,9 +650,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         onClose={() => setDialog(null)}
         table={table}
         tables={base.tables}
-        canManage={rights.manage}
         removeField={fields.remove}
-        readCatalog={fields.readCatalog}
         refreshRows={rows.refresh}
         askReason={() => reason.ask(reason.everyField)}
       />

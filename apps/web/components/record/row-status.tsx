@@ -114,7 +114,7 @@ export function RowStatus({ row }: { row: RowItem }) {
               : "bg-muted text-muted-foreground",
           )}
         >
-          {sealed ? <Lock className="h-3 w-3" aria-hidden /> : null}
+          {sealed ? <Lock className="h-3.5 w-3.5" aria-hidden /> : null}
           {badgeLabel}
         </span>
         <div className="ml-auto flex flex-wrap gap-1">

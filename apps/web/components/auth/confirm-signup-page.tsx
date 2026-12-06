@@ -1,4 +1,4 @@
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -36,8 +36,12 @@ export function ConfirmSignupPage({ token }: { token: string }) {
   const minLength = link.data?.valid ? link.data.passwordMinLength : 12;
   return (
     <AuthFrame>
-      <h1 className="mb-6 text-2xl font-semibold">{t`Confirm your address`}</h1>
-      {link.isLoading ? <Spinner /> : null}
+      <h1 className="mb-6 text-display font-semibold">{t`Confirm your address`}</h1>
+      {link.isLoading ? (
+        <Loading>
+          <SkeletonText />
+        </Loading>
+      ) : null}
       {link.isError ? (
         <LoadFailed error={link.error} onRetry={() => void link.refetch()} />
       ) : null}

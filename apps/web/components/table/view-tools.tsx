@@ -12,10 +12,11 @@ import {
   PopoverContent,
   PopoverTrigger,
   Select,
+  Tooltip,
 } from "@anygriddb/ui";
 import { msg, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { EyeOff, Filter, Palette, Plus, Rows3, X } from "lucide-react";
+import { EyeOff, Filter, Palette, Pencil, Plus, Rows3, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { raw } from "../../lib/known-text";
@@ -51,19 +52,31 @@ export function ToolButton({
   );
 }
 
+/** A tool's menu or popover opened by the bar, when the palette asks. */
+export type Opened = { open: boolean; onOpenChange: (open: boolean) => void };
+
 /** The fields a view hides, each shown or hidden by its box. */
 export function FieldsControl(props: {
+  opened?: Opened;
   columns: readonly CatalogColumn[];
   hidden: ReadonlySet<string>;
   /** The fields to hide; null shows them all. */
   onHidden: (names: string[] | null) => void;
   /** Where a phone, which draws no header to the grid, adds a field. */
   onAddField?: (() => void) | undefined;
+  /**
+   * Where a field's settings open in a view with no header to its
+   * columns: a board, cards, a calendar, and the grid on a phone.
+   */
+  onEditField?: ((column: CatalogColumn) => void) | undefined;
 }) {
   const { t } = useLingui();
   const { columns, hidden } = props;
   return (
-    <Popover>
+    <Popover
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <PopoverTrigger asChild>
         <ToolButton active={hidden.size > 0}>
           <EyeOff className="h-3.5 w-3.5" aria-hidden />
@@ -78,10 +91,10 @@ export function FieldsControl(props: {
       <PopoverContent className="w-72">
         <ul className="flex flex-col gap-0.5">
           {columns.map((column) => (
-            <li key={column.name}>
+            <li key={column.name} className="flex items-center gap-1">
               <label
                 className={cn(
-                  "flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted",
+                  "flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted",
                   column.isPrimary && "opacity-70",
                 )}
               >
@@ -99,6 +112,19 @@ export function FieldsControl(props: {
                 <FieldIcon fieldType={column.fieldType} />
                 <span className="truncate">{column.label}</span>
               </label>
+              {props.onEditField ? (
+                <Tooltip content={t`Edit field`}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6 shrink-0"
+                    aria-label={t`Edit the field ${{ name: column.label }}`}
+                    onClick={() => props.onEditField?.(column)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                </Tooltip>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -267,11 +293,11 @@ export function ActiveFilters(props: {
       {chips.map((chip, position) => (
         <span key={chip.index} className="inline-flex items-center gap-1.5">
           {position > 0 ? (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-micro text-muted-foreground">
               {joined === "or" ? t`or` : t`and`}
             </span>
           ) : null}
-          <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm border border-rule bg-head text-[11px] text-foreground">
+          <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm border border-rule bg-head text-micro text-foreground">
             <button
               type="button"
               className="truncate px-1.5 py-0.5 hover:bg-muted"
@@ -305,7 +331,7 @@ export function ActiveFilters(props: {
       ))}
       <button
         type="button"
-        className="text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+        className="text-micro text-muted-foreground hover:text-foreground hover:underline"
         onClick={() => props.onFilter(null)}
       >
         {t`Clear filters`}
@@ -319,6 +345,7 @@ export function ActiveFilters(props: {
  * groups. A field is offered once; a new level takes the first left.
  */
 export function LevelsControl(props: {
+  opened?: Opened;
   icon: ReactNode;
   /** What the button says: the levels in use, or the tool's name. */
   label: string;
@@ -334,7 +361,10 @@ export function LevelsControl(props: {
   const change = (index: number, level: RowSort) =>
     props.onLevels(levels.map((item, at) => (at === index ? level : item)));
   return (
-    <Popover>
+    <Popover
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <PopoverTrigger asChild>
         <ToolButton active={levels.length > 0}>
           {props.icon}
@@ -422,12 +452,16 @@ const ROW_HEIGHT_LABELS = {
 
 /** How tall a grid draws its rows; short is the default, and saves nothing. */
 export function HeightControl(props: {
+  opened?: Opened;
   height: RowHeight | undefined;
   onHeight: (height: RowHeight | null) => void;
 }) {
   const { t } = useLingui();
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <DropdownMenuTrigger asChild>
         <ToolButton>
           <Rows3 className="h-3.5 w-3.5" aria-hidden />
@@ -453,6 +487,7 @@ type ViewColor = NonNullable<ViewConfig["color"]>;
 
 /** The colour of a row: none, the option of a list field, or rules. */
 export function ColorControl(props: {
+  opened?: Opened;
   color: ViewColor | undefined;
   /** The fields of options a row may take its colour from. */
   selectable: readonly CatalogColumn[];
@@ -462,7 +497,10 @@ export function ColorControl(props: {
   const { t } = useLingui();
   const { color, selectable } = props;
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <DropdownMenuTrigger asChild>
         <ToolButton
           active={color?.mode === "select" || color?.mode === "rules"}

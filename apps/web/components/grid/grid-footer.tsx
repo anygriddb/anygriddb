@@ -47,7 +47,7 @@ export function GridFooter(props: {
         key={column.name}
         role="gridcell"
         aria-colindex={index + 2}
-        className={cn("flex shrink-0", frozen && "sticky z-[7]")}
+        className={cn("flex shrink-0", frozen && "sticky z-frozen")}
         style={{
           width: props.widths[index],
           left: frozen ? props.offsets[index] : undefined,
@@ -106,14 +106,14 @@ export function GridFooter(props: {
     <div
       role="row"
       aria-rowindex={props.total + 2}
-      className="sticky bottom-0 z-[8] flex"
+      className="sticky bottom-0 z-header flex"
       style={{ width: props.width, height: 32, top: "auto" }}
     >
       <div
         role="rowheader"
         aria-colindex={1}
         className={cn(
-          "sticky left-0 z-[9] flex shrink-0 items-center border-t border-r border-t-strong-border border-r-rule bg-head px-2 text-xs whitespace-nowrap text-muted-foreground",
+          "sticky left-0 z-corner flex shrink-0 items-center border-t border-r border-t-strong-border border-r-rule bg-head px-2 text-xs whitespace-nowrap text-muted-foreground",
           marginColumn(props.frozenCount) === -1 &&
             "border-r-2 border-r-margin",
         )}

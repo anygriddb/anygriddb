@@ -1,5 +1,5 @@
 import { cellText } from "@anygriddb/core";
-import { Button, Spinner } from "@anygriddb/ui";
+import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -72,9 +72,9 @@ export function ViewWidget(props: {
   } as const;
   if (read.isLoading || !table) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Spinner />
-      </div>
+      <Loading className="h-full">
+        <SkeletonRows rows={4} columns={3} />
+      </Loading>
     );
   }
   if (read.error) {

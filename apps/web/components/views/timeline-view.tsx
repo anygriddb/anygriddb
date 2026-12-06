@@ -335,7 +335,7 @@ export function TimelineView(
               className="relative"
               style={{ height: height + axisShown.bar }}
             >
-              <div className="sticky top-0 z-[5] h-8 border-b border-border bg-card" />
+              <div className="sticky top-0 z-sticky h-8 border-b border-border bg-card" />
               {lines.map((line) => {
                 const row = props.rowAt(line.index);
                 return (
@@ -377,7 +377,7 @@ export function TimelineView(
             }}
           >
             <div className="relative" style={{ width, height }}>
-              <div className="sticky top-0 z-[5] h-8 border-b border-border bg-muted">
+              <div className="sticky top-0 z-sticky h-8 border-b border-border bg-muted">
                 {ticks.map((tick) => (
                   <span
                     key={tick.left}
@@ -391,7 +391,7 @@ export function TimelineView(
               {arrows.length > 0 ? (
                 <svg
                   aria-hidden
-                  className="pointer-events-none absolute top-0 left-0 z-[1] overflow-visible"
+                  className="pointer-events-none absolute top-0 left-0 z-lifted overflow-visible"
                   width={width}
                   height={height}
                 >
@@ -675,7 +675,7 @@ function Bar(props: {
       {held?.moved ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute bottom-full left-0 z-10 mb-0.5 rounded-sm border border-border bg-card px-1.5 py-0.5 whitespace-nowrap text-foreground shadow-sm"
+          className="pointer-events-none absolute bottom-full left-0 z-mark mb-0.5 rounded-sm border border-border bg-card px-1.5 py-0.5 whitespace-nowrap text-foreground shadow-sm"
         >
           {range()}
         </span>

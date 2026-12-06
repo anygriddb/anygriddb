@@ -11,6 +11,8 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+# The screens `pnpm ui:shots` captures (scripts/ui-shots.sh).
+/ui-shots/
 *.log
 # Files and TLS keys of a local run, where the API was started. Anchored:
 # apps/api/src/data is source.

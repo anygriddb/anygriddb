@@ -113,7 +113,7 @@ export function MentionTextarea({
           id={listId}
           role="listbox"
           aria-label={t`People to mention`}
-          className="absolute bottom-full left-0 z-30 mb-1 w-64 overflow-hidden rounded-sm border border-border bg-card shadow-lg"
+          className="absolute bottom-full left-0 z-panel mb-1 w-64 overflow-hidden rounded-sm border border-border bg-card shadow-lg"
         >
           {matches.map((person, index) => (
             <li

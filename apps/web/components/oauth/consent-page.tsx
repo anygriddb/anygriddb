@@ -1,4 +1,4 @@
-import { Button, Checkbox, Spinner } from "@anygriddb/ui";
+import { Button, Checkbox, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -66,7 +66,9 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
   if (!session.data || client.isLoading || reach.isLoading) {
     return (
       <NotebookPage title={t`Allow access`}>
-        <Spinner />
+        <Loading>
+          <SkeletonText lines={4} />
+        </Loading>
       </NotebookPage>
     );
   }

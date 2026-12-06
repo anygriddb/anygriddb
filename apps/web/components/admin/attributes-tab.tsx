@@ -1,4 +1,11 @@
-import { Button, Input, Label, Select, Spinner } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  Select,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,7 +53,12 @@ export function AttributesTab() {
       <LoadFailed error={listed.error} onRetry={() => void listed.refetch()} />
     );
   }
-  if (!listed.data) return <Spinner />;
+  if (!listed.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
 
   const refresh = () =>
     queryClient.invalidateQueries({
@@ -80,7 +92,6 @@ export function AttributesTab() {
       setLabel("");
       setScimField("");
       await refresh();
-      toast.success(t`Attribute added`);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -209,7 +220,6 @@ export function AttributesTab() {
             await trpc.admin.attributes.remove.mutate({ key: removing.key });
             setRemoving(null);
             await refresh();
-            toast.success(t`Attribute removed`);
           }}
         />
       ) : null}

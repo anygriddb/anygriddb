@@ -19,7 +19,7 @@ export function ResizeHandle(props: {
     <span
       {...handle}
       className={cn(
-        "absolute top-0 -right-1 z-10 h-full w-2 cursor-col-resize touch-none hover:bg-primary/40",
+        "absolute top-0 -right-1 z-mark h-full w-2 cursor-col-resize touch-none hover:bg-primary/40",
         props.keyboard &&
           "outline-none focus-visible:bg-primary/60 focus-visible:ring-2 focus-visible:ring-ring",
       )}

@@ -310,7 +310,7 @@ export function MapView(props: ViewProps) {
             <div
               role="group"
               aria-label={t`Move the map`}
-              className="absolute top-2 right-2 z-20 grid grid-cols-3 gap-1"
+              className="absolute top-2 right-2 z-handle grid grid-cols-3 gap-1"
             >
               <MapButton label={t`Zoom in`} onPress={() => zoom(1)}>
                 <Plus className="h-4 w-4" aria-hidden />
@@ -376,7 +376,7 @@ export function MapView(props: ViewProps) {
                 title={title(row)}
                 onClick={() => table.openRecord(row.id)}
                 className={cn(
-                  "absolute z-10 -translate-x-1/2 -translate-y-full cursor-pointer",
+                  "absolute z-mark -translate-x-1/2 -translate-y-full cursor-pointer",
                   tint ? `opt-${tint} bg-transparent` : "text-primary",
                 )}
                 style={{
@@ -389,7 +389,7 @@ export function MapView(props: ViewProps) {
             );
           })}
           {tileUrl && tileCredit ? (
-            <p className="absolute bottom-0 right-0 z-10 bg-background/85 px-1.5 py-0.5 text-[11px] text-foreground">
+            <p className="absolute bottom-0 right-0 z-mark bg-background/85 px-1.5 py-0.5 text-micro text-foreground">
               {tileCredit}
             </p>
           ) : null}

@@ -521,7 +521,7 @@ export function FormView(props: ViewProps) {
           {props.canEdit ? (
             <input
               aria-label={t`Form title`}
-              className="w-full bg-transparent text-xl font-semibold outline-none"
+              className="w-full bg-transparent text-title font-semibold outline-none"
               defaultValue={form.title ?? ""}
               placeholder={t`Form title`}
               onBlur={(event) =>
@@ -530,7 +530,7 @@ export function FormView(props: ViewProps) {
               }
             />
           ) : (
-            <h2 className="text-xl font-semibold">{form.title}</h2>
+            <h2 className="text-title font-semibold">{form.title}</h2>
           )}
           {props.canEdit ? (
             <textarea

@@ -8,6 +8,7 @@ import { LoadFailed } from "../shell/load-failed";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { formatInstant } from "../../lib/format";
+import { changeShown } from "./change-shown";
 
 type Change = {
   field: string;
@@ -73,32 +74,37 @@ function EarlierList(props: {
           </p>
           {event.changes.length > 0 ? (
             <ul className="mt-1 flex flex-col gap-1">
-              {event.changes.map((change) => (
-                <li
-                  key={change.field}
-                  className="rounded bg-muted px-2 py-1 text-xs"
-                >
-                  <span className="font-medium">
-                    {t`${{ field: label(change.field) }}:`}
-                  </span>{" "}
-                  <span className="text-danger line-through">
-                    {shown(change.before)}
-                  </span>
-                  {" → "}
-                  <span className="text-primary">{shown(change.after)}</span>
-                  {change.canRevert ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="ml-1 h-6 px-1 text-xs"
-                      disabled={busy !== null}
-                      onClick={() => void revert(event.id, change.field)}
-                    >
-                      {t`Put this value back`}
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
+              {event.changes.map((change) => {
+                const { before, after } = changeShown(event.verb, change);
+                return (
+                  <li
+                    key={change.field}
+                    className="rounded bg-muted px-2 py-1 text-xs"
+                  >
+                    <span className="font-medium">
+                      {t`${{ field: label(change.field) }}:`}
+                    </span>{" "}
+                    {before !== undefined ? (
+                      <span className="text-danger line-through">{before}</span>
+                    ) : null}
+                    {before !== undefined && after !== undefined ? " → " : null}
+                    {after !== undefined ? (
+                      <span className="text-primary">{after}</span>
+                    ) : null}
+                    {change.canRevert ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="ml-1 h-6 px-1 text-xs"
+                        disabled={busy !== null}
+                        onClick={() => void revert(event.id, change.field)}
+                      >
+                        {t`Put this value back`}
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
           {event.canRevertAll ? (
@@ -116,11 +122,6 @@ function EarlierList(props: {
       ))}
     </ul>
   );
-}
-
-function shown(value: string): string {
-  if (value === "") return "∅";
-  return value.length > 280 ? `${value.slice(0, 280)}…` : value;
 }
 
 function useFieldLabel(): (field: string) => string {
@@ -211,7 +212,6 @@ export function Earlier(props: {
         }),
       });
       await props.onReverted?.();
-      toast.success(t`Put back`);
     } catch (cause) {
       toast.error(errorText(cause));
       await earlier.refetch();

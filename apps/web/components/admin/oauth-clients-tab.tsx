@@ -1,4 +1,4 @@
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { Copy, Trash2 } from "lucide-react";
@@ -49,7 +49,12 @@ export function OauthClientsTab() {
       <LoadFailed error={listed.error} onRetry={() => void listed.refetch()} />
     );
   }
-  if (!listed.data) return <Spinner />;
+  if (!listed.data)
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
 
   const live = listed.data.filter((client) => !client.revokedAt);
   const gone = listed.data.filter((client) => client.revokedAt);
@@ -134,7 +139,7 @@ export function OauthClientsTab() {
               {live.map((client) => (
                 <tr key={client.id} className="border-t border-border">
                   <td className="px-2 py-1.5 font-medium">{client.name}</td>
-                  <td className="px-2 py-1.5 font-mono text-[11px]">
+                  <td className="px-2 py-1.5 font-mono text-micro">
                     {client.clientId}
                   </td>
                   <td className="px-2 py-1.5">

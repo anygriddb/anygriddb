@@ -7,6 +7,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Kbd,
+  Loading,
+  SkeletonText,
 } from "@anygriddb/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Earlier } from "../history/earlier";
@@ -68,10 +70,8 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogBase, CatalogTable } from "../../lib/types";
 import { grants, type Permission } from "../../lib/types";
 import { InstanceMark, InstanceName } from "../brand/instance-mark";
-import { ImportDialog } from "../table/import-dialog";
 import { ConfirmDialog, PromptDialog } from "./dialogs";
 import { NewTableDialog } from "./new-table-dialog";
-import { NewBaseDialog } from "./new-base-dialog";
 import { SidebarDashboards } from "./sidebar-dashboards";
 import { SidebarSources } from "./sidebar-sources";
 import { ResizeHandle } from "./resize-handle";
@@ -88,7 +88,6 @@ import { useSnapshotGaps } from "../../lib/snapshot-report";
 type CatalogFolder = CatalogBase["folders"][number];
 
 type Dialog =
-  | { kind: "create-base" }
   | { kind: "rename-base"; base: CatalogBase }
   | { kind: "delete-base"; base: CatalogBase }
   | { kind: "create-table"; base: CatalogBase }
@@ -97,7 +96,6 @@ type Dialog =
   | { kind: "delete-folder"; base: CatalogBase; folder: CatalogFolder }
   | { kind: "rename-table"; table: CatalogTable }
   | { kind: "delete-table"; table: CatalogTable; base: CatalogBase }
-  | { kind: "import"; base: CatalogBase }
   | { kind: "trash"; base: CatalogBase }
   | null;
 
@@ -331,14 +329,10 @@ export function Sidebar({
    * here, and the answer is whether it was done: a dialog that asked
    * stays open on `false`, and nothing is thrown for a menu to drop.
    */
-  async function act(
-    action: () => Promise<unknown>,
-    success?: string,
-  ): Promise<boolean> {
+  async function act(action: () => Promise<unknown>): Promise<boolean> {
     try {
       await action();
       await invalidate();
-      if (success) toast.success(success);
       return true;
     } catch (cause) {
       toast.error(errorText(cause));
@@ -467,7 +461,7 @@ export function Sidebar({
       className={cn(
         "relative flex shrink-0 flex-col border-r border-border bg-background",
         mode !== "docked" &&
-          "fixed inset-y-0 left-0 z-40 max-w-[85vw] transition-transform motion-reduce:transition-none",
+          "fixed inset-y-0 left-0 z-dialog max-w-[85vw] transition-transform duration-panel",
         // Folded away, it casts nothing on the page's edge.
         mode === "open" && "shadow-lg",
         mode === "closed" && "-translate-x-full",
@@ -603,13 +597,18 @@ export function Sidebar({
                 variant="ghost"
                 className="h-6 w-6"
                 aria-label={t`New base`}
-                onClick={() => setDialog({ kind: "create-base" })}
+                onClick={() => void navigate({ to: "/bases/new" })}
               >
                 <Plus className="h-4 w-4" aria-hidden />
               </Button>
             )}
           </div>
         </div>
+        {catalog.isPending ? (
+          <Loading className="px-1 py-2">
+            <SkeletonText lines={4} />
+          </Loading>
+        ) : null}
         {bases.length === 0 && catalog.isSuccess ? (
           <div className="px-1 py-2 text-sm">
             <p className="text-muted-foreground">{t`No bases yet.`}</p>
@@ -617,7 +616,7 @@ export function Sidebar({
               <button
                 type="button"
                 className="mt-1 text-primary hover:underline"
-                onClick={() => setDialog({ kind: "create-base" })}
+                onClick={() => void navigate({ to: "/bases/new" })}
               >
                 {t`New base`}
               </button>
@@ -670,25 +669,6 @@ export function Sidebar({
         />
       ) : null}
 
-      <NewBaseDialog
-        open={dialog?.kind === "create-base"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        mfaEnrolled={user.mfaEnrolled || user.mfaForBases === false}
-      />
-      {dialog?.kind === "import" ? (
-        <ImportDialog
-          open
-          onOpenChange={(open) => !open && setDialog(null)}
-          target={{ kind: "new", baseId: dialog.base.id }}
-          onStarted={(started) => {
-            void invalidate();
-            void navigate({
-              to: "/b/$baseId/t/$tableId/{-$viewId}",
-              params: { baseId: dialog.base.id, tableId: started.tableId },
-            });
-          }}
-        />
-      ) : null}
       {dialog?.kind === "trash" ? (
         <TrashDialog
           baseId={dialog.base.id}
@@ -1027,7 +1007,12 @@ function SidebarBase({
             ) : null}
             {shape && may("data.import") ? (
               <DropdownMenuItem
-                onSelect={() => setDialog({ kind: "import", base })}
+                onSelect={() =>
+                  void navigate({
+                    to: "/b/$baseId/import",
+                    params: { baseId: base.id },
+                  })
+                }
               >
                 <FileUp className="h-4 w-4" aria-hidden />
                 {t`Import a file`}
@@ -1103,6 +1088,7 @@ function SidebarBase({
           <SidebarDashboards
             baseId={base.id}
             current={params.baseId === base.id}
+            manage={grants(base.role, "dashboards.manage")}
           />
           {base.folders.map((folder, folderIndex) => {
             const inFolder = base.tables.filter(

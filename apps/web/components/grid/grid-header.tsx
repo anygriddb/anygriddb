@@ -49,7 +49,10 @@ import { useLingui } from "@lingui/react/macro";
 function LimitMark(props: { text: string }) {
   return (
     <span role="img" aria-label={props.text} title={props.text}>
-      <TriangleAlert className="h-3 w-3 shrink-0 text-warning" aria-hidden />
+      <TriangleAlert
+        className="h-3.5 w-3.5 shrink-0 text-warning"
+        aria-hidden
+      />
     </span>
   );
 }
@@ -125,8 +128,8 @@ export function GridHeader(props: {
           setOver(null);
         }}
         className={cn(
-          "group/header relative flex shrink-0 items-center gap-1.5 border-r border-b border-r-rule border-b-strong-border bg-head px-2 text-[13px] font-medium text-muted-foreground",
-          frozen && "sticky z-[7]",
+          "group/header relative flex shrink-0 items-center gap-1.5 border-r border-b border-r-rule border-b-strong-border bg-head px-2 text-sm font-medium text-muted-foreground",
+          frozen && "sticky z-frozen",
           index === marginColumn(props.frozenCount) &&
             "border-r-2 border-r-margin",
           over === column.name && "border-l-2 border-l-primary",
@@ -341,34 +344,37 @@ export function GridHeader(props: {
     <div
       role="row"
       aria-rowindex={1}
-      className="sticky top-0 z-[8] flex"
+      className="sticky top-0 z-header flex"
       style={{ width: props.width, height: 32 }}
     >
       <div
         role="columnheader"
         aria-colindex={1}
         className={cn(
-          "sticky left-0 z-[9] flex shrink-0 items-center border-r border-b border-r-rule border-b-strong-border bg-head px-1.5",
+          "sticky left-0 z-corner flex shrink-0 items-center border-r border-b border-r-rule border-b-strong-border bg-head px-1.5",
           marginColumn(props.frozenCount) === -1 &&
             "border-r-2 border-r-margin",
         )}
         style={{ width: GUTTER }}
       >
-        <Checkbox
-          aria-label={
-            props.loadedCount > 0
-              ? t`Select ${plural(props.loadedCount, { one: "# loaded row", other: "# loaded rows" })}`
-              : t`Select loaded rows`
-          }
-          title={
+        <Tooltip
+          content={
             props.loadedCount > 0
               ? t`Selects ${plural(props.loadedCount, { one: "the row already loaded", other: "the # rows already loaded" })}`
               : t`Select loaded rows`
           }
-          className="h-3.5 w-3.5"
-          checked={props.allChecked}
-          onChange={(event) => props.onToggleAll(event.target.checked)}
-        />
+        >
+          <Checkbox
+            aria-label={
+              props.loadedCount > 0
+                ? t`Select ${plural(props.loadedCount, { one: "# loaded row", other: "# loaded rows" })}`
+                : t`Select loaded rows`
+            }
+            className="h-3.5 w-3.5"
+            checked={props.allChecked}
+            onChange={(event) => props.onToggleAll(event.target.checked)}
+          />
+        </Tooltip>
       </div>
       {Array.from({ length: props.frozenCount }, (_, index) => header(index))}
       <div aria-hidden className="shrink-0" style={{ width: props.padStart }} />

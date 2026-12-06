@@ -1,9 +1,6 @@
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import { FieldEditor, type FieldEditorTarget } from "../fields/field-editor";
-import { AutomationsDialog } from "./automations-dialog";
-import { CircuitEditor } from "./circuit-editor";
 import { DeleteFieldDialog } from "./delete-field-dialog";
-import { ImportDialog } from "./import-dialog";
 import { RowTrashDialog } from "./row-trash-dialog";
 import type { ReasonAnswer } from "./use-reason";
 
@@ -11,9 +8,6 @@ import type { ReasonAnswer } from "./use-reason";
 export type TableDialog =
   | { kind: "field"; target: FieldEditorTarget }
   | { kind: "delete-field"; column: CatalogColumn }
-  | { kind: "circuit" }
-  | { kind: "automations" }
-  | { kind: "import" }
   | { kind: "trash" };
 
 /**
@@ -25,10 +19,7 @@ export function TableDialogs(props: {
   onClose: () => void;
   table: CatalogTable;
   tables: readonly CatalogTable[];
-  /** Whether the person may add fields to the table (an import's columns). */
-  canManage: boolean;
   removeField: (column: CatalogColumn) => Promise<void>;
-  readCatalog: () => Promise<void>;
   refreshRows: () => void;
   /** Asks why, for a restore out of the trash. */
   askReason: () => Promise<ReasonAnswer>;
@@ -53,28 +44,6 @@ export function TableDialogs(props: {
           column={dialog.column}
           onClose={onClose}
           onDelete={props.removeField}
-        />
-      );
-    case "circuit":
-      return <CircuitEditor tableId={table.id} onClose={onClose} />;
-    case "automations":
-      return <AutomationsDialog onClose={onClose} />;
-    case "import":
-      return (
-        <ImportDialog
-          open
-          onOpenChange={(open) => !open && onClose()}
-          target={{
-            kind: "existing",
-            tableId: table.id,
-            columns: table.columns,
-            canManage: props.canManage,
-            external: table.external !== null,
-          }}
-          onDone={() => {
-            void props.readCatalog();
-            props.refreshRows();
-          }}
         />
       );
     case "trash":

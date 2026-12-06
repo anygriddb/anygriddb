@@ -1,4 +1,4 @@
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -116,9 +116,9 @@ export function RightsAt({ userId }: { userId: string }) {
         />
       ) : null}
       {report.isLoading ? (
-        <div className="flex justify-center py-2">
-          <Spinner />
-        </div>
+        <Loading className="py-2">
+          <SkeletonRows rows={3} />
+        </Loading>
       ) : null}
       {report.data?.incomplete ? (
         <p className="text-warning">

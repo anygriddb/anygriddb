@@ -13,6 +13,7 @@ export function NotebookPage({
   title,
   description,
   action,
+  back,
   children,
   className,
   width = "page",
@@ -20,6 +21,8 @@ export function NotebookPage({
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
+  /** The link back to where the page belongs, over its title. */
+  back?: ReactNode;
   children: ReactNode;
   className?: string;
   width?: "page" | "wide";
@@ -33,9 +36,10 @@ export function NotebookPage({
         className,
       )}
     >
+      {back ? <div className="mb-4">{back}</div> : null}
       <header className="flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] leading-tight font-semibold">{title}</h1>
+          <h1 className="text-display leading-tight font-semibold">{title}</h1>
           {description ? (
             <p className="mt-2 text-sm text-muted-foreground">{description}</p>
           ) : null}
@@ -91,11 +95,14 @@ export function PageTabs<T extends string>({
 export function RuledSection({
   title,
   description,
+  status,
   children,
   className,
 }: {
   title: string;
   description?: string;
+  /** How the section's last change went (`SavedHere`), under its title. */
+  status?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -107,12 +114,11 @@ export function RuledSection({
       )}
     >
       <div>
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <h2 className="text-base font-semibold">{title}</h2>
         {description ? (
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            {description}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         ) : null}
+        {status ? <div className="mt-2">{status}</div> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>

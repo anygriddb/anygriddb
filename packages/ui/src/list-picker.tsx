@@ -78,7 +78,7 @@ export function ListPicker(props: ListPickerProps) {
         <TextField
           aria-label={props.label}
           autoFocus
-          className="sticky top-0 z-[1] flex bg-card"
+          className="sticky top-0 z-lifted flex bg-card"
         >
           <AriaInput
             placeholder={props.label}

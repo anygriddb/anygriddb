@@ -80,6 +80,7 @@ stack in Docker:
 | `pnpm test:e2e`                               | Playwright journeys in Chromium, with axe accessibility checks                                                          |
 | `E2E_BROWSER=firefox pnpm test:e2e`           | the same journeys in Firefox (or `webkit`); `E2E_REPEAT_EACH=3`, each three times                                       |
 | `pnpm test:e2e:coverage`                      | the same journeys, measured: what they ran, and what their pages reported                                               |
+| `pnpm ui:shots`                               | each screen, light and dark, English and French, at 1440, 1024 and 390 px, in `ui-shots/` (`--only <id,prefix*>`)       |
 | `pnpm test:coverage`                          | the unit tests, measured: `coverage/unit/` in each package (lcov and totals)                                            |
 | `pnpm test:integration:coverage`              | the integration tests, measured: `apps/api/coverage/integration/`, and `coverage/engines/` for the client engines'      |
 | `pnpm --filter @anygriddb/core test:mutation` | the core's sources changed one mutant at a time, to find what its tests let pass (`reports/mutation/`); long, not in CI |
@@ -87,6 +88,12 @@ stack in Docker:
 | `pnpm vps:up`, `vps:run`, `vps:down`          | the stack under a small server's limits, and its load report (`scripts/vps/`)                                           |
 | `pnpm --filter @anygriddb/web i18n:extract`   | refresh the Lingui catalogs                                                                                             |
 | `pnpm --filter @anygriddb/db db:types`        | regenerate the Kysely types from `DATABASE_URL`, freshly migrated                                                       |
+
+A shared control of `packages/ui` is changed with its gallery open: under
+`pnpm dev`, `/dev/ui` lays every control out in each of its states (rest,
+hover, focus, disabled, error, read-only), with the type scale and the
+theme's colours, light and dark. `pnpm ui:shots --only ui-gallery*`
+captures it; a release holds neither the page nor its code.
 
 ## Naming
 
@@ -172,6 +179,20 @@ so they are not checked.
   when a change adds one to `react-compiler-left-out.txt`. What most often
   stops it: `try … finally`, a loop or a `?.` inside a `try`, and a function
   that calls itself by its name. The list only gets shorter.
+- **Screens**: what the app says goes where the reader looks (`docs/brand.md`):
+  a save beside the setting (`SavedHere`), a toast only for what the page
+  cannot show. `apps/web/lib/quiet-toasts.test.ts` refuses a toast that says
+  only "Saved" or "Done". A page that waits draws the shape of what is
+  coming (`Loading`, `Skeleton`); a spinner is for a control at work and the
+  app's first load, which `apps/web/lib/loading-shapes.test.ts` holds to.
+  A dialog holds one screen; longer work is a page at its own address, its
+  steps numbered (`Steps`), that asks before it is left with changes not
+  saved (`useLeaveGuard`, `apps/web/components/shell/leave-guard.tsx`).
+  A screen offers its actions to the command palette (`useScreenActions`,
+  `apps/web/components/shell/screen-actions.tsx`), only those the reader
+  may run; a command's keys come from `shortcut-list.ts`, which the
+  keyboard help draws. A control's hint is `Tooltip`, never a native
+  `title`, which `apps/web/lib/native-titles.test.ts` holds to.
 - **TypeScript**: `strict`, `noUncheckedIndexedAccess`; no `any` or `as any`.
 - **Dependencies**: exact versions (`pnpm add` pins them); a release younger
   than seven days is not installed. OSI licenses only, which `pnpm check`

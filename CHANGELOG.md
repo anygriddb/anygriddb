@@ -27,6 +27,102 @@ first.
   the bases list, the views, filter and search, opening a row, and the
   command palette. Skip or Finish keeps it done in that browser; the
   grid's keyboard tips show after it. Escape skips it.
+- When an administrator acts as someone, the owners of every base that
+  person can reach are told at once (one notice per owner listing those
+  bases), as they already were for emergency access.
+- A field's settings open from the list of fields in a table's bar, for
+  whoever may change them: in a board, cards, a list, a calendar, and
+  the grid on a phone, which have no header to their columns.
+
+### Changed
+
+- The interface reads at one scale: cells, values and the grid's headers
+  are 14 px (they were 13), small labels 11 px, titles 20 and 28 px, and
+  icons 14 or 16 px. A colour rule's band at a row's edge is darker in
+  the light theme and lighter in the dark one, so it shows on the sheet
+  in both; a toast that says something went through takes the theme's
+  own green. With reduced motion asked for in the system, nothing in the
+  app moves.
+- Administration lists its pages in one rail beside the page, each under
+  its section, so that every page is one click from any other; under
+  1280 px they are one list above the page. "Find a setting" narrows the
+  rail to the pages whose name or keywords hold what is typed (TLS finds
+  Relaxed requirements and Mail and sign-on), and the command palette
+  finds them by the same words. The notice of a newer release and the
+  one of channels paused after failing are lines of the Overview, no
+  longer above every page. Security's first page is now "Policy",
+  Connections' "Mail and sign-on", Sharing's "Access without sign-in"
+  and "Webhooks and automations", at `/admin/sharing/webhooks`: its old
+  address, `/admin/sharing/access`, opens the new one.
+- What the app says to everyone in it takes one line of 36 px over the
+  page, in one order: acting as someone, maintenance, a lost connection,
+  then the instance's announcement; "+ n" opens the others, and a line
+  cut short opens whole. Each reader can dismiss the announcement, which
+  stays away in that browser until its text changes. A view's description
+  is read from a mark on its tab instead of a band over its rows, and
+  "Local settings" in the bar says why a reader's changes to a view stay
+  in their browser.
+- A settings page says beside the setting how its save went: "Saving…",
+  then "Saved at" and the time, or what the server refused, under the
+  section's title or next to the form's button, as a view's bar does for
+  its rows. The toasts that said "Saved", "Settings saved", "Done", or
+  that repeated what the page already shows (a role changed, a member
+  added, an attribute removed) are gone. A toast is kept for what can be
+  undone, what ends out of sight (a job, a mail, the clipboard, a test of
+  a connection), and what changes something elsewhere (sessions ended,
+  tables added to another base); "Done" after an account's action now
+  says which, for whom.
+- A page, a list or a panel that waits draws nothing for its first
+  150 ms, then the shape of what is coming, at its size, so that nothing
+  moves when it arrives: Administration's pages and lists, the home page,
+  a table, the navigation, the row's comments and history, dashboards and
+  their widgets, the dialogs' lists. The shapes pulse, and hold still when
+  the system asks for reduced motion. A spinner is left only in a button
+  at work and for the app's first load.
+- A table's automations, its status circuit and an import are pages under
+  the table's address, with a link back to it: `…/automations` lists the
+  automations on the left and opens one on the right
+  (`…/automations/<id>`, its runs at `?runs=true`), `…/circuit` edits the
+  circuit, `…/import` reads a file in four numbered steps (the file, its
+  fields, a preview of its first rows across the page's width, the
+  result). A new table imported into a base is at `/b/<base>/import`, a
+  new base at `/bases/new`, in two steps (where it starts, then its name
+  and what it keeps). Each step has its own address, so the browser's
+  back returns to the one before, and a link opens the same screen. A
+  page left with changes not saved asks first. An import left while its
+  rows are written goes on in the jobs menu. The field's settings stay a
+  dialog, wider and in two columns, so that they hold on one screen.
+- The command palette (Ctrl K, ⌘ K on a Mac) offers what the screen on
+  view lets the reader do, first, under "On this screen": on a table, add
+  a row, show or hide fields, filter, sort, group, row height, colour,
+  search, undo and redo, export, print, import, the row trash, the
+  automations, the status circuit, a new view, the view's link and the
+  base's settings. What the reader may not run is not offered, as the
+  table's bar does not offer it. A command shows its keys beside it, from
+  the same list the keyboard help (?) draws, which the palette now opens
+  too. The table's "More actions" is two named menus: "Data" (export,
+  print, import, row trash) and "Rules" (automations, status circuit). A
+  button's hint opens from the keyboard as from the pointer: the
+  browser's own tooltips are gone from buttons and links.
+- Under 1280 px, beside the navigation, a table's bar keeps one line:
+  the view's settings (fields, sort, group, row height, colour) fold
+  behind one button, as on a phone, and the filter stays.
+- The rows with no value in a grouped field are "No value" in every
+  view: a grouped grid, cards, a chart's key and a printed view said
+  "(empty)".
+- The navigation draws a base's "Dashboards" line under the base on
+  screen alone, when it has a dashboard or the reader may make one,
+  instead of under every base unfolded.
+- A row's history writes a changed link by the titles of the rows linked
+  now, and counts those no longer linked, instead of their ids; a change
+  of one field offers "Put this value back" without "Put the row back"
+  under it. A base's history shows what a creation made, without an
+  arrow from an empty value.
+- A shared link says its expiry whole, on a line of its own, and its
+  first choice of expiry is "Longest allowed". A base's settings say
+  once, not under every table, how a rule narrows a role, and a
+  person's role on a table is as wide as its words. Administration's
+  empty lists of webhooks and automations say where one is made.
 
 ## 0.21.10 - 2026-12-05
 

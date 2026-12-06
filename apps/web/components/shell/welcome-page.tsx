@@ -11,7 +11,6 @@ import { useState } from "react";
 import { useSession } from "../../lib/session";
 import { SecondFactorSetup } from "../settings/second-factor";
 import { firstRunStep } from "./first-run";
-import { NewBaseDialog } from "./new-base-dialog";
 import { useLingui } from "@lingui/react/macro";
 
 /** One way to start, on its own ruled line. */
@@ -32,7 +31,7 @@ function Option(props: {
         aria-hidden
         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground"
       >
-        <Icon className="h-5 w-5" />
+        <Icon className="h-4 w-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-base font-semibold">{props.title}</span>
@@ -55,7 +54,6 @@ export function WelcomePage() {
   const session = useSession();
   const navigate = useNavigate();
   const [skipped, setSkipped] = useState(false);
-  const [creating, setCreating] = useState(false);
   // Whether the account was protected when the page opened, or since,
   // once its backup codes were acknowledged: enrolling refreshes the
   // session before the codes are read, so the step waits for that.
@@ -118,7 +116,7 @@ export function WelcomePage() {
           <section className="mt-10" aria-labelledby="welcome-secure">
             <h1
               id="welcome-secure"
-              className="text-[28px] leading-tight font-semibold"
+              className="text-display leading-tight font-semibold"
             >
               {t`Hello ${{ name: user.displayName }}. First, protect your account.`}
             </h1>
@@ -148,7 +146,7 @@ export function WelcomePage() {
           <section className="mt-10" aria-labelledby="welcome-data">
             <h1
               id="welcome-data"
-              className="text-[28px] leading-tight font-semibold"
+              className="text-display leading-tight font-semibold"
             >
               {t`Where do you want to start?`}
             </h1>
@@ -165,7 +163,7 @@ export function WelcomePage() {
                   icon={Plus}
                   title={t`New base`}
                   text={t`A base, a first table, three fields. Kept in PostgreSQL from the first row.`}
-                  onClick={() => setCreating(true)}
+                  onClick={() => void navigate({ to: "/bases/new" })}
                 />
               )}
               {user.isAdmin ? (
@@ -185,11 +183,6 @@ export function WelcomePage() {
           </section>
         )}
       </div>
-      <NewBaseDialog
-        open={creating}
-        onOpenChange={setCreating}
-        mfaEnrolled={user.mfaEnrolled || !user.mfaForBases}
-      />
     </div>
   );
 }
