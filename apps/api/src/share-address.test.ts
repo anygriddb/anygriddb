@@ -33,15 +33,37 @@ describe("shareFileAddress", () => {
     expect(shareFileAddress(`${published}/pubhtml`, "workbook")).toBe(
       `${published}/pub?output=xlsx`,
     );
+    // The older form, by the document's own id, stays published: its
+    // export would need the sheet shared by link as well.
+    const older = `https://docs.google.com/spreadsheets/d/${SHEET}`;
+    expect(shareFileAddress(`${older}/pubhtml?gid=7`, "sheet")).toBe(
+      `${older}/pub?gid=7&single=true&output=csv`,
+    );
+    expect(shareFileAddress(`${older}/pubhtml`, "workbook")).toBe(
+      `${older}/pub?output=xlsx`,
+    );
   });
 
   it("keeps an address that already names a sheet's file", () => {
     for (const address of [
       `https://docs.google.com/spreadsheets/d/${SHEET}/export?format=tsv&gid=3`,
       `https://docs.google.com/spreadsheets/d/e/2PACX-${SHEET}/pub?output=csv`,
+      `https://docs.google.com/spreadsheets/d/${SHEET}/pub?output=csv&gid=2`,
+      `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Orders`,
+      `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv;outFileName:o&tq=select%20A`,
     ]) {
+      expect(shareFileAddress(address, "sheet")).toBe(address);
       expect(shareFileAddress(address, "workbook")).toBe(address);
     }
+    // A query that answers anything but CSV is the sheet's page.
+    expect(
+      shareFileAddress(
+        `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:html&gid=4`,
+        "sheet",
+      ),
+    ).toBe(
+      `https://docs.google.com/spreadsheets/d/${SHEET}/export?format=csv&gid=4`,
+    );
   });
 
   it("reads a Google Drive file's page as its download", () => {

@@ -573,7 +573,8 @@ async function answerPreview(
   userId: string,
   file: { path: string; filename: string; size: number },
 ) {
-  if (file.size === 0) return deny(reply, 413);
+  // An empty file has no header row to read: unreadable, not too large.
+  if (file.size === 0) return deny(reply, 400, "invalid_import");
   try {
     const format = detectImportFormat(file.filename);
     if (file.size > maxImportBytes(format)) return await deny(reply, 413);
@@ -637,7 +638,7 @@ async function answerWorkbook(
   userId: string,
   file: { path: string; filename: string; size: number },
 ) {
-  if (file.size === 0) return deny(reply, 413);
+  if (file.size === 0) return deny(reply, 400, "invalid_import");
   try {
     if (detectImportFormat(file.filename) !== "xlsx") {
       return await deny(reply, 400, "invalid_import");

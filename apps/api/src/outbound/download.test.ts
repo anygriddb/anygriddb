@@ -194,6 +194,21 @@ describe("a file read from an address", () => {
       "download_unreadable",
     );
   });
+
+  it("stops at its deadline while an address is still being looked up", async () => {
+    const { port, ca } = await server((_request, response) => {
+      response.writeHead(302, { location: `https://${OTHER}/file.csv` });
+      response.end();
+    });
+    // The first address answers at once, the one it leads to never.
+    const resolve = (host: string) =>
+      host === OTHER ? new Promise<never>(() => undefined) : resolvePublic();
+    const started = Date.now();
+    expect(
+      await code(download(port, ca, "/moved", { timeoutMs: 400, resolve })),
+    ).toBe("download_unreadable");
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
 });
 
 describe("the name a server gives its file", () => {

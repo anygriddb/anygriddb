@@ -129,9 +129,14 @@ export async function downloadOutbound(
   const allowPrivate = call.allowPrivate === true;
   let target = call.url;
   for (let hop = 0; ; hop += 1) {
+    // A refused address says so; the deadline met during a lookup is a
+    // download that did not come.
     const url = await before(deadline, () =>
       assertOutboundTarget(target, { allowPrivate, resolve: call.resolve }),
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof AppError) throw error;
+      throw new AppError("download_unreadable", { cause: error });
+    });
     const { response, stop } = await get(url, call, deadline).catch(
       (error: unknown) => {
         throw new AppError("download_unreadable", { cause: error });

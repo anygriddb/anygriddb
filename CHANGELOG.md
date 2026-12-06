@@ -17,6 +17,16 @@ first.
 
 ### Fixed
 
+- A Google Sheet's link that already gives a file is read as it is: a
+  query that answers CSV (`/gviz/tq?tqx=out:csv`, which may name its
+  sheet) brought the first sheet in place of the one it names, and a
+  sheet published to the web at its older address (`/spreadsheets/d/<id>/pub`
+  or `/pubhtml`) was asked by its export, which needs the sheet shared by
+  link as well. Both since 0.22.1.
+- An import from a link answers that no file could be read when its
+  time runs out while an address it was sent to is looked up: it was a
+  server error. An empty file, sent or at a link, is said to be
+  unreadable, no longer too large.
 - A page opened while something changed now shows it: a table's first
   copy of a client's database that arrived as the page opened, or another
   person's change made then, stayed unseen until the page was read again.

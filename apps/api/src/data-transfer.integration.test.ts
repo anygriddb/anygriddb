@@ -32,6 +32,7 @@ import { withAudit } from "./data/audit-context.js";
 import { loadEngine } from "./data/engine.js";
 import { insertRows } from "./data/rows.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
+import { readSettings, writeSettings } from "./settings.js";
 import { createTestDatabase } from "./test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -295,6 +296,7 @@ describe("an import from a link", () => {
   let clients = "";
   let origin = "";
   const tokens = { editor: "", viewer: "", kept: "" };
+  let ownerId = "";
   // A Google Sheet shared with anyone who has its link, and one that is not.
   const SHEET = "1SalesSheetSharedByLink_abcdefghij";
   const PRIVATE = "1SalesSheetKeptToItsOwner_abcdefgh";
@@ -349,6 +351,7 @@ describe("an import from a link", () => {
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
+    ownerId = owner;
     const baseId = (await insertBase(db, owner, { name: "Sales" })).id;
     clients = (
       await insertTable(db, owner, {
@@ -388,6 +391,8 @@ describe("an import from a link", () => {
         "/clients.csv",
         [200, { "content-type": "text/plain" }, "Name\nInitech\nGlobex\n"],
       ],
+      ["/empty.csv", [200, { "content-type": "text/csv" }, ""]],
+      ["/empty.xlsx", [200, { "content-type": "text/csv" }, ""]],
       ["/share", [302, { location: "/sign-in" }, ""]],
       ["/sign-in", [200, { "content-type": "text/html" }, "<form></form>"]],
       ["/inside", [302, { location: "https://10.0.0.7/" }, ""]],
@@ -401,6 +406,10 @@ describe("an import from a link", () => {
           },
           "Name\nInitech\nGlobex\n",
         ],
+      ],
+      [
+        `/spreadsheets/d/${SHEET}/pub?gid=5&single=true&output=csv`,
+        [200, { "content-type": "text/csv" }, "Name\nInitech\nGlobex\n"],
       ],
       [
         `/spreadsheets/d/${SHEET}/export?format=xlsx`,
@@ -572,6 +581,63 @@ describe("an import from a link", () => {
       url: `${origin}/clients.csv`,
     });
     expect([kept.statusCode, kept.json().code]).toEqual([403, "access_denied"]);
+    const settings = await readSettings(db);
+    await writeSettings(db, ownerId, { baseCreation: "admins" });
+    try {
+      const restricted = await workbookLink(tokens.editor, {
+        url: `${origin}/clients.csv`,
+      });
+      expect([restricted.statusCode, restricted.json().code]).toEqual([
+        403,
+        "base_creation_restricted",
+      ]);
+    } finally {
+      await writeSettings(db, ownerId, {
+        baseCreation: settings.baseCreation,
+      });
+    }
     expect(asked.length).toBe(before);
+  });
+
+  it("says why no workbook came, as for a table", async () => {
+    const cases: Array<[string, string]> = [
+      [`${origin}/share`, "download_is_a_page"],
+      [`${origin}/missing`, "download_unreadable"],
+      [`${origin}/inside`, "download_address_refused"],
+      ["https://127.0.0.1/sales.xlsx", "download_address_refused"],
+      [`http://${HOST}/sales.xlsx`, "download_address_refused"],
+    ];
+    for (const [url, code] of cases) {
+      const answer = await workbookLink(tokens.editor, { url });
+      expect([url, answer.statusCode, answer.json().code]).toEqual([
+        url,
+        400,
+        code,
+      ]);
+    }
+  });
+
+  it("calls an empty file unreadable, not too large", async () => {
+    for (const answer of [
+      await link(tokens.editor, { url: `${origin}/empty.csv` }),
+      await workbookLink(tokens.editor, { url: `${origin}/empty.xlsx` }),
+    ]) {
+      expect([answer.statusCode, answer.json().code]).toEqual([
+        400,
+        "invalid_import",
+      ]);
+    }
+  });
+
+  it("keeps a published sheet's older address, which needs no share by link", async () => {
+    const before = asked.length;
+    const answer = await link(tokens.editor, {
+      url: `https://docs.google.com/spreadsheets/d/${SHEET}/pubhtml?gid=5`,
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({ format: "csv", total: 2 });
+    expect(asked.slice(before)).toEqual([
+      `docs.google.com /spreadsheets/d/${SHEET}/pub?gid=5&single=true&output=csv`,
+    ]);
   });
 });
