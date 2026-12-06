@@ -655,7 +655,7 @@ function TableAccess({
             </span>
             <Select
               aria-label={t`Role on ${{ table: name }}`}
-              className="h-8 w-48"
+              className="h-8 w-auto min-w-48"
               value={person.tableGiven ?? ""}
               onChange={(event) =>
                 void setRole(

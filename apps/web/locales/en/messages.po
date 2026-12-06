@@ -1952,10 +1952,6 @@ msgstr "A row that does not match is hidden from them in every view, export, and
 msgid "A row that does not match is hidden from this member in every view, export, and answer of the API. “Me”, in a collaborator field, keeps each person to their own rows."
 msgstr "A row that does not match is hidden from this member in every view, export, and answer of the API. “Me”, in a collaborator field, keeps each person to their own rows."
 
-#: components/settings/table-rules-panel.tsx
-msgid "A rule narrows only a role given on this table. Give someone or a group a role here, and none on the base (which gives them the whole table), to set which rows and fields they see."
-msgstr "A rule narrows only a role given on this table. Give someone or a group a role here, and none on the base (which gives them the whole table), to set which rows and fields they see."
-
 #: lib/errors.ts
 msgid "A rule narrows only a role given on this table. Give them a role here, and none on the base, which gives them the whole table"
 msgstr "A rule narrows only a role given on this table. Give them a role here, and none on the base, which gives them the whole table"

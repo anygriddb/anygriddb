@@ -94,13 +94,9 @@ export function TableRulesPanel(props: {
     enabled: viewing && userId !== "",
   });
 
-  if (!subject) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t`A rule narrows only a role given on this table. Give someone or a group a role here, and none on the base (which gives them the whole table), to set which rows and fields they see.`}
-      </p>
-    );
-  }
+  // Nobody to narrow here yet: the section's own words say how one comes
+  // to be, once for every table.
+  if (!subject) return null;
 
   const groups = subjects.filter((item) => item.kind === "group");
   const stored = rules.data?.rules.find((rule) => subjectKey(rule) === key);

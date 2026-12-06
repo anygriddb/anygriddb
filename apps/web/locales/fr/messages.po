@@ -1952,10 +1952,6 @@ msgstr "Une ligne qui ne correspond pas leur est cachée dans chaque vue, chaque
 msgid "A row that does not match is hidden from this member in every view, export, and answer of the API. “Me”, in a collaborator field, keeps each person to their own rows."
 msgstr "Une ligne qui ne correspond pas est cachée à ce membre dans chaque vue, chaque export et chaque réponse de l’API. « Moi », dans un champ collaborateur, laisse à chacun ses propres lignes."
 
-#: components/settings/table-rules-panel.tsx
-msgid "A rule narrows only a role given on this table. Give someone or a group a role here, and none on the base (which gives them the whole table), to set which rows and fields they see."
-msgstr "Une règle ne restreint qu’un rôle donné sur cette table. Donnez ici un rôle à une personne ou à un groupe, et aucun sur la base (qui donne toute la table), pour choisir quelles lignes et quels champs lui sont visibles."
-
 #: lib/errors.ts
 msgid "A rule narrows only a role given on this table. Give them a role here, and none on the base, which gives them the whole table"
 msgstr "Une règle ne restreint qu’un rôle donné sur cette table. Donnez-lui un rôle ici, et aucun sur la base, qui lui donne toute la table"
