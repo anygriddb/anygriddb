@@ -83,10 +83,10 @@ export function GridGroupRow(props: {
           )}
           {item.color ? (
             <span className={`opt-${item.color} rounded-full px-2 text-xs`}>
-              {item.label || t`(empty)`}
+              {item.label || t`No value`}
             </span>
           ) : (
-            <span>{item.label || t`(empty)`}</span>
+            <span>{item.label || t`No value`}</span>
           )}
           <span className="text-xs font-normal text-muted-foreground">
             {item.count}

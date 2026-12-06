@@ -119,13 +119,6 @@ msgstr "(date1, date2, [\"unit\"])"
 msgid "(date1, date2)"
 msgstr "(date1, date2)"
 
-#: components/dashboards/key-label.ts
-#: components/grid/grid-rows.tsx
-#: components/table/view-print.tsx
-#: components/views/row-cards.tsx
-msgid "(empty)"
-msgstr "(empty)"
-
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
 msgid "(expired)"
@@ -9947,8 +9940,12 @@ msgid "No type matches"
 msgstr "No type matches"
 
 #: components/admin/account-attributes.tsx
+#: components/dashboards/key-label.ts
+#: components/grid/grid-rows.tsx
 #: components/record/record-panel.tsx
+#: components/table/view-print.tsx
 #: components/views/kanban-view.tsx
+#: components/views/row-cards.tsx
 msgid "No value"
 msgstr "No value"
 

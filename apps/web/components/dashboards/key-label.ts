@@ -19,7 +19,7 @@ export function useKeyLabel(): (
       dateStyle: "medium",
     });
     return (key, fieldType, span) => {
-      if (key === null) return t`(empty)`;
+      if (key === null) return t`No value`;
       if (fieldType === "boolean") {
         return key === "true" ? t`Yes` : key === "false" ? t`No` : key;
       }

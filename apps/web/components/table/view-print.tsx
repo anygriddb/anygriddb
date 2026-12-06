@@ -57,7 +57,7 @@ export function PrintedView(props: {
   const oneLine = oneLineColumns(cells, columns.length);
   // A group named as the grid names it, after the field it is of.
   const heading = (depth: number, shown: string) =>
-    t`${{ field: label(printed.groupBy[depth]?.column ?? "") }}: ${{ value: shown || t`(empty)` }}`;
+    t`${{ field: label(printed.groupBy[depth]?.column ?? "") }}: ${{ value: shown || t`No value` }}`;
   const filter = filterSentence(printed.filter, {
     me: t`Me`,
     checked: t`checked`,
