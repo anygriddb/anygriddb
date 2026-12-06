@@ -357,21 +357,24 @@ export function GridHeader(props: {
         )}
         style={{ width: GUTTER }}
       >
-        <Checkbox
-          aria-label={
-            props.loadedCount > 0
-              ? t`Select ${plural(props.loadedCount, { one: "# loaded row", other: "# loaded rows" })}`
-              : t`Select loaded rows`
-          }
-          title={
+        <Tooltip
+          content={
             props.loadedCount > 0
               ? t`Selects ${plural(props.loadedCount, { one: "the row already loaded", other: "the # rows already loaded" })}`
               : t`Select loaded rows`
           }
-          className="h-3.5 w-3.5"
-          checked={props.allChecked}
-          onChange={(event) => props.onToggleAll(event.target.checked)}
-        />
+        >
+          <Checkbox
+            aria-label={
+              props.loadedCount > 0
+                ? t`Select ${plural(props.loadedCount, { one: "# loaded row", other: "# loaded rows" })}`
+                : t`Select loaded rows`
+            }
+            className="h-3.5 w-3.5"
+            checked={props.allChecked}
+            onChange={(event) => props.onToggleAll(event.target.checked)}
+          />
+        </Tooltip>
       </div>
       {Array.from({ length: props.frozenCount }, (_, index) => header(index))}
       <div aria-hidden className="shrink-0" style={{ width: props.padStart }} />

@@ -51,8 +51,12 @@ export function ToolButton({
   );
 }
 
+/** A tool's menu or popover opened by the bar, when the palette asks. */
+export type Opened = { open: boolean; onOpenChange: (open: boolean) => void };
+
 /** The fields a view hides, each shown or hidden by its box. */
 export function FieldsControl(props: {
+  opened?: Opened;
   columns: readonly CatalogColumn[];
   hidden: ReadonlySet<string>;
   /** The fields to hide; null shows them all. */
@@ -63,7 +67,10 @@ export function FieldsControl(props: {
   const { t } = useLingui();
   const { columns, hidden } = props;
   return (
-    <Popover>
+    <Popover
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <PopoverTrigger asChild>
         <ToolButton active={hidden.size > 0}>
           <EyeOff className="h-3.5 w-3.5" aria-hidden />
@@ -319,6 +326,7 @@ export function ActiveFilters(props: {
  * groups. A field is offered once; a new level takes the first left.
  */
 export function LevelsControl(props: {
+  opened?: Opened;
   icon: ReactNode;
   /** What the button says: the levels in use, or the tool's name. */
   label: string;
@@ -334,7 +342,10 @@ export function LevelsControl(props: {
   const change = (index: number, level: RowSort) =>
     props.onLevels(levels.map((item, at) => (at === index ? level : item)));
   return (
-    <Popover>
+    <Popover
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <PopoverTrigger asChild>
         <ToolButton active={levels.length > 0}>
           {props.icon}
@@ -422,12 +433,16 @@ const ROW_HEIGHT_LABELS = {
 
 /** How tall a grid draws its rows; short is the default, and saves nothing. */
 export function HeightControl(props: {
+  opened?: Opened;
   height: RowHeight | undefined;
   onHeight: (height: RowHeight | null) => void;
 }) {
   const { t } = useLingui();
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <DropdownMenuTrigger asChild>
         <ToolButton>
           <Rows3 className="h-3.5 w-3.5" aria-hidden />
@@ -453,6 +468,7 @@ type ViewColor = NonNullable<ViewConfig["color"]>;
 
 /** The colour of a row: none, the option of a list field, or rules. */
 export function ColorControl(props: {
+  opened?: Opened;
   color: ViewColor | undefined;
   /** The fields of options a row may take its colour from. */
   selectable: readonly CatalogColumn[];
@@ -462,7 +478,10 @@ export function ColorControl(props: {
   const { t } = useLingui();
   const { color, selectable } = props;
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={props.opened?.open}
+      onOpenChange={props.opened?.onOpenChange}
+    >
       <DropdownMenuTrigger asChild>
         <ToolButton
           active={color?.mode === "select" || color?.mode === "rules"}

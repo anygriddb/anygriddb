@@ -891,20 +891,21 @@ export function RecordPanel({
           <ChevronDown className="h-4 w-4" aria-hidden />
         </Button>
         <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t`Copy row link`}
-          title={t`Copy row link`}
-          onClick={() =>
-            copy(
-              `${window.location.origin}${window.location.pathname}?row=${encodeURIComponent(row.id)}`,
-              t`Link copied`,
-            )
-          }
-        >
-          <LinkIcon className="h-4 w-4" aria-hidden />
-        </Button>
+        <Tooltip content={t`Copy row link`}>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t`Copy row link`}
+            onClick={() =>
+              copy(
+                `${window.location.origin}${window.location.pathname}?row=${encodeURIComponent(row.id)}`,
+                t`Link copied`,
+              )
+            }
+          >
+            <LinkIcon className="h-4 w-4" aria-hidden />
+          </Button>
+        </Tooltip>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="ghost" aria-label={t`More actions`}>

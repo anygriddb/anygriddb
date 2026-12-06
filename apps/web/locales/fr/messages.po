@@ -3582,6 +3582,7 @@ msgstr "Une automatisation dont vous êtes l’auteur a échoué"
 #: components/admin/webhooks-tab.tsx
 #: components/table/table-pages.tsx
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Automations"
 msgstr "Automatisations"
 
@@ -4002,7 +4003,7 @@ msgstr "Appelle l’adresse push d’un moniteur Uptime Kuma, avec l’état up 
 msgid "Cancel"
 msgstr "Annuler"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Cancel editing, or drop the selection"
 msgstr "Annuler la saisie, ou abandonner la sélection"
 
@@ -4383,7 +4384,7 @@ msgstr "Effacer le webhook SIEM"
 msgid "Clear SIEM webhook?"
 msgstr "Effacer le webhook SIEM ?"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Clear the selected cells"
 msgstr "Vider les cellules sélectionnées"
 
@@ -4541,6 +4542,10 @@ msgstr "Couleur du bouton"
 msgid "Colour rules"
 msgstr "Règles de couleur"
 
+#: components/table/view-toolbar.tsx
+msgid "Colour the rows"
+msgstr "Colorer les lignes"
+
 #: components/fields/field-settings.tsx
 msgid "Coloured badges"
 msgstr "Badges colorés"
@@ -4600,7 +4605,7 @@ msgid "Commenter"
 msgstr "Commentateur"
 
 #: components/record/record-panel.tsx
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Comments"
 msgstr "Commentaires"
 
@@ -4805,7 +4810,7 @@ msgstr "Copiée le {date}"
 msgid "Copy"
 msgstr "Copier"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Copy ({mod} V pastes, even from a spreadsheet)"
 msgstr "Copier ({mod} V pour coller, même depuis un tableur)"
 
@@ -5142,6 +5147,7 @@ msgid "Dashboards of a snapshot"
 msgstr "Tableaux de bord d’un instantané"
 
 #: components/admin/permission-labels.ts
+#: components/table/view-actions.tsx
 msgid "Data"
 msgstr "Données"
 
@@ -5842,7 +5848,7 @@ msgstr "Modifier le nom et l’email"
 msgid "Edit rows"
 msgstr "Modifier les lignes"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Edit the cell (or F2); typing replaces the value"
 msgstr "Modifier la cellule (ou F2) ; taper du texte remplace la valeur"
 
@@ -6294,7 +6300,7 @@ msgstr "Tout le reste de l’application"
 msgid "Everything that reaches the instance without someone signed in: API tokens and the applications people let in, the tokens of the administration API and of provisioning, calendar feeds, public links, and automations' addresses. Each acts with its author's rights, never more; revoking one stops it at once."
 msgstr "Tout ce qui atteint l’instance sans personne de connecté : les jetons d’API et les applications que des personnes ont laissées entrer, les jetons de l’API d’administration et du provisionnement, les flux de calendrier, les liens publics et les adresses des automatisations. Chacun agit avec les droits de son auteur, jamais plus ; en révoquer un l’arrête aussitôt."
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Everywhere"
 msgstr "Partout"
 
@@ -6387,14 +6393,17 @@ msgid "Export the review"
 msgstr "Exporter la revue"
 
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Export view as CSV"
 msgstr "Exporter la vue en CSV"
 
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Export view to Excel"
 msgstr "Exporter la vue en Excel"
 
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Export view to JSON"
 msgstr "Exporter la vue en JSON"
 
@@ -6414,15 +6423,15 @@ msgstr "Export de {table}…"
 msgid "Expose {table}"
 msgstr "Exposer {table}"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Extend it by 15 rows"
 msgstr "L’étendre de 15 lignes"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Extend it to the start or end of the row"
 msgstr "L’étendre au début ou à la fin de la ligne"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Extend the selection"
 msgstr "Étendre la sélection"
 
@@ -6683,7 +6692,7 @@ msgstr "Fichiers envoyés"
 msgid "Files sent to public forms"
 msgstr "Fichiers envoyés aux formulaires publics"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Fill down"
 msgstr "Recopier vers le bas"
 
@@ -6725,6 +6734,10 @@ msgstr "Filtrer par nom"
 msgid "Filter by this field"
 msgstr "Filtrer sur ce champ"
 
+#: components/table/view-toolbar.tsx
+msgid "Filter the rows"
+msgstr "Filtrer les lignes"
+
 #: components/table/view-print.tsx
 msgid "Filter: {filter}"
 msgstr "Filtre : {filter}"
@@ -6736,7 +6749,7 @@ msgstr "Filtre : {filter}"
 msgid "Find a base"
 msgstr "Chercher une base"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Find a base, a table, or an action"
 msgstr "Rechercher une base, une table ou une action"
 
@@ -7200,11 +7213,11 @@ msgstr "Grille"
 msgid "Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary."
 msgstr "Les lectures grille et API utilisent la réplique lorsqu’elle est définie ; les écritures restent sur le primaire. Si la réplique est injoignable, les lectures basculent sur le primaire."
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Grid: editing"
 msgstr "Grille : modifier"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Grid: moving"
 msgstr "Grille : se déplacer"
 
@@ -7235,6 +7248,10 @@ msgstr "Groupe de comptes"
 #: components/admin/limits-tab.tsx
 msgid "Group roles a restore point keeps, on the base or one table"
 msgstr "Rôles de groupes qu’un point de restauration garde, sur la base ou une table"
+
+#: components/table/view-toolbar.tsx
+msgid "Group the rows"
+msgstr "Grouper les lignes"
 
 #. placeholder {0}: groups.length
 #: components/table/view-toolbar.tsx
@@ -7540,6 +7557,7 @@ msgstr "Importer {name}"
 #: components/shell/sidebar.tsx
 #: components/table/empty-table-hint.tsx
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Import a file"
 msgstr "Importer un fichier"
 
@@ -7604,7 +7622,7 @@ msgstr "Imports, exports, copies et fichiers"
 msgid "In a client's database"
 msgstr "Dans la base de données d’un client"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "In a long text, end editing ({enter}: a new line)"
 msgstr "Dans un texte long, terminer la saisie ({enter} : une nouvelle ligne)"
 
@@ -8223,7 +8241,7 @@ msgstr "JSON dans une cellule"
 msgid "Jump anywhere"
 msgstr "Aller n’importe où"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Jump to the edge of the grid"
 msgstr "Aller au bord de la grille"
 
@@ -8280,6 +8298,7 @@ msgstr "Clé"
 msgid "key {key}"
 msgstr "clé {key}"
 
+#: components/shell/command-palette.tsx
 #: components/shell/shortcuts-dialog.tsx
 #: components/shell/user-menu.tsx
 msgid "Keyboard shortcuts"
@@ -8959,10 +8978,6 @@ msgstr "Membre d’un groupe"
 msgid "Members"
 msgstr "Membres"
 
-#: components/shell/command-palette.tsx
-msgid "Members and access of {name}"
-msgstr "Membres et accès de {name}"
-
 #: components/admin/limits-tab.tsx
 msgid "Members of a directory's group"
 msgstr "Membres d’un groupe de l’annuaire"
@@ -9062,7 +9077,6 @@ msgstr "Mois"
 
 #: components/admin/account-page.tsx
 #: components/record/record-panel.tsx
-#: components/table/view-actions.tsx
 msgid "More actions"
 msgstr "Plus d’actions"
 
@@ -9117,7 +9131,7 @@ msgstr "Descendre {option}"
 msgid "Move {option} up"
 msgstr "Monter {option}"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Move between cells"
 msgstr "Changer de cellule"
 
@@ -9195,7 +9209,7 @@ msgstr "Mettre à la corbeille"
 msgid "Move up"
 msgstr "Monter"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Move up or down 15 rows"
 msgstr "Monter ou descendre de 15 lignes"
 
@@ -9450,7 +9464,7 @@ msgstr "Version plus récente"
 msgid "Next"
 msgstr "Suivant"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Next cell ({shift}: previous); at either end of the row, leaves the grid"
 msgstr "Cellule suivante ({shift} : précédente) ; au bout de la ligne, sort de la grille"
 
@@ -10302,6 +10316,10 @@ msgstr "Sur cette instance, la personne qui a cette adresse est administrateur 
 msgid "On this phone? Open it in your authenticator app."
 msgstr "Sur ce téléphone ? Ouvrez-le dans votre application d’authentification."
 
+#: components/shell/command-palette.tsx
+msgid "On this screen"
+msgstr "Sur cet écran"
+
 #: components/admin/notify-common.tsx
 msgid "Once a day"
 msgstr "Une fois par jour"
@@ -10478,7 +10496,7 @@ msgstr "Ouvrez la navigation pour atteindre vos bases et vos tables."
 msgid "Open the navigation, then Search, to jump to a base or a table. Press ? for every shortcut."
 msgstr "Ouvrez la navigation, puis Chercher, pour aller à une base ou une table. Appuyez sur ? pour tous les raccourcis."
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Open the row (or {shift} {enter}, {shift} F2)"
 msgstr "Ouvrir la ligne (ou {shift} {enter}, {shift} F2)"
 
@@ -11064,6 +11082,7 @@ msgid "Print the row"
 msgstr "Imprimer la fiche"
 
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Print the view"
 msgstr "Imprimer la vue"
 
@@ -12259,6 +12278,7 @@ msgstr "Les nombres de lignes sont les estimations de la base de données : une
 msgid "Row details"
 msgstr "Fiche de la ligne"
 
+#: components/table/view-toolbar.tsx
 #: components/table/view-tools.tsx
 msgid "Row height"
 msgstr "Hauteur"
@@ -12295,6 +12315,7 @@ msgstr "Titre de la ligne"
 
 #: components/table/row-trash-dialog.tsx
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Row trash"
 msgstr "Corbeille des lignes"
 
@@ -12447,6 +12468,10 @@ msgstr "Lignes, environ"
 #: components/admin/permission-labels.ts
 msgid "Rows, their history and comments, and views of one's own. Every role reads."
 msgstr "Les lignes, leur historique et leurs commentaires, et ses propres vues. Tout rôle lit."
+
+#: components/table/view-actions.tsx
+msgid "Rules"
+msgstr "Règles"
 
 #: components/fields/button-cell.tsx
 msgid "Run {label}"
@@ -12848,7 +12873,7 @@ msgstr "Sélectionner {0, plural, one {la ligne chargée} other {les # lignes ch
 msgid "Select {name}"
 msgstr "Sélectionner {name}"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Select all"
 msgstr "Tout sélectionner"
 
@@ -12942,7 +12967,7 @@ msgstr "Envoyer un événement de test"
 msgid "Send the code"
 msgstr "Envoyer le code"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Send the comment; @ to mention"
 msgstr "Envoyer le commentaire ; @ pour mentionner"
 
@@ -13143,6 +13168,10 @@ msgstr "Réglages"
 msgid "Settings and sharing"
 msgstr "Réglages et partage"
 
+#: components/shell/command-palette.tsx
+msgid "Settings and sharing of {name}"
+msgstr "Réglages et partage de {name}"
+
 #: components/settings/second-factor.tsx
 msgid "Setup key"
 msgstr "Clé de configuration"
@@ -13229,6 +13258,10 @@ msgstr "Afficher plus"
 msgid "Show one line"
 msgstr "N’afficher qu’une ligne"
 
+#: components/table/view-toolbar.tsx
+msgid "Show or hide fields"
+msgstr "Afficher ou masquer des champs"
+
 #: components/dashboards/chart-view.tsx
 msgid "Show the chart"
 msgstr "Voir le graphique"
@@ -13241,7 +13274,7 @@ msgstr "Afficher la liste"
 msgid "Show the table of values"
 msgstr "Voir le tableau des valeurs"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Show this help"
 msgstr "Afficher cette aide"
 
@@ -13645,6 +13678,10 @@ msgstr "Trier"
 msgid "Sort A → Z"
 msgstr "Trier A → Z"
 
+#: components/table/view-toolbar.tsx
+msgid "Sort the rows"
+msgstr "Trier les lignes"
+
 #: components/grid/grid-header.tsx
 msgid "Sort Z → A"
 msgstr "Trier Z → A"
@@ -13778,7 +13815,7 @@ msgstr "Adresse de démarrage"
 msgid "Start from"
 msgstr "Partir de"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Start or end of the row ({mod}: of the grid)"
 msgstr "Début ou fin de la ligne ({mod} : de la grille)"
 
@@ -13842,6 +13879,7 @@ msgstr "Changement de statut refusé"
 
 #: components/table/table-pages.tsx
 #: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Status circuit"
 msgstr "Circuit d’état"
 
@@ -14472,7 +14510,7 @@ msgstr "Le paquet contient la version, les contrôles de santé, des comptages e
 msgid "The button's automations ran"
 msgstr "Les automatisations du bouton se sont exécutées"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "The cell's menu: insert, move, continue a series"
 msgstr "Le menu de la cellule : insérer, déplacer, prolonger une série"
 
@@ -14623,7 +14661,7 @@ msgstr "Le champ que vous modifiiez n’existe plus. Rien n’a été enregistr�
 msgid "The field, and its inverse field if any, go to the base's trash for {days} days with their links."
 msgstr "Le champ et son champ inverse éventuel vont dans la corbeille de la base pendant {days} jours, avec leurs liens."
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "The field's menu: move it, set its width, sort"
 msgstr "Le menu du champ : le déplacer, régler sa largeur, trier"
 
@@ -16649,7 +16687,7 @@ msgstr "Sous le nom, pour toute personne qui ouvre les pages de connexion, avant
 msgid "Undo"
 msgstr "Annuler"
 
-#: components/shell/shortcuts-dialog.tsx
+#: components/shell/shortcut-list.ts
 msgid "Undo ({mod} {shift} Z or {mod} Y: redo)"
 msgstr "Annuler ({mod} {shift} Z ou {mod} Y : rétablir)"
 

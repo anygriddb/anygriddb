@@ -10,9 +10,10 @@ import {
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import {
+  ChevronDown,
+  Database,
   Download,
   MonitorSmartphone,
-  MoreHorizontal,
   Printer,
   Trash2,
   Upload,
@@ -52,27 +53,29 @@ export function LocalSettings(props: { locked: boolean }) {
 }
 
 /**
- * What else a person may do with the view's rows: export or print them,
- * import a file, and the table's automations, status circuit and trash.
- * Each is offered only to whoever may; with none, there is no menu.
+ * The table's data: export or print the view's rows, import a file, and
+ * the rows deleted. Each is offered only to whoever may; with none, there
+ * is no menu.
  */
-export function MoreActions(props: {
+export function DataMenu(props: {
   onExport?: ((format: "csv" | "json" | "xlsx") => void) | undefined;
   onPrint?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
-  onAutomations?: (() => void) | undefined;
-  onCircuit?: (() => void) | undefined;
   onTrash?: (() => void) | undefined;
 }) {
   const { t } = useLingui();
-  const { onExport: exportTo, onImport: importFile } = props;
-  const toolsOfRows = props.onAutomations ?? props.onCircuit ?? props.onTrash;
-  if (!exportTo && !importFile && !toolsOfRows) return null;
+  const { onExport: exportTo, onImport: importFile, onTrash } = props;
+  if (!exportTo && !importFile && !onTrash) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <ToolButton aria-label={t`More actions`}>
-          <MoreHorizontal className="h-4 w-4" aria-hidden />
+        <ToolButton aria-label={t`Data`}>
+          <Database className="h-3.5 w-3.5" aria-hidden />
+          <span className="max-md:hidden">{t`Data`}</span>
+          <ChevronDown
+            className="h-3.5 w-3.5 opacity-60 max-md:hidden"
+            aria-hidden
+          />
         </ToolButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -107,28 +110,54 @@ export function MoreActions(props: {
             </DropdownMenuItem>
           </>
         ) : null}
-        {toolsOfRows ? (
+        {onTrash ? (
           <>
             {exportTo || importFile ? <DropdownMenuSeparator /> : null}
-            {props.onAutomations ? (
-              <DropdownMenuItem onSelect={props.onAutomations}>
-                <Zap className="h-4 w-4" aria-hidden />
-                {t`Automations`}
-              </DropdownMenuItem>
-            ) : null}
-            {props.onCircuit ? (
-              <DropdownMenuItem onSelect={props.onCircuit}>
-                <Workflow className="h-4 w-4" aria-hidden />
-                {t`Status circuit`}
-              </DropdownMenuItem>
-            ) : null}
-            {props.onTrash ? (
-              <DropdownMenuItem onSelect={props.onTrash}>
-                <Trash2 className="h-4 w-4" aria-hidden />
-                {t`Row trash`}
-              </DropdownMenuItem>
-            ) : null}
+            <DropdownMenuItem onSelect={onTrash}>
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {t`Row trash`}
+            </DropdownMenuItem>
           </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The table's rules: its automations and its status circuit, each a page
+ * of its own, offered only to whoever may change them.
+ */
+export function RulesMenu(props: {
+  onAutomations?: (() => void) | undefined;
+  onCircuit?: (() => void) | undefined;
+}) {
+  const { t } = useLingui();
+  if (!props.onAutomations && !props.onCircuit) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <ToolButton aria-label={t`Rules`}>
+          <Workflow className="h-3.5 w-3.5" aria-hidden />
+          <span className="max-md:hidden">{t`Rules`}</span>
+          <ChevronDown
+            className="h-3.5 w-3.5 opacity-60 max-md:hidden"
+            aria-hidden
+          />
+        </ToolButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {props.onAutomations ? (
+          <DropdownMenuItem onSelect={props.onAutomations}>
+            <Zap className="h-4 w-4" aria-hidden />
+            {t`Automations`}
+          </DropdownMenuItem>
+        ) : null}
+        {props.onCircuit ? (
+          <DropdownMenuItem onSelect={props.onCircuit}>
+            <Workflow className="h-4 w-4" aria-hidden />
+            {t`Status circuit`}
+          </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
