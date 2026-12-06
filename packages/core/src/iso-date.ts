@@ -1,5 +1,25 @@
-const ISO_DATETIME =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.(\d{1,7}))?)?(?:Z|[+-]\d{2}:\d{2})$/;
+import { z } from "zod";
+
+/**
+ * The zone an instant names: `Z`, or an offset of at most 15:59 either
+ * way. RFC 3339 writes offsets up to 23:59, but PostgreSQL keeps none past
+ * 15:59 and refuses the whole statement; no zone in use goes past 14:00.
+ */
+export const INSTANT_ZONE = "(?:Z|[+-](?:0\\d|1[0-5]):[0-5]\\d)$";
+
+const KEPT_ZONE = new RegExp(INSTANT_ZONE);
+
+const ISO_DATETIME = new RegExp(
+  `^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.(\\d{1,7}))?)?${INSTANT_ZONE}`,
+);
+
+/**
+ * An instant as a request writes it, its zone said (RFC 3339), and one
+ * the database keeps (`INSTANT_ZONE`).
+ */
+export const zonedInstantSchema = z.iso
+  .datetime({ offset: true })
+  .refine((value) => KEPT_ZONE.test(value));
 
 /** The decimals of a second an instant keeps, unless its column says more. */
 export const INSTANT_DIGITS = 6;
@@ -40,9 +60,9 @@ export function isIsoDate(value: string): boolean {
 }
 
 /**
- * Whether a text is an instant, with its zone, whose day exists and whose
- * year in UTC is one a field takes: an offset can carry the last hours of
- * the year 9999 into the next.
+ * Whether a text is an instant, with a zone the database keeps
+ * (`INSTANT_ZONE`), whose day exists and whose year in UTC is one a field
+ * takes: an offset can carry the last hours of the year 9999 into the next.
  */
 export function isIsoDateTime(
   value: string,
