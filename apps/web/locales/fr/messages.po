@@ -9573,8 +9573,8 @@ msgid "No attribute yet."
 msgstr "Aucun attribut pour l’instant."
 
 #: components/admin/webhooks-tab.tsx
-msgid "No automation."
-msgstr "Aucune automatisation."
+msgid "No automation yet. One is made on a table, from its bar: Rules, then Automations."
+msgstr "Aucune automatisation pour l’instant. Elle se crée sur une table, depuis sa barre : Règles, puis Automatisations."
 
 #: components/table/automations-page.tsx
 msgid "No automations on this table."
@@ -9958,8 +9958,8 @@ msgid "No value"
 msgstr "Sans valeur"
 
 #: components/admin/webhooks-tab.tsx
-msgid "No webhook."
-msgstr "Aucun webhook."
+msgid "No webhook yet. A base's owner adds one in the base's settings, under Webhooks."
+msgstr "Aucun webhook pour l’instant. Le propriétaire d’une base en ajoute un dans les réglages de la base, sous Webhooks."
 
 #: components/admin/account-export.tsx
 msgid "No write yet."
