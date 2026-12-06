@@ -122,6 +122,14 @@ first.
   person's role on a table is as wide as its words. Administration's
   empty lists of webhooks and automations say where one is made.
 
+### Fixed
+
+- A value typed in a cell, or any other change, is saved even when the
+  page is left at once (an address typed, the tab closed). The change
+  waited for the page's next task before it was sent, and a page left in
+  between lost it, one time in a few; a change sent is now finished by
+  the browser after its page is gone, as long as it is small.
+
 ## 0.21.10 - 2026-12-05
 
 **Nothing to do before upgrading.** An import from a link needs the
