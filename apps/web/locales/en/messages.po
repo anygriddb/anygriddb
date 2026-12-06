@@ -10654,6 +10654,7 @@ msgid "Orange"
 msgstr "Orange"
 
 #: components/dashboards/widget-form.tsx
+#: components/public/public-view.tsx
 #: components/table/view-tools.tsx
 msgid "Order"
 msgstr "Order"
@@ -13700,6 +13701,7 @@ msgstr "Someone other than whoever took the last step must take this one"
 msgid "Someone who stays becomes an owner of the bases {name} alone owns, and the author of the automations and webhooks {name} made, where they may manage them. {name}'s account and roles are left as they are."
 msgstr "Someone who stays becomes an owner of the bases {name} alone owns, and the author of the automations and webhooks {name} made, where they may manage them. {name}'s account and roles are left as they are."
 
+#: components/public/public-view.tsx
 #: components/table/view-toolbar.tsx
 msgid "Sort"
 msgstr "Sort"
@@ -15390,6 +15392,10 @@ msgstr "The values texts can use, by key."
 #: components/table/view-tabs.tsx
 msgid "The view goes to the base's trash for {days} days. The data is not touched."
 msgstr "The view goes to the base's trash for {days} days. The data is not touched."
+
+#: components/public/public-view.tsx
+msgid "The view's order"
+msgstr "The view's order"
 
 #: components/admin/alerts-section.tsx
 msgid "The volume the files are on is {percent}% full."

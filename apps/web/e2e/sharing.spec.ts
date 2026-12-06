@@ -520,6 +520,24 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await expect(cards.getByText("Card 60", { exact: true })).toBeInViewport();
   await reader.goto(link);
 
+  // On a phone a link's grid has no room for its columns: its rows are
+  // cards, as in the app. Cards have no heading to sort by, so the bar
+  // sorts them. The link drew a table as wide as its first column.
+  await reader.setViewportSize({ width: 390, height: 844 });
+  const phoneRows = reader.getByRole("region", { name: "Rows" });
+  const sortBy = reader.getByRole("combobox", { name: "Sort", exact: true });
+  await expect(sortBy).toBeVisible();
+  await expect(phoneRows.getByText("Beatrix", { exact: true })).toBeVisible();
+  await expect(phoneRows.getByRole("table")).toHaveCount(0);
+  await sortBy.selectOption({ label: "Name" });
+  await reader
+    .getByRole("combobox", { name: "Order", exact: true })
+    .selectOption("desc");
+  await expect(phoneRows.getByRole("listitem").first()).toHaveText(/^Card 9/);
+  await expect(sortBy).toBeInViewport({ ratio: 1 });
+  expect(await accessibilityViolations(reader)).toEqual([]);
+  await reader.setViewportSize({ width: 1280, height: 720 });
+
   // The server failing is not the link being gone: the page says that it
   // could not be loaded, and reads again once asked.
   const isOpen = (url: URL) => url.pathname.includes("share.openBase");

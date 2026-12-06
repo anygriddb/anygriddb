@@ -11,6 +11,7 @@ import {
   Input,
   Label,
   Loading,
+  Select,
   SkeletonRows,
   Spinner,
 } from "@anygriddb/ui";
@@ -46,6 +47,7 @@ import { SortHeader } from "../sort-header";
 import { readingIn } from "../../lib/cell-reading";
 import { useLocale } from "../../lib/i18n";
 import { intlLocale } from "../../lib/format";
+import { useNarrowScreen } from "../../lib/narrow-screen";
 
 const NO_PEOPLE: ReadonlyMap<string, Collaborator> = new Map();
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -304,6 +306,60 @@ function PublicForm({
   );
 }
 
+/** The order a visitor chose for a link's rows, if any. */
+type RowsOrder = { column: string; direction: "asc" | "desc" } | null;
+
+/**
+ * The order of a link's cards, which have no heading to sort by: a
+ * field, then its direction, or the view's own order.
+ */
+function CardsOrder(props: {
+  columns: readonly CatalogColumn[];
+  order: RowsOrder;
+  onOrder: (order: RowsOrder) => void;
+}) {
+  const { t } = useLingui();
+  const { order, onOrder } = props;
+  return (
+    <div className="flex min-w-0 items-center gap-1.5 max-md:basis-full">
+      <Select
+        aria-label={t`Sort`}
+        className="h-8 min-w-0 max-md:flex-1"
+        value={order?.column ?? ""}
+        onChange={(event) => {
+          const column = event.target.value;
+          onOrder(
+            column ? { column, direction: order?.direction ?? "asc" } : null,
+          );
+        }}
+      >
+        <option value="">{t`The view's order`}</option>
+        {props.columns.map((column) => (
+          <option key={column.name} value={column.name}>
+            {column.label}
+          </option>
+        ))}
+      </Select>
+      {order ? (
+        <Select
+          aria-label={t`Order`}
+          className="h-8 w-28 shrink-0"
+          value={order.direction}
+          onChange={(event) =>
+            onOrder({
+              column: order.column,
+              direction: event.target.value === "desc" ? "desc" : "asc",
+            })
+          }
+        >
+          <option value="asc">A → Z</option>
+          <option value="desc">Z → A</option>
+        </Select>
+      ) : null}
+    </div>
+  );
+}
+
 /** No table: the disabled query of a view's link names none. */
 const NO_TABLE = "00000000-0000-0000-0000-000000000000";
 
@@ -334,10 +390,11 @@ export function PublicRows({
   const { locale } = useLocale();
   const api = useTRPC();
   const [limit, setLimit] = useState(100);
-  const [order, setOrder] = useState<{
-    column: string;
-    direction: "asc" | "desc";
-  } | null>(null);
+  const [order, setOrder] = useState<RowsOrder>(null);
+  // A phone has no room for a grid's columns: its rows are cards, as in
+  // the app.
+  const narrow = useNarrowScreen();
+  const asCards = cards || narrow;
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
@@ -385,8 +442,8 @@ export function PublicRows({
       )}
       onCopy={(event) => !allowCopy && event.preventDefault()}
     >
-      <div className="flex items-center gap-3 border-b border-border px-4 py-2">
-        <div className="relative">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2">
+        <div className="relative max-md:min-w-0 max-md:flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 opacity-50"
             aria-hidden
@@ -394,7 +451,7 @@ export function PublicRows({
           <Input
             aria-label={t`Search`}
             placeholder={t`Search`}
-            className="h-8 w-56 pl-7"
+            className="h-8 w-56 pl-7 max-md:w-full"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -402,6 +459,9 @@ export function PublicRows({
         <span className="text-xs text-muted-foreground">
           {plural(rows.data?.total ?? 0, { one: "# row", other: "# rows" })}
         </span>
+        {asCards ? (
+          <CardsOrder columns={columns} order={order} onOrder={setOrder} />
+        ) : null}
       </div>
       {/* The rows scroll in a region of their own, which takes the
           keyboard: cards hold nothing to focus, and scrolled only under
@@ -412,7 +472,7 @@ export function PublicRows({
         tabIndex={0} // NOSONAR: scrollable region takes the keyboard (cards hold nothing to focus)
         className="min-h-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
-        {cards ? (
+        {asCards ? (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4 p-4">
             {list.map((row) => (
               <li
@@ -645,8 +705,8 @@ export function PublicView({ token }: { token: string }) {
         <AboutButton />
       </header>
       {viewType === "form" ? (
-        <div className="flex-1 overflow-y-auto bg-muted/40 p-6">
-          <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-6">
+        <div className="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6">
+          <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-4 sm:p-6">
             <h2 className="text-title font-semibold">
               {config.form?.title || data.view.name}
             </h2>
