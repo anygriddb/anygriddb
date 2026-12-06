@@ -136,13 +136,15 @@ test.describe("a narrow screen", () => {
     const sort = page.getByRole("button", { name: "Sort", exact: true });
     await expect(sort).toHaveCount(0);
     const middle = async (name: string) => {
-      const box = await page.getByRole("button", { name }).boundingBox();
+      const box = await page
+        .getByRole("button", { name, exact: true })
+        .boundingBox();
       return box
         ? { y: box.y + box.height / 2, right: box.x + box.width }
         : null;
     };
     const first = await middle("Add a row and open it");
-    const last = await middle("More actions");
+    const last = await middle("Rules");
     expect(last?.y).toBeCloseTo(first?.y ?? 0, 0);
     expect(last?.right).toBeLessThanOrEqual(390);
     await settings.click();

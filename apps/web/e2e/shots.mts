@@ -1011,11 +1011,13 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       await settle(page);
       await steps(page, locale);
     };
+  // The table's bar holds its data and its rules in two named menus.
   const moreActions = (item: string) =>
     openFrom(table("grid"), async (page, locale) => {
-      await page
-        .getByRole("button", { name: named(locale, "More actions") })
-        .click();
+      const menu = ["Automations", "Status circuit"].includes(item)
+        ? "Rules"
+        : "Data";
+      await page.getByRole("button", { name: named(locale, menu) }).click();
       await page.getByRole("menuitem", { name: named(locale, item) }).click();
     });
   // A file read into the import's page: its fields' step.
@@ -1239,6 +1241,23 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       who: "admin",
       open: openFrom(tasks, async (page) => {
         await page.keyboard.press("Control+k");
+      }),
+    },
+    // The table's data and its rules, two named menus of its bar.
+    {
+      id: "table-data-menu",
+      who: "admin",
+      open: openFrom(tasks, async (page, locale) => {
+        await page.getByRole("button", { name: named(locale, "Data") }).click();
+      }),
+    },
+    {
+      id: "table-rules-menu",
+      who: "admin",
+      open: openFrom(tasks, async (page, locale) => {
+        await page
+          .getByRole("button", { name: named(locale, "Rules") })
+          .click();
       }),
     },
     {

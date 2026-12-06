@@ -183,7 +183,7 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
       .click();
     await expect(status).toHaveCount(0);
     await page.goto(`/b/${baseId ?? ""}/t/${tableId}`);
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Rules", exact: true }).click();
     await page.getByRole("menuitem", { name: "Status circuit" }).click();
     const editor = page.getByRole("main");
     await expect(

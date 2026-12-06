@@ -416,7 +416,7 @@ test("the grid, the record panel, and a form pass axe and work by keyboard", asy
   // A form draws no row: its bar keeps what acts on the table, and none
   // of what chooses or arranges rows.
   await expect(
-    page.getByRole("button", { name: "More actions" }),
+    page.getByRole("button", { name: "Data", exact: true }),
   ).toBeVisible();
   for (const tool of ["Add a row and open it", "Fields", "Filter", "Sort"]) {
     await expect(

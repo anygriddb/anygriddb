@@ -85,6 +85,41 @@ test.describe("a field's menu", () => {
     const names = cells(page, "name");
     await expect(page.getByText("No rows yet.")).toHaveCount(0);
 
+    // Every tool of the bar runs from the command palette, from the
+    // keyboard alone, and a command shows its keys when it has some.
+    const palette = page.getByRole("dialog", { name: "Go to…" });
+    const command = async (name: string) => {
+      await page.keyboard.press("Control+k");
+      await palette.getByRole("combobox").fill(name);
+      await expect(
+        palette.getByRole("option", { name, selected: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(palette).toBeHidden();
+    };
+    await command("Sort the rows");
+    await expect(
+      page.getByRole("button", { name: "Add a sort" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await command("Group the rows");
+    await expect(
+      page.getByRole("button", { name: "Add a level" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await command("Filter the rows");
+    await expect(
+      page.getByRole("button", { name: "Add a condition" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    await palette.getByRole("combobox").fill("Keyboard shortcuts");
+    await expect(
+      palette.getByRole("option", { name: /^Keyboard shortcuts/ }),
+    ).toContainText("?");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+
     // A search that finds nothing says so, rather than how to start.
     await page.getByLabel("Search this view").fill("zulu");
     await expect(
@@ -508,7 +543,7 @@ test.describe("a table's rows", () => {
       page.getByText("2 rows deleted", { exact: true }),
     ).toBeVisible();
     await expect(names).toHaveCount(4);
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Row trash" }).click();
     const trash = page.getByRole("dialog", { name: "Row trash" });
     await expect(trash.getByRole("listitem")).toHaveCount(2);
@@ -599,7 +634,7 @@ test.describe("a table's rows", () => {
     await expect(names).toHaveCount(5);
 
     await deleteSecond("Third time");
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Row trash" }).click();
     await trash.getByRole("checkbox").first().check();
     await trash.getByRole("button", { name: "Restore" }).click();

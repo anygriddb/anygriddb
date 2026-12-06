@@ -5,12 +5,22 @@ import { useLingui } from "@lingui/react/macro";
 import {
   ArrowDownUp,
   ChevronDown,
+  Download,
+  EyeOff,
+  Filter,
   Group,
+  Palette,
   Plus,
+  Printer,
   Redo2,
+  Rows3,
   Search,
   SlidersHorizontal,
+  Trash2,
   Undo2,
+  Upload,
+  Workflow,
+  Zap,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useNarrowScreen } from "../../lib/narrow-screen";
@@ -18,7 +28,8 @@ import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
 import { canGroupBy, canSortBy } from "./field-roles";
 import { SaveState } from "../shell/save-state";
-import { LocalSettings, MoreActions } from "./view-actions";
+import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
+import { DataMenu, LocalSettings, RulesMenu } from "./view-actions";
 import {
   ActiveFilters,
   ColorControl,
@@ -26,9 +37,13 @@ import {
   FilterControl,
   HeightControl,
   LevelsControl,
+  type Opened,
   ToolButton,
   useFilterDraft,
 } from "./view-tools";
+
+/** The bar's tools that open a menu or a popover of their own. */
+type Tool = "fields" | "sort" | "group" | "height" | "colour";
 
 export type ViewPatch = Partial<{
   [K in keyof ViewConfig]: ViewConfig[K] | null;
@@ -85,6 +100,19 @@ export function ViewToolbar(props: {
   const narrow = useNarrowScreen();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
+  // The tool open, when the command palette opened it; otherwise each
+  // opens from its own button.
+  const [tool, setTool] = useState<Tool | null>(null);
+  const opened = (which: Tool): Opened => ({
+    open: tool === which,
+    onOpenChange: (open) => setTool(open ? which : null),
+  });
+  const openTool = (which: Tool) => {
+    // On a phone the tools fold behind one button: unfold them first.
+    if (narrow) setSettingsOpen(true);
+    setTool(which);
+  };
+  const searchId = useId();
   const search = useEffectEvent((text: string) => props.onSearch(text));
   useEffect(() => {
     const timer = setTimeout(() => search(searchText.trim()), 250);
@@ -102,6 +130,7 @@ export function ViewToolbar(props: {
   // one button.
   const fieldsControl = (
     <FieldsControl
+      opened={opened("fields")}
       columns={columns}
       hidden={hidden}
       onHidden={(names) => onPatch({ hiddenFields: names })}
@@ -124,6 +153,7 @@ export function ViewToolbar(props: {
   );
   const sortControl = (
     <LevelsControl
+      opened={opened("sort")}
       icon={<ArrowDownUp className="h-3.5 w-3.5" aria-hidden />}
       label={
         sorts.length > 0
@@ -139,6 +169,7 @@ export function ViewToolbar(props: {
   );
   const groupControl = isGrid ? (
     <LevelsControl
+      opened={opened("group")}
       icon={<Group className="h-3.5 w-3.5" aria-hidden />}
       label={
         groups.length > 0
@@ -154,12 +185,14 @@ export function ViewToolbar(props: {
   ) : null;
   const heightControl = isGrid ? (
     <HeightControl
+      opened={opened("height")}
       height={config.rowHeight}
       onHeight={(rowHeight) => onPatch({ rowHeight })}
     />
   ) : null;
   const colorControl = (
     <ColorControl
+      opened={opened("colour")}
       color={config.color}
       selectable={columns.filter(
         (column) =>
@@ -170,6 +203,150 @@ export function ViewToolbar(props: {
       onEditRules={() => setRulesOpen(true)}
     />
   );
+  // Every tool of the bar, offered by the command palette as well: what
+  // the bar does not draw for this reader, the palette does not offer.
+  const actions: ScreenAction[] = [];
+  const offer = (action: ScreenAction | false | undefined) => {
+    if (action) actions.push(action);
+  };
+  const { onNewRow, onExport, onPrint, onImport, onTrash } = props;
+  const { onAutomations, onCircuit } = props;
+  offer(
+    onNewRow && {
+      id: "table.add-row",
+      label: t`Add a row`,
+      icon: Plus,
+      run: onNewRow,
+    },
+  );
+  if (drawsRows) {
+    offer({
+      id: "table.fields",
+      label: t`Show or hide fields`,
+      icon: EyeOff,
+      run: () => openTool("fields"),
+    });
+    offer({
+      id: "table.filter",
+      label: t`Filter the rows`,
+      icon: Filter,
+      run: () => props.onFilterOpen(true),
+    });
+    offer({
+      id: "table.sort",
+      label: t`Sort the rows`,
+      icon: ArrowDownUp,
+      run: () => openTool("sort"),
+    });
+    offer(
+      isGrid && {
+        id: "table.group",
+        label: t`Group the rows`,
+        icon: Group,
+        run: () => openTool("group"),
+      },
+    );
+    offer(
+      isGrid && {
+        id: "table.height",
+        label: t`Row height`,
+        icon: Rows3,
+        run: () => openTool("height"),
+      },
+    );
+    offer({
+      id: "table.colour",
+      label: t`Colour the rows`,
+      icon: Palette,
+      run: () => openTool("colour"),
+    });
+    offer({
+      id: "table.search",
+      label: t`Search this view`,
+      icon: Search,
+      run: () => document.getElementById(searchId)?.focus(),
+    });
+  }
+  offer(
+    props.canUndo && {
+      id: "table.undo",
+      label: t`Undo`,
+      icon: Undo2,
+      shortcut: "undo",
+      run: props.onUndo,
+    },
+  );
+  offer(
+    props.canRedo && {
+      id: "table.redo",
+      label: t`Redo`,
+      icon: Redo2,
+      shortcut: "redo",
+      run: props.onRedo,
+    },
+  );
+  if (onExport) {
+    offer({
+      id: "table.export-csv",
+      label: t`Export view as CSV`,
+      icon: Download,
+      run: () => onExport("csv"),
+    });
+    offer({
+      id: "table.export-xlsx",
+      label: t`Export view to Excel`,
+      icon: Download,
+      run: () => onExport("xlsx"),
+    });
+    offer({
+      id: "table.export-json",
+      label: t`Export view to JSON`,
+      icon: Download,
+      run: () => onExport("json"),
+    });
+    offer(
+      onPrint && {
+        id: "table.print",
+        label: t`Print the view`,
+        icon: Printer,
+        run: onPrint,
+      },
+    );
+  }
+  offer(
+    onImport && {
+      id: "table.import",
+      label: t`Import a file`,
+      icon: Upload,
+      run: onImport,
+    },
+  );
+  offer(
+    onTrash && {
+      id: "table.trash",
+      label: t`Row trash`,
+      icon: Trash2,
+      run: onTrash,
+    },
+  );
+  offer(
+    onAutomations && {
+      id: "table.automations",
+      label: t`Automations`,
+      icon: Zap,
+      run: onAutomations,
+    },
+  );
+  offer(
+    onCircuit && {
+      id: "table.circuit",
+      label: t`Status circuit`,
+      icon: Workflow,
+      run: onCircuit,
+    },
+  );
+  useScreenActions(actions);
+
   const settingsActive =
     hidden.size > 0 ||
     sorts.length > 0 ||
@@ -188,15 +365,16 @@ export function ViewToolbar(props: {
         {props.onNewRow ? (
           <>
             {/* Same verb as the grid's last row; this one opens the new row. */}
-            <ToolButton
-              onClick={props.onNewRow}
-              className="text-primary"
-              aria-label={t`Add a row and open it`}
-              title={t`Add a row and open it`}
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-              <span className="max-md:hidden">{t`Add a row`}</span>
-            </ToolButton>
+            <Tooltip content={t`Add a row and open it`}>
+              <ToolButton
+                onClick={props.onNewRow}
+                className="text-primary"
+                aria-label={t`Add a row and open it`}
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                <span className="max-md:hidden">{t`Add a row`}</span>
+              </ToolButton>
+            </Tooltip>
             <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
           </>
         ) : null}
@@ -278,6 +456,7 @@ export function ViewToolbar(props: {
                 aria-hidden
               />
               <Input
+                id={searchId}
                 aria-label={t`Search this view`}
                 placeholder={t`Search`}
                 className="h-7 w-full pl-7 text-xs md:w-44"
@@ -286,14 +465,13 @@ export function ViewToolbar(props: {
               />
             </div>
           ) : null}
-          <MoreActions
-            onExport={props.onExport}
-            onPrint={props.onPrint}
-            onImport={props.onImport}
-            onAutomations={props.onAutomations}
-            onCircuit={props.onCircuit}
-            onTrash={props.onTrash}
+          <DataMenu
+            onExport={onExport}
+            onPrint={onPrint}
+            onImport={onImport}
+            onTrash={onTrash}
           />
+          <RulesMenu onAutomations={onAutomations} onCircuit={onCircuit} />
         </div>
       </div>
       {drawsRows && narrow && settingsOpen ? (

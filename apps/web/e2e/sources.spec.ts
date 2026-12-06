@@ -147,9 +147,12 @@ test("an administrator shows a client's tables in a base, read where they live",
     await sources
       .getByRole("button", { name: new RegExp(`ERP ${stamp}`) })
       .click();
-    await expect(
-      sources.getByRole("link", { name: /^invoices/ }),
-    ).toHaveAttribute("title", "public.invoices");
+    // Its name in the database shows on the link's hint, from the
+    // keyboard as from the pointer.
+    await sources.getByRole("link", { name: /^invoices/ }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("tooltip")).toHaveText("public.invoices");
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The base lists them; their rows come from the client's database.

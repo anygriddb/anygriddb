@@ -83,6 +83,18 @@ first.
   page left with changes not saved asks first. An import left while its
   rows are written goes on in the jobs menu. The field's settings stay a
   dialog, wider and in two columns, so that they hold on one screen.
+- The command palette (Ctrl K, ⌘ K on a Mac) offers what the screen on
+  view lets the reader do, first, under "On this screen": on a table, add
+  a row, show or hide fields, filter, sort, group, row height, colour,
+  search, undo and redo, export, print, import, the row trash, the
+  automations, the status circuit, a new view, the view's link and the
+  base's settings. What the reader may not run is not offered, as the
+  table's bar does not offer it. A command shows its keys beside it, from
+  the same list the keyboard help (?) draws, which the palette now opens
+  too. The table's "More actions" is two named menus: "Data" (export,
+  print, import, row trash) and "Rules" (automations, status circuit). A
+  button's hint opens from the keyboard as from the pointer: the
+  browser's own tooltips are gone from buttons and links.
 
 ## 0.21.10 - 2026-12-05
 

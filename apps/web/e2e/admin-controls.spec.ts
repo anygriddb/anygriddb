@@ -1723,7 +1723,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
     // The automations are a page under the table: a list, and the one open.
     const dialog = page.getByRole("main");
     const openAutomations = async () => {
-      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("button", { name: "Rules", exact: true }).click();
       await page.getByRole("menuitem", { name: "Automations" }).click();
     };
     const writeScript = async (name: string) => {
@@ -2003,11 +2003,15 @@ test("an administrator makes a role, and whoever holds it does what it gives", a
   await invitations.getByRole("button", { name: "Accept" }).click();
   await expect(holder.getByText("You joined Lab")).toBeVisible();
 
-  // It reads the rows, and has nothing to export, import or delete.
+  // It reads the rows, and has nothing to export, import or delete, nor
+  // rules to change: the bar offers neither menu.
   await holder.goto(tablePath);
   await expect(holder.getByRole("gridcell", { name: "Chair" })).toBeVisible();
   await expect(
-    holder.getByRole("button", { name: "More actions" }),
+    holder.getByRole("button", { name: "Data", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    holder.getByRole("button", { name: "Rules", exact: true }),
   ).toHaveCount(0);
 
   // Changed, the role is everyone's at once: now it exports.
@@ -2019,7 +2023,7 @@ test("an administrator makes a role, and whoever holds it does what it gives", a
   await roleChanged;
   await holder.reload();
   await expect(holder.getByRole("gridcell", { name: "Chair" })).toBeVisible();
-  await holder.getByRole("button", { name: "More actions" }).click();
+  await holder.getByRole("button", { name: "Data", exact: true }).click();
   await expect(
     holder.getByRole("menuitem", { name: "Export view as CSV" }),
   ).toBeVisible();
@@ -2027,6 +2031,19 @@ test("an administrator makes a role, and whoever holds it does what it gives", a
     holder.getByRole("menuitem", { name: "Import a file" }),
   ).toHaveCount(0);
   expect(await accessibilityViolations(holder)).toEqual([]);
+  await holder.keyboard.press("Escape");
+  // The command palette offers what the bar offers, and no more.
+  await holder.keyboard.press("Control+k");
+  const palette = holder.getByRole("dialog", { name: "Go to…" });
+  await palette.getByRole("combobox").fill("view");
+  await expect(
+    palette.getByRole("option", { name: "Export view as CSV" }),
+  ).toBeVisible();
+  await palette.getByRole("combobox").fill("import");
+  await expect(
+    palette.getByRole("option", { name: "Import a file" }),
+  ).toHaveCount(0);
+  await holder.keyboard.press("Escape");
 
   // Their rights on the base say each permission and what gives it.
   await openAdmin(page, "People", "Accounts");
