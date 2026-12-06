@@ -15,12 +15,6 @@ first.
   has for many versions. A view saved with flat filters is still read,
   and becomes a group when it is opened. Nothing to do on an instance.
 
-### Changed
-
-- A refused input (`invalid_input`) names, in `detail`, the first field
-  the request got wrong (`rowIds`, `values.amount`), on the REST API and
-  in the app alike; a key the request made up itself is not said back.
-
 ### Added
 
 - A short product tour on the first grid that has rows: five steps for
@@ -36,6 +30,10 @@ first.
 
 ### Changed
 
+- A refused input (`invalid_input`) names, in `detail`, the first field
+  the request got wrong (`rowIds`, `values.amount`), on the REST API and
+  in the app alike. The path stops before any part that is not a plain
+  name or an index: text the request carried is never said back.
 - The interface reads at one scale: cells, values and the grid's headers
   are 14 px (they were 13), small labels 11 px, titles 20 and 28 px, and
   icons 14 or 16 px. A colour rule's band at a row's edge is darker in
