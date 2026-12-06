@@ -2002,13 +2002,13 @@ test("two edits of a cell lost on the way show what it held", async ({
   await page.reload();
   const name = page.locator('[role="gridcell"][data-column="name"]').first();
   await expect(name).toHaveText("Kept");
-  // The server out of reach for rows: the first edit is lost once the
-  // second is on its way, and no read can say what the row holds.
+  // The server out of reach for rows: both edits are held on their way,
+  // then lost, and no read can say what the row holds. Lost only once the
+  // second shows: lost as it is sent, the cell could be back before the
+  // test looks.
   const held: Route[] = [];
-  await page.route("**/trpc/rows.updateMany*", async (route) => {
+  await page.route("**/trpc/rows.updateMany*", (route) => {
     held.push(route);
-    if (held.length < 2) return;
-    for (const each of held) await each.abort("internetdisconnected");
   });
   await page.route("**/trpc/rows.get*", (route) =>
     route.abort("internetdisconnected"),
@@ -2020,5 +2020,6 @@ test("two edits of a cell lost on the way show what it held", async ({
     await expect(name).toHaveText(value);
   }
   await expect.poll(() => held.length).toBe(2);
+  for (const each of held) await each.abort("internetdisconnected");
   await expect(name).toHaveText("Kept");
 });
