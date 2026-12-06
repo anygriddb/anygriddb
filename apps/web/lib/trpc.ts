@@ -9,6 +9,7 @@ import { createTRPCContext } from "@trpc/tanstack-react-query";
 import type { AppRouter } from "@anygriddb/api/router";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { proofLink } from "./proof";
+import { whileUnsent } from "./unsent-changes";
 
 /**
  * The API serves this app on its own origin (ADR 0011): every call is a
@@ -52,7 +53,8 @@ const OUTLIVES_PAGE_BYTES = 48_000;
 /**
  * A fetch that asks the browser to finish a change even when its page is
  * left before the answer: the person saw it saved. A change too large to
- * be kept so (a paste of many rows) goes as any request.
+ * be kept so (a paste of many rows) goes as any request, and the page
+ * asks before it is left until it is answered.
  */
 export function outlivingFetch(
   send: typeof fetch,
@@ -65,7 +67,11 @@ export function outlivingFetch(
       init?.method === "POST" && typeof body === "string"
         ? encoder.encode(body).length
         : Number.POSITIVE_INFINITY;
-    if (flight.bytes + size > OUTLIVES_PAGE_BYTES) return send(url, init);
+    if (flight.bytes + size > OUTLIVES_PAGE_BYTES) {
+      return init?.method === "POST"
+        ? whileUnsent(() => send(url, init))
+        : send(url, init);
+    }
     flight.bytes += size;
     try {
       return await send(url, { ...init, keepalive: true });

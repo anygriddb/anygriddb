@@ -17,6 +17,13 @@ first.
 
 ### Fixed
 
+- Leaving a page (closing its tab, reloading it, typing an address) while
+  a change could not yet reach the server now asks first, in the
+  browser's words: a value still being typed in a cell, a paste of more
+  than 500 rows, which goes in several requests, or one change too large
+  for the browser to finish after its page. Such a paste was left half
+  written, and the value lost, without a word. A small change still goes
+  even when the page is left at once, without asking.
 - A Google Sheet's link that already gives a file is read as it is: a
   query that answers CSV (`/gviz/tq?tqx=out:csv`, which may name its
   sheet) brought the first sheet in place of the one it names, and a
