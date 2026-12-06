@@ -4,6 +4,7 @@ import {
   Check,
   ChevronRight,
   Database,
+  FileSpreadsheet,
   Plus,
   type LucideIcon,
 } from "lucide-react";
@@ -159,19 +160,32 @@ export function WelcomePage() {
                   {t`On this instance, administrators create the bases: ask one for a base, or to be invited to one.`}
                 </p>
               ) : (
-                <Option
-                  icon={Plus}
-                  title={t`New base`}
-                  text={t`A base, a first table, three fields. Kept in PostgreSQL from the first row.`}
-                  onClick={() => void navigate({ to: "/bases/new" })}
-                />
+                <>
+                  <Option
+                    icon={Plus}
+                    title={t`New base`}
+                    text={t`A base, a first table, three fields. Kept in PostgreSQL from the first row.`}
+                    onClick={() => void navigate({ to: "/bases/new" })}
+                  />
+                  <Option
+                    icon={FileSpreadsheet}
+                    title={t`Import a spreadsheet`}
+                    text={t`A workbook (.xlsx), or a Google Sheet's link: each sheet becomes a table, its fields typed from every row.`}
+                    onClick={() =>
+                      void navigate({
+                        to: "/bases/new",
+                        search: { step: "start", from: "spreadsheet" },
+                      })
+                    }
+                  />
+                </>
               )}
               {user.isAdmin ? (
                 <Option
                   icon={Database}
                   title={t`Connect a database`}
                   text={t`PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle, over TLS. Its tables become tables here; the rights stay in the database.`}
-                  onClick={() => void navigate({ to: "/admin/sources" })}
+                  onClick={() => void navigate({ to: "/admin/sources/new" })}
                 />
               ) : null}
             </div>
