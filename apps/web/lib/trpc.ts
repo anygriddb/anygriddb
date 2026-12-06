@@ -43,9 +43,11 @@ export function goesAlone(call: { type: string; path: string }): boolean {
 
 /**
  * What the browser lets requests carry, together, and still send them
- * once their page is gone: 64 KiB in flight, less a margin.
+ * once their page is gone: 64 KiB in flight, less room for a report of
+ * the page's failure, which goes the same way (`report-failure.ts`, some
+ * 7 KB at most). Past it the browser refuses the request outright.
  */
-const OUTLIVES_PAGE_BYTES = 60_000;
+const OUTLIVES_PAGE_BYTES = 48_000;
 
 /**
  * A fetch that asks the browser to finish a change even when its page is

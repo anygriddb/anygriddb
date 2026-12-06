@@ -50,7 +50,7 @@ describe("a change that outlives its page", () => {
     const fetchOut = outlivingFetch(send);
     const large = fetchOut("/trpc/rows.insertMany", {
       method: "POST",
-      body: "x".repeat(60_001),
+      body: "x".repeat(48_001),
     });
     const read = fetchOut("/trpc/rows.read?input=%7B%7D", { method: "GET" });
     expect(asked.map((init) => init?.keepalive)).toEqual([
@@ -64,7 +64,7 @@ describe("a change that outlives its page", () => {
   it("keeps no more than the browser allows in flight, then frees it", async () => {
     const { asked, answers, send } = held();
     const fetchOut = outlivingFetch(send);
-    const half = { method: "POST", body: "x".repeat(40_000) };
+    const half = { method: "POST", body: "x".repeat(30_000) };
     const first = fetchOut("/trpc/a", half);
     const second = fetchOut("/trpc/b", half);
     expect(asked.map((init) => init?.keepalive)).toEqual([true, undefined]);
