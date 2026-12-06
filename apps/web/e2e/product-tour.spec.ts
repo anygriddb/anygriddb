@@ -5,6 +5,10 @@ import {
   watchPolicy,
 } from "./setup.ts";
 
+// Three accounts made: an address of their own, out of the bucket of
+// sign-ups the other journeys share.
+test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.110" } });
+
 test("a first grid with rows walks the product tour once", async ({ page }) => {
   const blocked = watchPolicy(page);
   await signUpWithTable(page, "Tour User", { productTour: true });
