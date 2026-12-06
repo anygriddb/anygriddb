@@ -136,6 +136,9 @@ const relayMessage = z.discriminatedUnion("type", [
   }),
 ]);
 
+/** What a page sent while its session was looked up, and when it came. */
+export type HeldMessage = { raw: unknown; at: number };
+
 type ClientMessage = z.infer<typeof clientMessage>;
 type RelayMessage = z.infer<typeof relayMessage>;
 /** A channel a socket follows. */
@@ -424,15 +427,16 @@ export class GridHub {
 
   /**
    * Takes a signed-in socket. `early` is what the page sent while its
-   * session was looked up, handled first and in order: a page subscribes
-   * as soon as its link opens. One tab is one socket: `allowed` is many
-   * tabs, as Administration sets it, and refuses an account's flood.
+   * session was looked up, handled first and in order, each dated from
+   * when it came: a page subscribes as soon as its link opens. One tab is
+   * one socket: `allowed` is many tabs, as Administration sets it, and
+   * refuses an account's flood.
    */
   add(
     socket: WebSocket,
     userId: string,
     name = "",
-    early: readonly unknown[] = [],
+    early: readonly HeldMessage[] = [],
     sessionTokenHash = "",
     allowed: number = ceilingOf("sockets.per_account"),
   ): void {
@@ -481,7 +485,7 @@ export class GridHub {
           state.queued -= 1;
         });
     };
-    const take = (raw: unknown) => {
+    const take = (raw: unknown, receivedAt: number) => {
       if (state.queued >= MAX_QUEUED_MESSAGES) {
         if (socket.readyState === socket.OPEN) {
           websocketRefused("too_many_messages");
@@ -491,12 +495,15 @@ export class GridHub {
         return;
       }
       const text = rawText(raw);
-      // What came in before the session was known is dated from here.
-      const receivedAt = performance.now();
       enqueue(() => this.onDeclared(socket, state, text, receivedAt));
     };
-    for (const raw of early) take(raw);
-    socket.on("message", take);
+    // A first subscription asks what changed since the page began reading
+    // (ADR 0193): one held while the session was looked up is dated from
+    // when it came, or a slow lookup would hide a change from it.
+    for (const held of early) take(held.raw, held.at);
+    socket.on("message", (raw: unknown) => {
+      take(raw, performance.now());
+    });
     socket.on("close", () => {
       enqueue(() => this.remove(socket, state));
     });

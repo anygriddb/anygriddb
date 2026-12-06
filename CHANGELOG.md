@@ -31,7 +31,8 @@ first.
   copy of a client's database that arrived as the page opened, or another
   person's change made then, stayed unseen until the page was read again.
   The page's realtime link says how long the page has been reading, and
-  the server answers whether anything changed meanwhile (ADR 0193).
+  the server answers whether anything changed meanwhile (ADR 0193), from
+  when the page asked, however long the server took to know its session.
 
 ## 0.22.1 - 2026-12-06
 

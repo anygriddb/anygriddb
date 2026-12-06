@@ -325,8 +325,14 @@ describe("GridHub early messages", () => {
     const one = "00000000-0000-4000-8000-0000000000c1";
     const two = "00000000-0000-4000-8000-0000000000c2";
     hub.add(socket as never, "user", "Ada", [
-      Buffer.from(JSON.stringify({ type: "subscribe", channel: one })),
-      JSON.stringify({ type: "subscribe", channel: two }),
+      {
+        raw: Buffer.from(JSON.stringify({ type: "subscribe", channel: one })),
+        at: performance.now(),
+      },
+      {
+        raw: JSON.stringify({ type: "subscribe", channel: two }),
+        at: performance.now(),
+      },
     ]);
     socket.emit(
       "message",
@@ -371,7 +377,10 @@ describe("GridHub fan-out and silent sockets", () => {
         return live();
       },
     );
-    function open(sessionHash = "") {
+    function open(
+      sessionHash = "",
+      early: ReadonlyArray<{ raw: unknown; at: number }> = [],
+    ) {
       const sent: string[] = [];
       const closed: string[] = [];
       let looked = 0;
@@ -389,7 +398,7 @@ describe("GridHub fan-out and silent sockets", () => {
           return 1;
         },
       });
-      grid.add(socket as never, "user", "Ada", [], sessionHash);
+      grid.add(socket as never, "user", "Ada", early, sessionHash);
       return { socket, sent, closed, looked: () => looked };
     }
     return {
@@ -525,6 +534,27 @@ describe("GridHub fan-out and silent sockets", () => {
         channel: table,
         missed: true,
       });
+    });
+
+    it("dates a subscription held while its session was looked up from when it came", async () => {
+      const { open, deliver } = await reading();
+      deliver(`grid:${table}`, rows);
+      // Sent half a second after the change, by a page reading for a
+      // second; its session took five seconds to look up.
+      const raw = JSON.stringify({
+        type: "subscribe",
+        channel: table,
+        since: 1_000,
+      });
+      const at = clock + 500;
+      clock += 5_500;
+      const page = open("", [{ raw, at }]);
+      await settle();
+      expect(
+        page.sent
+          .map((data) => JSON.parse(data) as Record<string, unknown>)
+          .find((message) => message.type === "subscribed"),
+      ).toEqual({ type: "subscribed", channel: table, missed: true });
     });
 
     it("says nothing of a change made before the page began reading", async () => {
