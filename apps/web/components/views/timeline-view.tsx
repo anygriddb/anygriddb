@@ -448,9 +448,11 @@ export function TimelineView(
                         tint={props.tintOf?.(row)}
                         onOpen={() => table.openRecord(row.id)}
                         drag={drag}
-                        onMove={(values, seen) =>
-                          table.updateCells([{ rowId: row.id, values, seen }])
-                        }
+                        onMove={async (values, seen) => {
+                          await table.updateCells([
+                            { rowId: row.id, values, seen },
+                          ]);
+                        }}
                       />
                     ) : null}
                   </div>

@@ -18,6 +18,7 @@ import {
   touchedFields,
   valuesBefore,
   valuesSeen,
+  writeInParts,
   writeValues,
   type CellUpdate,
 } from "./row-writes";
@@ -72,8 +73,11 @@ export function useRowWrites(input: {
 
   /**
    * Shows a change of cells at once and saves it behind. Refused, the rows
-   * go back to what they held, and the page says why. Says whether it was
-   * saved. `seen` is what the person saw in the fields they change.
+   * not saved go back to what they held, and the page says why. Says how
+   * many of `updates` were saved, from the first: a change of more rows
+   * than one request takes goes request by request, and one refused after
+   * the first keeps what the ones before it wrote. `seen` is what the
+   * person saw in the fields they change.
    */
   const saveCells = useCallback(
     async (
@@ -81,7 +85,7 @@ export function useRowWrites(input: {
       previous: CellUpdate[],
       reason: string | undefined,
       seen: ReadonlyArray<Record<string, CellValue>>,
-    ): Promise<boolean> => {
+    ): Promise<number> => {
       const rowIds = updates.map((update) => update.rowId);
       for (const update of updates)
         rows.patchLocal(update.rowId, update.values);
@@ -95,36 +99,43 @@ export function useRowWrites(input: {
         ...update,
         expected: seen[index] ?? {},
       }));
-      const writeAll = async () => {
-        for (let index = 0; index < sent.length; index += WRITE_BATCH) {
-          await trpc.rows.updateMany.mutate({
-            tableId,
-            updates: sent.slice(index, index + WRITE_BATCH),
-            reason,
-          });
-        }
-      };
-      try {
-        // Written in several requests, one after the other: a page left
-        // meanwhile would send none of the rest, and asks first.
-        await (sent.length > WRITE_BATCH ? whileUnsent(writeAll) : writeAll());
+      const writeAll = () =>
+        writeInParts(sent, WRITE_BATCH, (part) =>
+          trpc.rows.updateMany.mutate({ tableId, updates: part, reason }),
+        );
+      // Written in several requests, one after the other: a page left
+      // meanwhile would send none of the rest, and asks first.
+      const outcome = await (sent.length > WRITE_BATCH
+        ? whileUnsent(writeAll)
+        : writeAll());
+      if (!outcome.refused) {
         release();
         // A card moved to another stack moves where every stack starts.
         if (stacked) rows.refresh();
         else void rows.refetchIds(rowIds);
         setSavedAt(new Date());
         setSaveStatus("saved");
-        return true;
-      } catch (cause) {
-        for (const update of previous)
-          rows.patchLocal(update.rowId, update.values);
-        release();
-        // What the rows hold now, which may not be what was shown.
-        void rows.refetchIds(rowIds);
-        setSaveStatus("error");
-        toast.error(errorText(cause));
-        return false;
+        return updates.length;
       }
+      const { written, cause } = outcome;
+      for (const update of previous.slice(written))
+        rows.patchLocal(update.rowId, update.values);
+      release();
+      // What the rows hold now, which may not be what was shown.
+      void rows.refetchIds(rowIds);
+      setSaveStatus("error");
+      toast.error(
+        errorText(cause),
+        written > 0
+          ? {
+              description: plural(written, {
+                one: "The first row was saved, the others were not.",
+                other: "The first # rows were saved, the others were not.",
+              }),
+            }
+          : undefined,
+      );
+      return written;
     },
     [rows, tableId, errorText, stacked],
   );
@@ -149,29 +160,45 @@ export function useRowWrites(input: {
     [columns, askForStep, saveCells, rowsById],
   );
 
+  /**
+   * A change of cells, kept as one step to undo, however many requests it
+   * takes. Says whether every cell was saved: not when the person did not
+   * give the reason asked, nor when the server refused.
+   */
   const updateCells = useCallback(
-    async (given: CellUpdate[]): Promise<void> => {
-      if (given.length === 0) return;
+    async (given: CellUpdate[]): Promise<boolean> => {
+      if (given.length === 0) return true;
       const updates = writeValues(given, columns);
       const reason = await ask(touchedFields(updates));
-      if (reason === false) return;
+      if (reason === false) return false;
       const previous = valuesBefore(updates, rowsById);
-      // Kept as soon as it is sent: an undo right away waits for the save.
+      // Kept as soon as it is sent: an undo right away waits for the save,
+      // and takes back what it saved, all of it or the rows before a
+      // refusal.
       const saved = deferred<boolean>();
+      const kept = { rows: updates.length };
       push({
         label: t`Edit`,
-        undo: () => replayCells(previous, updates),
-        redo: () => replayCells(updates, previous),
+        undo: () =>
+          replayCells(
+            previous.slice(0, kept.rows),
+            updates.slice(0, kept.rows),
+          ),
+        redo: () =>
+          replayCells(
+            updates.slice(0, kept.rows),
+            previous.slice(0, kept.rows),
+          ),
         settled: saved.promise,
       });
-      saved.resolve(
-        await saveCells(
-          updates,
-          previous,
-          reason,
-          valuesSeen(given, previous, columns),
-        ),
+      kept.rows = await saveCells(
+        updates,
+        previous,
+        reason,
+        valuesSeen(given, previous, columns),
       );
+      saved.resolve(kept.rows > 0);
+      return kept.rows === updates.length;
     },
     [ask, columns, rowsById, t, push, saveCells, replayCells],
   );

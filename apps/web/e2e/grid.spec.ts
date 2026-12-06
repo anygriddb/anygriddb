@@ -1750,6 +1750,79 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await add.click();
     await expect(nameCells(page)).toHaveCount(2);
   });
+
+  test("a paste of more rows than one request is one step, kept up to a refusal", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "the clipboard is Chromium's alone");
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.111" });
+    await signUpWithTable(page, "Long Paster");
+    const tableId = tableOf(page);
+    await call(page, "catalog.addColumn", {
+      tableId,
+      name: "code",
+      label: "code",
+      fieldType: "text",
+      unique: true,
+    });
+    // 600 rows, then one whose code a paste may not take again.
+    for (let part = 0; part < 2; part += 1)
+      await call(page, "rows.insertMany", {
+        tableId,
+        rows: Array.from({ length: 300 }, (_, index) => ({
+          name: `Row ${part * 300 + index + 1}`,
+        })),
+      });
+    await addRow(page, tableId, { name: "Holder", code: "Taken" });
+    const codes = async () => {
+      const input = encodeURIComponent(
+        JSON.stringify({ tableId, offset: 0, limit: 1000, timeZone: "UTC" }),
+      );
+      const response = await page.request.get(`/trpc/rows.read?input=${input}`);
+      const body = (await response.json()) as {
+        result: { data: { rows: Array<{ code?: string | null }> } };
+      };
+      return body.result.data.rows.filter((row) => row.code).length;
+    };
+    await page.reload();
+    const firstCode = page
+      .locator('[role="gridcell"][data-column="code"]')
+      .first();
+    const paste = async (lines: string[]) => {
+      await page.evaluate(
+        (text) => navigator.clipboard.writeText(text),
+        lines.join("\n"),
+      );
+      await firstCode.click();
+      await page.keyboard.press("ControlOrMeta+v");
+    };
+    const lines = Array.from({ length: 600 }, (_, index) => `C${index + 1}`);
+
+    // Written in two requests, undone at once.
+    await paste(lines);
+    await expect.poll(codes, { timeout: 30_000 }).toBe(601);
+    await expect(firstCode).toHaveText("C1");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(codes, { timeout: 30_000 }).toBe(1);
+    await expect(firstCode).toHaveText("");
+
+    // The second request refused: the first stays written and shown, the
+    // page says so, and undo takes it back.
+    const refused = page.waitForResponse(
+      (response) =>
+        response.url().includes("rows.updateMany") && !response.ok(),
+    );
+    await paste(lines.map((line, index) => (index === 549 ? "Taken" : line)));
+    await refused;
+    await expect(
+      page.getByText("The first 500 rows were saved, the others were not."),
+    ).toBeVisible();
+    await expect.poll(codes).toBe(501);
+    await expect(firstCode).toHaveText("C1");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(codes, { timeout: 30_000 }).toBe(1);
+  });
 });
 
 const nameCells = (page: Page) =>

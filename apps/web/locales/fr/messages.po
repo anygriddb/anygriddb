@@ -1258,6 +1258,10 @@ msgstr "{widgets, plural, one {# widget qui lit la table d’une source ou une v
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} écritures, {comments} commentaires, {events} événements de compte. Les valeurs des cellules et le texte des commentaires restent hors du fichier."
 
+#: components/table/use-row-writes.ts
+msgid "{written, plural, one {The first row was saved, the others were not.} other {The first # rows were saved, the others were not.}}"
+msgstr "{written, plural, one {La première ligne a été enregistrée, les autres non.} other {Les # premières lignes ont été enregistrées, les autres non.}}"
+
 #: lib/aggregate-labels.ts
 msgid "% checked"
 msgstr "% cochés"

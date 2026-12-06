@@ -8,6 +8,7 @@ import {
   touchedFields,
   valuesBefore,
   valuesSeen,
+  writeInParts,
   writeValues,
 } from "./row-writes";
 
@@ -159,5 +160,27 @@ describe("linkChange", () => {
       add: ["row-new"],
       remove: ["row-0"],
     });
+  });
+});
+
+describe("a change written in several requests", () => {
+  it("writes every part, in order", async () => {
+    const parts: number[][] = [];
+    const answer = await writeInParts([1, 2, 3, 4, 5], 2, async (part) => {
+      parts.push(part);
+    });
+    expect(parts).toEqual([[1, 2], [3, 4], [5]]);
+    expect(answer).toEqual({ written: 5, refused: false });
+  });
+
+  it("stops at the part refused, and says how many went before it", async () => {
+    const parts: number[][] = [];
+    const refusal = new Error("value_out_of_range");
+    const answer = await writeInParts([1, 2, 3, 4, 5], 2, async (part) => {
+      if (part.includes(3)) throw refusal;
+      parts.push(part);
+    });
+    expect(parts).toEqual([[1, 2]]);
+    expect(answer).toEqual({ written: 2, refused: true, cause: refusal });
   });
 });
