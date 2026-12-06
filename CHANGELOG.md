@@ -24,6 +24,9 @@ first.
 - When an administrator acts as someone, the owners of every base that
   person can reach are told at once (one notice per owner listing those
   bases), as they already were for emergency access.
+- A field's settings open from the list of fields in a table's bar, for
+  whoever may change them: in a board, cards, a list, a calendar, and
+  the grid on a phone, which have no header to their columns.
 
 ### Changed
 
@@ -95,6 +98,25 @@ first.
   print, import, row trash) and "Rules" (automations, status circuit). A
   button's hint opens from the keyboard as from the pointer: the
   browser's own tooltips are gone from buttons and links.
+- Under 1280 px, beside the navigation, a table's bar keeps one line:
+  the view's settings (fields, sort, group, row height, colour) fold
+  behind one button, as on a phone, and the filter stays.
+- The rows with no value in a grouped field are "No value" in every
+  view: a grouped grid, cards, a chart's key and a printed view said
+  "(empty)".
+- The navigation draws a base's "Dashboards" line under the base on
+  screen alone, when it has a dashboard or the reader may make one,
+  instead of under every base unfolded.
+- A row's history writes a changed link by the titles of the rows linked
+  now, and counts those no longer linked, instead of their ids; a change
+  of one field offers "Put this value back" without "Put the row back"
+  under it. A base's history shows what a creation made, without an
+  arrow from an empty value.
+- A shared link says its expiry whole, on a line of its own, and its
+  first choice of expiry is "Longest allowed". A base's settings say
+  once, not under every table, how a rule narrows a role, and a
+  person's role on a table is as wide as its words. Administration's
+  empty lists of webhooks and automations say where one is made.
 
 ## 0.21.10 - 2026-12-05
 

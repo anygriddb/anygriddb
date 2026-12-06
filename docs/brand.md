@@ -124,6 +124,12 @@ with its keys beside it, from the one list the keyboard help shows. A
 control's hint is the shared `Tooltip`, which the keyboard opens as the
 pointer does.
 
+A bar keeps one line, so that the rows keep theirs: what does not fit folds
+behind one button that unfolds it in a second band (a table's view settings
+under 1280 px, `useFoldedTools`). One thing has one name in every view: the
+rows with nothing in a grouped field are "No value". A line that says when
+something expires is never cut short.
+
 ## Rules
 
 - Use `BrandMark` for the product in the app's chrome, not a generic grid
