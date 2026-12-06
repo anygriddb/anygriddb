@@ -145,7 +145,8 @@ function named(locale: Locale, english: string): RegExp {
 function decodeBase32(secret: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
-  for (const char of secret.replace(/=+$/, "").toUpperCase()) {
+  // Padding ("=") is not in the alphabet: skipped below like any other.
+  for (const char of secret.toUpperCase()) {
     const index = alphabet.indexOf(char);
     if (index === -1) continue;
     bits += index.toString(2).padStart(5, "0");
