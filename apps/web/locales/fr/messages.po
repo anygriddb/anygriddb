@@ -2279,6 +2279,7 @@ msgstr "Accès sans connexion"
 #: components/admin/base-admin-members.tsx
 #: components/admin/sessions-tab.tsx
 #: components/admin/sign-in-trail.tsx
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 msgid "Account"
 msgstr "Compte"
@@ -2622,6 +2623,7 @@ msgstr "Ajoutez un champ « Choix unique » pour organiser les cartes en colon
 msgid "Add a sort"
 msgstr "Ajouter un tri"
 
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 msgid "Add a source"
 msgstr "Ajouter une source"
@@ -2934,7 +2936,7 @@ msgstr "Autoriser"
 msgid "Allow access"
 msgstr "Autoriser l’accès"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Allow an unencrypted connection"
 msgstr "Autoriser une connexion non chiffrée"
 
@@ -3019,7 +3021,7 @@ msgstr "Une revue des accès, en {format}"
 msgid "An account"
 msgstr "Un compte"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default."
 msgstr "Un compte dédié à AnyGridDB, jamais un administrateur. La connexion utilise TLS vérifié par défaut."
 
@@ -3293,7 +3295,7 @@ msgstr "AnyGridDB est un logiciel libre : vous pouvez l’utiliser, l’étudie
 msgid "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 msgstr "AnyGridDB envoie l’événement en JSON et signe ces octets en HMAC-SHA256. La signature est l’en-tête x-anygrid-signature."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more."
 msgstr "AnyGridDB lit cette source depuis une copie : chaque table exposée est lue en entier, une fois par intervalle, et chacun lit la copie. Rien n’est jamais écrit dans la source. Donnez au compte le droit de lire sa base de données, et rien de plus."
 
@@ -3973,7 +3975,7 @@ msgstr "Appelle l’adresse push d’un moniteur Uptime Kuma, avec l’état up 
 #: components/admin/people-file-dialog.tsx
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/step-up.tsx
 #: components/admin/support-tab.tsx
 #: components/fields/field-editor.tsx
@@ -4044,7 +4046,7 @@ msgid "Category"
 msgstr "Catégorie"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Certificate (optional)"
 msgstr "Certificat (facultatif)"
 
@@ -4702,19 +4704,19 @@ msgstr "Connecter une base de données"
 msgid "Connect an AI (MCP)"
 msgstr "Brancher une IA (MCP)"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connect without encryption"
 msgstr "Se connecter sans chiffrement"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connect without encryption?"
 msgstr "Se connecter sans chiffrement ?"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connected (primary {version}, replica {replica})"
 msgstr "Connecté (primaire {version}, réplique {replica})"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connected (version {version})"
 msgstr "Connexion réussie (version {version})"
 
@@ -4734,7 +4736,7 @@ msgstr "connexions"
 msgid "Connections"
 msgstr "Connexions externes"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connections at most"
 msgstr "Connexions au plus"
 
@@ -5146,7 +5148,7 @@ msgid "Data"
 msgstr "Données"
 
 #: components/admin/health-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Database"
 msgstr "Base de données"
 
@@ -5851,10 +5853,6 @@ msgstr "Modifier la cellule (ou F2) ; taper du texte remplace la valeur"
 msgid "Edit the field {name}"
 msgstr "Modifier le champ {name}"
 
-#: components/admin/sources-tab.tsx
-msgid "Edit the source"
-msgstr "Modifier la source"
-
 #: components/dashboards/dashboard-board.tsx
 msgid "Edit the widget"
 msgstr "Modifier le widget"
@@ -6068,7 +6066,7 @@ msgstr "Prend fin au plus tard"
 msgid "ends with"
 msgstr "finit par"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Engine"
 msgstr "Moteur"
 
@@ -6589,7 +6587,7 @@ msgstr "Champs à remplir"
 msgid "Fields marked with an asterisk need a value before the row is added."
 msgstr "Les champs marqués d’un astérisque doivent être remplis avant l’ajout de la ligne."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 msgstr "Les champs ajoutés aux tables de cette source y sont conservés, une table latérale par table exposée (une base de données sur MySQL et MariaDB, le schéma du compte lui-même sur Oracle). Laissé vide, AnyGridDB les conserve dans sa propre base : ils filtrent une vue, mais ne peuvent ni la trier ni la regrouper. Les tables du client ne sont jamais modifiées."
 
@@ -7211,7 +7209,7 @@ msgstr "Gris"
 msgid "Grid"
 msgstr "Grille"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary."
 msgstr "Les lectures grille et API utilisent la réplique lorsqu’elle est définie ; les écritures restent sur le primaire. Si la réplique est injoignable, les lectures basculent sur le primaire."
 
@@ -7428,7 +7426,7 @@ msgid "Horizontal bars"
 msgstr "Barres horizontales"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Host"
 msgstr "Hôte"
 
@@ -7689,7 +7687,7 @@ msgstr "Incrémental"
 msgid "Incremental upserts rows that moved since the last pass; a full reconcile (deletes included) runs every {count} refreshes."
 msgstr "L’incrémental met à jour les lignes qui ont bougé depuis le dernier passage ; une réconciliation complète (suppressions comprises) tourne tous les {count} rafraîchissements."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Indices"
 msgstr "Indices"
 
@@ -8465,7 +8463,7 @@ msgstr "Laisser vide pour conserver le secret actuel"
 msgid "Leave blank to keep the current value"
 msgstr "Laisser vide pour conserver la valeur actuelle"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Leave blank to keep the stored password"
 msgstr "Laisser vide pour garder le mot de passe enregistré"
 
@@ -9270,6 +9268,7 @@ msgstr "il y a N jours"
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/scim-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 #: components/admin/webhooks-tab.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -10394,7 +10393,7 @@ msgstr "Seuls les administrateurs peuvent se connecter et travailler"
 msgid "Only an administrator"
 msgstr "Seulement un administrateur"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Only an administrator of the instance can allow it."
 msgstr "Seul un administrateur de l’instance peut l’autoriser."
 
@@ -10426,7 +10425,7 @@ msgstr "Seulement les lignes qui correspondent"
 msgid "Only these tables: {tables}"
 msgstr "Seulement ces tables : {tables}"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
 msgstr "Uniquement si la base n’offre pas de TLS. Le mot de passe et chaque ligne transitent alors en clair sur le réseau. Préférez coller un certificat ci-dessous."
 
@@ -10749,7 +10748,7 @@ msgstr "Les clés d’accès exigent un nom d’hôte dans PUBLIC_URL (un nom DN
 #: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/step-up.tsx
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
@@ -11004,7 +11003,7 @@ msgid "Policy"
 msgstr "Politique"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Port"
 msgstr "Port"
 
@@ -11342,7 +11341,7 @@ msgstr "lecture seule"
 msgid "Read only"
 msgstr "Lecture seule"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Read replica host (optional)"
 msgstr "Hôte de la réplique en lecture (optionnel)"
 
@@ -11857,7 +11856,7 @@ msgstr "Remplace chaque passage qui suit l’expression régulière."
 msgid "Replica"
 msgstr "Réplica"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica database"
 msgstr "Base de la réplique"
 
@@ -11865,15 +11864,15 @@ msgstr "Base de la réplique"
 msgid "Replica host not allowed"
 msgstr "Hôte du réplica non autorisé"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica password"
 msgstr "Mot de passe de la réplique"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica port"
 msgstr "Port de la réplique"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica username"
 msgstr "Compte de la réplique"
 
@@ -12523,7 +12522,7 @@ msgstr "exécutions par minute"
 msgid "s"
 msgstr "s"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Same as primary when empty"
 msgstr "Identique au primaire si vide"
 
@@ -12541,7 +12540,7 @@ msgstr "Samedi"
 #: components/admin/limits-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/settings-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/dashboards/widget-form.tsx
 #: components/fields/field-editor.tsx
 #: components/record/record-panel.tsx
@@ -12658,7 +12657,7 @@ msgstr "Automatisations planifiées"
 msgid "Schedules"
 msgstr "Planifications"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Schema kept for AnyGridDB (optional)"
 msgstr "Schéma réservé à AnyGridDB (facultatif)"
 
@@ -13070,7 +13069,7 @@ msgstr "Séries d’un graphique"
 msgid "Server"
 msgstr "Serveur"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Service name"
 msgstr "Nom du service"
 
@@ -13758,6 +13757,7 @@ msgid "Source unreachable: check the host, the port, and the firewall"
 msgstr "Source injoignable : vérifiez l’hôte, le port et le pare-feu"
 
 #: components/admin/admin-sections.ts
+#: components/admin/source-page.tsx
 #: components/shell/sidebar-sources.tsx
 msgid "Sources"
 msgstr "Sources"
@@ -14337,7 +14337,7 @@ msgstr "Test envoyé ({status})"
 msgid "Test sent. {status} {detail}"
 msgstr "Test envoyé. {status} {detail}"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Test the connection"
 msgstr "Tester la connexion"
 
@@ -15208,7 +15208,7 @@ msgstr "Le serveur n’a pas ses tables de fuseaux horaires : demandez à son a
 msgid "The server is not of the chosen engine: MySQL and MariaDB differ"
 msgstr "Le serveur n’est pas du moteur choisi : MySQL et MariaDB se distinguent"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
 msgstr "L’autorité de certification interne du serveur, ou son certificat auto-signé. Sans certificat, les autorités du système sont reconnues."
 
@@ -15415,7 +15415,7 @@ msgstr "Le nombre de jours ouvrés entre deux dates, les deux comprises."
 msgid "The year."
 msgstr "L’année."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "The zone of the dates and times the database stores without one."
 msgstr "Celui des dates et heures que la base enregistre sans fuseau."
 
@@ -16048,7 +16048,11 @@ msgstr "Cette source n’a pas de schéma latéral : le champ est conservé dan
 msgid "This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica"
 msgstr "Cette source n’est lue que depuis une copie : elle ne prend ni écriture, ni champ d’AnyGridDB, ni réplique de lecture"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
+msgid "This source no longer exists."
+msgstr "Cette source n’existe plus."
+
+#: components/admin/source-page.tsx
 msgid "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
 msgstr "Cette source n’utilisera pas TLS. Quiconque écoute le chemin entre AnyGridDB et la base peut lire le mot de passe et chaque ligne. Continuez seulement si vous acceptez ce risque pour cette source."
 
@@ -16251,11 +16255,11 @@ msgstr "Heure"
 msgid "Time is up: start again"
 msgstr "Délai dépassé : recommencez"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Time limit per query (seconds)"
 msgstr "Délai par requête (secondes)"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Time zone"
 msgstr "Fuseau horaire"
 
@@ -16633,7 +16637,7 @@ msgstr "Saisissez {email} pour confirmer"
 msgid "Type a name or an address"
 msgstr "Saisissez un nom ou une adresse"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 msgstr "Saisissez-le à nouveau : un mot de passe enregistré ne va qu’à l’adresse, au moteur et au chiffrement pour lesquels il a été donné."
 
@@ -16661,7 +16665,7 @@ msgstr "Saisissez la valeur d’un nouveau secret, et celle d’un secret envoy�
 msgid "type without an equivalent carried over as text"
 msgstr "type sans équivalent repris en texte"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Unchanged"
 msgstr "Inchangé"
 
@@ -16905,7 +16909,7 @@ msgstr "Utilisé le {when}"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Username"
 msgstr "Compte"
 
