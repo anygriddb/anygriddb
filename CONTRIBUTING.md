@@ -185,6 +185,9 @@ so they are not checked.
   only "Saved" or "Done". A page that waits draws the shape of what is
   coming (`Loading`, `Skeleton`); a spinner is for a control at work and the
   app's first load, which `apps/web/lib/loading-shapes.test.ts` holds to.
+  A dialog holds one screen; longer work is a page at its own address, its
+  steps numbered (`Steps`), that asks before it is left with changes not
+  saved (`useLeaveGuard`, `apps/web/components/shell/leave-guard.tsx`).
 - **TypeScript**: `strict`, `noUncheckedIndexedAccess`; no `any` or `as any`.
 - **Dependencies**: exact versions (`pnpm add` pins them); a release younger
   than seven days is not installed. OSI licenses only, which `pnpm check`

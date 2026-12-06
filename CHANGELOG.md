@@ -70,6 +70,19 @@ first.
   their widgets, the dialogs' lists. The shapes pulse, and hold still when
   the system asks for reduced motion. A spinner is left only in a button
   at work and for the app's first load.
+- A table's automations, its status circuit and an import are pages under
+  the table's address, with a link back to it: `…/automations` lists the
+  automations on the left and opens one on the right
+  (`…/automations/<id>`, its runs at `?runs=true`), `…/circuit` edits the
+  circuit, `…/import` reads a file in four numbered steps (the file, its
+  fields, a preview of its first rows across the page's width, the
+  result). A new table imported into a base is at `/b/<base>/import`, a
+  new base at `/bases/new`, in two steps (where it starts, then its name
+  and what it keeps). Each step has its own address, so the browser's
+  back returns to the one before, and a link opens the same screen. A
+  page left with changes not saved asks first. An import left while its
+  rows are written goes on in the jobs menu. The field's settings stay a
+  dialog, wider and in two columns, so that they hold on one screen.
 
 ## 0.21.10 - 2026-12-05
 

@@ -111,6 +111,13 @@ page of settings, lines for text. The shapes pulse in the muted ink, and
 hold still with reduced motion. A spinner is for a control at work and for
 the app's first load.
 
+A dialog holds what fits one screen: naming, confirming, choosing. Work
+that takes longer, or more than a screen, is a page with an address of its
+own (a table's automations, its status circuit, an import, a new base),
+reached from where it belongs and with a link back to it. A page of steps
+numbers them (`Steps`), each at its own address, and a page left with
+changes not saved asks first (`useLeaveGuard`).
+
 ## Rules
 
 - Use `BrandMark` for the product in the app's chrome, not a generic grid
