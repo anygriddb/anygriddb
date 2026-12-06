@@ -21,6 +21,10 @@ first.
 
 ### Changed
 
+- A new account's first page offers to import a spreadsheet beside a new
+  base: it opens the new base's page on a workbook, sent or read from a
+  link. Its "Connect a database" opens the form of a new source rather
+  than the list of sources.
 - A source's connection is set on a page of its own, no longer in a
   dialog that ran past the screen with its buttons at the bottom:
   "Add a source" opens `/admin/sources/new`, a source's "Edit" opens
