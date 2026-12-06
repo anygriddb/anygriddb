@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-06
+
+**Nothing to do before upgrading.** A script that calls the app's own
+`rows.read` with the flat list `filters` must send `filter` instead (see
+Breaking); the public API and the views saved are not concerned.
+
 ### Breaking
 
 - The app's `rows.read` no longer takes the flat list `filters` an older
