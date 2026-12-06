@@ -124,11 +124,15 @@ export function BaseLinks({ baseId }: { baseId: string }) {
                   aria-label={t`Password protected`}
                 />
               ) : null}
-              <span className="min-w-0 flex-1 truncate">
-                {t`Created by ${{ name: share.createdBy }} on ${{ date: when.instant(share.createdAt) }}`}
-                {share.expiresAt
-                  ? ` · ${t`expires on ${{ date: when.day(share.expiresAt) }}`}`
-                  : ""}
+              <span className="min-w-0 flex-1">
+                <span className="block">
+                  {t`Created by ${{ name: share.createdBy }} on ${{ date: when.instant(share.createdAt) }}`}
+                </span>
+                {share.expiresAt ? (
+                  <span className="block text-xs text-muted-foreground">
+                    {t`Expires on ${{ date: when.day(share.expiresAt) }}`}
+                  </span>
+                ) : null}
               </span>
               <Button
                 size="xs"

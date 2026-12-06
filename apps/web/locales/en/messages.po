@@ -4893,8 +4893,8 @@ msgid "Copy this token now: it will not be shown again."
 msgstr "Copy this token now: it will not be shown again."
 
 #: components/table/share-dialog.tsx
-msgid "copying allowed"
-msgstr "copying allowed"
+msgid "Copying allowed"
+msgstr "Copying allowed"
 
 #: components/shell/about-dialog.tsx
 msgid "Copyright © the AnyGridDB contributors, and the authors of the libraries it is built with."
@@ -6343,10 +6343,13 @@ msgid "Expires"
 msgstr "Expires"
 
 #: components/settings/account-settings.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "expires on {date}"
 msgstr "expires on {date}"
+
+#: components/settings/base-links.tsx
+#: components/table/share-dialog.tsx
+msgid "Expires on {date}"
+msgstr "Expires on {date}"
 
 #: components/settings/base-links.tsx
 #: components/table/share-dialog.tsx
@@ -8783,6 +8786,10 @@ msgstr "Long (December 31, 2026)"
 #: components/fields/field-meta.tsx
 msgid "Long text"
 msgstr "Long text"
+
+#: components/table/share-dialog.tsx
+msgid "Longest allowed"
+msgstr "Longest allowed"
 
 #: components/views/map-view.tsx
 msgid "Longitude"
@@ -14927,10 +14934,6 @@ msgstr "The log shows who changed which fields. Values stay in each row's histor
 #: components/admin/identity-tab.tsx
 msgid "The logo in use"
 msgstr "The logo in use"
-
-#: components/table/share-dialog.tsx
-msgid "The longest the instance allows"
-msgstr "The longest the instance allows"
 
 #: lib/errors.ts
 msgid "The mail relay refused the username or the password"

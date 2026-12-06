@@ -4893,8 +4893,8 @@ msgid "Copy this token now: it will not be shown again."
 msgstr "Copiez ce jeton maintenant : il ne sera plus affiché."
 
 #: components/table/share-dialog.tsx
-msgid "copying allowed"
-msgstr "copie autorisée"
+msgid "Copying allowed"
+msgstr "Copie permise"
 
 #: components/shell/about-dialog.tsx
 msgid "Copyright © the AnyGridDB contributors, and the authors of the libraries it is built with."
@@ -6343,10 +6343,13 @@ msgid "Expires"
 msgstr "Expire"
 
 #: components/settings/account-settings.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "expires on {date}"
 msgstr "expire le {date}"
+
+#: components/settings/base-links.tsx
+#: components/table/share-dialog.tsx
+msgid "Expires on {date}"
+msgstr "Expire le {date}"
 
 #: components/settings/base-links.tsx
 #: components/table/share-dialog.tsx
@@ -8783,6 +8786,10 @@ msgstr "Long (31 décembre 2026)"
 #: components/fields/field-meta.tsx
 msgid "Long text"
 msgstr "Texte long"
+
+#: components/table/share-dialog.tsx
+msgid "Longest allowed"
+msgstr "Durée maximale"
 
 #: components/views/map-view.tsx
 msgid "Longitude"
@@ -14927,10 +14934,6 @@ msgstr "Le journal montre qui a changé quels champs. Les valeurs restent visibl
 #: components/admin/identity-tab.tsx
 msgid "The logo in use"
 msgstr "Le logo utilisé"
-
-#: components/table/share-dialog.tsx
-msgid "The longest the instance allows"
-msgstr "La plus longue durée permise par l’instance"
 
 #: lib/errors.ts
 msgid "The mail relay refused the username or the password"

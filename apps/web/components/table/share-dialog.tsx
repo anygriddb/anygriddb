@@ -126,7 +126,7 @@ export function ShareDialog({
                 value={days}
                 onChange={(event) => setDays(event.target.value)}
               >
-                <option value="">{t`The longest the instance allows`}</option>
+                <option value="">{t`Longest allowed`}</option>
                 <option value="1">{t`1 day`}</option>
                 <option value="7">{t`7 days`}</option>
                 <option value="30">{t`30 days`}</option>
@@ -217,15 +217,25 @@ export function ShareDialog({
                 />
               ) : null}
               <span className="min-w-0 flex-1">
-                <span className="block truncate">
+                {/* Said whole, on as many lines as it takes: a link's
+                    expiry is what its reader came to read. */}
+                <span className="block">
                   {t`Created by ${{ name: share.createdBy }} on ${{ date: when.instant(share.createdAt) }}`}
-                  {share.expiresAt
-                    ? ` · ${t`expires on ${{ date: when.day(share.expiresAt) }}`}`
-                    : ""}
-                  {share.allowCopy ? ` · ${t`copying allowed`}` : ""}
                 </span>
+                {share.expiresAt || share.allowCopy ? (
+                  <span className="block text-xs text-muted-foreground">
+                    {[
+                      share.expiresAt
+                        ? t`Expires on ${{ date: when.day(share.expiresAt) }}`
+                        : null,
+                      share.allowCopy ? t`Copying allowed` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ) : null}
                 {share.embedOrigins.length > 0 ? (
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="block break-words text-xs text-muted-foreground">
                     {t`Embedded in ${{ sites: share.embedOrigins.join(", ") }}`}
                   </span>
                 ) : null}
