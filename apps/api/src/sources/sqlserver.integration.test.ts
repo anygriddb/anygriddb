@@ -87,6 +87,13 @@ const SETUP = [
   "create table codes (id int primary key, label nvarchar(40))",
   "insert into codes values (1, N'[PUB] report'), (2, N'PUB notes'), (3, N'Budget'), (4, N'Unit')",
   "grant select on codes to reader",
+  // Names SQL Server reads as identifiers when they are not quoted: a
+  // quote, a bracket, and a name in brackets beside the bare one, which
+  // alone may be changed.
+  'create table marks (id int primary key, [q"uote] nvarchar(20), [b]]racket] nvarchar(20), [[sq]]] nvarchar(20), sq nvarchar(20))',
+  "insert into marks values (1, N'quoted', N'bracketed', N'in brackets', N'bare')",
+  "grant select on marks to reader",
+  "grant update ([b]]racket], sq) on marks to reader",
 ].join("\n");
 
 describe("SQL Server sources", () => {
@@ -278,6 +285,7 @@ describe("SQL Server sources", () => {
       "dbo.customers",
       "dbo.invoices",
       "dbo.lines",
+      "dbo.marks",
       "dbo.moments",
       "dbo.pays",
       "dbo.prices",
@@ -326,6 +334,81 @@ describe("SQL Server sources", () => {
       primaryKey: [],
       privileges: { insert: false, update: false, delete: false },
     });
+  });
+
+  it("reads and writes a column whatever its name holds, by the rights on that column", async () => {
+    const { tables } = await introspectSqlServer(connection(), {
+      allowPlaintext: false,
+    });
+    // A column's rights are asked for by its quoted name: bare, `q"uote`
+    // and `b]racket` answered nothing and were left out, and `[sq]` was
+    // answered for `sq`, a change SQL Server would then refuse.
+    expect(
+      tables
+        .find((table) => table.name === "marks")
+        ?.columns.map((column) => [column.name, column.canUpdate]),
+    ).toEqual([
+      ["id", false],
+      ['q"uote', false],
+      ["b]racket", true],
+      ["[sq]", false],
+      ["sq", true],
+    ]);
+
+    const { tableId, baseId } = await exposedTo("marks", "reader");
+    const deps = { db, key, settings };
+    await setTableWrites(deps, admin, {
+      tableId,
+      update: true,
+      insert: false,
+      delete: false,
+    });
+    const scope = await loadRowScope(
+      db,
+      {
+        userId: admin,
+        bindings: [{ role: "owner", scope: "base", scopeId: baseId }],
+      },
+      await db
+        .selectFrom("dataTables")
+        .selectAll()
+        .where("id", "=", tableId)
+        .executeTakeFirstOrThrow(),
+    );
+    const field = (physical: string) => {
+      const column = scope.engine.table.columns.find(
+        (item) => item.physical?.name === physical,
+      );
+      if (!column) throw new Error(`no field for ${physical}`);
+      return column.name;
+    };
+    const read = async () =>
+      (
+        await readPage(
+          db,
+          scope.engine,
+          { limit: 10, timeZone: "UTC" },
+          { total: false },
+        )
+      ).rows;
+    const [row] = await read();
+    expect(row).toMatchObject({
+      [field('q"uote')]: "quoted",
+      [field("b]racket")]: "bracketed",
+      [field("[sq]")]: "in brackets",
+      [field("sq")]: "bare",
+    });
+    await updateRows(
+      {
+        db,
+        bus: { publish: () => Promise.resolve() } as never,
+        log: () => undefined,
+      },
+      scope,
+      [{ rowId: row?.id ?? "", values: { [field("b]racket")]: "changed ]" } }],
+      { source: "web" },
+    );
+    expect((await read())[0]?.[field("b]racket")]).toBe("changed ]");
   });
 
   it("names each row by its whole key, whatever its type, and writes the row it names", async () => {

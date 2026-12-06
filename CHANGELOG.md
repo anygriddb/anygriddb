@@ -24,6 +24,12 @@ first.
 - Two changes of one cell that both fail, the server out of reach, show
   what the cell held before the first. The cell showed the first change,
   which no save wrote, until the page could read the row again.
+- A SQL Server source shows every column its account may read, whatever
+  its name holds. A column whose name held a double quote or a closing
+  bracket was left out of the table as if it could not be read, and a
+  column named in brackets, such as `[code]`, took the rights of the one
+  named `code` beside it: shown as one that may be changed, it was then
+  refused by the server.
 
 ## 0.22.2 - 2026-12-06
 
