@@ -693,7 +693,7 @@ export function ImportPage(props: {
               id="import-link-hint"
               className="text-xs text-muted-foreground"
             >
-              {t`A public HTTPS address that downloads the file. It is read once: the table does not follow it.`}
+              {t`A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it.`}
             </span>
           </form>
           <div className="mt-3 flex flex-col gap-2">

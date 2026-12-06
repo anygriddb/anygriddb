@@ -1707,6 +1707,10 @@ msgstr "Formule, sans ses espaces, chaque champ compté une fois"
 msgid "A formula's text, its spaces and fields' names included"
 msgstr "Texte d’une formule, espaces et noms des champs compris"
 
+#: components/shell/new-base-page.tsx
+msgid "A Google Sheet's share link, or a public HTTPS address that downloads an .xlsx file, from Google Drive, Dropbox, SharePoint, GitHub, or GitLab too. The file must be shared with anyone who has the link. It is read once: the base does not follow it."
+msgstr "Le lien de partage d’une feuille Google Sheets, ou une adresse HTTPS publique qui télécharge un fichier .xlsx, depuis Google Drive, Dropbox, SharePoint, GitHub ou GitLab aussi. Le fichier doit être partagé avec toute personne qui a le lien. Il est lu une fois : la base ne le suit pas."
+
 #: lib/errors.ts
 msgid "A group already has this name"
 msgstr "Un groupe porte déjà ce nom"
@@ -1861,8 +1865,8 @@ msgid "A provider's logout token, its age"
 msgstr "Âge d’un jeton de déconnexion"
 
 #: components/table/import-page.tsx
-msgid "A public HTTPS address that downloads the file. It is read once: the table does not follow it."
-msgstr "Une adresse HTTPS publique qui télécharge le fichier. Il est lu une fois : la table ne le suit pas."
+msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
+msgstr "Une adresse HTTPS publique qui télécharge le fichier. Un lien de partage de Google Sheets (la feuille qu’il montre), Google Drive, Dropbox, SharePoint, GitHub ou GitLab convient aussi, une fois le fichier partagé avec toute personne qui a le lien. Il est lu une fois : la table ne le suit pas."
 
 #: lib/errors.ts
 msgid "A reason is required"
@@ -5694,8 +5698,8 @@ msgid "Drop a file or click to choose one"
 msgstr "Déposez un fichier ou cliquez pour le choisir"
 
 #: components/shell/new-base-page.tsx
-msgid "Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel."
-msgstr "Déposez un classeur (.xlsx) pour faire une base de ses feuilles. Depuis Google Sheets : Fichier, Télécharger, Microsoft Excel."
+msgid "Drop a workbook (.xlsx) to make a base of its sheets."
+msgstr "Déposez un classeur (.xlsx) pour faire une base de ses feuilles."
 
 #: components/fields/cell-editor.tsx
 msgid "Drop files here"
@@ -10629,6 +10633,10 @@ msgstr "Ou importez depuis un lien"
 msgid "Or paste rows copied from a spreadsheet"
 msgstr "Ou collez des lignes copiées d’un tableur"
 
+#: components/shell/new-base-page.tsx
+msgid "Or read it from a link"
+msgstr "Ou lisez-le depuis un lien"
+
 #: components/fields/option-color.tsx
 msgid "Orange"
 msgstr "Orange"
@@ -11350,6 +11358,7 @@ msgstr "Hôte de la réplique en lecture (optionnel)"
 msgid "Read rows"
 msgstr "Lire des lignes"
 
+#: components/shell/new-base-page.tsx
 #: components/table/import-page.tsx
 msgid "Read the link"
 msgstr "Lire le lien"

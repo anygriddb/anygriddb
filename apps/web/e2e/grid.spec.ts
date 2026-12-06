@@ -954,6 +954,17 @@ test.describe("a workbook", () => {
     await dialog
       .getByRole("button", { name: "from a spreadsheet (.xlsx)" })
       .click();
+    // A link read with Enter, the page being one form: refused here,
+    // before anything is asked of it, and the page stays on its step.
+    await dialog
+      .getByLabel("Or read it from a link")
+      .fill("https://127.0.0.1/Samples.xlsx");
+    await dialog.getByLabel("Or read it from a link").press("Enter");
+    await expect(
+      dialog.getByText("Only a public HTTPS address can be read."),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Base name")).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
     await dialog.locator('input[type="file"]').setInputFiles({
       name: "Samples.xlsx",
       mimeType:

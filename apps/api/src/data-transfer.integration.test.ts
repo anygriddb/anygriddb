@@ -1,13 +1,15 @@
 /**
  * An export under a search, against a real database: the file holds the
  * rows the search finds, and the count it is checked by is the same. An
- * import's preview, from a file sent or from a link.
+ * import's preview, from a file sent or from a link, a share link read as
+ * its file's; a workbook for a new base from a link.
  */
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import cookie from "@fastify/cookie";
+import ExcelJS from "exceljs";
 import multipart from "@fastify/multipart";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -292,7 +294,10 @@ describe("an import from a link", () => {
   let folder = "";
   let clients = "";
   let origin = "";
-  const tokens = { editor: "", viewer: "" };
+  const tokens = { editor: "", viewer: "", kept: "" };
+  // A Google Sheet shared with anyone who has its link, and one that is not.
+  const SHEET = "1SalesSheetSharedByLink_abcdefghij";
+  const PRIVATE = "1SalesSheetKeptToItsOwner_abcdefgh";
   const asked: string[] = [];
   let app: FastifyInstance;
 
@@ -324,6 +329,14 @@ describe("an import from a link", () => {
       payload: payload as Record<string, unknown>,
     });
 
+  const workbookLink = (token: string, payload: unknown) =>
+    app.inject({
+      method: "POST",
+      url: "/api/import/workbook/link",
+      headers: { authorization: `Bearer ${token}` },
+      payload: payload as Record<string, unknown>,
+    });
+
   beforeAll(async () => {
     const created = await createTestDatabase("import_link");
     db = created.db;
@@ -346,9 +359,31 @@ describe("an import from a link", () => {
     ).id;
     tokens.editor = await person("editor", baseId);
     tokens.viewer = await person("viewer", baseId);
+    // The editor's token kept to this base: it makes no base.
+    const editor = await db
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", `editor-link-${suffix}@example.org`)
+      .executeTakeFirstOrThrow();
+    tokens.kept = (
+      await createApiToken(db, editor.id, "kept", { baseIds: [baseId] })
+    ).token;
+    const workbook = new ExcelJS.Workbook();
+    workbook
+      .addWorksheet("Clients")
+      .addRows([["Name"], ["Initech"], ["Globex"]]);
+    workbook.addWorksheet("Orders").addRows([
+      ["Ref", "Total"],
+      ["A-1", 12],
+    ]);
+    const xlsx = Buffer.from(await workbook.xlsx.writeBuffer());
     // What the host answers, by path: a file, a share that leads to a
-    // sign-in page, and a redirect to a private address.
-    const pages = new Map<string, [number, Record<string, string>, string]>([
+    // sign-in page, a redirect to a private address, and the files of
+    // Google Sheets' exports, the workbook's from a host of its own.
+    const pages = new Map<
+      string,
+      [number, Record<string, string>, string | Buffer]
+    >([
       [
         "/clients.csv",
         [200, { "content-type": "text/plain" }, "Name\nInitech\nGlobex\n"],
@@ -356,9 +391,48 @@ describe("an import from a link", () => {
       ["/share", [302, { location: "/sign-in" }, ""]],
       ["/sign-in", [200, { "content-type": "text/html" }, "<form></form>"]],
       ["/inside", [302, { location: "https://10.0.0.7/" }, ""]],
+      [
+        `/spreadsheets/d/${SHEET}/export?format=csv&gid=5`,
+        [
+          200,
+          {
+            "content-type": "text/csv",
+            "content-disposition": `attachment; filename="Sales - Clients.csv"`,
+          },
+          "Name\nInitech\nGlobex\n",
+        ],
+      ],
+      [
+        `/spreadsheets/d/${SHEET}/export?format=xlsx`,
+        [
+          307,
+          { location: "https://doc-sheets.googleusercontent.test/export/7" },
+          "",
+        ],
+      ],
+      [
+        "/export/7",
+        [
+          200,
+          {
+            "content-type":
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "content-disposition": `attachment; filename="Sales.xlsx"`,
+          },
+          xlsx,
+        ],
+      ],
+      [
+        `/spreadsheets/d/${PRIVATE}/export?format=csv`,
+        [302, { location: "https://accounts.google.com/sign-in" }, ""],
+      ],
+      [
+        `/spreadsheets/d/${PRIVATE}/export?format=xlsx`,
+        [302, { location: "https://accounts.google.com/sign-in" }, ""],
+      ],
     ]);
     const served = await localHttps((request, response) => {
-      asked.push(request.url ?? "");
+      asked.push(`${request.headers.host ?? ""} ${request.url ?? ""}`);
       const [status, headers, body] = pages.get(request.url ?? "") ?? [
         404,
         {},
@@ -435,6 +509,69 @@ describe("an import from a link", () => {
       { url: `${origin}/${"a".repeat(2_000)}` },
     ]) {
       expect((await link(tokens.editor, payload)).statusCode).toBe(400);
+      expect((await workbookLink(tokens.editor, payload)).statusCode).toBe(400);
     }
+  });
+
+  it("reads a Google Sheet's share link as the sheet it shows", async () => {
+    const before = asked.length;
+    const answer = await link(tokens.editor, {
+      url: `https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=5`,
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({
+      filename: "Sales - Clients.csv",
+      format: "csv",
+      total: 2,
+    });
+    expect(asked.slice(before)).toEqual([
+      `docs.google.com /spreadsheets/d/${SHEET}/export?format=csv&gid=5`,
+    ]);
+  });
+
+  it("says a sheet shared with nobody by link opens a page", async () => {
+    const url = `https://docs.google.com/spreadsheets/d/${PRIVATE}/edit?usp=sharing`;
+    for (const answer of [
+      await link(tokens.editor, { url }),
+      await workbookLink(tokens.editor, { url }),
+    ]) {
+      expect([answer.statusCode, answer.json().code]).toEqual([
+        400,
+        "download_is_a_page",
+      ]);
+    }
+  });
+
+  it("reads a workbook for a new base from a Google Sheet's share link", async () => {
+    const before = asked.length;
+    const answer = await workbookLink(tokens.editor, {
+      url: `https://docs.google.com/spreadsheets/d/${SHEET}/edit?usp=sharing#gid=5`,
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({
+      filename: "Sales.xlsx",
+      sheets: [
+        { name: "Clients", rows: 2, fields: 1 },
+        { name: "Orders", rows: 1, fields: 2 },
+      ],
+    });
+    expect(String(answer.json().importId)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(asked.slice(before)).toEqual([
+      `docs.google.com /spreadsheets/d/${SHEET}/export?format=xlsx`,
+      "doc-sheets.googleusercontent.test /export/7",
+    ]);
+  });
+
+  it("takes only a workbook for a new base, and only from who may make one", async () => {
+    const csv = await workbookLink(tokens.editor, {
+      url: `${origin}/clients.csv`,
+    });
+    expect([csv.statusCode, csv.json().code]).toEqual([400, "invalid_import"]);
+    const before = asked.length;
+    const kept = await workbookLink(tokens.kept, {
+      url: `${origin}/clients.csv`,
+    });
+    expect([kept.statusCode, kept.json().code]).toEqual([403, "access_denied"]);
+    expect(asked.length).toBe(before);
   });
 });

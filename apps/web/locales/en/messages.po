@@ -1707,6 +1707,10 @@ msgstr "A formula, without its spaces, each field counted once"
 msgid "A formula's text, its spaces and fields' names included"
 msgstr "A formula's text, its spaces and fields' names included"
 
+#: components/shell/new-base-page.tsx
+msgid "A Google Sheet's share link, or a public HTTPS address that downloads an .xlsx file, from Google Drive, Dropbox, SharePoint, GitHub, or GitLab too. The file must be shared with anyone who has the link. It is read once: the base does not follow it."
+msgstr "A Google Sheet's share link, or a public HTTPS address that downloads an .xlsx file, from Google Drive, Dropbox, SharePoint, GitHub, or GitLab too. The file must be shared with anyone who has the link. It is read once: the base does not follow it."
+
 #: lib/errors.ts
 msgid "A group already has this name"
 msgstr "A group already has this name"
@@ -1861,8 +1865,8 @@ msgid "A provider's logout token, its age"
 msgstr "A provider's logout token, its age"
 
 #: components/table/import-page.tsx
-msgid "A public HTTPS address that downloads the file. It is read once: the table does not follow it."
-msgstr "A public HTTPS address that downloads the file. It is read once: the table does not follow it."
+msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
+msgstr "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
 
 #: lib/errors.ts
 msgid "A reason is required"
@@ -5694,8 +5698,8 @@ msgid "Drop a file or click to choose one"
 msgstr "Drop a file or click to choose one"
 
 #: components/shell/new-base-page.tsx
-msgid "Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel."
-msgstr "Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel."
+msgid "Drop a workbook (.xlsx) to make a base of its sheets."
+msgstr "Drop a workbook (.xlsx) to make a base of its sheets."
 
 #: components/fields/cell-editor.tsx
 msgid "Drop files here"
@@ -10629,6 +10633,10 @@ msgstr "Or import from a link"
 msgid "Or paste rows copied from a spreadsheet"
 msgstr "Or paste rows copied from a spreadsheet"
 
+#: components/shell/new-base-page.tsx
+msgid "Or read it from a link"
+msgstr "Or read it from a link"
+
 #: components/fields/option-color.tsx
 msgid "Orange"
 msgstr "Orange"
@@ -11350,6 +11358,7 @@ msgstr "Read replica host (optional)"
 msgid "Read rows"
 msgstr "Read rows"
 
+#: components/shell/new-base-page.tsx
 #: components/table/import-page.tsx
 msgid "Read the link"
 msgstr "Read the link"

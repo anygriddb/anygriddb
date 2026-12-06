@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+### Added
+
+- An import reads a share link as its file. A Google Sheet's link, the
+  address the browser shows or the one its Share button copies, gives
+  the sheet it shows; a link from Google Drive, Dropbox, SharePoint,
+  GitHub, or GitLab gives its file. The file must be shared with anyone
+  who has the link (ADR 0192).
+- A new base takes a workbook from a link as well as from a file: a
+  Google Sheet's link brings all its sheets, each one a table to keep or
+  leave, as a workbook sent does.
+
 ### Changed
 
 - A source's connection is set on a page of its own, no longer in a

@@ -54,6 +54,7 @@ import {
   maxImportBytes,
 } from "./import-file.js";
 import { downloadOutbound, type OutboundReach } from "./outbound/index.js";
+import { type LinkWant, shareFileAddress } from "./share-address.js";
 import {
   scanImportFileIsolated,
   scanWorkbookIsolated,
@@ -610,6 +611,121 @@ async function answerPreview(
   }
 }
 
+/** Why the actor may not make a base, or nothing when they may. */
+async function newBaseRefusal(
+  db: Database,
+  actor: Actor,
+): Promise<ErrorCode | undefined> {
+  if (keptFromNewBases(actor)) return "access_denied";
+  if (
+    (await readGateSettings(db)).baseCreation === "admins" &&
+    !holds(actor.user, "bases.create")
+  ) {
+    return "base_creation_restricted";
+  }
+  return undefined;
+}
+
+/**
+ * Reads a workbook received for a new base once, in a worker, for each of
+ * its worksheets, stages it as it came, and answers its sheets.
+ */
+async function answerWorkbook(
+  deps: Deps,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  userId: string,
+  file: { path: string; filename: string; size: number },
+) {
+  if (file.size === 0) return deny(reply, 413);
+  try {
+    if (detectImportFormat(file.filename) !== "xlsx") {
+      return await deny(reply, 400, "invalid_import");
+    }
+    const staged = await stageWorkbook(deps.db, deps.files, {
+      userId,
+      filename: file.filename,
+      path: file.path,
+      size: file.size,
+      sheets: await scanWorkbookIsolated(
+        file.path,
+        await importCeiling(deps.db, deps.rowsFixed),
+        (await madeNamesFor(deps.db, request.headers["accept-language"])).field,
+      ),
+    });
+    return await reply.send({
+      importId: staged.importId,
+      filename: file.filename,
+      sheets: staged.sheets.map((sheet) => ({
+        sheet: sheet.sheet,
+        name: sheet.name,
+        hidden: sheet.hidden,
+        rows: sheet.total,
+        fields: sheet.headers.length,
+        formulas: sheet.formulas,
+        emptyFormulas: sheet.emptyFormulas,
+      })),
+    });
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      (error.code === "invalid_import" || error.code === "import_too_large")
+    ) {
+      return await deny(reply, 400, error.code);
+    }
+    if (error instanceof AppError && error.code === "imports_busy") {
+      return await denyBusy(reply, "imports_busy");
+    }
+    request.log.error({ err: error }, "workbook preview failed");
+    return await deny(reply, 500);
+  }
+}
+
+/**
+ * Reads the file at an address a person gives into `link.path` (ADR
+ * 0188), or the file a known service's share link shows (ADR 0192), and
+ * names it. What it fails with is said by `denyLink`.
+ */
+async function readLink(
+  deps: Deps,
+  link: { url: string; want: LinkWant; path: string; maxBytes: number },
+): Promise<{ filename: string; size: number }> {
+  try {
+    const read = await downloadOutbound({
+      ...deps.linkReach,
+      allowPrivate: false,
+      url: shareFileAddress(link.url, link.want),
+      path: link.path,
+      maxBytes: link.maxBytes,
+      timeoutMs: DOWNLOAD_TIMEOUT_MS,
+    });
+    return { filename: cleanFilename(linkedFilename(read)), size: read.size };
+  } catch (error) {
+    // The service's word for a refused address names a relaxation an
+    // administrator may grant: none is, for a link.
+    if (error instanceof AppError && error.code === "invalid_outbound_target") {
+      throw new AppError("download_address_refused", { cause: error });
+    }
+    throw error;
+  }
+}
+
+/** Answers a link that gave no file: what a person may be told, else 500. */
+function denyLink(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  error: unknown,
+) {
+  const code = error instanceof AppError ? error.code : undefined;
+  const status = code ? LINK_REFUSALS[code] : undefined;
+  if (code && status) {
+    request.log.warn({ err: error }, "import link refused");
+    return deny(reply, status, code);
+  }
+  request.log.error({ err: error }, "import link failed");
+  return deny(reply, 500);
+}
+
 export function registerDataTransferRoutes(
   app: FastifyInstance,
   deps: Deps,
@@ -700,34 +816,14 @@ export function registerDataTransferRoutes(
         const path = join(folder.path, "upload");
         let file: { filename: string; size: number };
         try {
-          const read = await downloadOutbound({
-            ...deps.linkReach,
-            allowPrivate: false,
+          file = await readLink(deps, {
             url: body.data.url,
+            want: "sheet",
             path,
             maxBytes: IMPORT_LIMITS.maxTextBytes,
-            timeoutMs: DOWNLOAD_TIMEOUT_MS,
           });
-          file = {
-            filename: cleanFilename(linkedFilename(read)),
-            size: read.size,
-          };
         } catch (error) {
-          // The service's word for a refused address names a relaxation
-          // an administrator may grant: none is, for a link.
-          const code =
-            error instanceof AppError
-              ? error.code === "invalid_outbound_target"
-                ? "download_address_refused"
-                : error.code
-              : undefined;
-          const status = code ? LINK_REFUSALS[code] : undefined;
-          if (code && status) {
-            request.log.warn({ err: error }, "import link refused");
-            return await deny(reply, status, code);
-          }
-          request.log.error({ err: error }, "import link failed");
-          return await deny(reply, 500);
+          return await denyLink(request, reply, error);
         } finally {
           release();
         }
@@ -753,13 +849,8 @@ export function registerDataTransferRoutes(
     async (request, reply) => {
       const actor = await actorOf(deps.db, request);
       if (!actor) return deny(reply, 401);
-      if (keptFromNewBases(actor)) return deny(reply, 403, "access_denied");
-      if (
-        (await readGateSettings(deps.db)).baseCreation === "admins" &&
-        !holds(actor.user, "bases.create")
-      ) {
-        return deny(reply, 403, "base_creation_restricted");
-      }
+      const refused = await newBaseRefusal(deps.db, actor);
+      if (refused) return deny(reply, 403, refused);
       const release = deps.uploads.take(`user:${actor.user.id}`);
       if (!release) return denyBusy(reply);
       const received = cutIdleUpload(request.raw, reply.raw);
@@ -791,50 +882,54 @@ export function registerDataTransferRoutes(
           received();
           release();
         }
-        if (size === 0) return await deny(reply, 413);
+        return await answerWorkbook(deps, request, reply, actor.user.id, {
+          path,
+          filename,
+          size,
+        });
+      } finally {
+        await folder.remove();
+      }
+    },
+  );
+
+  /**
+   * Reads a workbook from an address a person gives (ADR 0188), a Google
+   * Sheet's own read as the workbook it shows (ADR 0192), then answers as
+   * `POST /api/import/workbook` does, under the same rights.
+   */
+  app.post(
+    "/api/import/workbook/link",
+    declaredRoute({ asks: ["bases.create"] }),
+    async (request, reply) => {
+      const body = linkBody.safeParse(request.body);
+      if (!body.success) return deny(reply, 400);
+      const actor = await actorOf(deps.db, request);
+      if (!actor) return deny(reply, 401);
+      const refused = await newBaseRefusal(deps.db, actor);
+      if (refused) return deny(reply, 403, refused);
+      const release = deps.uploads.take(`user:${actor.user.id}`);
+      if (!release) return denyBusy(reply);
+      const folder = await localFolder("import");
+      try {
+        const path = join(folder.path, "upload");
+        let file: { filename: string; size: number };
         try {
-          if (detectImportFormat(filename) !== "xlsx") {
-            return await deny(reply, 400, "invalid_import");
-          }
-          const staged = await stageWorkbook(deps.db, deps.files, {
-            userId: actor.user.id,
-            filename,
+          file = await readLink(deps, {
+            url: body.data.url,
+            want: "workbook",
             path,
-            size,
-            sheets: await scanWorkbookIsolated(
-              path,
-              await importCeiling(deps.db, deps.rowsFixed),
-              (await madeNamesFor(deps.db, request.headers["accept-language"]))
-                .field,
-            ),
-          });
-          return await reply.send({
-            importId: staged.importId,
-            filename,
-            sheets: staged.sheets.map((sheet) => ({
-              sheet: sheet.sheet,
-              name: sheet.name,
-              hidden: sheet.hidden,
-              rows: sheet.total,
-              fields: sheet.headers.length,
-              formulas: sheet.formulas,
-              emptyFormulas: sheet.emptyFormulas,
-            })),
+            maxBytes: IMPORT_LIMITS.maxXlsxBytes,
           });
         } catch (error) {
-          if (
-            error instanceof AppError &&
-            (error.code === "invalid_import" ||
-              error.code === "import_too_large")
-          ) {
-            return await deny(reply, 400, error.code);
-          }
-          if (error instanceof AppError && error.code === "imports_busy") {
-            return await denyBusy(reply, "imports_busy");
-          }
-          request.log.error({ err: error }, "workbook preview failed");
-          return await deny(reply, 500);
+          return await denyLink(request, reply, error);
+        } finally {
+          release();
         }
+        return await answerWorkbook(deps, request, reply, actor.user.id, {
+          path,
+          ...file,
+        });
       } finally {
         await folder.remove();
       }
