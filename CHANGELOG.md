@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A field that asks a reason for every change says so in its column's
+  header to a screen reader, as a field that requires a value does: it
+  read only "*" there.
+
 ## 0.22.0 - 2026-12-06
 
 **Nothing to do before upgrading.** A script that calls the app's own

@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
   Tooltip,
 } from "@anygriddb/ui";
+import { FieldMarks } from "./field-marks";
 import { ADD_FIELD_WIDTH, GUTTER, marginColumn } from "./margin-column";
 import {
   ArrowDownAZ,
@@ -155,17 +156,10 @@ export function GridHeader(props: {
             <span className="sr-only">, {t`Primary field`}</span>
           ) : null}
         </span>
-        {column.required ? (
-          <>
-            <span className="text-danger" title={t`Value required`} aria-hidden>
-              *
-            </span>
-            <span className="sr-only">, {t`Value required`}</span>
-          </>
-        ) : null}
-        {column.requireReason ? (
-          <span title={t`Reason required`}>*</span>
-        ) : null}
+        <FieldMarks
+          required={column.required}
+          requireReason={column.requireReason}
+        />
         {column.limits.length > 0 ? (
           <LimitMark text={limitsText(column)} />
         ) : null}
