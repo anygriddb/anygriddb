@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.22.1 - 2026-12-06
+
+**Nothing to do before upgrading.** This release holds all of 0.22.0,
+which was never published: read its section below too. A script that
+calls the app's own `rows.read` with the flat list `filters` must send
+`filter` instead (0.22.0, Breaking).
+
 ### Added
 
 - An import reads a share link as its file. A Google Sheet's link, the
@@ -47,6 +54,10 @@ first.
   read only "*" there.
 
 ## 0.22.0 - 2026-12-06
+
+Tagged and never published: the checks run before its release found a
+server error on the public API, fixed in 0.22.1, which holds everything
+below.
 
 **Nothing to do before upgrading.** A script that calls the app's own
 `rows.read` with the flat list `filters` must send `filter` instead (see
