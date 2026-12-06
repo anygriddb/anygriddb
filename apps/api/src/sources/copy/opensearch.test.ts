@@ -10,7 +10,7 @@ import { AppError } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import type { SourceConnection } from "../types.js";
 import { issueAuthority, issueServer } from "../../tls/certificate.js";
-import { opensearch, patternPath } from "./opensearch.js";
+import { fieldsOf, opensearch, patternPath } from "./opensearch.js";
 
 function connection(
   port: number,
@@ -236,5 +236,50 @@ describe("the indices a source names", () => {
   it("keeps each pattern it names, encoded", () => {
     expect(patternPath({ database: "orders-*, logs" })).toBe("orders-*,logs");
     expect(patternPath({ database: "a/b" })).toBe("a%2Fb");
+  });
+});
+
+describe("a field a document writes with dotted keys", () => {
+  it("gathers them into the object the index maps, beside what it writes as one", () => {
+    expect(
+      fieldsOf({ "ship.city": "Lyon", "ship.zip": "69001" })("ship"),
+    ).toEqual({
+      city: "Lyon",
+      zip: "69001",
+    });
+    const document = {
+      ship: { city: "Nice", to: { name: "Ada" } },
+      "ship.to.floor": 3,
+      shipment: "kept apart",
+    };
+    expect(fieldsOf(document)("ship")).toEqual({
+      city: "Nice",
+      to: { name: "Ada", floor: 3 },
+    });
+    // The answer read is left as it came.
+    expect(document.ship).toEqual({ city: "Nice", to: { name: "Ada" } });
+  });
+
+  it("reads a field without dotted keys as it is, and a name that only starts the same apart", () => {
+    const document = {
+      ship: { city: "Lyon" },
+      shipment: "late",
+      "shipment.code": "X",
+    };
+    expect(fieldsOf(document)("ship")).toBe(document.ship);
+    expect(fieldsOf(document)("sku")).toBeUndefined();
+  });
+
+  it("keeps a key named __proto__ as data, never as a prototype", () => {
+    const parsed = JSON.parse(
+      '{"ship.__proto__.polluted": "yes", "ship.constructor.prototype.polluted": "yes"}',
+    ) as Record<string, unknown>;
+    const value = fieldsOf(parsed)("ship") as Record<string, unknown>;
+    expect(JSON.stringify(value)).toBe(
+      '{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}}}',
+    );
+    expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.hasOwn(value, "__proto__")).toBe(true);
   });
 });

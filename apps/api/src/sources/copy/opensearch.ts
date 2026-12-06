@@ -167,6 +167,66 @@ async function check(
 
 type Mapped = { name: string; type: string; kind: Kind };
 
+/** Makes `key` an own property of `target`: `__proto__` stays a key. */
+function define(target: Record<string, unknown>, key: string, value: unknown) {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
+function place(
+  target: Record<string, unknown>,
+  path: readonly string[],
+  value: unknown,
+): void {
+  const [head, ...rest] = path;
+  if (head === undefined) return;
+  if (rest.length === 0) {
+    define(target, head, value);
+    return;
+  }
+  const held = Object.hasOwn(target, head) ? target[head] : undefined;
+  const child: Record<string, unknown> = isRecord(held) ? held : {};
+  define(target, head, child);
+  place(child, rest, value);
+}
+
+/**
+ * Reads a document's top-level fields. A document may write an object's
+ * fields with dotted keys (`"ship.city": "Lyon"`), which the index maps as
+ * fields of the object `ship`: they are gathered into it, as the index
+ * reads them, beside what the document writes as an object. A mapping's
+ * top-level names hold no dot: a key's first part names its field.
+ */
+export function fieldsOf(
+  document: Record<string, unknown>,
+): (name: string) => unknown {
+  const dotted = new Map<string, string[]>();
+  for (const key of Object.keys(document)) {
+    const at = key.indexOf(".");
+    if (at <= 0) continue;
+    const head = key.slice(0, at);
+    dotted.set(head, [...(dotted.get(head) ?? []), key]);
+  }
+  return (name) => {
+    const own = document[name];
+    const keys = dotted.get(name);
+    if (keys === undefined) return own;
+    // A copy, read from JSON as the document was: the answer stays as it
+    // came.
+    const whole: Record<string, unknown> = isRecord(own)
+      ? (JSON.parse(JSON.stringify(own)) as Record<string, unknown>)
+      : {};
+    for (const key of keys) {
+      place(whole, key.slice(name.length + 1).split("."), document[key]);
+    }
+    return whole;
+  };
+}
+
 /** The top-level fields of an index's mapping a copy can keep. */
 function mappedFields(mapping: unknown): Mapped[] {
   const properties =
@@ -209,8 +269,9 @@ async function indexTable(
   for (const hit of Array.isArray(hits.hits) ? hits.hits : []) {
     const document: unknown = isRecord(hit) ? hit._source : null;
     if (!isRecord(document)) continue;
+    const valueOf = fieldsOf(document);
     for (const field of fields) {
-      const value = document[field.name];
+      const value = valueOf(field.name);
       if (Array.isArray(value)) several.add(field.name);
       if (
         typeof value === "string" &&
@@ -360,7 +421,7 @@ async function* rows(
           : [];
       if (hits.length === 0) return;
       yield hits.filter(isRecord).map((hit) => {
-        const document = isRecord(hit._source) ? hit._source : {};
+        const valueOf = fieldsOf(isRecord(hit._source) ? hit._source : {});
         const formatted = isRecord(hit.fields) ? hit.fields : {};
         const id = typeof hit._id === "string" ? hit._id : "";
         const values: Record<string, CopyValue> = { _id: id };
@@ -370,7 +431,7 @@ async function* rows(
           values[name] =
             kind === "datetime" && Array.isArray(dated)
               ? cell(kind, dated.length === 1 ? dated[0] : dated)
-              : cell(kind, document[name]);
+              : cell(kind, valueOf(name));
         }
         return { id: rowId([id]), values };
       });
