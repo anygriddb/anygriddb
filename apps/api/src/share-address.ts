@@ -38,8 +38,30 @@ function keepResourceKey(from: URL, to: URL): void {
 }
 
 /**
+ * An address of a Google Sheet that already names a file: an export with
+ * its format, a sheet published with its output, or a query that answers
+ * CSV (`gviz/tq?tqx=out:csv`, which may name its sheet and its rows).
+ */
+function namesSheetFile(url: URL, rest: readonly string[]): boolean {
+  const [action, next] = rest;
+  if (action === "export") {
+    return SHEET_FORMATS.has(url.searchParams.get("format") ?? "");
+  }
+  if (action === "pub") {
+    return SHEET_FORMATS.has(url.searchParams.get("output") ?? "");
+  }
+  if (action === "gviz" && next === "tq") {
+    const options = (url.searchParams.get("tqx") ?? "").split(";");
+    return options.includes("out:csv");
+  }
+  return false;
+}
+
+/**
  * A Google Sheet, edited or published: the sheet the address shows as CSV,
- * or the whole workbook as `.xlsx`.
+ * or the whole workbook as `.xlsx`. A sheet published to the web keeps its
+ * published address, which needs no share by link: `/d/e/<id>/`, or the
+ * older `/d/<id>/pub` and `/d/<id>/pubhtml`.
  */
 function googleSheet(url: URL, want: LinkWant): string | undefined {
   const parts = url.pathname.split("/").filter(Boolean);
@@ -49,19 +71,17 @@ function googleSheet(url: URL, want: LinkWant): string | undefined {
   const published = parts[at + 1] === "e";
   const id = parts[published ? at + 2 : at + 1];
   if (!id || !GOOGLE_ID.test(id)) return undefined;
-  const action = parts[published ? at + 3 : at + 2];
-  const asked = url.searchParams.get(published ? "output" : "format") ?? "";
-  if (action === (published ? "pub" : "export") && SHEET_FORMATS.has(asked)) {
-    return url.href;
-  }
+  const rest = parts.slice(published ? at + 3 : at + 2);
+  if (namesSheetFile(url, rest)) return url.href;
+  const viaPub = published || rest[0] === "pub" || rest[0] === "pubhtml";
   const format = want === "workbook" ? "xlsx" : "csv";
   const gid = want === "sheet" ? sheetOf(url) : undefined;
   const file = new URL(
-    published
-      ? `https://docs.google.com/spreadsheets/d/e/${id}/pub`
+    viaPub
+      ? `https://docs.google.com/spreadsheets/d/${published ? "e/" : ""}${id}/pub`
       : `https://docs.google.com/spreadsheets/d/${id}/export`,
   );
-  if (published) {
+  if (viaPub) {
     if (gid) {
       file.searchParams.set("gid", gid);
       file.searchParams.set("single", "true");
