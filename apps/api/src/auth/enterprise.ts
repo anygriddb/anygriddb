@@ -176,7 +176,12 @@ function samlClient(deps: Deps, config: SamlConfig, forceAuthn = false): SAML {
     idpCert: samlCertificates(config.SAML_CERT),
     forceAuthn,
     callbackUrl: config.SAML_CALLBACK_URL,
-    wantAssertionsSigned: true,
+    // Each assertion is signed, or the response around it is: either is
+    // what the Web Browser SSO profile asks, and what providers send by
+    // default (ADR 0194). The library refuses a response with neither, a
+    // second assertion, and an assertion outside what was signed.
+    wantAssertionsSigned: false,
+    wantAuthnResponseSigned: false,
     audience: config.SAML_ISSUER,
     validateInResponseTo: ValidateInResponseTo.always,
     requestIdExpirationPeriodMs: 10 * 60 * 1000,

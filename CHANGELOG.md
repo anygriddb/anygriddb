@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A SAML provider signs people in whether it signs the assertion or the
+  whole response, as most do by default; both were required, and a
+  provider set as it came was refused at every sign-in. A response with
+  neither signature is still refused (ADR 0194).
+
 ### Fixed
 
 - A page opened while something changed now shows it: a table's first
