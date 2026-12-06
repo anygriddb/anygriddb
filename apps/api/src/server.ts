@@ -88,7 +88,7 @@ import {
 import { RENEW_MS, seatFor, SocketSeats } from "./socket-seats.js";
 import { readGateSettings } from "./settings.js";
 import { registerWebApp } from "./web-app.js";
-import { GridHub, SOCKET_OPTIONS } from "./ws.js";
+import { GridHub, type HeldMessage, SOCKET_OPTIONS } from "./ws.js";
 
 /** Messages a page may send before its session is looked up. */
 const MAX_EARLY_MESSAGES = ceilingOf("sockets.early_messages");
@@ -561,13 +561,13 @@ export async function createApp(deps: {
       // The page subscribes as soon as the link opens, before its session is
       // looked up. A message no handler takes is lost: what it sends
       // meanwhile is held, within a bound (ADR 0049).
-      const early: unknown[] = [];
+      const early: HeldMessage[] = [];
       const hold = (raw: unknown) => {
         if (early.length >= MAX_EARLY_MESSAGES) {
           socket.close(1008, "Too many messages");
           return;
         }
-        early.push(raw);
+        early.push({ raw, at: performance.now() });
       };
       socket.on("message", hold);
       const sessionToken = request.cookies[SESSION_COOKIE];
