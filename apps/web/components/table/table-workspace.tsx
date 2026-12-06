@@ -461,6 +461,11 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           onAddField={
             rights.manage ? () => editField({ mode: "create" }) : undefined
           }
+          onEditField={
+            rights.manage
+              ? (column) => editField({ mode: "edit", column })
+              : undefined
+          }
           // A form adds its own rows, and draws none.
           onNewRow={
             canAdd && viewType !== "form" ? newRow.addAndOpen : undefined

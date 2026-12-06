@@ -1088,6 +1088,7 @@ function SidebarBase({
           <SidebarDashboards
             baseId={base.id}
             current={params.baseId === base.id}
+            manage={grants(base.role, "dashboards.manage")}
           />
           {base.folders.map((folder, folderIndex) => {
             const inFolder = base.tables.filter(

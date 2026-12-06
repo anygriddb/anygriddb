@@ -98,7 +98,7 @@ export function WebhooksTab() {
             webhooks,
             access.data?.webhooksTotal ?? 0,
             webhooksPage,
-            t`No webhook.`,
+            t`No webhook yet. A base's owner adds one in the base's settings, under Webhooks.`,
             webhookSort,
           ],
           [
@@ -107,7 +107,7 @@ export function WebhooksTab() {
             automations,
             access.data?.automationsTotal ?? 0,
             automationsPage,
-            t`No automation.`,
+            t`No automation yet. One is made on a table, from its bar: Rules, then Automations.`,
             automationSort,
           ],
         ] as const

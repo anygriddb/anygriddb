@@ -62,6 +62,7 @@ import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useTable } from "../table/table-context";
 import { CommentBody, MentionTextarea } from "./mention-input";
+import { linkedTitles } from "./history-links";
 import { usePanelFocus } from "./panel-focus";
 import { panelDrawing } from "./panel-value";
 import { printAlone } from "../../lib/print-alone";
@@ -606,6 +607,41 @@ function History({ row }: { row: RowItem }) {
   const byName = new Map(
     table.table.columns.map((column) => [column.name, column]),
   );
+  // A value as the history writes it: a link by the titles of the rows
+  // linked now, the others counted, never by their ids.
+  const show = (key: string, value: unknown) => {
+    const column = byName.get(key);
+    if (!column) return JSON.stringify(value ?? null);
+    const links =
+      column.fieldType === "relation_one_to_many" ||
+      column.fieldType === "relation_many_to_many"
+        ? linkedTitles(value, row[key as keyof RowItem])
+        : undefined;
+    const text = links
+      ? [
+          ...links.titles,
+          ...(links.unlinked > 0
+            ? [
+                t`${plural(links.unlinked, { one: "# row no longer linked", other: "# rows no longer linked" })}`,
+              ]
+            : []),
+        ].join(", ") || "∅"
+      : cellDisplay(value, column, locale, table.people) || "∅";
+    return text.length > 280 ? `${text.slice(0, 280)}…` : text;
+  };
+  // Whether one field of a change can be put back alone.
+  const puttable = (key: string) => {
+    const column = byName.get(key);
+    return (
+      grants(table.role, "rows.write") &&
+      column !== undefined &&
+      column.access !== "read" &&
+      column.fieldType !== "formula" &&
+      column.fieldType !== "lookup" &&
+      column.fieldType !== "rollup" &&
+      column.fieldType !== "relation_many_to_many"
+    );
+  };
   return (
     <ul className="flex flex-col gap-3">
       {audit.isPending ? (
@@ -633,6 +669,15 @@ function History({ row }: { row: RowItem }) {
           changed.length === 0 &&
           JSON.stringify(before.ag_position ?? null) !==
             JSON.stringify(after.ag_position ?? null);
+        const eventId =
+          "id" in event && typeof event.id === "string" ? event.id : null;
+        // A change of one field that can be put back alone offers that,
+        // and not the whole row besides: the two would do the same.
+        const rowPuttable =
+          eventId !== null &&
+          event.action === "update" &&
+          grants(table.role, "rows.write") &&
+          !(changed.length === 1 && puttable(changed[0] ?? ""));
         return (
           <li key={index} className="flex gap-2 text-sm">
             <Avatar name={event.displayName ?? "AnyGridDB"} />
@@ -688,29 +733,10 @@ function History({ row }: { row: RowItem }) {
                 <ul className="mt-1 flex flex-col gap-1">
                   {changed.map((key) => {
                     const column = byName.get(key);
-                    const show = (value: unknown) => {
-                      const text = column
-                        ? cellDisplay(value, column, locale, table.people) ||
-                          "∅"
-                        : JSON.stringify(value ?? null);
-                      return text.length > 280
-                        ? `${text.slice(0, 280)}…`
-                        : text;
-                    };
-                    const eventId =
-                      "id" in event && typeof event.id === "string"
-                        ? event.id
-                        : null;
-                    const puttable =
+                    const valuePuttable =
                       eventId !== null &&
                       event.action === "update" &&
-                      grants(table.role, "rows.write") &&
-                      column !== undefined &&
-                      column.access !== "read" &&
-                      column.fieldType !== "formula" &&
-                      column.fieldType !== "lookup" &&
-                      column.fieldType !== "rollup" &&
-                      column.fieldType !== "relation_many_to_many";
+                      puttable(key);
                     return (
                       <li
                         key={key}
@@ -720,11 +746,13 @@ function History({ row }: { row: RowItem }) {
                           {t`${{ field: column?.label ?? key }}:`}
                         </span>{" "}
                         <span className="text-danger line-through">
-                          {show(before[key])}
+                          {show(key, before[key])}
                         </span>{" "}
                         →{" "}
-                        <span className="text-primary">{show(after[key])}</span>
-                        {puttable ? (
+                        <span className="text-primary">
+                          {show(key, after[key])}
+                        </span>
+                        {valuePuttable ? (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -739,18 +767,12 @@ function History({ row }: { row: RowItem }) {
                   })}
                 </ul>
               ) : null}
-              {"id" in event &&
-              typeof event.id === "string" &&
-              event.action === "update" &&
-              grants(table.role, "rows.write") ? (
+              {rowPuttable ? (
                 <Button
                   size="sm"
                   variant="ghost"
                   className="mt-1 h-6 px-1 text-xs"
-                  onClick={() => {
-                    const eventId = event.id;
-                    if (typeof eventId === "string") void putBack(eventId);
-                  }}
+                  onClick={() => void putBack(eventId)}
                 >
                   {t`Put the row back`}
                 </Button>

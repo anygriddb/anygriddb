@@ -23,7 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
-import { useNarrowScreen } from "../../lib/narrow-screen";
+import { useFoldedTools, useNarrowScreen } from "../../lib/narrow-screen";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
 import { canGroupBy, canSortBy } from "./field-roles";
@@ -73,6 +73,8 @@ export function ViewToolbar(props: {
   onCircuit?: (() => void) | undefined;
   /** Opens the dialog that adds a field; unset when the person may not. */
   onAddField?: (() => void) | undefined;
+  /** Opens a field's settings; given when the reader may change them. */
+  onEditField?: ((column: CatalogColumn) => void) | undefined;
   /** Shown to those who may add rows. */
   onNewRow?: () => void;
   /**
@@ -98,6 +100,7 @@ export function ViewToolbar(props: {
   const [searchText, setSearchText] = useState(props.search);
   const [rulesOpen, setRulesOpen] = useState(false);
   const narrow = useNarrowScreen();
+  const folded = useFoldedTools();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
   // The tool open, when the command palette opened it; otherwise each
@@ -108,8 +111,9 @@ export function ViewToolbar(props: {
     onOpenChange: (open) => setTool(open ? which : null),
   });
   const openTool = (which: Tool) => {
-    // On a phone the tools fold behind one button: unfold them first.
-    if (narrow) setSettingsOpen(true);
+    // Under a wide screen the tools fold behind one button: unfold them
+    // first.
+    if (folded) setSettingsOpen(true);
     setTool(which);
   };
   const searchId = useId();
@@ -125,9 +129,9 @@ export function ViewToolbar(props: {
   const sorts = config.sort ?? [];
   const groups = config.groupBy ?? [];
 
-  // The controls of the view, laid out in one line on a wide screen; on
-  // a narrow one, the filter stays in the line and the others fold behind
-  // one button.
+  // The controls of the view, laid out in one line on a wide screen;
+  // under it (`useFoldedTools`), the filter stays in the line and the
+  // others fold behind one button, which unfolds them in a second band.
   const fieldsControl = (
     <FieldsControl
       opened={opened("fields")}
@@ -135,6 +139,7 @@ export function ViewToolbar(props: {
       hidden={hidden}
       onHidden={(names) => onPatch({ hiddenFields: names })}
       onAddField={props.onAddField}
+      onEditField={props.onEditField}
     />
   );
   const filterControl = (
@@ -378,7 +383,7 @@ export function ViewToolbar(props: {
             <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
           </>
         ) : null}
-        {!drawsRows ? null : narrow ? (
+        {!drawsRows ? null : folded ? (
           <>
             <span data-tour-anchor="filter" className="inline-flex">
               {filterControl}
@@ -474,7 +479,7 @@ export function ViewToolbar(props: {
           <RulesMenu onAutomations={onAutomations} onCircuit={onCircuit} />
         </div>
       </div>
-      {drawsRows && narrow && settingsOpen ? (
+      {drawsRows && folded && settingsOpen ? (
         <div
           id={settingsId}
           className="flex flex-wrap items-center gap-0.5 border-t border-border px-2 py-0.5"

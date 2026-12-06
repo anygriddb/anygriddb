@@ -155,6 +155,17 @@ test.describe("a narrow screen", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Nor a header to its columns: a field's settings open from the list
+    // of fields.
+    await page.getByRole("button", { name: "Fields", exact: true }).click();
+    await page
+      .getByRole("button", { name: /^Edit the field / })
+      .first()
+      .click();
+    const fieldSettings = page.getByRole("dialog", { name: "Edit field" });
+    await expect(fieldSettings).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(fieldSettings).toBeHidden();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);

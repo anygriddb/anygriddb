@@ -4,6 +4,28 @@ import { useSyncExternalStore } from "react";
 const NARROW_SCREEN = "(max-width: 767px)";
 
 /**
+ * Under this width a table's bar folds the view's settings behind one
+ * button: beside the navigation, the whole bar no longer holds on one
+ * line, and a second one is taken from the rows.
+ */
+export const FOLDED_TOOLS = "(max-width: 1279px)";
+
+/** A media query, to follow with `useSyncExternalStore`. */
+export function watched(query: string) {
+  return {
+    subscribe: (onChange: () => void): (() => void) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    matches: () => window.matchMedia(query).matches,
+  };
+}
+
+const narrowScreen = watched(NARROW_SCREEN);
+const foldedTools = watched(FOLDED_TOOLS);
+
+/**
  * Where the navigation stands: beside the page on a wide screen; on a
  * narrow one, folded away, or open over the page.
  */
@@ -22,17 +44,20 @@ export function navigationMode(
   return openedOn === page ? "open" : "closed";
 }
 
-function subscribe(onChange: () => void): () => void {
-  const media = window.matchMedia(NARROW_SCREEN);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
 /** Whether the window is narrow now; follows the window as it changes. */
 export function useNarrowScreen(): boolean {
   return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(NARROW_SCREEN).matches,
+    narrowScreen.subscribe,
+    narrowScreen.matches,
+    () => false,
+  );
+}
+
+/** Whether a table's bar folds the view's settings, now. */
+export function useFoldedTools(): boolean {
+  return useSyncExternalStore(
+    foldedTools.subscribe,
+    foldedTools.matches,
     () => false,
   );
 }

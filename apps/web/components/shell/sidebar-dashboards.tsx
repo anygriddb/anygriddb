@@ -4,21 +4,26 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { LayoutDashboard } from "lucide-react";
 import { useTRPC } from "../../lib/trpc";
+import { showsDashboards } from "./sidebar-dashboards-model";
 
 /**
- * A base's dashboards in the sidebar, beside its tables: a line that
- * opens their list, under every base that is unfolded, and each
- * dashboard by name under the base the page shows. The names are read
- * for that base alone, so the sidebar asks for one list, never for one
- * per base.
+ * A base's dashboards in the sidebar, beside its tables: under the base
+ * the page shows, a line that opens their list and each dashboard by
+ * name. The names are read for that base alone, so the sidebar asks for
+ * one list, never for one per base. The line says nothing when there is
+ * nothing to open nor to make (`showsDashboards`): the base's own page
+ * still links to the list.
  */
 export function SidebarDashboards({
   baseId,
   current,
+  manage,
 }: {
   baseId: string;
   /** Whether the page shown belongs to this base. */
   current: boolean;
+  /** Whether the reader may make a dashboard in this base. */
+  manage: boolean;
 }) {
   const { t } = useLingui();
   const api = useTRPC();
@@ -31,6 +36,9 @@ export function SidebarDashboards({
   const listPath = `/b/${baseId}/dashboards`;
   const shown = current ? params.dashboardId : undefined;
   const dashboards = current ? (list.data?.dashboards ?? []) : [];
+  if (!showsDashboards({ current, manage, count: dashboards.length })) {
+    return null;
+  }
 
   return (
     <li>

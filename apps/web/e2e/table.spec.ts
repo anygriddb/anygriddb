@@ -340,6 +340,17 @@ test.describe("a field's menu", () => {
     // place: the last ones, their menus and the column that adds a field
     // lay under the others, and nothing scrolled them into view.
     await page.setViewportSize({ width: 1024, height: 720 });
+    // Beside the navigation, the bar keeps one line: the view's settings
+    // fold behind one button.
+    const lineOf = async (name: string) =>
+      (await page.getByRole("button", { name, exact: true }).boundingBox())?.y;
+    await expect(
+      page.getByRole("button", { name: "View settings" }),
+    ).toBeVisible();
+    expect(await lineOf("Rules")).toBeCloseTo(
+      (await lineOf("Add a row and open it")) ?? 0,
+      0,
+    );
     await fieldMenu(page, "Files", "Freeze up to here");
     await expect(header("Name")).toHaveCSS("position", "sticky");
     await expect(header("Files")).not.toHaveCSS("position", "sticky");
