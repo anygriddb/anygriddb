@@ -80,6 +80,21 @@ describe("a value is read exactly, or refused", () => {
       payload: body,
     });
 
+  /** The token's editor, made an editor of another base too. */
+  async function letEditorIn(baseId: string) {
+    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({
+          userId: editorId,
+          role: "editor",
+          scope: "base",
+          scopeId: baseId,
+        })
+        .execute(),
+    );
+  }
+
   /** A table of its own, with a date of each kind, for what a date reads. */
   async function datedTable() {
     const base = await insertBase(db, owner, { name: `Dated ${suffix}` });
@@ -421,17 +436,7 @@ describe("a value is read exactly, or refused", () => {
         headers: { authorization: `Bearer ${token}` },
         payload: { typecast: true, records: [{ fields }] },
       });
-    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
-      tx
-        .insertInto("attributions")
-        .values({
-          userId: editorId,
-          role: "editor",
-          scope: "base",
-          scopeId: table.baseId,
-        })
-        .execute(),
-    );
+    await letEditorIn(table.baseId);
     const refused = await send({ name: "two", plain: "03/04/2026" });
     expect(refused.statusCode, refused.body).toBe(400);
     expect(refused.json<{ code: string }>().code).toBe("ambiguous_date");
@@ -443,6 +448,48 @@ describe("a value is read exactly, or refused", () => {
       const answer = await send(fields);
       expect(answer.statusCode, answer.body).toBe(200);
     }
+  });
+
+  it("refuses an instant whose offset the database does not keep, and keeps one it does", async () => {
+    const base = await insertBase(db, owner, { name: `Zoned ${suffix}` });
+    const zoned = await insertTable(db, owner, {
+      baseId: base.id,
+      name: "Zoned",
+      columns: [
+        { name: "name", label: "Name", fieldType: "text" },
+        { name: "at", label: "At", fieldType: "datetime" },
+      ],
+    });
+    await letEditorIn(base.id);
+    const records = `/api/v1/tables/${zoned.id}/records`;
+    const send = (at: string, typecast = false) =>
+      app.inject({
+        method: "POST",
+        url: records,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { typecast, records: [{ fields: { name: at, at } }] },
+      });
+    // RFC 3339 writes offsets up to 23:59; PostgreSQL refused these with
+    // the whole statement, and the API answered a server error.
+    for (const [at, typecast] of [
+      ["2026-12-06T00:00:00+16:00", false],
+      ["2026-12-06T00:00:00-23:59", false],
+      ["2026-12-06 00:00:00+1600", true],
+    ] as const) {
+      const refused = await send(at, typecast);
+      expect(refused.statusCode, refused.body).toBe(400);
+      expect(refused.json<{ code: string }>().code).toBe("invalid_cell");
+    }
+    const kept = await send("2026-12-06T00:00:00-15:59");
+    expect(kept.statusCode, kept.body).toBe(200);
+    const [made] = kept.json<{ records: Array<{ id: string }> }>().records;
+    const read = await app.inject({
+      method: "GET",
+      url: `${records}/${made?.id ?? ""}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const at = read.json<{ fields: { at: string } }>().fields.at;
+    expect(new Date(at).toISOString()).toBe("2026-12-06T15:59:00.000Z");
   });
 
   it("restores a number from history with every digit it had", async () => {

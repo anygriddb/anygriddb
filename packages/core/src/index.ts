@@ -761,7 +761,7 @@ export {
   type StoredValue,
 } from "./query/sync";
 
-export { isIsoDateTime } from "./iso-date";
+export { isIsoDateTime, zonedInstantSchema } from "./iso-date";
 export {
   SEAL_FORMAT,
   sealDrift,

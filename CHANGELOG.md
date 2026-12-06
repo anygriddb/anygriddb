@@ -34,6 +34,14 @@ first.
 
 ### Fixed
 
+- A date and time written with an offset past 15:59 either way
+  (`+16:00` to `+23:59`, which RFC 3339 allows and PostgreSQL does not
+  keep) is refused as an invalid cell, written as it is or by typecast,
+  and an import no longer reads such a column as dates and times; the
+  write failed with a server error. A role's end and an access review's
+  due date with such an offset are refused as invalid input. The API's
+  document says it: a date and time field takes `Z` or an offset of at
+  most 15:59. No zone in use goes past 14:00.
 - A field that asks a reason for every change says so in its column's
   header to a screen reader, as a field that requires a value does: it
   read only "*" there.

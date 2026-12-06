@@ -1,5 +1,6 @@
 import type { FilterKind } from "./filter";
 import { isRelationType, isWritableType, type FieldType } from "./field-types";
+import { INSTANT_ZONE } from "./iso-date";
 
 /**
  * What a client is told of a field's value: its JSON schema in the API's
@@ -44,7 +45,12 @@ const EXACT_NUMBER: JsonSchema = {
 const STRING: JsonSchema = { type: "string" };
 const NUMBER: JsonSchema = { type: "number" };
 const BOOLEAN: JsonSchema = { type: "boolean" };
-const INSTANT: JsonSchema = { type: "string", format: "date-time" };
+/** RFC 3339, held to a zone the database keeps (`INSTANT_ZONE`). */
+const INSTANT: JsonSchema = {
+  type: "string",
+  format: "date-time",
+  pattern: INSTANT_ZONE,
+};
 const ACCOUNT: JsonSchema = { type: "string", format: "uuid" };
 
 /** A field typed by what it reads as: a formula's result, a text. */
@@ -93,6 +99,7 @@ const API_VALUES = {
   },
   datetime: {
     schema: () => INSTANT,
+    note: "Write its zone: Z, or an offset of at most 15:59 either way",
     example: constant("2026-11-07T09:30:00Z"),
   },
   single_select: {

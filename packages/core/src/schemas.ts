@@ -5,6 +5,7 @@ import { rollupFnSchema } from "./field-config";
 import { formulaExprSchema } from "./formula";
 import { FIELD_TYPES, type FieldType } from "./field-types";
 import { filterInputSchema } from "./filter";
+import { zonedInstantSchema } from "./iso-date";
 import {
   columnLabelSchema,
   columnNameSchema,
@@ -557,7 +558,7 @@ export const givenRoleSchema = z.union([z.enum(ROLES), z.uuid()]);
  * When a role given on a base or a table ends (ADR 0146): the instant it
  * stops giving anything, or null for no end. A person's or a group's.
  */
-const endsAtSchema = z.iso.datetime({ offset: true }).nullable();
+const endsAtSchema = zonedInstantSchema.nullable();
 const roleEndShape = {
   scope: z.enum(["base", "table"]),
   scopeId: z.uuid(),
@@ -596,7 +597,7 @@ export const instanceRoleEndInputSchema = z
 export const startReviewInputSchema = z
   .object({
     name: z.string().trim().min(1).max(200),
-    dueAt: z.iso.datetime({ offset: true }),
+    dueAt: zonedInstantSchema,
     baseIds: z.array(z.uuid()).min(1).max(500).nullable(),
     administration: z.boolean(),
   })

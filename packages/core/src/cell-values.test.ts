@@ -555,6 +555,25 @@ describe("an instant", () => {
       "Invalid cell",
     );
   });
+
+  it("keeps an offset of at most 15:59, and refuses one past it as written or read", () => {
+    expect(() =>
+      assertCellValue(instant, "2026-12-06T00:00:00-15:59"),
+    ).not.toThrow();
+    expect(() => assertCellValue(instant, "2026-12-06T00:00:00+16:00")).toThrow(
+      "Invalid cell",
+    );
+    expect(() => assertCellValue(instant, "2026-12-06T00:00:00-23:59")).toThrow(
+      "Invalid cell",
+    );
+    expect(coerceCellValue(instant, "2026-12-06 00:00:00+15")).toBe(
+      "2026-12-06T00:00:00+15:00",
+    );
+    expect(coerceCellValue(instant, "2026-12-06 00:00:00+16")).toBeUndefined();
+    expect(
+      coerceCellValue(instant, "2026-12-06 00:00:00+1600"),
+    ).toBeUndefined();
+  });
 });
 
 describe("a duration", () => {
