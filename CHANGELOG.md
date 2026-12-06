@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+## 0.22.3 - 2026-12-06
+
+**Nothing to do before upgrading.** After it, a SQL Server table exposed
+before that has a column whose name holds a double quote or a closing
+bracket shows it, with its own rights, once its fields are refreshed
+(Administration, Sources: Refresh fields, beside the table); an
+OpenSearch table fills its objects at its next copy (Refresh now, or its
+schedule).
+
 ### Fixed
 
 - A paste of more than 500 rows is one step: one undo takes it all
