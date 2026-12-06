@@ -8,12 +8,6 @@ first.
 
 ## Unreleased
 
-### Fixed
-
-- The total a large table shows from its statistics is never below the
-  rows a page has already reached: statistics taken before an import or
-  a copy said fewer rows than the last page held until they caught up.
-
 ### Breaking
 
 - The app's `rows.read` no longer takes the flat list `filters` an older
@@ -123,6 +117,12 @@ first.
   once, not under every table, how a rule narrows a role, and a
   person's role on a table is as wide as its words. Administration's
   empty lists of webhooks and automations say where one is made.
+
+### Fixed
+
+- The total a large table shows from its statistics is never below the
+  rows a page has already reached: statistics taken before an import or
+  a copy said fewer rows than the last page held until they caught up.
 
 ## 0.21.10 - 2026-12-05
 
