@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { navigationMode } from "./narrow-screen";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { FOLDED_TOOLS, navigationMode, watched } from "./narrow-screen";
 
 describe("navigationMode", () => {
   it("opens the navigation on the page it was opened on", () => {
@@ -11,5 +11,41 @@ describe("navigationMode", () => {
     expect(navigationMode(true, null, "/b/1")).toBe("closed");
     expect(navigationMode(false, "/b/1", "/b/1")).toBe("docked");
     expect(navigationMode(false, null, "/b/1")).toBe("docked");
+  });
+});
+
+describe("watched", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A window as wide as given, whose media queries say so. */
+  function windowOf(width: number) {
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("window", {
+      matchMedia: (query: string) => ({
+        matches: width <= Number(/max-width: (\d+)px/.exec(query)?.[1]),
+        addEventListener: (_: string, listener: () => void) =>
+          listeners.add(listener),
+        removeEventListener: (_: string, listener: () => void) =>
+          listeners.delete(listener),
+      }),
+    });
+    return listeners;
+  }
+
+  it("folds a table's tools beside the navigation of a laptop", () => {
+    windowOf(1024);
+    expect(watched(FOLDED_TOOLS).matches()).toBe(true);
+  });
+
+  it("keeps them in one line on a wide screen, and lets go of the window", () => {
+    const listeners = windowOf(1440);
+    const media = watched(FOLDED_TOOLS);
+    expect(media.matches()).toBe(false);
+    const stop = media.subscribe(() => undefined);
+    expect(listeners.size).toBe(1);
+    stop();
+    expect(listeners.size).toBe(0);
   });
 });
