@@ -21,6 +21,9 @@ first.
   them back. A paste went on with the rows after the one refused and
   added the rows it needed below; a fill or a range cleared showed every
   row as it was before, and undo passed over it.
+- Two changes of one cell that both fail, the server out of reach, show
+  what the cell held before the first. The cell showed the first change,
+  which no save wrote, until the page could read the row again.
 
 ## 0.22.2 - 2026-12-06
 

@@ -5,6 +5,7 @@ import {
   type Locator,
   type Page,
   type Request,
+  type Route,
   type WebSocketRoute,
 } from "./journey";
 import {
@@ -1990,4 +1991,34 @@ test("a value typed is kept when the page is left at once", async ({
   await expect(names.nth(0)).toHaveText("Delta");
   await page.reload();
   await expect(names.nth(0)).toHaveText("Delta");
+});
+
+test("two edits of a cell lost on the way show what it held", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.112" });
+  await signUpWithTable(page, "Cut Off");
+  await addRow(page, tableOf(page), { name: "Kept" });
+  await page.reload();
+  const name = page.locator('[role="gridcell"][data-column="name"]').first();
+  await expect(name).toHaveText("Kept");
+  // The server out of reach for rows: the first edit is lost once the
+  // second is on its way, and no read can say what the row holds.
+  const held: Route[] = [];
+  await page.route("**/trpc/rows.updateMany*", async (route) => {
+    held.push(route);
+    if (held.length < 2) return;
+    for (const each of held) await each.abort("internetdisconnected");
+  });
+  await page.route("**/trpc/rows.get*", (route) =>
+    route.abort("internetdisconnected"),
+  );
+  for (const value of ["One", "Two"]) {
+    await name.click();
+    await page.keyboard.type(value);
+    await page.keyboard.press("Enter");
+    await expect(name).toHaveText(value);
+  }
+  await expect.poll(() => held.length).toBe(2);
+  await expect(name).toHaveText("Kept");
 });
